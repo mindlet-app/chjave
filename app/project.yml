@@ -40,6 +40,10 @@ targets:
         # Strings live in Localizable.xcstrings, in English and French.
         LOCALIZATION_PREFERS_STRING_CATALOGS: YES
         SWIFT_EMIT_LOC_STRINGS: YES
+        # Every string has a key ("panel.search.placeholder"). Xcode turns the
+        # keys into Swift symbols: Text(.panelSearchPlaceholder). A missing or
+        # misspelt key is a compile error, not a blank label.
+        STRING_CATALOG_GENERATE_SYMBOLS: YES
         # Signed for this Mac only, for now. No sandbox yet: the app reads
         # ~/.password-store directly.
         CODE_SIGN_STYLE: Manual

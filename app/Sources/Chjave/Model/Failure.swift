@@ -1,0 +1,74 @@
+import ChjaveCore
+import Foundation
+
+/// An error, said the way the interface says things: what happened, then
+/// what to do. The core names the error; this file gives it words, in the
+/// languages of the String Catalog.
+struct Failure: Equatable {
+    /// The small label above: "decryption impossible".
+    let label: LocalizedStringResource
+    /// One sentence: what happened.
+    let title: LocalizedStringResource
+    /// What to do about it.
+    let detail: LocalizedStringResource
+    /// The original message of GnuPG or Git, for who wants to search for it.
+    var technical: String?
+
+    init(_ error: any Error) {
+        guard let error = error as? VaultError else {
+            self.init(label: .errorLabelGeneric, title: .errorUnknownTitle, detail: .errorUnknownDetail)
+            technical = error.localizedDescription
+            return
+        }
+        switch error {
+        case .StoreMissing(let path):
+            self.init(label: .errorLabelStore, title: .errorStoreMissingTitle, detail: .errorStoreMissingDetail(path: path))
+        case .StoreUnreadable(let path, let reason):
+            self.init(label: .errorLabelStore, title: .errorStoreUnreadableTitle, detail: .errorStoreUnreadableDetail(path: path))
+            technical = reason
+        case .EntryNotFound(let path):
+            self.init(label: .errorLabelEntry, title: .errorEntryNotFoundTitle(path: path), detail: .errorEntryNotFoundDetail)
+        case .EntryExists(let path):
+            self.init(label: .errorLabelEntry, title: .errorEntryExistsTitle(path: path), detail: .errorEntryExistsDetail)
+        case .InvalidName:
+            self.init(label: .errorLabelEntry, title: .errorInvalidNameTitle, detail: .errorInvalidNameDetail)
+        case .GpgMissing:
+            self.init(label: .errorLabelDecryption, title: .errorGpgMissingTitle, detail: .errorGpgMissingDetail)
+        case .KeyMissing(let key):
+            self.init(label: .errorLabelDecryption, title: .errorKeyMissingTitle, detail: .errorKeyMissingDetail(key: key))
+        case .KeyLocked:
+            self.init(label: .errorLabelDecryption, title: .errorKeyLockedTitle, detail: .errorKeyLockedDetail)
+        case .NoRecipients:
+            self.init(label: .errorLabelEncryption, title: .errorNoRecipientsTitle, detail: .errorNoRecipientsDetail)
+        case .RecipientUnusable(let key):
+            self.init(label: .errorLabelEncryption, title: .errorRecipientUnusableTitle, detail: .errorRecipientUnusableDetail(key: key))
+        case .Gpg(let message):
+            self.init(label: .errorLabelDecryption, title: .errorGpgTitle, detail: .errorGpgDetail)
+            technical = message
+        case .NoOtp:
+            self.init(label: .errorLabelOtp, title: .errorNoOtpTitle, detail: .errorNoOtpDetail)
+        case .InvalidOtp:
+            self.init(label: .errorLabelOtp, title: .errorInvalidOtpTitle, detail: .errorInvalidOtpDetail)
+        case .GitMissing:
+            self.init(label: .errorLabelSync, title: .errorGitMissingTitle, detail: .errorGitMissingDetail)
+        case .NotARepository, .NoRemote:
+            self.init(label: .errorLabelSync, title: .errorNoRemoteTitle, detail: .errorNoRemoteDetail)
+        case .Offline:
+            self.init(label: .errorLabelSync, title: .errorOfflineTitle, detail: .errorOfflineDetail)
+        case .Conflict:
+            self.init(label: .errorLabelSync, title: .errorConflictTitle, detail: .errorConflictDetail)
+        case .Git(let message):
+            self.init(label: .errorLabelSync, title: .errorGitTitle, detail: .errorGitDetail)
+            technical = message
+        case .Io(let message):
+            self.init(label: .errorLabelGeneric, title: .errorUnknownTitle, detail: .errorUnknownDetail)
+            technical = message
+        }
+    }
+
+    private init(label: LocalizedStringResource, title: LocalizedStringResource, detail: LocalizedStringResource) {
+        self.label = label
+        self.title = title
+        self.detail = detail
+    }
+}

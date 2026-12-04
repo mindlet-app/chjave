@@ -4,7 +4,9 @@ import SwiftUI
 /// The content of the floating panel: a search field, the matching entries,
 /// and a footer that says which keys do what.
 struct PanelView: View {
-    @Bindable var store: StoreModel
+    @Bindable var model: PanelModel
+    let vault: VaultModel
+    let lock: LockModel
     @FocusState private var isSearching: Bool
 
     var body: some View {
@@ -20,6 +22,8 @@ struct PanelView: View {
         .background(Color.paper)
         .border(Color.ink, width: 1)
         .onAppear { isSearching = true }
+        // The model searches in its own copy: it follows the vault's list.
+        .onChange(of: vault.entries, initial: true) { _, entries in model.entries = entries }
     }
 
     private var header: some View {
@@ -27,8 +31,8 @@ struct PanelView: View {
             Text(verbatim: "›")
                 .font(Theme.mono(18))
                 .foregroundStyle(Color.ink)
-            TextField(text: $store.query, prompt: Text("Search an entry").foregroundStyle(Color.secondaryInk)) {
-                Text("Search an entry")
+            TextField(text: $model.query, prompt: Text(.panelSearchPlaceholder).foregroundStyle(Color.secondaryInk)) {
+                Text(.panelSearchPlaceholder)
             }
             .textFieldStyle(.plain)
             .font(Theme.sans(17, weight: .medium))
@@ -36,7 +40,7 @@ struct PanelView: View {
             .tint(Color.ink)
             .autocorrectionDisabled()
             .focused($isSearching)
-            SystemLabel(verbatim: store.query.isEmpty ? "chjave" : "\(store.hits.count) / \(store.entries.count)")
+            SystemLabel(verbatim: model.query.isEmpty ? "chjave" : "\(model.hits.count) / \(vault.entries.count)")
             Mark()
         }
         .padding(.horizontal, Theme.margin)
@@ -45,18 +49,16 @@ struct PanelView: View {
 
     @ViewBuilder
     private var content: some View {
-        if let failure = store.failure {
-            Message(label: "error", title: Text("The password store cannot be read."), detail: Text(verbatim: failure))
-        } else if !store.isLoaded {
+        if let failure = model.failure {
+            Message(failure)
+        } else if let failure = vault.failure {
+            Message(Failure(failure))
+        } else if !vault.isLoaded {
             Color.clear
-        } else if store.entries.isEmpty {
-            Message(
-                label: "empty store", title: Text("Your password store is empty."),
-                detail: Text("Add an entry with pass, it will show up here."))
-        } else if store.hits.isEmpty {
-            Message(
-                label: "no entry", title: Text("Nothing matches “\(store.query)”."),
-                detail: Text("Check the spelling."))
+        } else if vault.entries.isEmpty {
+            Message(label: .emptyStoreLabel, title: .emptyStoreTitle, detail: .emptyStoreDetail)
+        } else if model.hits.isEmpty {
+            Message(label: .emptyNoMatchLabel, title: .emptyNoMatchTitle(query: model.query), detail: .emptyNoMatchDetail)
         } else {
             list
         }
@@ -66,45 +68,46 @@ struct PanelView: View {
         ScrollViewReader { scroll in
             ScrollView {
                 VStack(spacing: 0) {
-                    ForEach(Array(store.hits.enumerated()), id: \.element.entry.path) { index, hit in
+                    ForEach(Array(model.hits.enumerated()), id: \.element.entry.path) { index, hit in
                         if index > 0 {
                             // No line against the selected row: its colour is the edge.
                             Rule()
                                 .padding(.horizontal, Theme.margin)
-                                .opacity(index == store.selection || index - 1 == store.selection ? 0 : 1)
+                                .opacity(index == model.selection || index - 1 == model.selection ? 0 : 1)
                         }
-                        EntryRow(number: index + 1, hit: hit, isSelected: index == store.selection)
-                            .id(hit.entry.path)
-                            .contentShape(Rectangle())
-                            .onTapGesture { store.select(index) }
+                        EntryRow(
+                            number: index + 1, hit: hit, isSelected: index == model.selection,
+                            showsLastUse: model.query.isEmpty
+                        )
+                        .id(hit.entry.path)
+                        .contentShape(Rectangle())
+                        .onTapGesture { model.select(index) }
                     }
                 }
             }
             .scrollIndicators(.never)
-            .onChange(of: store.selection) { _, selection in
-                guard store.hits.indices.contains(selection) else { return }
-                scroll.scrollTo(store.hits[selection].entry.path)
+            .onChange(of: model.selection) { _, selection in
+                guard model.hits.indices.contains(selection) else { return }
+                scroll.scrollTo(model.hits[selection].entry.path)
             }
         }
     }
 
     private var footer: some View {
         HStack(spacing: 16) {
-            KeyHint(key: "↑↓", action: "navigate")
-            KeyHint(key: "ESC", action: "close")
+            KeyHint(key: "↵", action: .panelKeyCopy)
+            KeyHint(key: "⌘↵", action: .panelKeyOtp)
+            KeyHint(key: "ESC", action: .panelKeyClose)
             Spacer()
-            SystemLabel(verbatim: storePath)
+            if model.isWorking {
+                SystemLabel(.panelWorking, color: .ink)
+            } else {
+                SyncIndicator(badge: vault.syncBadge, isLocked: lock.isLocked)
+            }
         }
         .padding(.horizontal, Theme.margin)
         .frame(height: 36)
         .background(Color.surface)
-    }
-
-    /// The store's location, with the home folder shortened to "~".
-    private var storePath: String {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path(percentEncoded: false)
-        let path = store.storeURL.path(percentEncoded: false)
-        return path.hasPrefix(home) ? "~/" + path.dropFirst(home.count) : path
     }
 }
 
@@ -114,6 +117,8 @@ struct EntryRow: View {
     let number: Int
     let hit: SearchHit
     let isSelected: Bool
+    /// Shows when the entry was last used, for the list sorted by use.
+    var showsLastUse = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -126,6 +131,15 @@ struct EntryRow: View {
                 .foregroundStyle(isSelected ? Color.onHighlight : Color.ink)
                 .lineLimit(1)
             Spacer()
+            if showsLastUse, let lastUsed = hit.entry.lastUsed {
+                SystemLabel(verbatim: Self.ago(lastUsed), color: quiet)
+            }
+            if hit.entry.hasOtp == true {
+                Tag(text: .tagOtp, color: isSelected ? .onHighlight : nil)
+            }
+            if isSelected {
+                KeyCap(key: "↵", solid: true)
+            }
         }
         .padding(.horizontal, Theme.margin)
         .frame(height: Theme.rowHeight)
@@ -151,27 +165,14 @@ struct EntryRow: View {
         }
         return result
     }
-}
 
-/// A full-height message when there is no list to show.
-private struct Message: View {
-    let label: LocalizedStringKey
-    let title: Text
-    let detail: Text
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SystemLabel(label)
-            title
-                .font(Theme.sans(20, weight: .medium))
-                .foregroundStyle(Color.ink)
-            detail
-                .font(Theme.sans(14))
-                .foregroundStyle(Color.secondaryInk)
-                .lineSpacing(4)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, Theme.margin)
-        .padding(.vertical, 36)
+    /// "2 min. ago", in the system's language.
+    static func ago(_ unixSeconds: UInt64) -> String {
+        let date = Date(timeIntervalSince1970: TimeInterval(unixSeconds))
+        // Under a minute, a count of seconds would only flicker.
+        guard Date.now.timeIntervalSince(date) >= 60 else { return String(localized: .timeJustNow) }
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .abbreviated
+        return formatter.localizedString(for: date, relativeTo: .now)
     }
 }

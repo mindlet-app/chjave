@@ -1,14 +1,113 @@
 //! The bridge between `chjave-core` and Swift.
 //!
 //! Thin on purpose. This crate only translates: Rust types that Swift cannot
-//! read (`Path`, `io::Error`) become types it can (`String`, `StoreError`).
-//! Any real logic belongs in `chjave-core`.
+//! read (`Path`, `Result`, borrowed data) become types it can. UniFFI reads
+//! the attributes below and writes the Swift side.
+//!
+//! Every function here blocks until it is done: Swift calls them off the
+//! main thread.
 
-use std::path::Path;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
 
-use chjave_core::{search, store};
+use chjave_core::generate::{self, Recipe};
+use chjave_core::git;
+use chjave_core::gpg;
+use chjave_core::otp::Totp;
+use chjave_core::secret::Secret;
+use chjave_core::store::{self, Store};
+use chjave_core::usage::{self, Usage};
+use chjave_core::{health, search};
 
 uniffi::setup_scaffolding!();
+
+// ------------------------------------------------------------------ errors
+
+/// What can go wrong, by name. The app translates each case for people;
+/// the texts below are for logs.
+#[derive(Debug, thiserror::Error, uniffi::Error)]
+pub enum VaultError {
+    #[error("there is no password store at {path}")]
+    StoreMissing { path: String },
+    #[error("the password store at {path} cannot be read: {reason}")]
+    StoreUnreadable { path: String, reason: String },
+    #[error("no entry is named {path}")]
+    EntryNotFound { path: String },
+    #[error("an entry named {path} already exists")]
+    EntryExists { path: String },
+    #[error("{path} is not a valid entry name")]
+    InvalidName { path: String },
+    #[error("GnuPG is not installed")]
+    GpgMissing,
+    #[error("the private key {key} is not on this machine")]
+    KeyMissing { key: String },
+    #[error("the private key is locked: {detail}")]
+    KeyLocked { detail: String },
+    #[error("the store does not say who to encrypt for")]
+    NoRecipients,
+    #[error("the public key {key} cannot be used to encrypt")]
+    RecipientUnusable { key: String },
+    #[error("GnuPG failed: {message}")]
+    Gpg { message: String },
+    #[error("this entry has no two-factor code")]
+    NoOtp,
+    #[error("the two-factor setup is not valid: {reason}")]
+    InvalidOtp { reason: String },
+    #[error("Git is not installed")]
+    GitMissing,
+    #[error("the store is not a Git repository")]
+    NotARepository,
+    #[error("the store has no remote to sync with")]
+    NoRemote,
+    #[error("the remote cannot be reached")]
+    Offline,
+    #[error("the same entry changed on both sides")]
+    Conflict,
+    #[error("Git failed: {message}")]
+    Git { message: String },
+    #[error("{message}")]
+    Io { message: String },
+}
+
+impl From<chjave_core::Error> for VaultError {
+    fn from(error: chjave_core::Error) -> Self {
+        use chjave_core::Error as Core;
+        let text = |path: PathBuf| path.display().to_string();
+        match error {
+            Core::StoreMissing { path } => Self::StoreMissing { path: text(path) },
+            Core::StoreUnreadable { path, source } => Self::StoreUnreadable {
+                path: text(path),
+                reason: source.to_string(),
+            },
+            Core::EntryNotFound { path } => Self::EntryNotFound { path },
+            Core::EntryExists { path } => Self::EntryExists { path },
+            Core::InvalidName { path } => Self::InvalidName { path },
+            Core::GpgMissing => Self::GpgMissing,
+            Core::KeyMissing { key } => Self::KeyMissing { key },
+            Core::KeyLocked { detail } => Self::KeyLocked { detail },
+            Core::NoRecipients => Self::NoRecipients,
+            Core::RecipientUnusable { key } => Self::RecipientUnusable { key },
+            Core::Gpg { message } => Self::Gpg { message },
+            Core::NoOtp => Self::NoOtp,
+            Core::InvalidOtp { reason } => Self::InvalidOtp { reason },
+            Core::GitMissing => Self::GitMissing,
+            Core::NotARepository => Self::NotARepository,
+            Core::NoRemote => Self::NoRemote,
+            Core::Offline => Self::Offline,
+            Core::Conflict => Self::Conflict,
+            Core::Git { message } => Self::Git { message },
+            Core::Io(error) => Self::Io {
+                message: error.to_string(),
+            },
+        }
+    }
+}
+
+type Result<T> = std::result::Result<T, VaultError>;
+
+// ------------------------------------------------------------------ records
 
 /// One entry of the store, such as "mindlet/github".
 #[derive(Clone, uniffi::Record)]
@@ -19,24 +118,32 @@ pub struct Entry {
     pub folder: String,
     /// Last part: "github".
     pub name: String,
+    /// Whether the entry has a two-factor code. Unknown (nil) until the
+    /// entry was decrypted once on this machine.
+    pub has_otp: Option<bool>,
+    /// Unix time of the last use on this machine, if any.
+    pub last_used: Option<u64>,
 }
 
-impl From<store::Entry> for Entry {
-    fn from(entry: store::Entry) -> Self {
+impl Entry {
+    fn annotated(entry: store::Entry, usage: &Usage) -> Self {
+        let record = usage.record(&entry.path);
         Self {
+            has_otp: record.and_then(|record| record.has_otp),
+            last_used: record
+                .map(|record| record.last_used)
+                .filter(|last_used| *last_used > 0),
             path: entry.path,
             folder: entry.folder,
             name: entry.name,
         }
     }
-}
 
-impl From<Entry> for store::Entry {
-    fn from(entry: Entry) -> Self {
-        Self {
-            path: entry.path,
-            folder: entry.folder,
-            name: entry.name,
+    fn to_core(&self) -> store::Entry {
+        store::Entry {
+            path: self.path.clone(),
+            folder: self.folder.clone(),
+            name: self.name.clone(),
         }
     }
 }
@@ -50,34 +157,451 @@ pub struct SearchHit {
     pub name_positions: Vec<u32>,
 }
 
-/// What can go wrong when reading the store.
-#[derive(Debug, thiserror::Error, uniffi::Error)]
-pub enum StoreError {
-    /// The store folder is missing or cannot be read.
-    #[error("{reason}")]
-    Unreadable { reason: String },
+/// The decrypted content of an entry.
+#[derive(Clone, uniffi::Record)]
+pub struct SecretData {
+    pub password: String,
+    pub username: Option<String>,
+    pub url: Option<String>,
+    /// The `otpauth://` address that two-factor codes are computed from.
+    pub otp_uri: Option<String>,
+    pub notes: String,
 }
 
-/// Lists every entry of the password store at `store_path`, sorted by path.
+impl From<&Secret> for SecretData {
+    fn from(secret: &Secret) -> Self {
+        Self {
+            password: secret.password.clone(),
+            username: secret.username.clone(),
+            url: secret.url.clone(),
+            otp_uri: secret.otp_uri.clone(),
+            notes: secret.notes.clone(),
+        }
+    }
+}
+
+impl From<SecretData> for Secret {
+    fn from(data: SecretData) -> Self {
+        let mut secret = Secret::default();
+        secret.password = data.password;
+        secret.username = data.username;
+        secret.url = data.url;
+        secret.otp_uri = data.otp_uri;
+        secret.notes = data.notes;
+        secret
+    }
+}
+
+/// A two-factor code, and how long it stays valid.
+#[derive(uniffi::Record)]
+pub struct OtpCode {
+    pub code: String,
+    /// Seconds before the code changes.
+    pub remaining: u64,
+    /// How long each code lives, usually 30 seconds.
+    pub period: u64,
+    /// The site, as it names itself, when the setup says so.
+    pub issuer: Option<String>,
+    pub account: Option<String>,
+}
+
+/// What kind of password to make.
+#[derive(uniffi::Enum)]
+pub enum PasswordRecipe {
+    Random {
+        length: u32,
+        digits: bool,
+        symbols: bool,
+        avoid_lookalikes: bool,
+    },
+    Pin {
+        length: u32,
+    },
+}
+
+#[derive(uniffi::Enum)]
+pub enum Strength {
+    Weak,
+    Fair,
+    Strong,
+    VeryStrong,
+}
+
+impl From<generate::Strength> for Strength {
+    fn from(strength: generate::Strength) -> Self {
+        match strength {
+            generate::Strength::Weak => Self::Weak,
+            generate::Strength::Fair => Self::Fair,
+            generate::Strength::Strong => Self::Strong,
+            generate::Strength::VeryStrong => Self::VeryStrong,
+        }
+    }
+}
+
+#[derive(uniffi::Record)]
+pub struct GeneratedPassword {
+    pub password: String,
+    pub entropy_bits: f64,
+    pub strength: Strength,
+}
+
+#[derive(uniffi::Record)]
+pub struct PasswordStrength {
+    pub entropy_bits: f64,
+    pub strength: Strength,
+}
+
+/// Where the store stands against its remote.
+#[derive(uniffi::Record)]
+pub struct SyncStatus {
+    pub is_repository: bool,
+    /// "origin/main", when the branch follows a remote one.
+    pub upstream: Option<String>,
+    pub remote_url: Option<String>,
+    pub branch: Option<String>,
+    /// Changes made here that the remote does not have yet.
+    pub ahead: u32,
+    /// Changes the remote has that are not here yet, as of the last sync.
+    pub behind: u32,
+    /// Files changed in the store but not committed.
+    pub uncommitted: u32,
+    /// Unix time of the last exchange with the remote.
+    pub last_sync: Option<u64>,
+}
+
+impl From<git::SyncStatus> for SyncStatus {
+    fn from(status: git::SyncStatus) -> Self {
+        Self {
+            is_repository: status.is_repository,
+            upstream: status.upstream,
+            remote_url: status.remote_url,
+            branch: status.branch,
+            ahead: status.ahead,
+            behind: status.behind,
+            uncommitted: status.uncommitted,
+            last_sync: status.last_sync,
+        }
+    }
+}
+
+/// One change in the history of the store.
+#[derive(uniffi::Record)]
+pub struct Commit {
+    pub id: String,
+    pub author: String,
+    /// Unix time.
+    pub date: u64,
+    pub message: String,
+}
+
+impl From<git::Commit> for Commit {
+    fn from(commit: git::Commit) -> Self {
+        Self {
+            id: commit.id,
+            author: commit.author,
+            date: commit.date,
+            message: commit.message,
+        }
+    }
+}
+
+/// What a sync did.
+#[derive(uniffi::Record)]
+pub struct SyncReport {
+    pub received: Vec<Commit>,
+    pub sent: Vec<Commit>,
+}
+
+/// A key pair known to GnuPG.
+#[derive(uniffi::Record)]
+pub struct KeyInfo {
+    pub fingerprint: String,
+    /// "Name <email>", as written in the key.
+    pub user_id: String,
+    pub created: Option<u64>,
+    pub expires: Option<u64>,
+}
+
+impl From<gpg::Key> for KeyInfo {
+    fn from(key: gpg::Key) -> Self {
+        Self {
+            fingerprint: key.fingerprint,
+            user_id: key.user_id,
+            created: key.created,
+            expires: key.expires,
+        }
+    }
+}
+
+/// Facts about everything Chjave depends on. See `chjave_core::health`.
+#[derive(uniffi::Record)]
+pub struct Health {
+    pub gpg_program: Option<String>,
+    pub gpg_version: Option<String>,
+    pub git_found: bool,
+    pub store_path: String,
+    pub store_exists: bool,
+    pub entry_count: u32,
+    /// The keys the store is encrypted for, as written in its `.gpg-id`.
+    pub recipients: Vec<String>,
+    /// Every key pair whose private half is on this machine.
+    pub secret_keys: Vec<KeyInfo>,
+    /// Those of `secret_keys` that can open the store.
+    pub usable_keys: Vec<KeyInfo>,
+    pub sync: SyncStatus,
+}
+
+// ------------------------------------------------------------------ the vault
+
+/// An open password store, with the memory of what is used.
+#[derive(uniffi::Object)]
+pub struct Vault {
+    store: Store,
+    usage_file: PathBuf,
+}
+
 #[uniffi::export]
-pub fn list_entries(store_path: String) -> Result<Vec<Entry>, StoreError> {
-    let entries =
-        store::list_entries(Path::new(&store_path)).map_err(|error| StoreError::Unreadable {
-            reason: error.to_string(),
-        })?;
-    Ok(entries.into_iter().map(Entry::from).collect())
+impl Vault {
+    /// Opens the store. Both arguments are optional: without them, the store
+    /// is where `pass` keeps it and Chjave's own data where the system says.
+    #[uniffi::constructor]
+    pub fn open(store_path: Option<String>, data_dir: Option<String>) -> Result<Arc<Self>> {
+        let root = store_path.map_or_else(Store::default_root, PathBuf::from);
+        let data = data_dir.map_or_else(usage::default_data_dir, PathBuf::from);
+        Ok(Arc::new(Self {
+            store: Store::open(root)?,
+            usage_file: data.join("usage.json"),
+        }))
+    }
+
+    pub fn store_path(&self) -> String {
+        self.store.root().display().to_string()
+    }
+
+    /// Every entry, the most used first, then the others by path.
+    pub fn entries(&self) -> Result<Vec<Entry>> {
+        let usage = self.usage();
+        let mut entries = self.store.entries()?;
+        usage.sort(&mut entries, now());
+        Ok(entries
+            .into_iter()
+            .map(|entry| Entry::annotated(entry, &usage))
+            .collect())
+    }
+
+    /// The entries used last, newest first.
+    pub fn recent(&self, limit: u32) -> Result<Vec<Entry>> {
+        let usage = self.usage();
+        let entries = self.store.entries()?;
+        Ok(usage
+            .recent(&entries, limit as usize)
+            .into_iter()
+            .map(|entry| Entry::annotated(entry, &usage))
+            .collect())
+    }
+
+    pub fn folders(&self) -> Result<Vec<String>> {
+        Ok(self.store.folders()?)
+    }
+
+    pub fn contains(&self, path: String) -> bool {
+        self.store.contains(&path)
+    }
+
+    /// Decrypts an entry. GnuPG may ask for the passphrase.
+    pub fn read(&self, path: String) -> Result<SecretData> {
+        let secret = self.store.read(&path)?;
+        self.remember(|usage| usage.set_has_otp(&path, secret.has_otp()));
+        Ok(SecretData::from(&secret))
+    }
+
+    /// Notes that an entry was just used, so it comes first next time.
+    pub fn mark_used(&self, path: String) {
+        self.remember(|usage| usage.mark_used(&path, now()));
+    }
+
+    pub fn add(&self, path: String, secret: SecretData) -> Result<()> {
+        let secret = Secret::from(secret);
+        self.store.add(&path, &secret)?;
+        self.remember(|usage| usage.set_has_otp(&path, secret.has_otp()));
+        Ok(())
+    }
+
+    /// Replaces the content of an entry. The old content is read first, to
+    /// write in the history which fields changed (their names, not values).
+    pub fn update(&self, path: String, secret: SecretData) -> Result<()> {
+        let secret = Secret::from(secret);
+        let before = self.store.read(&path)?;
+        let changed = before.changed_fields(&secret);
+        if changed.is_empty() {
+            return Ok(());
+        }
+        self.store.update(&path, &secret, &changed)?;
+        self.remember(|usage| usage.set_has_otp(&path, secret.has_otp()));
+        Ok(())
+    }
+
+    pub fn remove(&self, path: String) -> Result<()> {
+        self.store.remove(&path)?;
+        self.remember(|usage| usage.forget(&path));
+        Ok(())
+    }
+
+    /// Who an entry is, or would be, encrypted for.
+    pub fn recipients(&self, path: String) -> Result<Vec<String>> {
+        Ok(self.store.recipients(&path)?)
+    }
+
+    /// Reads the sync state. No network.
+    pub fn sync_status(&self) -> Result<SyncStatus> {
+        Ok(self.store.repository()?.status()?.into())
+    }
+
+    /// Receives what the remote has, then sends what it lacks.
+    pub fn sync(&self) -> Result<SyncReport> {
+        let report = self.store.repository()?.sync()?;
+        Ok(SyncReport {
+            received: report.received.into_iter().map(Commit::from).collect(),
+            sent: report.sent.into_iter().map(Commit::from).collect(),
+        })
+    }
+
+    /// The last changes of the store, newest first. With `path`, only the
+    /// changes of that entry.
+    pub fn history(&self, limit: u32, path: Option<String>) -> Result<Vec<Commit>> {
+        let file = path.map(|path| PathBuf::from(format!("{path}.gpg")));
+        let commits = self
+            .store
+            .repository()?
+            .log(limit as usize, file.as_deref())?;
+        Ok(commits.into_iter().map(Commit::from).collect())
+    }
+
+    /// The changes waiting to be sent, newest first.
+    pub fn unsent(&self) -> Result<Vec<Commit>> {
+        let commits = self.store.repository()?.unsent()?;
+        Ok(commits.into_iter().map(Commit::from).collect())
+    }
+}
+
+impl Vault {
+    fn usage(&self) -> Usage {
+        Usage::load(&self.usage_file)
+    }
+
+    /// Changes the usage file. Losing a write only costs the order of the
+    /// list, so a failure here is not worth interrupting anyone.
+    fn remember(&self, change: impl FnOnce(&mut Usage)) {
+        let mut usage = self.usage();
+        change(&mut usage);
+        let _ = usage.save();
+    }
+}
+
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_secs())
+}
+
+// ------------------------------------------------------------------ functions
+
+/// Where the store is unless told otherwise.
+#[uniffi::export]
+pub fn default_store_path() -> String {
+    Store::default_root().display().to_string()
 }
 
 /// Keeps the entries that match `query`, best first. An empty query keeps
 /// everything, in the order given.
 #[uniffi::export]
 pub fn search_entries(entries: Vec<Entry>, query: String) -> Vec<SearchHit> {
-    let entries: Vec<store::Entry> = entries.into_iter().map(store::Entry::from).collect();
-    search::search(&entries, &query)
+    let core: Vec<store::Entry> = entries.iter().map(Entry::to_core).collect();
+    let mut by_path: HashMap<String, Entry> = entries
         .into_iter()
-        .map(|hit| SearchHit {
-            name_positions: hit.name_positions().into_iter().map(|p| p as u32).collect(),
-            entry: hit.entry.into(),
+        .map(|entry| (entry.path.clone(), entry))
+        .collect();
+    search::search(&core, &query)
+        .into_iter()
+        .filter_map(|hit| {
+            Some(SearchHit {
+                name_positions: hit
+                    .name_positions()
+                    .into_iter()
+                    .map(|position| position as u32)
+                    .collect(),
+                entry: by_path.remove(&hit.entry.path)?,
+            })
         })
         .collect()
+}
+
+/// The two-factor code valid at `unix_seconds` for an `otpauth://` address.
+#[uniffi::export]
+pub fn otp_code(uri: String, unix_seconds: u64) -> Result<OtpCode> {
+    let totp = Totp::from_uri(&uri)?;
+    let code = totp.code_at(unix_seconds);
+    Ok(OtpCode {
+        code: code.code,
+        remaining: code.remaining,
+        period: code.period,
+        issuer: totp.issuer.clone(),
+        account: totp.account.clone(),
+    })
+}
+
+#[uniffi::export]
+pub fn generate_password(recipe: PasswordRecipe) -> GeneratedPassword {
+    let recipe = match recipe {
+        PasswordRecipe::Random {
+            length,
+            digits,
+            symbols,
+            avoid_lookalikes,
+        } => Recipe::Random {
+            length,
+            digits,
+            symbols,
+            avoid_lookalikes,
+        },
+        PasswordRecipe::Pin { length } => Recipe::Pin { length },
+    };
+    let generated = generate::generate(&recipe);
+    GeneratedPassword {
+        strength: generate::strength(generated.entropy_bits).into(),
+        entropy_bits: generated.entropy_bits,
+        password: generated.password,
+    }
+}
+
+/// A rough guess of the strength of a password someone typed.
+#[uniffi::export]
+pub fn estimate_strength(password: String) -> PasswordStrength {
+    let entropy_bits = generate::estimate_entropy(&password);
+    PasswordStrength {
+        entropy_bits,
+        strength: generate::strength(entropy_bits).into(),
+    }
+}
+
+/// Looks at GnuPG, the store, the keys and Git. Never fails, never asks
+/// for a passphrase.
+#[uniffi::export]
+pub fn inspect_health(store_path: Option<String>) -> Health {
+    let root = store_path.map_or_else(Store::default_root, PathBuf::from);
+    let health = health::inspect(Path::new(&root));
+    Health {
+        gpg_program: health
+            .gpg_program
+            .map(|program| program.display().to_string()),
+        gpg_version: health.gpg_version,
+        git_found: health.git_found,
+        store_path: health.store_path.display().to_string(),
+        store_exists: health.store_exists,
+        entry_count: health.entry_count as u32,
+        recipients: health.recipients,
+        secret_keys: health.secret_keys.into_iter().map(KeyInfo::from).collect(),
+        usable_keys: health.usable_keys.into_iter().map(KeyInfo::from).collect(),
+        sync: health.sync.into(),
+    }
 }

@@ -120,7 +120,10 @@ fn a_store_from_creation_to_sync() {
     let root = here.join("store");
     let store = Store::create(&root, std::slice::from_ref(&fingerprint), true).unwrap();
     assert!(store.entries().unwrap().is_empty());
-    assert_eq!(store.recipients("anything").unwrap(), [fingerprint.clone()]);
+    assert_eq!(
+        store.recipients("anything").unwrap(),
+        std::slice::from_ref(&fingerprint)
+    );
 
     // --- add, read
     let github = Secret {

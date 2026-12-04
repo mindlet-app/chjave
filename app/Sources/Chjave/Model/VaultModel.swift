@@ -1,0 +1,197 @@
+import ChjaveCore
+import Foundation
+import Observation
+
+/// The password store, as the screens see it.
+///
+/// It owns the `Vault`, the Rust object behind the bridge, and is the only
+/// place that talks to it. Every call into Rust runs off the main thread:
+/// decrypting can wait for a passphrase, syncing for the network.
+///
+/// `@Observable` lets SwiftUI redraw a view when a property it reads changes.
+/// `@MainActor` means every property is only touched from the main thread,
+/// the one that draws.
+@MainActor
+@Observable
+final class VaultModel {
+    /// Every entry, the most used first.
+    private(set) var entries: [Entry] = []
+    /// False until the store was read once, so nothing flashes at launch.
+    private(set) var isLoaded = false
+    /// Why the store could not be opened or read.
+    private(set) var failure: VaultError?
+
+    /// Where the store stands against its remote. Nil when it has no Git.
+    private(set) var syncStatus: SyncStatus?
+    private(set) var syncActivity: SyncActivity = .idle
+
+    /// Where the store is: `$PASSWORD_STORE_DIR`, else `~/.password-store`.
+    let storePath = defaultStorePath()
+
+    private var vault: Vault?
+
+    // MARK: Reading
+
+    /// Reads the list of entries again. Decrypts nothing.
+    func reload() async {
+        do {
+            let vault = try open()
+            entries = try await Self.background { try vault.entries() }
+            failure = nil
+        } catch {
+            entries = []
+            failure = error as? VaultError
+        }
+        isLoaded = true
+        await refreshSyncStatus()
+    }
+
+    /// Decrypts an entry. GnuPG may ask for the passphrase.
+    func read(_ path: String) async throws -> SecretData {
+        let vault = try open()
+        return try await Self.background { try vault.read(path: path) }
+    }
+
+    /// The entries used last, newest first.
+    func recents(limit: Int) -> [Entry] {
+        entries
+            .filter { $0.lastUsed != nil }
+            .sorted { ($0.lastUsed ?? 0) > ($1.lastUsed ?? 0) }
+            .prefix(limit)
+            .map(\.self)
+    }
+
+    var folders: [String] {
+        Array(Set(entries.map(\.folder).filter { !$0.isEmpty })).sorted()
+    }
+
+    /// Who an entry is, or would be, encrypted for.
+    func recipients(of path: String) -> [String] {
+        (try? vault?.recipients(path: path)) ?? []
+    }
+
+    // MARK: Writing
+
+    /// Notes that an entry was just used, so it comes first next time.
+    func markUsed(_ path: String) async {
+        guard let vault else { return }
+        entries = (try? await Self.background {
+            vault.markUsed(path: path)
+            return try vault.entries()
+        }) ?? entries
+    }
+
+    func add(_ path: String, _ secret: SecretData) async throws {
+        let vault = try open()
+        try await Self.background { try vault.add(path: path, secret: secret) }
+        await changed()
+    }
+
+    func update(_ path: String, _ secret: SecretData) async throws {
+        let vault = try open()
+        try await Self.background { try vault.update(path: path, secret: secret) }
+        await changed()
+    }
+
+    func remove(_ path: String) async throws {
+        let vault = try open()
+        try await Self.background { try vault.remove(path: path) }
+        await changed()
+    }
+
+    /// After any change: show it, then send it. Sending is automatic.
+    private func changed() async {
+        await reload()
+        Task { await synchronize() }
+    }
+
+    // MARK: Sync
+
+    /// Reads the sync state from disk. No network.
+    func refreshSyncStatus() async {
+        guard let vault else { return }
+        syncStatus = try? await Self.background { try vault.syncStatus() }
+    }
+
+    /// Receives what the remote has, then sends what it lacks.
+    @discardableResult
+    func synchronize() async -> SyncReport? {
+        guard let vault, syncActivity != .syncing, syncStatus?.upstream != nil else { return nil }
+        syncActivity = .syncing
+        var report: SyncReport?
+        do {
+            report = try await Self.background { try vault.sync() }
+            syncActivity = .idle
+        } catch VaultError.Offline {
+            syncActivity = .offline
+        } catch VaultError.Conflict {
+            syncActivity = .conflict
+        } catch {
+            syncActivity = .failed((error as? VaultError)?.errorDescription ?? error.localizedDescription)
+        }
+        await reload()
+        return report
+    }
+
+    /// The last changes of the store, newest first.
+    func history(limit: Int, path: String? = nil) async -> [Commit] {
+        guard let vault else { return [] }
+        return (try? await Self.background { try vault.history(limit: UInt32(limit), path: path) }) ?? []
+    }
+
+    /// The changes waiting to be sent, newest first.
+    func unsent() async -> [Commit] {
+        guard let vault else { return [] }
+        return (try? await Self.background { try vault.unsent() }) ?? []
+    }
+
+    /// The sync state in one word, for a footer or the menu bar.
+    var syncBadge: SyncBadge {
+        guard let status = syncStatus, status.isRepository, status.upstream != nil else { return .localOnly }
+        let waiting = Int(status.ahead)
+        switch syncActivity {
+        case .syncing: return .syncing
+        case .offline: return .offline(waiting: waiting)
+        case .conflict: return .conflict
+        case .failed: return .failed
+        case .idle: return waiting > 0 ? .toSend(waiting) : .upToDate
+        }
+    }
+
+    // MARK: Plumbing
+
+    private func open() throws -> Vault {
+        if let vault { return vault }
+        let vault = try Vault.open(storePath: storePath, dataDir: nil)
+        self.vault = vault
+        return vault
+    }
+
+    /// Runs `work` off the main thread. `@concurrent` is what moves it there.
+    @concurrent
+    private nonisolated static func background<T: Sendable>(_ work: @Sendable () throws -> T) async throws -> T {
+        try work()
+    }
+}
+
+/// What the sync is doing right now.
+enum SyncActivity: Equatable {
+    case idle
+    case syncing
+    /// The last attempt could not reach the remote.
+    case offline
+    case conflict
+    case failed(String)
+}
+
+/// The sync state, reduced to what a person needs to know.
+enum SyncBadge: Equatable {
+    case upToDate
+    case toSend(Int)
+    case syncing
+    case offline(waiting: Int)
+    case conflict
+    case failed
+    /// The store has no remote: it lives on this Mac only.
+    case localOnly
+}

@@ -1,0 +1,180 @@
+import ChjaveCore
+import Observation
+import SwiftUI
+
+/// What each line of the menu does. Given by the app delegate.
+struct MenuActions {
+    var search: () -> Void = {}
+    var newEntry: () -> Void = {}
+    var openApp: () -> Void = {}
+    var copyPassword: (Entry) -> Void = { _ in }
+    var sync: () -> Void = {}
+    var lock: () -> Void = {}
+    var quit: () -> Void = {}
+}
+
+/// The selected line of the menu, and how lines run their action.
+@MainActor
+@Observable
+final class MenuModel {
+    var selection = 0
+    @ObservationIgnored var actions = MenuActions()
+    @ObservationIgnored var close: () -> Void = {}
+
+    /// Lines that are always there: search, new, open, sync, lock, quit.
+    static let fixedRows = 6
+
+    func move(by offset: Int, among count: Int) {
+        selection = min(max(selection + offset, 0), count - 1)
+    }
+
+    /// Closes the menu, then runs `action`.
+    func run(_ action: () -> Void) {
+        close()
+        action()
+    }
+
+    /// Runs the selected line. Lines are numbered from the top: three fixed
+    /// ones, the recent entries, then three fixed ones.
+    func runSelected(recents: [Entry]) {
+        let afterRecents = selection - 3 - recents.count
+        switch selection {
+        case 0: run(actions.search)
+        case 1: run(actions.newEntry)
+        case 2: run(actions.openApp)
+        case 3..<(3 + recents.count): run { actions.copyPassword(recents[selection - 3]) }
+        default:
+            switch afterRecents {
+            case 0: run(actions.sync)
+            case 1: run(actions.lock)
+            default: run(actions.quit)
+            }
+        }
+    }
+
+    /// Runs the line that carries `⌘` plus `character`. False if none does.
+    func runShortcut(_ character: String, recents: [Entry]) -> Bool {
+        switch character {
+        case "n": run(actions.newEntry)
+        case "o": run(actions.openApp)
+        case "l": run(actions.lock)
+        case "q": run(actions.quit)
+        case "1", "2", "3":
+            guard let index = Int(character), recents.indices.contains(index - 1) else { return false }
+            run { actions.copyPassword(recents[index - 1]) }
+        default: return false
+        }
+        return true
+    }
+}
+
+/// The menu under the menu bar icon: the sync state, the three main
+/// actions, the last entries used, each one click away.
+struct MenuView: View {
+    let model: MenuModel
+    let vault: VaultModel
+    let lock: LockModel
+
+    static let recentCount = 3
+    static let width: CGFloat = 320
+
+    var body: some View {
+        let recents = vault.recents(limit: Self.recentCount)
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Mark()
+                Text(verbatim: "Chjave").font(Theme.sans(13, weight: .semibold)).foregroundStyle(Color.ink)
+                Spacer()
+                SyncIndicator(badge: vault.syncBadge, isLocked: lock.isLocked)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(Color.surface)
+            Rule(strong: true)
+
+            row(0, .menuSearch, key: "⌥ " + String(localized: .keySpace), icon: .Icons.search) { model.run(model.actions.search) }
+            row(1, .menuNew, key: "⌘N", icon: .Icons.plus) { model.run(model.actions.newEntry) }
+            row(2, .menuOpen, key: "⌘O", icon: .Icons.ext) { model.run(model.actions.openApp) }
+
+            if !recents.isEmpty {
+                Rule()
+                HStack {
+                    SystemLabel(.menuRecents)
+                    Spacer()
+                }
+                .padding(.horizontal, 14)
+                .padding(.top, 8)
+                .padding(.bottom, 2)
+                ForEach(Array(recents.enumerated()), id: \.element.path) { index, entry in
+                    MenuRow(
+                        title: Text(verbatim: entry.name), subtitle: Text(verbatim: entry.folder),
+                        key: "⌘\(index + 1)", icon: nil, isSelected: model.selection == 3 + index
+                    ) { model.run { model.actions.copyPassword(entry) } }
+                    .onHover { if $0 { model.selection = 3 + index } }
+                }
+            }
+
+            Rule()
+            let base = 3 + recents.count
+            row(base, .menuSync, subtitle: lastSync, key: "⌘S", icon: .Icons.sync) { model.run(model.actions.sync) }
+            row(base + 1, .menuLock, key: "⌘L", icon: .Icons.lock) { model.run(model.actions.lock) }
+            Rule()
+            row(base + 2, .menuQuit, key: "⌘Q", icon: nil) { model.run(model.actions.quit) }
+        }
+        .frame(width: Self.width)
+        .background(Color.paper)
+        .border(Color.ink, width: 1)
+    }
+
+    private func row(
+        _ index: Int, _ title: LocalizedStringResource, subtitle: Text? = nil, key: String, icon: ImageResource?,
+        action: @escaping () -> Void
+    ) -> some View {
+        MenuRow(title: Text(title), subtitle: subtitle, key: key, icon: icon, isSelected: model.selection == index, action: action)
+            .onHover { if $0 { model.selection = index } }
+    }
+
+    /// "up to date 2 min ago", once a sync has happened.
+    private var lastSync: Text? {
+        guard let lastSync = vault.syncStatus?.lastSync, vault.syncStatus?.upstream != nil else { return nil }
+        return Text(.menuSyncLast(when: EntryRow.ago(lastSync)))
+    }
+}
+
+/// One line of the menu: an icon, a title, an optional second line, a key.
+private struct MenuRow: View {
+    let title: Text
+    let subtitle: Text?
+    let key: String
+    let icon: ImageResource?
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                if let icon {
+                    Icon(icon)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    title.font(Theme.sans(13, weight: .medium))
+                    if let subtitle {
+                        subtitle
+                            .font(Theme.mono(10.5))
+                            .textCase(.uppercase)
+                            .kerning(0.84)
+                            .foregroundStyle(isSelected ? Color.onHighlight : Color.secondaryInk)
+                    }
+                }
+                Spacer()
+                SystemLabel(verbatim: key, color: isSelected ? .onHighlight : .secondaryInk)
+            }
+            .foregroundStyle(isSelected ? Color.onHighlight : Color.ink)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(isSelected ? Color.highlight : Color.clear)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
