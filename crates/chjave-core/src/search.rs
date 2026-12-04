@@ -43,15 +43,9 @@ pub fn search(entries: &[Entry], query: &str) -> Vec<Hit> {
         .iter()
         .filter_map(|entry| match_entry(entry, &words))
         .collect();
-    if !words.is_empty() {
-        // Best score first, then the shortest path. The sort is stable:
-        // entries that tie on both keep the order they came in.
-        hits.sort_by(|a, b| {
-            b.score
-                .cmp(&a.score)
-                .then(a.entry.path.len().cmp(&b.entry.path.len()))
-        });
-    }
+    // Best score first. The sort is stable: entries with the same score keep
+    // the order they came in, so a caller can pass the most used ones first.
+    hits.sort_by_key(|hit| std::cmp::Reverse(hit.score));
     hits
 }
 
@@ -230,7 +224,7 @@ mod tests {
 
     #[test]
     fn letters_need_not_be_side_by_side() {
-        assert_eq!(found(STORE, "gthb"), ["perso/github", "mindlet/github"]);
+        assert_eq!(found(STORE, "gthb"), ["mindlet/github", "perso/github"]);
     }
 
     #[test]

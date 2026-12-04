@@ -1,2 +1,16 @@
+//! Everything Chjave knows how to do, with no interface.
+//!
+//! The command line and the apps are thin layers over this crate.
+
+pub mod error;
+pub mod generate;
+pub mod git;
+pub mod gpg;
+pub mod health;
+pub mod otp;
 pub mod search;
+pub mod secret;
 pub mod store;
+pub mod usage;
+
+pub use error::{Error, Result};

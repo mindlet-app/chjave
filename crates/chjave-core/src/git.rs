@@ -1,0 +1,330 @@
+//! Keeping the store in step with its remote, by asking Git.
+//!
+//! A `pass` store is a Git repository: each change is a commit. Chjave
+//! commits after every change, then pulls and pushes.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+use std::time::UNIX_EPOCH;
+
+use crate::error::{Error, Result};
+use crate::gpg::find_program;
+
+const USUAL_FOLDERS: &[&str] = &["/usr/bin", "/opt/homebrew/bin", "/usr/local/bin"];
+
+/// The Git repository of a store.
+#[derive(Debug, Clone)]
+pub struct Repository {
+    root: PathBuf,
+    program: PathBuf,
+}
+
+/// Where the store stands against its remote. Reading it never uses the
+/// network: `behind` is what the last sync learned.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SyncStatus {
+    pub is_repository: bool,
+    /// "origin/main", when the branch follows a remote one.
+    pub upstream: Option<String>,
+    /// The address of the remote, without any password it may contain.
+    pub remote_url: Option<String>,
+    pub branch: Option<String>,
+    /// Commits made here that the remote does not have yet.
+    pub ahead: u32,
+    /// Commits the remote has that are not here yet.
+    pub behind: u32,
+    /// Files changed in the store but not committed.
+    pub uncommitted: u32,
+    /// Unix time of the last exchange with the remote.
+    pub last_sync: Option<u64>,
+}
+
+/// What a sync did.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SyncReport {
+    /// Changes received from the remote, newest first.
+    pub received: Vec<Commit>,
+    /// Changes sent to the remote, newest first.
+    pub sent: Vec<Commit>,
+}
+
+/// One change in the history of the store.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Commit {
+    pub id: String,
+    pub author: String,
+    /// Unix time.
+    pub date: u64,
+    pub message: String,
+}
+
+impl Repository {
+    /// The repository at `root`. Fails if Git is not installed.
+    pub fn at(root: impl Into<PathBuf>) -> Result<Self> {
+        let program = find_program(&["git"], USUAL_FOLDERS).ok_or(Error::GitMissing)?;
+        Ok(Self {
+            root: root.into(),
+            program,
+        })
+    }
+
+    pub fn exists(&self) -> bool {
+        self.root.join(".git").exists()
+    }
+
+    /// Turns the store into a repository.
+    pub fn init(&self) -> Result<()> {
+        if !self.exists() {
+            check(self.run(&["init", "--quiet", "--initial-branch=main"])?)?;
+        }
+        Ok(())
+    }
+
+    /// Reads the state of the repository. No network.
+    pub fn status(&self) -> Result<SyncStatus> {
+        if !self.exists() {
+            return Ok(SyncStatus::default());
+        }
+        let output = self.run(&["status", "--porcelain=v2", "--branch"])?;
+        let mut status = SyncStatus {
+            is_repository: true,
+            ..SyncStatus::default()
+        };
+        for line in String::from_utf8_lossy(&output.stdout).lines() {
+            if let Some(branch) = line.strip_prefix("# branch.head ") {
+                status.branch = Some(branch.to_string());
+            } else if let Some(upstream) = line.strip_prefix("# branch.upstream ") {
+                status.upstream = Some(upstream.to_string());
+            } else if let Some(counts) = line.strip_prefix("# branch.ab ") {
+                // "+2 -1": two ahead, one behind.
+                let mut counts = counts.split(' ');
+                status.ahead = number(counts.next(), '+');
+                status.behind = number(counts.next(), '-');
+            } else if !line.starts_with('#') {
+                status.uncommitted += 1;
+            }
+        }
+        status.remote_url = self.remote_url();
+        status.last_sync = self.last_sync();
+        Ok(status)
+    }
+
+    /// Records a change: stages `paths` (added, changed or removed) and
+    /// commits them. Does nothing if the store is not a repository.
+    pub fn commit(&self, paths: &[&Path], message: &str) -> Result<()> {
+        if !self.exists() {
+            return Ok(());
+        }
+        let mut add = self.command();
+        add.args(["add", "--all", "--"]).args(paths);
+        check(add.output()?)?;
+
+        // Nothing staged: nothing to commit, and that is fine.
+        let unchanged = self
+            .command()
+            .args(["diff", "--cached", "--quiet"])
+            .status()?
+            .success();
+        if unchanged {
+            return Ok(());
+        }
+        // `--no-gpg-sign`, or each commit would ask for the passphrase.
+        check(self.run(&["commit", "--quiet", "--no-gpg-sign", "--message", message])?)?;
+        Ok(())
+    }
+
+    /// Receives what the remote has, then sends what it lacks.
+    pub fn sync(&self) -> Result<SyncReport> {
+        if !self.exists() {
+            return Err(Error::NotARepository);
+        }
+        let before = self.status()?;
+        let Some(upstream) = before.upstream.clone() else {
+            return Err(Error::NoRemote);
+        };
+
+        check_network(self.run(&["fetch", "--quiet"])?)?;
+        let received = self.log_range(&format!("HEAD..{upstream}"))?;
+        if !received.is_empty() {
+            let pulled = self.run(&["rebase", "--quiet", &upstream])?;
+            if !pulled.status.success() {
+                // Leave the store as it was. The person decides what to keep.
+                let _ = self.run(&["rebase", "--abort"]);
+                return Err(Error::Conflict);
+            }
+        }
+
+        let sent = self.log_range(&format!("{upstream}..HEAD"))?;
+        if !sent.is_empty() {
+            check_network(self.run(&["push", "--quiet"])?)?;
+        }
+        Ok(SyncReport { received, sent })
+    }
+
+    /// The last `limit` changes, newest first. With `path`, only the changes
+    /// that touched this file or folder of the store.
+    pub fn log(&self, limit: usize, path: Option<&Path>) -> Result<Vec<Commit>> {
+        if !self.exists() {
+            return Ok(Vec::new());
+        }
+        let limit = format!("--max-count={limit}");
+        let mut command = self.command();
+        command.args(["log", LOG_FORMAT, &limit, "--"]);
+        if let Some(path) = path {
+            command.arg(path);
+        }
+        let output = command.output()?;
+        // A repository without any commit yet has no log: not an error.
+        Ok(parse_log(&String::from_utf8_lossy(&output.stdout)))
+    }
+
+    /// The changes waiting to be sent, newest first.
+    pub fn unsent(&self) -> Result<Vec<Commit>> {
+        match self.status()?.upstream {
+            Some(upstream) => self.log_range(&format!("{upstream}..HEAD")),
+            None => Ok(Vec::new()),
+        }
+    }
+
+    fn log_range(&self, range: &str) -> Result<Vec<Commit>> {
+        let output = check(self.run(&["log", LOG_FORMAT, range])?)?;
+        Ok(parse_log(&String::from_utf8_lossy(&output.stdout)))
+    }
+
+    fn remote_url(&self) -> Option<String> {
+        let output = self.run(&["remote", "get-url", "origin"]).ok()?;
+        let url = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        (output.status.success() && !url.is_empty()).then(|| without_credentials(&url))
+    }
+
+    /// Git touches `.git/FETCH_HEAD` on every fetch.
+    fn last_sync(&self) -> Option<u64> {
+        let modified = fs::metadata(self.root.join(".git/FETCH_HEAD"))
+            .ok()?
+            .modified()
+            .ok()?;
+        Some(modified.duration_since(UNIX_EPOCH).ok()?.as_secs())
+    }
+
+    fn run(&self, arguments: &[&str]) -> Result<Output> {
+        Ok(self.command().args(arguments).output()?)
+    }
+
+    fn command(&self) -> Command {
+        let mut command = Command::new(&self.program);
+        command
+            .arg("-C")
+            .arg(&self.root)
+            .stdin(Stdio::null())
+            // Messages in English, so they can be recognised.
+            .env("LC_ALL", "C")
+            // Never stop to ask a question nobody can answer.
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .env(
+                "GIT_SSH_COMMAND",
+                "ssh -o BatchMode=yes -o ConnectTimeout=10",
+            );
+        command
+    }
+}
+
+/// One commit per line: id, author, date, subject, split by a character
+/// that never appears in them (the "unit separator").
+const LOG_FORMAT: &str = "--pretty=format:%H%x1f%an%x1f%at%x1f%s";
+
+fn parse_log(text: &str) -> Vec<Commit> {
+    text.lines()
+        .filter_map(|line| {
+            let mut fields = line.split('\u{1f}');
+            Some(Commit {
+                id: fields.next()?.to_string(),
+                author: fields.next()?.to_string(),
+                date: fields.next()?.parse().ok()?,
+                message: fields.next()?.to_string(),
+            })
+        })
+        .collect()
+}
+
+fn number(field: Option<&str>, sign: char) -> u32 {
+    field
+        .and_then(|field| field.strip_prefix(sign))
+        .and_then(|field| field.parse().ok())
+        .unwrap_or(0)
+}
+
+fn check(output: Output) -> Result<Output> {
+    if output.status.success() {
+        Ok(output)
+    } else {
+        Err(Error::Git {
+            message: String::from_utf8_lossy(&output.stderr).trim().to_string(),
+        })
+    }
+}
+
+/// Like `check`, but a failure to reach the remote becomes `Offline`.
+fn check_network(output: Output) -> Result<Output> {
+    const UNREACHABLE: &[&str] = &[
+        "Could not resolve host",
+        "Could not resolve hostname",
+        "Network is unreachable",
+        "No route to host",
+        "Connection timed out",
+        "Operation timed out",
+        "Connection refused",
+        "Failed to connect",
+    ];
+    if !output.status.success() {
+        let message = String::from_utf8_lossy(&output.stderr);
+        if UNREACHABLE.iter().any(|sign| message.contains(sign)) {
+            return Err(Error::Offline);
+        }
+    }
+    check(output)
+}
+
+/// "https://user:token@host/x" becomes "https://host/x".
+fn without_credentials(url: &str) -> String {
+    match url.split_once("://") {
+        Some((scheme, rest)) => {
+            let host_starts = rest.find('/').unwrap_or(rest.len());
+            match rest[..host_starts].rfind('@') {
+                Some(at) => format!("{scheme}://{}", &rest[at + 1..]),
+                None => url.to_string(),
+            }
+        }
+        None => url.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hides_credentials_in_a_remote_address() {
+        assert_eq!(
+            without_credentials("https://me:token@example.com/a/b.git"),
+            "https://example.com/a/b.git"
+        );
+        assert_eq!(
+            without_credentials("https://example.com/a/b.git"),
+            "https://example.com/a/b.git"
+        );
+        assert_eq!(
+            without_credentials("git@example.com:a/b.git"),
+            "git@example.com:a/b.git"
+        );
+    }
+
+    #[test]
+    fn reads_a_log() {
+        let commits = parse_log("abc\u{1f}Ada\u{1f}1764806400\u{1f}Add mindlet/github\n");
+        assert_eq!(commits.len(), 1);
+        assert_eq!(commits[0].author, "Ada");
+        assert_eq!(commits[0].date, 1764806400);
+        assert_eq!(commits[0].message, "Add mindlet/github");
+    }
+}

@@ -1,0 +1,292 @@
+//! The whole path, with the real `gpg` and `git` programs, on a store and a
+//! key made for the occasion in a temporary folder. Nothing here touches
+//! the keys or the store of the person running the tests.
+//!
+//! There is one test on purpose: it sets environment variables, which are
+//! shared by the whole process, so nothing else may run beside it.
+
+use std::env;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use chjave_core::Error;
+use chjave_core::health;
+use chjave_core::otp::Totp;
+use chjave_core::secret::Secret;
+use chjave_core::store::Store;
+
+/// A throwaway GnuPG home. Stops its agent when dropped.
+struct GpgHome(PathBuf);
+
+impl GpgHome {
+    fn new(folder: &Path) -> Self {
+        fs::create_dir_all(folder).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(folder, fs::Permissions::from_mode(0o700)).unwrap();
+        }
+        Self(folder.to_path_buf())
+    }
+
+    /// Makes a key pair without a passphrase and returns its fingerprint.
+    fn make_key(&self, user_id: &str) -> String {
+        run(Command::new("gpg").args([
+            "--batch",
+            "--pinentry-mode",
+            "loopback",
+            "--passphrase",
+            "",
+            "--quick-generate-key",
+            user_id,
+            "default",
+            "default",
+            "never",
+        ]));
+        let listing =
+            run(Command::new("gpg").args(["--batch", "--with-colons", "--list-secret-keys"]));
+        listing
+            .lines()
+            .find_map(|line| line.strip_prefix("fpr:"))
+            .and_then(|rest| rest.split(':').find(|field| !field.is_empty()))
+            .expect("a fingerprint")
+            .to_string()
+    }
+}
+
+impl Drop for GpgHome {
+    fn drop(&mut self) {
+        let _ = Command::new("gpgconf")
+            .arg("--homedir")
+            .arg(&self.0)
+            .args(["--kill", "all"])
+            .stderr(Stdio::null())
+            .status();
+    }
+}
+
+fn run(command: &mut Command) -> String {
+    let output = command
+        .stdin(Stdio::null())
+        .output()
+        .expect("the program runs");
+    assert!(
+        output.status.success(),
+        "{command:?} failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+fn git(folder: &Path, arguments: &[&str]) -> String {
+    run(Command::new("git").arg("-C").arg(folder).args(arguments))
+}
+
+fn installed(program: &str) -> bool {
+    Command::new(program)
+        .arg("--version")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok()
+}
+
+#[test]
+fn a_store_from_creation_to_sync() {
+    if !installed("gpg") || !installed("git") {
+        eprintln!("skipped: gpg and git are needed");
+        return;
+    }
+    let sandbox = tempfile::tempdir().unwrap();
+    let here = sandbox.path();
+
+    // SAFETY: this is the only test of this binary, so no other thread
+    // reads the environment while it changes.
+    unsafe {
+        env::set_var("GNUPGHOME", here.join("gnupg"));
+        env::set_var("GIT_CONFIG_GLOBAL", "/dev/null");
+        env::set_var("GIT_CONFIG_NOSYSTEM", "1");
+        env::set_var("GIT_AUTHOR_NAME", "Ada");
+        env::set_var("GIT_AUTHOR_EMAIL", "ada@example.com");
+        env::set_var("GIT_COMMITTER_NAME", "Ada");
+        env::set_var("GIT_COMMITTER_EMAIL", "ada@example.com");
+        env::remove_var("PASSWORD_STORE_DIR");
+    }
+    let gpg_home = GpgHome::new(&here.join("gnupg"));
+    let fingerprint = gpg_home.make_key("Ada Example <ada@example.com>");
+
+    // --- create
+    let root = here.join("store");
+    let store = Store::create(&root, std::slice::from_ref(&fingerprint), true).unwrap();
+    assert!(store.entries().unwrap().is_empty());
+    assert_eq!(store.recipients("anything").unwrap(), [fingerprint.clone()]);
+
+    // --- add, read
+    let github = Secret {
+        password: "correct horse".to_string(),
+        username: Some("ada@example.com".to_string()),
+        url: Some("github.com".to_string()),
+        otp_uri: Some(
+            "otpauth://totp/GitHub:ada?secret=JBSWY3DPEHPK3PXP&issuer=GitHub".to_string(),
+        ),
+        notes: "recovery codes are in the safe".to_string(),
+    };
+    store.add("mindlet/github", &github).unwrap();
+    assert!(store.contains("mindlet/github"));
+    assert_eq!(store.read("mindlet/github").unwrap(), github);
+    assert_eq!(store.folders().unwrap(), ["mindlet"]);
+
+    // The file on disk is what `pass` and `pass-otp` expect.
+    let plain = run(Command::new("gpg")
+        .args(["--quiet", "--batch", "--decrypt"])
+        .arg(root.join("mindlet/github.gpg")));
+    assert!(plain.starts_with("correct horse\nusername: ada@example.com\n"));
+
+    // The two-factor code can be computed from what was read back.
+    let read = store.read("mindlet/github").unwrap();
+    let totp = Totp::from_uri(read.otp_uri.as_deref().unwrap()).unwrap();
+    assert_eq!(totp.code_at(0).code.len(), 6);
+
+    // --- refusals
+    assert!(matches!(
+        store.add("mindlet/github", &github),
+        Err(Error::EntryExists { .. })
+    ));
+    assert!(matches!(
+        store.read("mindlet/missing"),
+        Err(Error::EntryNotFound { .. })
+    ));
+    for name in [
+        "../outside",
+        "/absolute",
+        ".hidden/x",
+        "a//b",
+        "trailing/",
+        "",
+    ] {
+        assert!(
+            matches!(store.read(name), Err(Error::InvalidName { .. })),
+            "{name:?}"
+        );
+    }
+
+    // --- update, and what the history says
+    let mut changed = github.clone();
+    changed.password = "battery staple".to_string();
+    let fields = github.changed_fields(&changed);
+    assert_eq!(fields, ["password"]);
+    store.update("mindlet/github", &changed, &fields).unwrap();
+    assert_eq!(
+        store.read("mindlet/github").unwrap().password,
+        "battery staple"
+    );
+
+    let repository = store.repository().unwrap();
+    let messages: Vec<String> = repository
+        .log(10, None)
+        .unwrap()
+        .into_iter()
+        .map(|commit| commit.message)
+        .collect();
+    assert_eq!(
+        messages,
+        [
+            "Edit mindlet/github: password",
+            "Add mindlet/github",
+            "Create the password store"
+        ]
+    );
+    let history = repository
+        .log(10, Some(Path::new("mindlet/github.gpg")))
+        .unwrap();
+    assert_eq!(history.len(), 2);
+    assert_eq!(history[0].author, "Ada");
+
+    // --- sync with a remote
+    let status = repository.status().unwrap();
+    assert!(status.is_repository && status.upstream.is_none());
+    assert!(matches!(repository.sync(), Err(Error::NoRemote)));
+
+    let remote = here.join("remote.git");
+    run(Command::new("git")
+        .args(["init", "--quiet", "--bare", "--initial-branch=main"])
+        .arg(&remote));
+    git(
+        &root,
+        &["remote", "add", "origin", remote.to_str().unwrap()],
+    );
+    git(
+        &root,
+        &["push", "--quiet", "--set-upstream", "origin", "main"],
+    );
+
+    store.add("banque/qonto", &Secret::parse("pw")).unwrap();
+    let status = repository.status().unwrap();
+    assert_eq!((status.ahead, status.behind, status.uncommitted), (1, 0, 0));
+    assert_eq!(repository.unsent().unwrap().len(), 1);
+
+    let report = repository.sync().unwrap();
+    assert_eq!(report.sent.len(), 1);
+    assert_eq!(report.sent[0].message, "Add banque/qonto");
+    assert!(report.received.is_empty());
+    assert_eq!(repository.status().unwrap().ahead, 0);
+
+    // Someone else pushes a change: the next sync receives it.
+    let other = here.join("other");
+    run(Command::new("git")
+        .args(["clone", "--quiet"])
+        .arg(&remote)
+        .arg(&other));
+    fs::write(other.join("note.txt"), "hello").unwrap();
+    git(&other, &["add", "note.txt"]);
+    git(
+        &other,
+        &[
+            "commit",
+            "--quiet",
+            "--no-gpg-sign",
+            "--message",
+            "A change from elsewhere",
+        ],
+    );
+    git(&other, &["push", "--quiet"]);
+
+    let report = repository.sync().unwrap();
+    assert_eq!(report.received.len(), 1);
+    assert_eq!(report.received[0].message, "A change from elsewhere");
+    assert!(root.join("note.txt").exists());
+
+    // --- remove
+    store.remove("banque/qonto").unwrap();
+    assert!(!store.contains("banque/qonto"));
+    assert!(!root.join("banque").exists(), "the empty folder goes too");
+    assert_eq!(
+        repository.log(1, None).unwrap()[0].message,
+        "Remove banque/qonto"
+    );
+
+    // --- health
+    let report = health::inspect(&root);
+    assert!(report.store_exists && report.git_found);
+    assert_eq!(report.entry_count, 1);
+    assert_eq!(report.usable_keys.len(), 1);
+    assert_eq!(
+        report.usable_keys[0].user_id,
+        "Ada Example <ada@example.com>"
+    );
+    assert!(report.gpg_version.is_some());
+
+    // --- a machine without the private key says so
+    let stranger = GpgHome::new(&here.join("stranger"));
+    // SAFETY: as above, this test is alone in its process.
+    unsafe { env::set_var("GNUPGHOME", &stranger.0) };
+    assert!(matches!(
+        store.read("mindlet/github"),
+        Err(Error::KeyMissing { .. })
+    ));
+    assert!(matches!(
+        store.add("mindlet/new", &Secret::parse("pw")),
+        Err(Error::RecipientUnusable { .. })
+    ));
+}

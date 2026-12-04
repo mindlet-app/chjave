@@ -1,0 +1,206 @@
+//! Remembering which entries are used, to show them first.
+//!
+//! This is a small JSON file kept outside the store. It holds entry names,
+//! counts and dates, never a secret. It also notes which entries have a
+//! two-factor code: that is only known once an entry was decrypted.
+
+use std::collections::BTreeMap;
+use std::env;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use crate::error::Result;
+use crate::store::Entry;
+
+/// After this many days without use, an entry counts half as much.
+const HALF_LIFE_DAYS: f64 = 30.0;
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Record {
+    /// How many times the entry was copied or opened.
+    #[serde(default)]
+    pub count: u32,
+    /// Unix time of the last use.
+    #[serde(default)]
+    pub last_used: u64,
+    /// Whether the entry has a two-factor code. Unknown until decrypted once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub has_otp: Option<bool>,
+}
+
+/// The usage file, loaded in memory.
+#[derive(Debug, Clone, Default)]
+pub struct Usage {
+    file: PathBuf,
+    records: BTreeMap<String, Record>,
+}
+
+impl Usage {
+    /// Loads the file. A missing or unreadable file is an empty history:
+    /// losing it only costs the order of the list.
+    pub fn load(file: impl Into<PathBuf>) -> Self {
+        let file = file.into();
+        let records = fs::read(&file)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default();
+        Self { file, records }
+    }
+
+    pub fn save(&self) -> Result<()> {
+        if let Some(folder) = self.file.parent() {
+            fs::create_dir_all(folder)?;
+        }
+        let json = serde_json::to_vec_pretty(&self.records).map_err(std::io::Error::other)?;
+        // Write beside, then rename: the file is never half written.
+        let temporary = self.file.with_extension("json.tmp");
+        fs::write(&temporary, json)?;
+        fs::rename(&temporary, &self.file)?;
+        Ok(())
+    }
+
+    pub fn record(&self, path: &str) -> Option<&Record> {
+        self.records.get(path)
+    }
+
+    /// Notes that `path` was just used.
+    pub fn mark_used(&mut self, path: &str, now: u64) {
+        let record = self.records.entry(path.to_string()).or_default();
+        record.count += 1;
+        record.last_used = now;
+    }
+
+    /// Notes whether `path` has a two-factor code.
+    pub fn set_has_otp(&mut self, path: &str, has_otp: bool) {
+        self.records.entry(path.to_string()).or_default().has_otp = Some(has_otp);
+    }
+
+    pub fn forget(&mut self, path: &str) {
+        self.records.remove(path);
+    }
+
+    /// Puts the used entries first, most relevant first, and leaves the
+    /// others after them in the order given.
+    pub fn sort(&self, entries: &mut [Entry], now: u64) {
+        // `sort_by` is stable: equal scores keep their order.
+        entries.sort_by(|a, b| {
+            self.score(&b.path, now)
+                .total_cmp(&self.score(&a.path, now))
+        });
+    }
+
+    /// The `limit` entries used last, newest first.
+    pub fn recent(&self, entries: &[Entry], limit: usize) -> Vec<Entry> {
+        let mut used: Vec<&Entry> = entries
+            .iter()
+            .filter(|entry| self.last_used(&entry.path) > 0)
+            .collect();
+        used.sort_by_key(|entry| std::cmp::Reverse(self.last_used(&entry.path)));
+        used.into_iter().take(limit).cloned().collect()
+    }
+
+    fn last_used(&self, path: &str) -> u64 {
+        self.records.get(path).map_or(0, |record| record.last_used)
+    }
+
+    /// "Frecency": how often, weighed by how recently.
+    fn score(&self, path: &str, now: u64) -> f64 {
+        let Some(record) = self.records.get(path) else {
+            return 0.0;
+        };
+        let age_days = now.saturating_sub(record.last_used) as f64 / 86_400.0;
+        f64::from(record.count) * 0.5_f64.powf(age_days / HALF_LIFE_DAYS)
+    }
+}
+
+/// Where Chjave keeps its own files: `$CHJAVE_DATA_DIR`, else the place the
+/// system reserves for that.
+pub fn default_data_dir() -> PathBuf {
+    if let Some(folder) = env::var_os("CHJAVE_DATA_DIR") {
+        return folder.into();
+    }
+    let home = env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+    if cfg!(target_os = "macos") {
+        home.join("Library/Application Support/Chjave")
+    } else if let Some(data) = env::var_os("XDG_DATA_HOME") {
+        Path::new(&data).join("chjave")
+    } else {
+        home.join(".local/share/chjave")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const DAY: u64 = 86_400;
+
+    fn entries(paths: &[&str]) -> Vec<Entry> {
+        paths
+            .iter()
+            .map(|path| Entry::from_path(path.to_string()))
+            .collect()
+    }
+
+    fn paths(entries: &[Entry]) -> Vec<&str> {
+        entries.iter().map(|entry| entry.path.as_str()).collect()
+    }
+
+    #[test]
+    fn used_entries_come_first() {
+        let mut usage = Usage::default();
+        usage.mark_used("c", 100 * DAY);
+        let mut list = entries(&["a", "b", "c"]);
+        usage.sort(&mut list, 100 * DAY);
+        assert_eq!(paths(&list), ["c", "a", "b"]);
+    }
+
+    #[test]
+    fn recent_use_beats_old_habit() {
+        let mut usage = Usage::default();
+        for _ in 0..3 {
+            usage.mark_used("old", 0);
+        }
+        usage.mark_used("new", 100 * DAY);
+        let mut list = entries(&["old", "new"]);
+        usage.sort(&mut list, 100 * DAY);
+        assert_eq!(paths(&list), ["new", "old"]);
+    }
+
+    #[test]
+    fn lists_the_last_ones_used() {
+        let mut usage = Usage::default();
+        usage.mark_used("a", 10);
+        usage.mark_used("b", 30);
+        usage.mark_used("c", 20);
+        let recent = usage.recent(&entries(&["a", "b", "c", "d"]), 2);
+        assert_eq!(paths(&recent), ["b", "c"]);
+    }
+
+    #[test]
+    fn survives_a_round_trip_on_disk() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("deep/usage.json");
+        let mut usage = Usage::load(&file);
+        usage.mark_used("mindlet/github", 42);
+        usage.set_has_otp("mindlet/github", true);
+        usage.save().unwrap();
+
+        let loaded = Usage::load(&file);
+        let record = loaded.record("mindlet/github").unwrap();
+        assert_eq!(
+            (record.count, record.last_used, record.has_otp),
+            (1, 42, Some(true))
+        );
+    }
+
+    #[test]
+    fn a_broken_file_is_an_empty_history() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("usage.json");
+        fs::write(&file, "not json").unwrap();
+        assert!(Usage::load(&file).record("a").is_none());
+    }
+}

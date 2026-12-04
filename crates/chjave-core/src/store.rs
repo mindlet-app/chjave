@@ -1,6 +1,18 @@
+//! The password store on disk: a folder of `.gpg` files, as `pass` made it.
+//!
+//! One file per entry. Its path is the entry's name. A `.gpg-id` file says
+//! who each folder is encrypted for. If the folder is a Git repository,
+//! every change is committed.
+
+use std::env;
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+use crate::error::{Error, Result};
+use crate::git::Repository;
+use crate::gpg::Gpg;
+use crate::secret::Secret;
 
 /// One entry of the store, such as "mindlet/github".
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,6 +63,208 @@ fn walk(root: &Path, dir: &Path, entries: &mut Vec<String>) -> io::Result<()> {
         }
     }
     Ok(())
+}
+
+/// A password store, opened.
+#[derive(Debug, Clone)]
+pub struct Store {
+    root: PathBuf,
+}
+
+impl Store {
+    /// Where the store is unless told otherwise: `$PASSWORD_STORE_DIR`, as
+    /// `pass` reads it, else `~/.password-store`.
+    pub fn default_root() -> PathBuf {
+        if let Some(root) = env::var_os("PASSWORD_STORE_DIR") {
+            return root.into();
+        }
+        let home = env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+        home.join(".password-store")
+    }
+
+    /// Opens the store at `root`. It must exist.
+    pub fn open(root: impl Into<PathBuf>) -> Result<Self> {
+        let root = root.into();
+        if !root.is_dir() {
+            return Err(Error::StoreMissing { path: root });
+        }
+        Ok(Self { root })
+    }
+
+    /// Creates an empty store encrypted for `recipients`, optionally as a
+    /// Git repository. Does nothing to a store that already exists.
+    pub fn create(root: impl Into<PathBuf>, recipients: &[String], with_git: bool) -> Result<Self> {
+        let root = root.into();
+        if recipients.is_empty() {
+            return Err(Error::NoRecipients);
+        }
+        fs::create_dir_all(&root)?;
+        let id_file = root.join(".gpg-id");
+        if !id_file.exists() {
+            fs::write(&id_file, recipients.join("\n") + "\n")?;
+        }
+        let store = Self { root };
+        if with_git {
+            let repository = store.repository()?;
+            repository.init()?;
+            repository.commit(&[Path::new(".gpg-id")], "Create the password store")?;
+        }
+        Ok(store)
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// Every entry, sorted by path.
+    pub fn entries(&self) -> Result<Vec<Entry>> {
+        list_entries(&self.root).map_err(|source| Error::StoreUnreadable {
+            path: self.root.clone(),
+            source,
+        })
+    }
+
+    /// Every folder that holds at least one entry, sorted.
+    pub fn folders(&self) -> Result<Vec<String>> {
+        let mut folders: Vec<String> = self
+            .entries()?
+            .into_iter()
+            .map(|entry| entry.folder)
+            .filter(|folder| !folder.is_empty())
+            .collect();
+        folders.dedup();
+        Ok(folders)
+    }
+
+    pub fn contains(&self, path: &str) -> bool {
+        self.file(path).is_ok_and(|file| file.is_file())
+    }
+
+    /// Decrypts an entry. GnuPG may ask for the passphrase.
+    pub fn read(&self, path: &str) -> Result<Secret> {
+        let file = self.file(path)?;
+        if !file.is_file() {
+            return Err(Error::EntryNotFound {
+                path: path.to_string(),
+            });
+        }
+        let plaintext = Gpg::find()?.decrypt(&file)?;
+        Ok(Secret::parse(&String::from_utf8_lossy(&plaintext)))
+    }
+
+    /// Adds a new entry. Fails if the name is taken.
+    pub fn add(&self, path: &str, secret: &Secret) -> Result<()> {
+        if self.contains(path) {
+            return Err(Error::EntryExists {
+                path: path.to_string(),
+            });
+        }
+        self.write(path, secret, &format!("Add {path}"))
+    }
+
+    /// Replaces the content of an entry. `changed` names the fields that
+    /// differ ("password", "username"…), never their values: it goes into
+    /// the history, in clear.
+    pub fn update(&self, path: &str, secret: &Secret, changed: &[&str]) -> Result<()> {
+        if !self.contains(path) {
+            return Err(Error::EntryNotFound {
+                path: path.to_string(),
+            });
+        }
+        let message = if changed.is_empty() {
+            format!("Edit {path}")
+        } else {
+            format!("Edit {path}: {}", changed.join(", "))
+        };
+        self.write(path, secret, &message)
+    }
+
+    /// Deletes an entry, and the folders left empty by it.
+    pub fn remove(&self, path: &str) -> Result<()> {
+        let file = self.file(path)?;
+        if !file.is_file() {
+            return Err(Error::EntryNotFound {
+                path: path.to_string(),
+            });
+        }
+        fs::remove_file(&file)?;
+        let mut folder = file.parent();
+        while let Some(current) = folder
+            && current != self.root
+            && fs::remove_dir(current).is_ok()
+        {
+            // `remove_dir` only removes an empty folder: it stops by itself.
+            folder = current.parent();
+        }
+        self.commit(&file, &format!("Remove {path}"))
+    }
+
+    /// Who `path` is, or would be, encrypted for: the keys listed in the
+    /// nearest `.gpg-id`, looking from the entry's folder up to the root.
+    pub fn recipients(&self, path: &str) -> Result<Vec<String>> {
+        let file = self.file(path)?;
+        let mut folder = file.parent();
+        while let Some(current) = folder {
+            if let Ok(text) = fs::read_to_string(current.join(".gpg-id")) {
+                let keys: Vec<String> = text
+                    .lines()
+                    .map(|line| line.split('#').next().unwrap_or_default().trim())
+                    .filter(|line| !line.is_empty())
+                    .map(str::to_string)
+                    .collect();
+                if !keys.is_empty() {
+                    return Ok(keys);
+                }
+            }
+            if current == self.root {
+                break;
+            }
+            folder = current.parent();
+        }
+        Err(Error::NoRecipients)
+    }
+
+    /// The Git side of the store.
+    pub fn repository(&self) -> Result<Repository> {
+        Repository::at(&self.root)
+    }
+
+    fn write(&self, path: &str, secret: &Secret, message: &str) -> Result<()> {
+        let file = self.file(path)?;
+        let recipients = self.recipients(path)?;
+        if let Some(folder) = file.parent() {
+            fs::create_dir_all(folder)?;
+        }
+        Gpg::find()?.encrypt(secret.to_text().as_bytes(), &recipients, &file)?;
+        self.commit(&file, message)
+    }
+
+    /// Commits a change, when the store is a repository and Git is there.
+    /// A store without Git is still a store.
+    fn commit(&self, file: &Path, message: &str) -> Result<()> {
+        match self.repository() {
+            Ok(repository) => repository.commit(&[file], message),
+            Err(Error::GitMissing) => Ok(()),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// The file that holds `path`, after checking the name cannot escape
+    /// the store or hide inside it.
+    fn file(&self, path: &str) -> Result<PathBuf> {
+        let valid = !path.is_empty()
+            && !path.contains('\\')
+            && !path.contains('\0')
+            && path
+                .split('/')
+                .all(|part| !part.is_empty() && !part.starts_with('.') && part == part.trim());
+        if !valid {
+            return Err(Error::InvalidName {
+                path: path.to_string(),
+            });
+        }
+        Ok(self.root.join(format!("{path}.gpg")))
+    }
 }
 
 #[cfg(test)]
