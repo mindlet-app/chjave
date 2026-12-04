@@ -69,6 +69,22 @@ impl Repository {
         })
     }
 
+    /// Copies the repository at `url` into `destination`, which must not
+    /// exist yet or be empty. This is how a store arrives on a new machine.
+    pub fn clone_from(url: &str, destination: impl Into<PathBuf>) -> Result<Self> {
+        let repository = Self::at(destination)?;
+        if let Some(parent) = repository.root.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let mut command = Command::new(&repository.program);
+        repository.prepare(&mut command);
+        // "--" ends the options: an address can never be read as one.
+        command.args(["clone", "--quiet", "--", url]);
+        command.arg(&repository.root);
+        check_network(command.output()?)?;
+        Ok(repository)
+    }
+
     pub fn exists(&self) -> bool {
         self.root.join(".git").exists()
     }
@@ -213,9 +229,14 @@ impl Repository {
 
     fn command(&self) -> Command {
         let mut command = Command::new(&self.program);
+        command.arg("-C").arg(&self.root);
+        self.prepare(&mut command);
         command
-            .arg("-C")
-            .arg(&self.root)
+    }
+
+    /// The settings every Git call shares.
+    fn prepare(&self, command: &mut Command) {
+        command
             .stdin(Stdio::null())
             // Messages in English, so they can be recognised.
             .env("LC_ALL", "C")
@@ -225,7 +246,6 @@ impl Repository {
                 "GIT_SSH_COMMAND",
                 "ssh -o BatchMode=yes -o ConnectTimeout=10",
             );
-        command
     }
 }
 

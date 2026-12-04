@@ -27,6 +27,16 @@ const USUAL_FOLDERS: &[&str] = &[
     "/usr/bin",
 ];
 
+/// How the private half of a new key is protected.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Protection {
+    /// GnuPG asks the person for a passphrase, in its own dialog. Chjave
+    /// never sees it.
+    Passphrase,
+    /// No passphrase. For tests: anyone who copies the key can use it.
+    None,
+}
+
 /// The `gpg` program on this machine.
 #[derive(Debug, Clone)]
 pub struct Gpg {
@@ -159,6 +169,95 @@ impl Gpg {
             .next()
     }
 
+    /// Creates a key pair for "name <email>": an Ed25519 key to sign and a
+    /// Curve25519 key to encrypt, without expiry. Returns the new key.
+    pub fn generate_key(&self, name: &str, email: &str, protection: Protection) -> Result<Key> {
+        let mut command = self.command();
+        command.args(["--batch", "--status-fd", "2"]);
+        if protection == Protection::None {
+            command.args(["--pinentry-mode", "loopback", "--passphrase", ""]);
+        }
+        let user_id = format!("{} <{}>", name.trim(), email.trim());
+        let output = command
+            .args(["--quick-generate-key", &user_id])
+            .args(["future-default", "default", "never"])
+            .output()?;
+        let status = Status::read(&output.stderr);
+        // "KEY_CREATED B <fingerprint>": B for both halves.
+        let created = status
+            .find("KEY_CREATED")
+            .and_then(|arguments| arguments.split(' ').nth(1))
+            .map(str::to_string);
+        match created {
+            Some(fingerprint) if output.status.success() => self
+                .secret_keys()?
+                .into_iter()
+                .find(|key| key.fingerprint == fingerprint)
+                .ok_or(Error::KeyMissing { key: fingerprint }),
+            _ => Err(status.into_error()),
+        }
+    }
+
+    /// Writes the private key `fingerprint` to `file`, as text. The copy is
+    /// protected by the same passphrase as the key: GnuPG asks for it.
+    ///
+    /// This is the backup that brings a store back on another machine.
+    pub fn export_secret_key(&self, fingerprint: &str, file: &Path) -> Result<()> {
+        let output = self
+            .command()
+            .args(["--batch", "--yes", "--armor", "--status-fd", "2"])
+            .arg("--output")
+            .arg(file)
+            .args(["--export-secret-keys", fingerprint])
+            .output()?;
+        let written = fs::metadata(file).is_ok_and(|metadata| metadata.len() > 0);
+        if !output.status.success() || !written {
+            let _ = fs::remove_file(file);
+            return Err(Status::read(&output.stderr).into_error());
+        }
+        // Readable by its owner only.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(file, fs::Permissions::from_mode(0o600))?;
+        }
+        Ok(())
+    }
+
+    /// Reads keys from a backup file into GnuPG. Returns the key pairs it
+    /// brought whose private half is now here, marked as the person's own.
+    pub fn import_keys(&self, file: &Path) -> Result<Vec<Key>> {
+        let output = self
+            .command()
+            .args(["--batch", "--status-fd", "2", "--import"])
+            .arg(file)
+            .output()?;
+        let status = Status::read(&output.stderr);
+        // "IMPORT_OK <what changed> <fingerprint>", once per key and half.
+        let imported: Vec<&str> = status
+            .find_all("IMPORT_OK")
+            .filter_map(|arguments| arguments.split(' ').nth(1))
+            .collect();
+        if !output.status.success() || imported.is_empty() {
+            return Err(status.into_error());
+        }
+        let keys: Vec<Key> = self
+            .secret_keys()?
+            .into_iter()
+            .filter(|key| imported.contains(&key.fingerprint.as_str()))
+            .collect();
+        // GnuPG refuses to encrypt for a key nobody vouched for. A key whose
+        // private half you hold is yours: say so ("6" is ultimate trust).
+        let trust: String = keys
+            .iter()
+            .map(|key| format!("{}:6:\n", key.fingerprint))
+            .collect();
+        let mut command = self.command();
+        command.args(["--batch", "--import-ownertrust"]);
+        run_with_input(&mut command, trust.as_bytes())?;
+        Ok(keys)
+    }
+
     fn command(&self) -> Command {
         let mut command = Command::new(&self.program);
         command.stdin(Stdio::null());
@@ -236,10 +335,16 @@ impl Status {
 
     /// The arguments of the first status line that starts with `keyword`.
     fn find(&self, keyword: &str) -> Option<&str> {
-        self.machine.iter().find_map(|line| {
-            let rest = line.strip_prefix(keyword)?;
-            (rest.is_empty() || rest.starts_with(' ')).then(|| rest.trim())
-        })
+        self.machine
+            .iter()
+            .find_map(|line| arguments_of(line, keyword))
+    }
+
+    /// The arguments of every status line that starts with `keyword`.
+    fn find_all<'a>(&'a self, keyword: &'a str) -> impl Iterator<Item = &'a str> + 'a {
+        self.machine
+            .iter()
+            .filter_map(move |line| arguments_of(line, keyword))
     }
 
     /// The error numbers GnuPG gave, reduced to their meaningful part.
@@ -280,6 +385,13 @@ impl Status {
             message: self.human,
         }
     }
+}
+
+/// What follows `keyword` on a status line, or nothing if the line is about
+/// something else ("IMPORT_OK" must not match "IMPORT_OKAY").
+fn arguments_of<'a>(line: &'a str, keyword: &str) -> Option<&'a str> {
+    let rest = line.strip_prefix(keyword)?;
+    (rest.is_empty() || rest.starts_with(' ')).then(|| rest.trim())
 }
 
 /// Reads `gpg --with-colons` output: one record per line, fields split by

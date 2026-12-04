@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use chjave_core::Error;
+use chjave_core::git::Repository;
+use chjave_core::gpg::{Gpg, Protection};
 use chjave_core::health;
 use chjave_core::otp::Totp;
 use chjave_core::secret::Secret;
@@ -292,4 +294,28 @@ fn a_store_from_creation_to_sync() {
         store.add("mindlet/new", &Secret::parse("pw")),
         Err(Error::RecipientUnusable { .. })
     ));
+
+    // --- a new machine: the key comes from its backup, the store from the remote
+    let gpg = Gpg::find().unwrap();
+    let backup = here.join("backup.asc");
+    // SAFETY: as above.
+    unsafe { env::set_var("GNUPGHOME", &gpg_home.0) };
+    gpg.export_secret_key(&fingerprint, &backup).unwrap();
+    unsafe { env::set_var("GNUPGHOME", &stranger.0) };
+    let imported = gpg.import_keys(&backup).unwrap();
+    assert_eq!(imported.len(), 1);
+    assert_eq!(imported[0].fingerprint, fingerprint);
+
+    Repository::clone_from(remote.to_str().unwrap(), here.join("copy")).unwrap();
+    let copy = Store::open(here.join("copy")).unwrap();
+    assert!(copy.read("mindlet/github").unwrap().has_otp());
+    // The imported key is trusted: encrypting for it works.
+    copy.add("mindlet/new", &Secret::parse("pw")).unwrap();
+
+    // --- a key made by Chjave
+    let key = gpg
+        .generate_key("Grace Example", "grace@example.com", Protection::None)
+        .unwrap();
+    assert_eq!(key.user_id, "Grace Example <grace@example.com>");
+    assert!(gpg.has_secret_key(&key.fingerprint));
 }

@@ -14,7 +14,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use chjave_core::generate::{self, Recipe};
 use chjave_core::git;
-use chjave_core::gpg;
+use chjave_core::gpg::{self, Gpg};
 use chjave_core::otp::Totp;
 use chjave_core::secret::Secret;
 use chjave_core::store::{self, Store};
@@ -604,4 +604,43 @@ pub fn inspect_health(store_path: Option<String>) -> Health {
         usable_keys: health.usable_keys.into_iter().map(KeyInfo::from).collect(),
         sync: health.sync.into(),
     }
+}
+
+/// Creates an empty store at `store_path` (the default one if absent),
+/// encrypted for `recipients`, as a Git repository.
+#[uniffi::export]
+pub fn create_store(store_path: Option<String>, recipients: Vec<String>) -> Result<()> {
+    let root = store_path.map_or_else(Store::default_root, PathBuf::from);
+    Store::create(root, &recipients, true)?;
+    Ok(())
+}
+
+/// Copies the store at the Git address `url` to `store_path` (the default
+/// one if absent). Returns the number of entries it holds.
+#[uniffi::export]
+pub fn clone_store(url: String, store_path: Option<String>) -> Result<u32> {
+    let root = store_path.map_or_else(Store::default_root, PathBuf::from);
+    git::Repository::clone_from(&url, &root)?;
+    Ok(Store::open(root)?.entries()?.len() as u32)
+}
+
+/// Creates a key pair. GnuPG asks for its passphrase in its own dialog.
+#[uniffi::export]
+pub fn generate_key(name: String, email: String) -> Result<KeyInfo> {
+    let key = Gpg::find()?.generate_key(&name, &email, gpg::Protection::Passphrase)?;
+    Ok(key.into())
+}
+
+/// Writes the backup of a private key to `file`. It stays protected by the
+/// passphrase of the key.
+#[uniffi::export]
+pub fn export_secret_key(fingerprint: String, file: String) -> Result<()> {
+    Ok(Gpg::find()?.export_secret_key(&fingerprint, Path::new(&file))?)
+}
+
+/// Reads a key backup into GnuPG. Returns the key pairs it brought.
+#[uniffi::export]
+pub fn import_keys(file: String) -> Result<Vec<KeyInfo>> {
+    let keys = Gpg::find()?.import_keys(Path::new(&file))?;
+    Ok(keys.into_iter().map(KeyInfo::from).collect())
 }
