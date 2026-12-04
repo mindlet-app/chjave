@@ -2,5 +2,5 @@
 resolver = "3"
 members = ["crates/*"]
 # What `cargo run` and `cargo test` act on when no crate is named.
-# chjave-ffi is left out: it is built by scripts/build-app.sh.
+# chjave-ffi is left out: it is built by scripts/build-core.sh.
 default-members = ["crates/chjave-core", "crates/chjave-cli"]
