@@ -15,17 +15,6 @@ def panel(kids, h_=None, w=W):
     return v(kids, w=w, h=h_, fill=C.bg, stroke=C.ink, clip=True, effects=shadow(10, 28, "26"), name="fenêtre flottante")
 
 
-def stack(w, h_, items, fill=None, stroke=None, radius=0, clip=True):
-    """Superposition libre (pour les mises en situation) : items = [(nœud, x, y), …]."""
-    kids = []
-    for node, x, y in items:
-        node = dict(node)
-        node["x"], node["y"] = x, y
-        kids.append(node)
-    p = {"fill": fill or "none", "stroke": stroke or "none", "clip": clip, "cornerRadius": radius}
-    return {"type": "frame", "width": w, "height": h_, "props": p, "children": kids}
-
-
 def cursor(hh=22):
     return rect(2, hh, fill=C.ink)
 
@@ -136,11 +125,24 @@ def s_numbers():
     return panel(header() + out + footer([("⌘1…9", "copier directement"), ("ESC", "fermer")]))
 
 
-def s_toasts():
-    return v([toast("mot de passe copié", "mindlet/github · effacé dans 45 s", 0.92),
-              toast("code 2fa copié", "mindlet/github · le code change dans 18 s", 0.6),
-              toast("identifiant copié", "mindlet/github · contact@exemple.fr", 1.0),
-              toast("presse-papiers effacé", "Plus rien de secret en mémoire.", 0.0)], gap=16)
+ISLAND_W = 680
+
+
+def on_menubar(node, hh, w=ISLAND_W, dark=False, notch=True):
+    """Un bout d'écran : la barre de menus, l'encoche au milieu, et l'îlot qui en sort."""
+    bar = mac_menubar(w=w, items=("Safari", "Fichier"), dark=dark)
+    hole = rect(NOTCH_W, 28, fill=C.island, radius=0)
+    items = [(bar, 0, 0)] + ([(hole, (w - NOTCH_W) // 2, 0)] if notch else []) + [(node, (w - node["width"]) // 2, 0)]
+    return stack(w, hh, items, fill="#16181D" if dark else "#CFCABC")
+
+
+def s_island():
+    return v([on_menubar(island("mot de passe copié", "mindlet/github", 45), 96),
+              on_menubar(island(secs=38), 44),
+              on_menubar(island("code 2fa copié", "mindlet/github", 18), 96),
+              on_menubar(island("identifiant copié", "mindlet/github · contact@exemple.fr"), 96),
+              on_menubar(island("presse-papiers effacé", "Plus rien de secret en mémoire."), 96),
+              on_menubar(island(secs=38, notch=0), 44, notch=False)], gap=12)
 
 
 # ---------------------------------------------------------------- écrans : une entrée
@@ -379,7 +381,7 @@ def s_ob4():
 
 # ---------------------------------------------------------------- mise en situation
 def s_context(step):
-    """Deux temps : la fenêtre par-dessus Safari, puis le bandeau une fois la fenêtre refermée."""
+    """Deux temps : la fenêtre par-dessus Safari, puis l'îlot une fois la fenêtre refermée."""
     done = step == 2
     f = lambda label, val, active=False: v([t(label, size=12, weight=600, color="#1F2328", lh=16),
                                             h([t(val, size=13, color="#1F2328", lh=18)], pad=[6, 10, 6, 10], w=280, radius=6, fill="#FFFFFF",
@@ -393,7 +395,8 @@ def s_context(step):
     items = [(bar, 0, 0), (safari, 100, 64)]
     with theme(LIGHT):
         if done:
-            items.append((toast("mot de passe copié", "mindlet/github · effacé dans 41 s", 0.84), 804, 44))
+            isl = island("mot de passe copié", "mindlet/github", 44)
+            items.append((isl, (1180 - isl["width"]) // 2, 0))
         else:
             items.append((s_filter(), 270, 210))
     return stack(1180, 700, items, fill="#CFCABC")
@@ -411,8 +414,8 @@ def make():
                    note="Taper « mindlet/ » enferme la recherche dans ce dossier : il devient une pastille. ⌫ sur un champ vide en ressort. Utile quand deux comptes portent le même nom."),
             screen("04 Sans chercher", s_numbers(), w=W, tags=("ensuite",),
                    note="Maintenir ⌘ transforme les numéros en raccourcis. ⌘3 copie la troisième ligne sans même la sélectionner."),
-            screen("05 Ce qui vient d'être copié", s_toasts(), w=360, tags=("proto",),
-                   note="La fenêtre s'est fermée : ce bandeau, en haut à droite de l'écran, dit ce qui est dans le presse-papiers et quand il sera effacé. La barre se vide en temps réel. Pour un code 2FA, elle suit la durée de vie du code.",
+            screen("05 Ce qui vient d'être copié", s_island(), w=ISLAND_W, tags=("proto",),
+                   note="La fenêtre s'est fermée : l'îlot sort de l'encoche et dit ce qui est dans le presse-papiers. Après 2,5 secondes il se réduit à deux signes : le carré de Chjave à gauche, un contour qui se vide à droite. Quand le contour est vide, le presse-papiers est effacé et l'îlot le dit avant de rentrer. Pour un code 2FA, le contour suit la durée de vie du code. Dernière ligne : sur un écran sans encoche, l'îlot pend au milieu de la barre de menus.",
                    sys="La copie porte le type « org.nspasteboard.ConcealedType » : les historiques de presse-papiers (Raycast, Maccy, Alfred) l'ignorent."),
         ])
         b = section("Une entrée", "Tab ouvre le détail. Un compte, un fichier : mot de passe, identifiant, adresse et code 2FA sont ensemble.", [
@@ -459,19 +462,20 @@ def make():
             screen("22 Le presse-papiers", s_ob4(), w=W, tags=("ensuite",), note="Trois réglages de sécurité, expliqués en une ligne chacun, avec un choix par défaut raisonnable."),
         ])
     with theme(DARK):
-        d1, d2, d3 = s_search(), s_detail(), toast("mot de passe copié", "mindlet/github · effacé dans 45 s", 0.92)
+        d1, d2 = s_search(), s_detail()
+        d3 = on_menubar(island("mot de passe copié", "mindlet/github", 45), 96, dark=True)
     with theme(LIGHT):
         g = section("Thème sombre", "Le même système, sur fond Nuit. Chjave suit le réglage de macOS.", [
             screen("23 Ouverture · sombre", d1, w=W, tags=("sombre",), note="Le violet garde son rôle et son contraste (9,6:1 avec le texte). Les filets passent du gris chaud à un gris froid discret."),
             screen("24 Détail · sombre", d2, w=W, tags=("sombre",)),
-            screen("25 Bandeau · sombre", d3, w=360, tags=("sombre",), note="Le bandeau s'inverse : clair sur un bureau sombre, pour rester visible."),
+            screen("25 Îlot · sombre", d3, w=ISLAND_W, tags=("sombre",), note="L'îlot ne change pas : il est noir comme l'encoche, dans les deux thèmes."),
         ])
-        hctx = section("En situation", "Ce que tu vois vraiment : la fenêtre par-dessus l'app en cours, puis le bandeau.", [
+        hctx = section("En situation", "Ce que tu vois vraiment : la fenêtre par-dessus l'app en cours, puis l'îlot.", [
             screen("26 Pendant : ⌥ Espace, « git »", s_context(1), w=1180, tags=("proto",),
                    note="Tu es sur github.com, le curseur dans le champ mot de passe. ⌥ Espace : la fenêtre arrive par-dessus, au tiers haut de l'écran, sans prendre la place de Safari dans le Dock ni dans ⌘ Tab.",
                    sys="La fenêtre Safari, la barre de menus et les ombres portées sont dessinées par macOS."),
             screen("27 Après : ↵ puis ⌘V", s_context(2), w=1180, tags=("proto",),
-                   note="↵ : la fenêtre disparaît, Safari retrouve le focus au même endroit, le bandeau confirme. ⌘V colle. Le compte à rebours continue : dans 41 secondes le presse-papiers sera vide."),
+                   note="↵ : la fenêtre disparaît, Safari retrouve le focus au même endroit, l'îlot confirme. ⌘V colle. Le compte à rebours continue : dans 41 secondes le presse-papiers sera vide."),
         ])
     return board("01-mac-fenetre-flottante", "La fenêtre flottante.",
                  "⌥ Espace, depuis n'importe quelle app. Trouver un compte et copier son mot de passe ou son code 2FA en deux secondes, sans toucher la souris.",

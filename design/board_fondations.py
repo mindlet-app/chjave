@@ -62,7 +62,7 @@ def components():
               banner("La sauvegarde de ta clé date de plus de 6 mois.", "warn"),
               banner("Déchiffrement impossible : clé introuvable.", "danger"),
               banner("Tout est à jour.", "ok")], gap=14, w=420)
-    col3 = v([lab("confirmation"), toast("mot de passe copié", "mindlet/github · effacé dans 45 s"),
+    col3 = v([lab("îlot"), island("mot de passe copié", "mindlet/github", 45), island(secs=38),
               lab("personnes"), h([avatar("MG", solid=True), avatar("AM"), avatar("+2")], gap=6),
               lab("signe provisoire"), h([mark(12), mark(24), mark(48)], gap=16, align="max")], gap=14)
     return h([col1, col2, col3], gap=56, pad=32, fill=C.bg, stroke=C.ink)

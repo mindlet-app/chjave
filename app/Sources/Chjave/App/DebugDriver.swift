@@ -12,6 +12,7 @@
     ///     key:down                      also up, escape, return, cmd-return, cmd-<letter>
     ///     do:menu                       an action registered by name
     ///     select:perso/github           a command registered by name, with its argument
+    ///     island:plain                  the island as on a screen without a notch; also notch
     ///     keyboard:azerty               the layout fake key presses come from; also qwerty
     ///     appearance:dark               also light
     ///     snapshot:panel:/a/b.png       draws a registered window into an image
@@ -29,12 +30,15 @@
 
         private static var observer: NSObjectProtocol?
 
-        static func start(panel: PanelController, toast: ToastController?, manager: ManagerWindowController, services: Services) {
+        static func start(panel: PanelController, island: IslandController?, manager: ManagerWindowController, services: Services) {
             windows["panel"] = panel.panel
-            windows["toast"] = toast?.panel
+            windows["island"] = island?.panel
+            // "island:plain" acts as if the screen had no notch; "island:notch" goes back.
+            commands["island"] = { island?.ignoresNotch = $0 == "plain" }
             actions["manager"] = { manager.show() }
             actions["manager-new"] = { manager.show(newEntry: true) }
             actions["lock"] = { services.lock.lock() }
+            actions["clear"] = { services.clipboard.clearIfOurs() }
             actions["sync"] = { Task { await services.vault.synchronize() } }
             facts["panel"] = {
                 [
@@ -63,8 +67,12 @@
                     "frontmost": NSWorkspace.shared.frontmostApplication?.localizedName ?? "",
                 ]
             }
-            facts["toast"] = {
-                ["visible": toast?.panel.isVisible ?? false, "alpha": Double(toast?.panel.alphaValue ?? 0)]
+            facts["island"] = {
+                [
+                    "visible": island?.panel.isVisible ?? false, "phase": island.map { "\($0.state.phase)" } ?? "",
+                    "notch": island?.state.hasNotch ?? false,
+                    "frame": island.map { NSStringFromRect($0.panel.frame) } ?? "",
+                ]
             }
             facts["clipboard"] = {
                 // The content is only reported for the private test clipboard.

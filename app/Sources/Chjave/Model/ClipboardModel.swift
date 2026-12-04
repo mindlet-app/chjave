@@ -14,7 +14,7 @@ final class ClipboardModel {
         case password, otp, username
     }
 
-    /// What the banner at the top of the screen says.
+    /// What the island, or the footer of the main window, says.
     enum Banner: Equatable {
         case copied(Copy)
         case cleared
@@ -33,7 +33,7 @@ final class ClipboardModel {
 
     private(set) var banner: Banner?
     /// True while a window in front already says what was copied, in its
-    /// footer. The banner at the top of the screen would only repeat it.
+    /// footer. The island would only repeat it.
     var isShownInWindow = false
 
     /// How long a password stays in the clipboard.

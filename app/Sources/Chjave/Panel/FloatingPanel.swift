@@ -43,8 +43,6 @@ final class FloatingPanel: NSPanel {
     /// (`NSEvent.shortcutCharacter`: `⌘1` is the 1 key on every layout).
     /// Return false to let the key through.
     var onCommand: ((String) -> Bool)?
-    /// Set to false for a window that only shows something, such as a banner.
-    var takesKeyboard = true
 
     init(content: some View) {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
@@ -64,7 +62,7 @@ final class FloatingPanel: NSPanel {
     }
 
     /// A borderless window refuses the keyboard unless told otherwise.
-    override var canBecomeKey: Bool { takesKeyboard }
+    override var canBecomeKey: Bool { true }
 
     override func sendEvent(_ event: NSEvent) {
         // While an input method is composing (accents, Japanese…), arrows and
@@ -85,7 +83,7 @@ final class FloatingPanel: NSPanel {
 
     override func resignKey() {
         super.resignKey()
-        if takesKeyboard { orderOut(nil) }
+        orderOut(nil)
     }
 
     /// Resizes the window to what its content asks for, keeping its top edge.

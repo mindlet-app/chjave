@@ -69,7 +69,7 @@ final class PanelController {
     }
 
     /// Decrypts an entry and puts its password, or its two-factor code, in
-    /// the clipboard. On success the panel closes and a banner says what was
+    /// the clipboard. On success the panel closes and the island says what was
     /// copied. On failure the panel opens and says why.
     func copy(_ kind: ClipboardModel.Kind, of entry: Entry) {
         guard !model.isWorking else { return }

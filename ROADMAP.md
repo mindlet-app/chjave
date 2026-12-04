@@ -27,9 +27,12 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
 - [x] Shortcuts on every keyboard layout: `⌘1` is the 1 key, on AZERTY too
 - [x] `⌘N` and `⌘O` from the floating panel; what was searched becomes the new name
 - [x] A short notice after a copy, fading in and out, instead of a 45 s banner
-- [ ] The copy countdown around the notch of the MacBook, like a Dynamic Island:
-      "password copied", then a small ring until the clipboard is cleared.
-      A pill at the top centre on screens without a notch.
+- [x] The island: after a copy the notch of the MacBook opens and says "password
+      copied", then keeps two small signs, one on each side: the square of Chjave and
+      a square outline that empties until the clipboard is cleared. On a screen
+      without a notch it hangs from the middle of the menu bar.
+- [ ] The island, next: a click on it clears the clipboard now; sync and lock can
+      speak there too
 - [ ] Check with real input: mouse, focus, Touch ID, GnuPG passphrase dialog
 - [ ] A choice of colours in the settings. Every colour is a role written once in
       `design/kit.py` (`accent`, `on_accent`, `accent_inv`…) and the code only names

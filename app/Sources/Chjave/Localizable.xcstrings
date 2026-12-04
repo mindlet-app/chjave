@@ -1793,23 +1793,6 @@
         }
       }
     },
-    "footer.copiedPassword": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(path)@ · cleared from the clipboard in %(seconds)lld s"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(path)@ · effacé du presse-papiers dans %(seconds)lld s"
-          }
-        }
-      }
-    },
     "footer.copyCode": {
       "extractionState": "manual",
       "localizations": {
@@ -3231,6 +3214,142 @@
           "stringUnit": {
             "state": "translated",
             "value": "Un compte, un fichier."
+          }
+        }
+      }
+    },
+    "notice.cleared.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing secret left in memory."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus rien de secret en mémoire."
+          }
+        }
+      }
+    },
+    "notice.cleared.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "clipboard cleared"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "presse-papiers effacé"
+          }
+        }
+      }
+    },
+    "notice.otp.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(path)@ · the code changes in %(seconds)lld s"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(path)@ · le code change dans %(seconds)lld s"
+          }
+        }
+      }
+    },
+    "notice.otp.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2fa code copied"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "code 2fa copié"
+          }
+        }
+      }
+    },
+    "notice.password.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(path)@ · cleared from the clipboard in %(seconds)lld s"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(path)@ · effacé du presse-papiers dans %(seconds)lld s"
+          }
+        }
+      }
+    },
+    "notice.password.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "password copied"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mot de passe copié"
+          }
+        }
+      }
+    },
+    "notice.plain.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(path)@ · %(value)@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(path)@ · %(value)@"
+          }
+        }
+      }
+    },
+    "notice.username.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "username copied"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "identifiant copié"
           }
         }
       }
@@ -5462,142 +5581,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "à l’instant"
-          }
-        }
-      }
-    },
-    "toast.cleared.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nothing secret left in memory."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plus rien de secret en mémoire."
-          }
-        }
-      }
-    },
-    "toast.cleared.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "clipboard cleared"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "presse-papiers effacé"
-          }
-        }
-      }
-    },
-    "toast.otp.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(path)@ · the code changes in %(seconds)lld s"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(path)@ · le code change dans %(seconds)lld s"
-          }
-        }
-      }
-    },
-    "toast.otp.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "2fa code copied"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "code 2fa copié"
-          }
-        }
-      }
-    },
-    "toast.password.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(path)@ · cleared in %(seconds)lld s"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(path)@ · effacé dans %(seconds)lld s"
-          }
-        }
-      }
-    },
-    "toast.password.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "password copied"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "mot de passe copié"
-          }
-        }
-      }
-    },
-    "toast.plain.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(path)@ · %(value)@"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%(path)@ · %(value)@"
-          }
-        }
-      }
-    },
-    "toast.username.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "username copied"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "identifiant copié"
           }
         }
       }

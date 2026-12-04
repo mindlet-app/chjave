@@ -135,7 +135,7 @@ struct FooterView: View {
 }
 
 /// The footer after a copy: what is in the clipboard, where it comes from,
-/// and how long it stays. Inverse contrast, like the banner outside.
+/// and how long it stays. Inverse contrast: it is the news of the window.
 private struct CopiedFooter: View {
     let clipboard: ClipboardModel
     let banner: ClipboardModel.Banner
@@ -146,8 +146,8 @@ private struct CopiedFooter: View {
             VStack(spacing: 0) {
                 HStack(spacing: 10) {
                     Rectangle().fill(Color.highlightOnInverse).frame(width: 10, height: 10)
-                    SystemLabel(title, color: .onInverse)
-                    Text(detail(now: timeline.date))
+                    SystemLabel(banner.title, color: .onInverse)
+                    Text(banner.detail(at: timeline.date))
                         .font(Theme.sans(12.5))
                         .foregroundStyle(Color.onInverseSecondary)
                         .lineLimit(1)
@@ -171,42 +171,12 @@ private struct CopiedFooter: View {
                 .padding(.trailing, 12)
                 .frame(height: 33)
                 ProgressBar(
-                    fraction: fraction(now: timeline.date), color: .highlightOnInverse,
+                    fraction: banner.remaining(at: timeline.date), color: .highlightOnInverse,
                     track: .onInverseSecondary, height: 3)
             }
             .background(Color.inverse)
         }
     }
 
-    private var copy: ClipboardModel.Copy? {
-        if case .copied(let copy) = banner { copy } else { nil }
-    }
-
-    private var expiresAt: Date? { copy?.expiresAt }
-
-    private var title: LocalizedStringResource {
-        switch copy?.kind {
-        case .password: .toastPasswordTitle
-        case .otp: .toastOtpTitle
-        case .username: .toastUsernameTitle
-        case nil: .toastClearedTitle
-        }
-    }
-
-    private func detail(now: Date) -> LocalizedStringResource {
-        guard let copy else { return .toastClearedDetail }
-        let seconds = max(Int((copy.expiresAt?.timeIntervalSince(now) ?? 0).rounded(.up)), 0)
-        return switch copy.kind {
-        case .password: .footerCopiedPassword(path: copy.entryPath, seconds: seconds)
-        case .otp: .toastOtpDetail(path: copy.entryPath, seconds: seconds)
-        case .username: .toastPlainDetail(path: copy.entryPath, value: copy.visibleValue ?? "")
-        }
-    }
-
-    private func fraction(now: Date) -> Double {
-        guard let copy else { return 0 }
-        guard let expiresAt = copy.expiresAt else { return 1 }
-        let total = expiresAt.timeIntervalSince(copy.copiedAt)
-        return total > 0 ? expiresAt.timeIntervalSince(now) / total : 0
-    }
+    private var expiresAt: Date? { banner.copy?.expiresAt }
 }

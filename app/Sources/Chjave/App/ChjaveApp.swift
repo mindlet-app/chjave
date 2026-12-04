@@ -32,7 +32,7 @@ struct ChjaveApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let services = Services()
     private var panel: PanelController?
-    private var toast: ToastController?
+    private var island: IslandController?
     private var statusItem: StatusItemController?
     private var manager: ManagerWindowController?
     private var hotKey: GlobalHotKey?
@@ -44,7 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.manager = manager
         panel.onNewEntry = { manager.show(newEntry: true, named: $0) }
         panel.onOpenApp = { manager.show() }
-        toast = ToastController(clipboard: services.clipboard)
+        island = IslandController(clipboard: services.clipboard)
         statusItem = StatusItemController(
             services: services,
             actions: MenuActions(
@@ -63,7 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             services.hotKeyIsFree = false
         }
         #if DEBUG
-            DebugDriver.start(panel: panel, toast: toast, manager: manager, services: services)
+            DebugDriver.start(panel: panel, island: island, manager: manager, services: services)
         #endif
         panel.show()
     }

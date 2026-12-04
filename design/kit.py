@@ -57,12 +57,13 @@ LIGHT = Theme(
     warn="#FF6A3D",      # Signal : avertissement (en aplat, texte Nuit)
     inv="#0B0C0F", on_inv="#F5F3EC", on_inv2="#B9BCC2",
     scrim=NUIT,          # le voile entre une feuille et la fenêtre dessous
+    island="#000000",    # l'îlot : le noir de l'encoche, pour s'y fondre
 )
 DARK = Theme(
     "sombre",
     bg="#0B0C0F", surface="#16181D", line="#2A2D35", ink="#F5F3EC", text2="#A3A8B1", text3="#6B7079",
     accent=LAVANDE, on_accent=NUIT, accent_inv=MYRTE, danger="#FF8A6B", warn="#FF6A3D",
-    inv="#F5F3EC", on_inv="#0B0C0F", on_inv2="#5A5E66", scrim=NUIT,
+    inv="#F5F3EC", on_inv="#0B0C0F", on_inv2="#5A5E66", scrim=NUIT, island="#000000",
 )
 BOARD_BG = "#E6E2D6"      # le fond des planches, un cran sous Carte
 SYS = "#8E949E"           # couleur des annotations « système »
@@ -418,13 +419,41 @@ def avatar(initials, size=24, solid=False):
              justify="center", name="avatar")
 
 
-def toast(title, sub, frac=0.72, w=360):
-    """Confirmation hors fenêtre : la fenêtre s'est fermée, ce bandeau dit ce qui est dans le presse-papiers.
-    Toujours en contraste inversé par rapport au thème (noir en clair, lait en sombre)."""
-    body = h([rect(12, 12, fill=C.accent_inv), v([lab(title, color=C.on_inv), t(sub, size=13, color=C.on_inv2, lh=18)], gap=3)],
-             gap=12, pad=[14, 20, 14, 20], w="fill")
-    return v([body, progress(frac, w=w, color=C.accent_inv, track=C.on_inv2, height=3)], w=w,
-             fill=C.inv, name="toast")
+def stack(w, h_, items, fill=None, stroke=None, radius=0, clip=True):
+    """Superposition libre (pour les mises en situation) : items = [(nœud, x, y), …]."""
+    kids = []
+    for node, x, y in items:
+        node = dict(node)
+        node["x"], node["y"] = x, y
+        kids.append(node)
+    p = {"fill": fill or "none", "stroke": stroke or "none", "clip": clip, "cornerRadius": radius}
+    return {"type": "frame", "width": w, "height": h_, "props": p, "children": kids}
+
+
+NOTCH_W = 185  # l'encoche d'un MacBook Pro 14 pouces, en points
+
+
+def island(title=None, sub=None, secs=None, notch=NOTCH_W, bar=28):
+    """L'îlot : ce que Chjave dit autour de l'encoche après une copie.
+    Ouvert (avec un titre), il annonce ce qui est dans le presse-papiers. Réduit, il garde deux signes de part
+    et d'autre de l'encoche : le carré de Chjave, et un contour carré qui se vide jusqu'à l'effacement.
+    Noir dans les deux thèmes, le noir de l'encoche : les deux ne font qu'une forme. Sans encoche (notch=0),
+    il pend au milieu de la barre de menus."""
+    opened = title is not None
+    w = max(notch + 2 * 64, 300) if opened else notch + 2 * 40
+    r = 16 if opened else 9
+    wing = (w - notch) // 2
+    with theme(LIGHT):
+        timer = secs is not None and [opened and t(str(secs), size=11, fam=MONO, color=C.on_inv2, lh=14),
+                                      h([], w=10, h=10, stroke=LAVANDE, sw=2)]
+        row = h([h([rect(8, 8, fill=LAVANDE)], w=wing, h=bar, pad=[0, 0, 0, 16], align="center"),
+                 rect(notch or 1, 1),
+                 h([grow(), timer], w=wing - (0 if notch else 1), h=bar, pad=[0, 15, 0, 0], gap=8, align="center")], h=bar)
+        words = opened and v([lab(title, color=C.on_inv), t(sub, size=13, color=C.on_inv2, lh=18)], gap=3,
+                             pad=[5, 16, 0, 16], h=52, w="fill")
+        # Seuls les coins du bas sont ronds : le haut du corps dépasse du cadre, qui le coupe.
+        body = v([rect(w, r), row, words], w=w, fill=C.island, radius=r, name="îlot")
+    return stack(w, bar + (52 if opened else 0), [(body, 0, -r)])
 
 
 def otp_code(code="482 913", size=34):
