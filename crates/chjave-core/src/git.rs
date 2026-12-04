@@ -195,6 +195,14 @@ impl Repository {
         Ok(parse_log(&String::from_utf8_lossy(&output.stdout)))
     }
 
+    /// The name Git signs this person's changes with (`user.name`), if one
+    /// is set. This is how a history tells "you" from the others.
+    pub fn author(&self) -> Option<String> {
+        let output = self.run(&["config", "user.name"]).ok()?;
+        let name = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        (output.status.success() && !name.is_empty()).then_some(name)
+    }
+
     /// The changes waiting to be sent, newest first.
     pub fn unsent(&self) -> Result<Vec<Commit>> {
         match self.status()?.upstream {
@@ -337,6 +345,20 @@ mod tests {
             without_credentials("git@example.com:a/b.git"),
             "git@example.com:a/b.git"
         );
+    }
+
+    #[test]
+    fn knows_who_signs_the_changes() {
+        let folder = tempfile::tempdir().unwrap();
+        let repository = Repository::at(folder.path()).unwrap();
+        repository.init().unwrap();
+        check(
+            repository
+                .run(&["config", "user.name", "Ada Example"])
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(repository.author().as_deref(), Some("Ada Example"));
     }
 
     #[test]

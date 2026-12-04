@@ -2,6 +2,7 @@
 //!
 //! The command line and the apps are thin layers over this crate.
 
+pub mod change;
 pub mod error;
 pub mod generate;
 pub mod git;

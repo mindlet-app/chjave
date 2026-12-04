@@ -1,22 +1,144 @@
-use std::path::PathBuf;
+//! `chjave`: the password store of `pass`, from the terminal.
+//!
+//! This file only decides who does the work. It reads the command line,
+//! hands over to one command in `commands/`, then turns how it ended into
+//! an exit code. Everything a command knows how to do comes from
+//! `chjave-core`; what it says comes from `messages`.
+
+mod cli;
+mod clipboard;
+mod commands;
+mod context;
+mod dates;
+mod errors;
+mod exit;
+mod history;
+mod lang;
+mod messages;
+mod picker;
+mod readers;
+mod style;
+mod suggest;
+
+use std::env;
 use std::process::ExitCode;
 
-use chjave_core::store;
+use clap::FromArgMatches;
+use clap::error::ErrorKind;
+
+use crate::cli::{Cli, Command};
+use crate::context::{Ctx, Printer};
+use crate::dates::Clock;
+use crate::exit::{Exit, Failure, Outcome};
+use crate::lang::Lang;
+use crate::messages::Messages;
+use crate::style::Paint;
 
 fn main() -> ExitCode {
-    let home = std::env::var("HOME").expect("HOME is not set");
-    let root = PathBuf::from(home).join(".password-store");
+    let arguments: Vec<String> = env::args().collect();
 
-    match store::list_entries(&root) {
-        Ok(entries) => {
-            for entry in entries {
-                println!("{}", entry.path);
+    // The background process that clears the clipboard is this same
+    // program: it must not read a command line or say anything.
+    if arguments.get(1).map(String::as_str) == Some(clipboard::FORGET_COMMAND) {
+        return match clipboard::forget_later() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(_) => ExitCode::FAILURE,
+        };
+    }
+
+    let m = Messages::new(Lang::detect());
+    // Colour is settled before the arguments are read: a refused command
+    // line is explained in the same colours as everything else.
+    let no_color = arguments.iter().any(|argument| argument == "--no-color");
+    let out = Printer::stdout(no_color);
+    let err = Printer::stderr(no_color);
+
+    let mut command = cli::command(&m, commands::help::overview(&m, out.paint()));
+    let cli = match command
+        .try_get_matches_from_mut(&arguments)
+        .and_then(|matches| Cli::from_arg_matches(&matches))
+    {
+        Ok(cli) => cli,
+        Err(error) if error.kind() == ErrorKind::DisplayHelp => {
+            let help = error.render();
+            if out.paint() == Paint::Nothing {
+                out.raw(help.to_string().trim_end());
+            } else {
+                out.raw(help.ansi().to_string().trim_end());
             }
-            ExitCode::SUCCESS
+            return Exit::Ok.into();
         }
         Err(error) => {
-            eprintln!("chjave: cannot read {}: {error}", root.display());
-            ExitCode::FAILURE
+            for line in cli::explain(&m, &error) {
+                err.line(line);
+            }
+            return Exit::Usage.into();
+        }
+    };
+
+    if cli.version {
+        out.raw(concat!("chjave ", env!("CARGO_PKG_VERSION")));
+        return Exit::Ok.into();
+    }
+
+    let ctx = Ctx {
+        m,
+        out,
+        err,
+        clock: Clock::system(),
+        json: cli.json,
+        no_input: cli.no_input,
+        typed: typed(&arguments),
+    };
+    let verb = cli.command.as_ref().map_or("show", Command::verb);
+    match run(&ctx, &cli, &mut command) {
+        Ok(exit) => exit.into(),
+        Err(failure) => {
+            errors::report(&ctx, verb, &failure);
+            failure.exit().into()
         }
     }
+}
+
+fn run(ctx: &Ctx, cli: &Cli, command: &mut clap::Command) -> Outcome {
+    match &cli.command {
+        None => commands::pick::run(ctx, &cli.query),
+        Some(Command::Show(args)) => commands::show::run(ctx, args),
+        Some(Command::Otp(args)) => commands::otp::run(ctx, args),
+        Some(Command::Ls(args)) => commands::ls::run(ctx, args),
+        Some(Command::Add(args)) => commands::add::run(ctx, args),
+        Some(Command::Gen(args)) => commands::generate::run(ctx, args),
+        Some(Command::Sync) => commands::sync::run(ctx),
+        Some(Command::Status) => commands::status::run(ctx),
+        Some(Command::Init(args)) => commands::init::run(ctx, args),
+        Some(Command::Doctor) => commands::doctor::run(ctx),
+        Some(Command::Help(args)) => commands::help::run(ctx, args, command),
+    }
+    .map_err(|failure| match failure {
+        // The core does not say which entry has no code; the command did.
+        Failure::Core(chjave_core::Error::NoOtp) => match &cli.command {
+            Some(Command::Otp(args)) => Failure::NoOtp {
+                path: args.path.clone(),
+            },
+            Some(Command::Show(args)) => Failure::NoOtp {
+                path: args.path.clone(),
+            },
+            _ => Failure::Core(chjave_core::Error::NoOtp),
+        },
+        other => other,
+    })
+}
+
+/// The command as it was typed, to say "run it again". Only the words of
+/// the command line: it never holds a secret, since no option takes one.
+fn typed(arguments: &[String]) -> String {
+    let mut words = vec!["chjave".to_string()];
+    words.extend(arguments.iter().skip(1).map(|argument| {
+        if argument.contains(char::is_whitespace) {
+            format!("'{argument}'")
+        } else {
+            argument.clone()
+        }
+    }));
+    words.join(" ")
 }
