@@ -51,6 +51,9 @@
                     "sync": "\(services.vault.syncBadge)", "locked": services.lock.isLocked,
                 ]
             }
+            facts["lock"] = {
+                ["locked": services.lock.isLocked, "askedWhileInFront": services.lock.askedWhileInFront]
+            }
             facts["app"] = {
                 // Whether macOS made Chjave the app in front, and whether it
                 // has a Dock icon (policy 0) or none (policy 1).

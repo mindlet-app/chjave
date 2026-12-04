@@ -25,6 +25,14 @@ final class LockModel {
     /// False when this Mac cannot ask at all (no password set): then there
     /// is nothing to lock with, and Chjave does not pretend.
     private let isAvailable: Bool
+    #if DEBUG
+        /// For automated checks: locks like the real thing, but unlocking
+        /// needs no finger. It notes, each time it is asked, whether Chjave
+        /// was the app in front: that is what lets the real dialog take the
+        /// finger at once.
+        private let isPretend = ProcessInfo.processInfo.environment["CHJAVE_PRETEND_LOCK"] == "1"
+        private(set) var askedWhileInFront: [Bool] = []
+    #endif
     /// True when a finger can unlock: the locked screen then says so.
     let usesBiometry = LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
 
@@ -33,6 +41,7 @@ final class LockModel {
         #if DEBUG
             // Lets automated checks run without a finger on the sensor.
             if ProcessInfo.processInfo.environment["CHJAVE_UNLOCKED"] == "1" { available = false }
+            if isPretend { available = true }
         #endif
         isAvailable = available
         isLocked = available
@@ -44,15 +53,25 @@ final class LockModel {
     func ensureUnlocked() async -> Bool {
         lockIfIdle()
         if isLocked {
-            let context = LAContext()
-            let reason = String(localized: .unlockReason)
-            let granted = (try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) ?? false
-            guard granted else { return false }
+            guard await authenticate() else { return false }
             isLocked = false
             lockedSince = nil
         }
         lastUse = .now
         return true
+    }
+
+    /// Shows the system dialog and waits for its answer.
+    private func authenticate() async -> Bool {
+        #if DEBUG
+            if isPretend {
+                askedWhileInFront.append(NSApplication.shared.isActive)
+                try? await Task.sleep(for: .milliseconds(300))
+                return true
+            }
+        #endif
+        let reason = String(localized: .unlockReason)
+        return (try? await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) ?? false
     }
 
     func lock() {

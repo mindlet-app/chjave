@@ -115,6 +115,14 @@ final class ManagerModel {
 
     var vault: VaultModel { services.vault }
 
+    /// True from the moment the window is asked for until Touch ID has been
+    /// requested for that opening.
+    /// The name of a new entry asked for while the window could not show
+    /// its sheet yet. Nil when none is waiting.
+    private var awaitedNewEntry: String?
+    private var unlockIsWanted = false
+    private var windowIsKey = false
+
     var screen: Screen {
         #if DEBUG
             if let forcedScreen { return forcedScreen }
@@ -129,14 +137,39 @@ final class ManagerModel {
     /// Called each time the window comes on screen.
     func appear() {
         services.lock.lockIfIdle()
+        awaitedNewEntry = nil
+        // Opening the window is asking to see: the system dialog comes by
+        // itself, the locked screen stays behind it.
+        unlockIsWanted = true
         Task {
             await setup.refresh()
             await vault.reload()
             if section == .sync { await journal.refresh() }
-            // Opening the window is asking to see: the system dialog comes
-            // at once, the locked screen stays behind it.
-            if screen == .locked { unlock() }
+            unlockIfWanted()
         }
+    }
+
+    /// Opens the sheet for a new entry now, or as soon as the entries are
+    /// on screen: at launch the store is still being read, and a locked
+    /// window waits for the finger first.
+    func newEntryWhenReady(named name: String) {
+        if screen == .main { newEntry(named: name) } else { awaitedNewEntry = name }
+    }
+
+    /// The window got the keyboard, or lost it.
+    func keyChanged(_ isKey: Bool) {
+        windowIsKey = isKey
+        if isKey { unlockIfWanted() } else { resignedKey() }
+    }
+
+    /// Asks for Touch ID once per opening, and only when the window is in
+    /// front with the keyboard. Asked earlier, the dialog shows before
+    /// Chjave is the active app, ends up behind the window that follows,
+    /// and waits for a click instead of a finger.
+    private func unlockIfWanted() {
+        guard unlockIsWanted, windowIsKey, screen != .loading else { return }
+        unlockIsWanted = false
+        if screen == .locked { unlock() }
     }
 
     /// The vault read the store again: the list follows.
@@ -151,6 +184,10 @@ final class ManagerModel {
         case .main:
             detail.show(selectedEntry)
             if section == .otp { loadCodes() }
+            if let name = awaitedNewEntry {
+                awaitedNewEntry = nil
+                newEntry(named: name)
+            }
         case .locked: forgetSecrets()
         case .loading, .setup: detail.show(nil)
         }

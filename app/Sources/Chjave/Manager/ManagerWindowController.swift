@@ -33,7 +33,7 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
             if !NSApplication.shared.isActive { self?.bringToFront(window) }
         }
         model.appear()
-        if newEntry { openNewEntry(named: name) }
+        if newEntry { model.newEntryWhenReady(named: name) }
     }
 
     private func bringToFront(_ window: NSWindow) {
@@ -72,32 +72,23 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
         }
     }
 
-    /// Opens the sheet for a new entry once the window knows what to show:
-    /// at launch the store is still being looked at.
-    private func openNewEntry(named name: String) {
-        Task {
-            for _ in 0..<40 where model.screen == .loading {
-                try? await Task.sleep(for: .milliseconds(50))
-            }
-            model.newEntry(named: name)
-        }
-    }
 
     // MARK: NSWindowDelegate
 
     func windowDidBecomeKey(_ notification: Notification) {
         // The footer of the window says what was copied: no second banner.
         services.clipboard.isShownInWindow = true
+        model.keyChanged(true)
     }
 
     func windowDidResignKey(_ notification: Notification) {
         services.clipboard.isShownInWindow = false
-        model.resignedKey()
+        model.keyChanged(false)
     }
 
     func windowWillClose(_ notification: Notification) {
         services.clipboard.isShownInWindow = false
-        model.resignedKey()
+        model.keyChanged(false)
         NSApplication.shared.setActivationPolicy(.accessory)
     }
 
