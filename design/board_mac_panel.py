@@ -49,7 +49,8 @@ def title_bar(crumb, name, right=None, back="ESC"):
 
 
 def key_solid(s):
-    return h([t(s, size=10, weight=500, fam=MONO, color="#F5F3EC", lh=14)], pad=[1, 5, 1, 5], fill="#0B0C0F")
+    """La touche de la ligne choisie : les couleurs de la sélection, inversées."""
+    return h([t(s, size=10, weight=500, fam=MONO, color=C.accent, lh=14)], pad=[1, 5, 1, 5], fill=C.on_accent)
 
 
 def hl(name, match, col, size=14, weight=500):
@@ -461,7 +462,7 @@ def make():
         d1, d2, d3 = s_search(), s_detail(), toast("mot de passe copié", "mindlet/github · effacé dans 45 s", 0.92)
     with theme(LIGHT):
         g = section("Thème sombre", "Le même système, sur fond Nuit. Chjave suit le réglage de macOS.", [
-            screen("23 Ouverture · sombre", d1, w=W, tags=("sombre",), note="L'herbe garde son rôle et son contraste (15:1 avec le texte). Les filets passent du gris chaud à un gris froid discret."),
+            screen("23 Ouverture · sombre", d1, w=W, tags=("sombre",), note="Le violet garde son rôle et son contraste (9,6:1 avec le texte). Les filets passent du gris chaud à un gris froid discret."),
             screen("24 Détail · sombre", d2, w=W, tags=("sombre",)),
             screen("25 Bandeau · sombre", d3, w=360, tags=("sombre",), note="Le bandeau s'inverse : clair sur un bureau sombre, pour rester visible."),
         ])

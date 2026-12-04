@@ -114,7 +114,7 @@ def win(content, dark=False, title="Chjave", w=W, h_=H):
 
 # ================================================================ barre latérale
 def side_row(ico, label, right=None, state=None):
-    """state : None, "on" (choisi, le clavier est ailleurs) ou "focus" (choisi, le clavier est ici : herbe)."""
+    """state : None, "on" (choisi, le clavier est ailleurs) ou "focus" (choisi, le clavier est ici : violet)."""
     fg = C.on_accent if state == "focus" else C.ink
     return h([icon(ico, color=fg if state else C.text2), t(label, size=13, weight=600 if state else 400, color=fg, lh=18), grow(), right],
              gap=10, pad=[0, 12, 0, 13 if state == "on" else 16], h=30, w="fill", align="center",
@@ -276,11 +276,11 @@ def foot(pairs=None, right=None, w=W - SB):
 
 def foot_copied(what="mot de passe copié", where="mindlet/github", left=38, w=W - SB):
     """Le pied devient la confirmation : ce qui est dans le presse-papiers, et pour combien de temps."""
-    row = h([rect(10, 10, fill=C.accent), lab(what, color=C.on_inv), t(f"{where} · effacé du presse-papiers dans {left} s", size=12.5,
+    row = h([rect(10, 10, fill=C.accent_inv), lab(what, color=C.on_inv), t(f"{where} · effacé du presse-papiers dans {left} s", size=12.5,
                                                                          color=C.on_inv2, lh=18), grow(),
              h([key("⌘⇧⌫", inverse=True), lab("effacer maintenant", color=C.on_inv2)], gap=6, align="center")], gap=10, pad=[0, 12, 0, 16],
             h=FOOT - 3, w="fill", align="center")
-    return v([row, progress(left / 45, w=w, color=C.accent if C.th is LIGHT else C.on_inv, track=C.on_inv2, height=3)], w=w, h=FOOT,
+    return v([row, progress(left / 45, w=w, color=C.accent_inv, track=C.on_inv2, height=3)], w=w, h=FOOT,
              fill=C.inv, name="pied/copié")
 
 
@@ -322,7 +322,7 @@ def s_main():
     return section(
         "La fenêtre principale",
         "Trois colonnes, des filets, aucun arrondi à l'intérieur. La barre latérale dit où l'on est, la liste dit quoi, le détail dit tout. "
-        "L'herbe suit le clavier : une seule ligne est verte, celle sur laquelle ↵ va agir.",
+        "Le violet suit le clavier : une seule ligne est violette, celle sur laquelle ↵ va agir.",
         [scr("01 Entrée sélectionnée", main_window(),
              "Mehdi ouvre l'application pour gérer, pas pour copier vite (ça, c'est ⌥ Espace). Il parcourt aux flèches ; le détail suit. "
              "Les touches sont les mêmes que dans la fenêtre flottante : ↵ copie le mot de passe, ⌘↵ le code. Le mot de passe reste masqué. "
@@ -333,7 +333,7 @@ def s_main():
          scr("02 Mot de passe révélé, puis copié", main_window(revealed=True, copied=True),
              "⌘R révèle, en chasse fixe pour distinguer 0 et O, l et 1. L'étiquette dit que c'est en clair et pour combien de temps ; "
              "il se masque seul après 10 s et dès que la fenêtre perd le focus, comme dans la fenêtre flottante. Après ↵, le pied devient la confirmation : quoi, d'où, "
-             "et le compte à rebours avant l'effacement du presse-papiers. Deuxième et dernière zone d'herbe : ce qui va partir.",
+             "et le compte à rebours avant l'effacement du presse-papiers. Deuxième et dernière zone violette : ce qui va partir.",
              tags=("proto",),
              sys_="La copie est marquée « à ne pas conserver » pour les gestionnaires de presse-papiers (type org.nspasteboard.ConcealedType, "
                   "convention suivie par la plupart ; à vérifier pour le presse-papiers universel d'Apple)."),
@@ -343,7 +343,7 @@ def s_main():
              "↵ garde son sens partout (mot de passe) ; le code reste sur ⌘↵.",
              tags=("proto",)),
          scr("04 Thème sombre", main_window(dark=True),
-             "Le même écran sur fond Nuit. L'herbe garde son rôle et son contraste (15:1 avec le texte). Les filets passent en gris ardoise, "
+             "Le même écran sur fond Nuit. Le violet garde son rôle et son contraste (9,6:1 avec le texte). Les filets passent en gris ardoise, "
              "les surfaces montent d'un cran au lieu de s'assombrir.",
              tags=("proto", "sombre"))])
 
@@ -804,7 +804,7 @@ def s_share():
         "Un dossier, des clés. Partager avec son associé, c'est chiffrer un dossier pour sa clé publique : rien d'autre. L'application "
         "montre qui peut lire quoi, fait vérifier l'empreinte avant d'ajouter quelqu'un, et dit la vérité quand on retire quelqu'un.",
         [scr("13 Un dossier et ses personnes", win(share_base()),
-             "Choisir un dossier dans la barre latérale sans ouvrir d'entrée montre le dossier lui-même : l'herbe est sur lui, puisque "
+             "Choisir un dossier dans la barre latérale sans ouvrir d'entrée montre le dossier lui-même : le violet est sur lui, puisque "
              "c'est lui qu'on regarde. Deux personnes, deux clés, leur empreinte courte et la date où elle a été vérifiée. Dessous, trois "
              "phrases sur ce que « partagé » veut dire vraiment avec pass, y compris ses limites.",
              tags=("ensuite",)),
@@ -1449,7 +1449,7 @@ def s_system():
                   "sécurité Apple). Forme exacte du menu sous macOS 27 : à vérifier."),
          scr("31 Safari · notre fenêtre de choix", safari_chooser(),
              "« Chjave… » dans le menu, ou deux comptes pour le même site : macOS ouvre la vue de notre extension. On y retrouve la "
-             "fenêtre flottante : mêmes lignes, même herbe, mêmes touches. ↵ remplit ; ⌘↵ remplit et garde le code 2FA prêt à coller. "
+             "fenêtre flottante : mêmes lignes, même violet, mêmes touches. ↵ remplit ; ⌘↵ remplit et garde le code 2FA prêt à coller. "
              "Sur la page suivante, Safari propose le code lui-même.",
              w=SAF_W, tags=("ensuite",),
              sys_="Le cadre arrondi et son ombre sont au système (prepareCredentialList). Les codes de validation passent par "

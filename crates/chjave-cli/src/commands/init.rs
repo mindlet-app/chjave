@@ -369,7 +369,7 @@ fn ask_text(ctx: &Ctx, question: &str) -> Result<String, Failure> {
     }
 }
 
-/// Writes a question with its green `?`, reads one line, then greys the
+/// Writes a question with its accent `?`, reads one line, then greys the
 /// question: a question already answered no longer asks for attention.
 fn ask(ctx: &Ctx, question: &str, choices: &str) -> Result<String, Failure> {
     let line = |live: bool| {

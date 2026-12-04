@@ -52,16 +52,18 @@ Références regardées : mistral.ai, laravel.com, bundle.social. Leurs codes co
 papier chaud, encre presque noire, aucun arrondi, filets de 1 px qui dessinent la grille, étiquettes
 mono en capitales, une couleur vive en aplat et rarement.
 
-- **Couleurs** : celles de la charte Mindlet (Lait, Carte, Grille, Nuit, Brume, Herbe, Signal, Brique). Voir `kit.py`.
-- **Herbe ne veut dire qu'une chose** : « tu es ici » ou « voilà ce qui va partir ». Jamais décorative.
-  Une seule zone d'herbe par écran, deux au grand maximum.
+- **Couleurs** : les neutres de la charte Mindlet (Lait, Carte, Grille, Nuit, Brume, Signal, Brique) et un violet propre
+  à Chjave, en deux tons de la même teinte : Myrte (profond, sur fond clair) et Lavande (pastel, sur fond sombre).
+  Le texte posé dessus garde 9,6:1 dans les deux cas. Voir `kit.py` : deux lignes à changer pour changer de couleur.
+- **Le violet ne veut dire qu'une chose** : « tu es ici » ou « voilà ce qui va partir ». Jamais décorative.
+  Une seule zone violette par écran, deux au grand maximum.
 - **Angles droits** pour tout ce que nous dessinons. Les coins arrondis d'une fenêtre macOS standard,
   d'un iPhone ou d'un clavier iOS appartiennent au système : on les garde.
 - **Unité** 8 px, demi-unité 4 px. Zones tactiles iOS ≥ 44 pt. Texte courant ≥ 13 px sur Mac, ≥ 16 pt sur iPhone.
 - **Contraste** : AA au minimum (4,5:1 pour le texte). Brume (`text3`) ne porte jamais une information seule.
 - **Thèmes** : clair (Lait) et sombre (Nuit). Montrer les écrans clés dans les deux.
 - **Ton des textes** : français, tutoiement, phrases courtes, un bouton dit ce qu'il fait (« Copier le code », pas « OK »).
-- **Signe** : le carré noir à cœur d'herbe est provisoire. Ce n'est pas un logo.
+- **Signe** : le carré à cœur violet est provisoire. Ce n'est pas un logo.
 
 ## Données d'exemple
 
@@ -114,7 +116,7 @@ if __name__ == "__main__":
 
 Après chaque section : générer, **ouvrir le PNG**, le regarder comme un designer, corriger, régénérer.
 Vérifier dans l'ordre : débordements et textes coupés, alignements sur la grille, hiérarchie (qu'est-ce que
-l'œil voit en premier ?), une seule zone d'herbe, contraste, cohérence avec `out/00-fondations/` et avec
+l'œil voit en premier ?), une seule zone violette, contraste, cohérence avec `out/00-fondations/` et avec
 `out/01-mac-fenetre-flottante/`, fautes de français. Deux ou trois passes par section en général.
 
 Chaque écran porte une annotation qui dit **ce que l'utilisateur fait** et **pourquoi c'est conçu ainsi**.

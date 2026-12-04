@@ -66,7 +66,7 @@ struct Rule: View {
 }
 
 /// A keyboard key, drawn as a small bordered box. `solid` fills it, for the
-/// key of the selected line.
+/// key of the selected line: the colours of the selection, swapped.
 struct KeyCap: View {
     let key: String
     var solid = false
@@ -75,18 +75,12 @@ struct KeyCap: View {
     var body: some View {
         Text(verbatim: key)
             .font(Theme.mono(10))
-            .foregroundStyle(solid ? Color.paperOnInk : color)
+            .foregroundStyle(solid ? Color.highlight : color)
             .padding(.horizontal, 5)
             .padding(.vertical, 1)
             .background(solid ? Color.onHighlight : Color.clear)
             .border(solid ? Color.clear : color, width: 1)
     }
-}
-
-extension Color {
-    /// Light text on the dark fill of a solid key. The same in both themes:
-    /// the key sits on the green selection, which does not change either.
-    static let paperOnInk = Color(red: 0xF5 / 255, green: 0xF3 / 255, blue: 0xEC / 255)
 }
 
 /// A key and what it does, as in the footer: `ESC` close.
@@ -120,18 +114,17 @@ struct Tag: View {
     }
 }
 
-/// The provisional sign of Chjave: a dark square with a green heart.
-/// It keeps its colours in both themes; in the dark one a light edge
-/// separates it from the background.
+/// The provisional sign of Chjave: a square in the inverse colour with the
+/// accent at its heart. Dark on a light theme, light on a dark one, so it
+/// always stands out from the background.
 struct Mark: View {
     var size: CGFloat = 12
 
     var body: some View {
         Rectangle()
-            .fill(Color.onHighlight)
+            .fill(Color.inverse)
             .frame(width: size, height: size)
-            .overlay(Rectangle().fill(Color.highlight).frame(width: size / 2, height: size / 2))
-            .border(Color.ink, width: 1)
+            .overlay(Rectangle().fill(Color.highlightOnInverse).frame(width: size / 2, height: size / 2))
             .accessibilityHidden(true)
     }
 }
@@ -203,7 +196,7 @@ struct SyncIndicator: View {
         }
     }
 
-    /// Full ink when all is well, green when something is about to leave,
+    /// Full ink when all is well, the accent when something is about to leave,
     /// empty when nothing can move, red when it needs you.
     private var fill: Color {
         if isLocked { return .clear }

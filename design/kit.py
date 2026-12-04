@@ -10,7 +10,7 @@ on n'écrit jamais de coordonnées, on empile. FigCraft calcule les tailles.
 Règles de la DA (voir README.md) :
 - angles droits partout où c'est nous qui dessinons ; filets de 1 px ; unité u = 8 px (4 pour le fin) ;
 - deux polices : Inter (ce qu'on lit), JetBrains Mono en capitales espacées (ce que le système dit) ;
-- une seule couleur vive, Herbe, qui veut dire « tu es ici / voilà ce qui va partir » ;
+- une seule couleur vive, le violet, qui veut dire « tu es ici / voilà ce qui va partir » ;
 - ce que macOS ou iOS dessine lui-même (Touch ID, clavier, AutoFill, feux de fenêtre) reste natif
   et porte l'étiquette SYSTÈME dans les annotations.
 """
@@ -34,7 +34,14 @@ class Theme:
         self.__dict__.update(kw)
 
 
-# Charte Mindlet : Nuit, Lait, Carte, Grille, Brume, Orage, Herbe, Signal, Brique.
+# Les neutres, Signal et Brique viennent de la charte Mindlet : Nuit, Lait, Carte, Grille, Brume.
+# L'accent est propre à Chjave : un violet, même teinte (290°) dans ses deux tons.
+# Le ton suit le fond qui le porte : profond sur un fond clair, pastel sur un fond sombre.
+# Changer la couleur de l'app, c'est changer ces deux lignes, puis `python3 export_app_assets.py`
+# (l'app) et `python3 build_all.py` (les maquettes). La ligne de commande a sa copie dans `style.rs`.
+MYRTE = "#452B8A"    # violet profond  oklch(38 % 0,15 290)  texte Lait dessus 9,6:1
+LAVANDE = "#B6AEEE"  # violet pastel   oklch(78 % 0,09 290)  texte Nuit dessus 9,6:1
+NUIT, LAIT = "#0B0C0F", "#F5F3EC"
 LIGHT = Theme(
     "clair",
     bg="#F5F3EC",        # Lait   : le papier
@@ -43,17 +50,19 @@ LIGHT = Theme(
     ink="#0B0C0F",       # Nuit   : texte, filets forts, bouton plein        17,6:1 sur bg
     text2="#5A5E66",     # texte secondaire                                   5,9:1 sur bg
     text3="#8E949E",     # Brume  : décor, désactivé (jamais une info seule)  2,8:1
-    accent="#CBF24E",    # Herbe  : sélection, action imminente
-    on_accent="#0B0C0F", # texte sur Herbe                                    15,2:1
+    accent=MYRTE,        # Myrte  : sélection, action imminente               9,6:1 sur bg
+    on_accent=LAIT,      # texte sur l'accent                                 9,6:1
+    accent_inv=LAVANDE,  # l'accent posé sur un fond inversé (bandeau, signe) 9,6:1 sur inv
     danger="#B8442C",    # Brique : erreur, suppression                       5,0:1 sur bg
     warn="#FF6A3D",      # Signal : avertissement (en aplat, texte Nuit)
     inv="#0B0C0F", on_inv="#F5F3EC", on_inv2="#B9BCC2",
+    scrim=NUIT,          # le voile entre une feuille et la fenêtre dessous
 )
 DARK = Theme(
     "sombre",
     bg="#0B0C0F", surface="#16181D", line="#2A2D35", ink="#F5F3EC", text2="#A3A8B1", text3="#6B7079",
-    accent="#CBF24E", on_accent="#0B0C0F", danger="#FF8A6B", warn="#FF6A3D",
-    inv="#F5F3EC", on_inv="#0B0C0F", on_inv2="#5A5E66",
+    accent=LAVANDE, on_accent=NUIT, accent_inv=MYRTE, danger="#FF8A6B", warn="#FF6A3D",
+    inv="#F5F3EC", on_inv="#0B0C0F", on_inv2="#5A5E66", scrim=NUIT,
 )
 BOARD_BG = "#E6E2D6"      # le fond des planches, un cran sous Carte
 SYS = "#8E949E"           # couleur des annotations « système »
@@ -303,9 +312,9 @@ def icon(name, size=16, color=None, weight=1.5):
 
 
 def mark(size=12):
-    """Signe provisoire de Chjave : un carré d'encre, un carré d'herbe au centre."""
-    return h([rect(size // 2, size // 2, fill=C.accent)], w=size, h=size, fill="#0B0C0F", align="center", justify="center",
-             stroke="#F5F3EC" if C.th is DARK else None, name="mark")
+    """Signe provisoire de Chjave : un carré inversé (nuit en clair, lait en sombre), un carré violet au centre."""
+    return h([rect(size // 2, size // 2, fill=C.accent_inv)], w=size, h=size, fill=C.inv, align="center", justify="center",
+             name="mark")
 
 
 # ================================================================ composants
@@ -333,7 +342,7 @@ def tag(s, solid=False, color=None, fill=None):
 
 
 def btn(label, kind="primary", k=None, ico=None, w=None, size="m"):
-    """Bouton. primary : plein encre. secondary : bordé. ghost : texte. danger : bordé brique. accent : herbe."""
+    """Bouton. primary : plein encre. secondary : bordé. ghost : texte. danger : bordé brique. accent : violet."""
     fills = {"primary": (C.inv, C.on_inv, None), "secondary": (None, C.ink, C.ink), "ghost": (None, C.ink, None),
              "danger": (None, C.danger, C.danger), "accent": (C.accent, C.on_accent, None),
              "disabled": (C.surface, C.text3, None)}
@@ -412,9 +421,9 @@ def avatar(initials, size=24, solid=False):
 def toast(title, sub, frac=0.72, w=360):
     """Confirmation hors fenêtre : la fenêtre s'est fermée, ce bandeau dit ce qui est dans le presse-papiers.
     Toujours en contraste inversé par rapport au thème (noir en clair, lait en sombre)."""
-    body = h([rect(12, 12, fill=C.accent, stroke=C.on_inv), v([lab(title, color=C.on_inv), t(sub, size=13, color=C.on_inv2, lh=18)], gap=3)],
+    body = h([rect(12, 12, fill=C.accent_inv), v([lab(title, color=C.on_inv), t(sub, size=13, color=C.on_inv2, lh=18)], gap=3)],
              gap=12, pad=[14, 20, 14, 20], w="fill")
-    return v([body, progress(frac, w=w, color=C.accent if C.th is LIGHT else C.on_inv, track=C.on_inv2, height=3)], w=w,
+    return v([body, progress(frac, w=w, color=C.accent_inv, track=C.on_inv2, height=3)], w=w,
              fill=C.inv, name="toast")
 
 

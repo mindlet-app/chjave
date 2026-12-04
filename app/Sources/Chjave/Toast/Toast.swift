@@ -26,9 +26,8 @@ struct ToastView: View {
     private func content(_ banner: ClipboardModel.Banner) -> some View {
         HStack(spacing: 12) {
             Rectangle()
-                .fill(Color.highlight)
+                .fill(Color.highlightOnInverse)
                 .frame(width: 12, height: 12)
-                .border(Color.onInverse, width: 1)
             VStack(alignment: .leading, spacing: 3) {
                 SystemLabel(title(banner), color: .onInverse)
                 Text(detail(banner))

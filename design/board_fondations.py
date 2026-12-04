@@ -18,7 +18,8 @@ def colours():
             swatch("Nuit", "Texte, filets forts, bouton plein.", L.ink, L.bg, "17,6:1 sur lait"),
             swatch("Ardoise", "Texte secondaire.", L.text2, L.bg, "5,9:1 sur lait"),
             swatch("Brume", "Décor, désactivé. Jamais une info seule.", L.text3, L.ink, "2,8:1 · décor"),
-            swatch("Herbe", "Tu es ici. Ce qui va partir.", L.accent, L.ink, "15,2:1 texte nuit"),
+            swatch("Myrte", "Tu es ici. Ce qui va partir. Sur fond clair.", MYRTE, LAIT, "9,6:1 texte lait"),
+            swatch("Lavande", "Le même rôle, sur fond sombre.", LAVANDE, NUIT, "9,6:1 texte nuit"),
             swatch("Signal", "Avertissement, en aplat.", L.warn, L.ink),
             swatch("Brique", "Erreur, suppression.", L.danger, L.bg, "5,0:1 sur lait")]
     return h(row1, gap=16, wrap=True, w="fill")
@@ -74,17 +75,17 @@ def grid():
 
 def make():
     with theme(LIGHT):
-        s_col = section("Couleurs", "Neuf couleurs, toutes reprises de la charte Mindlet. Une seule est vive. Les rapports de contraste sont calculés (WCAG 2.2).",
+        s_col = section("Couleurs", "Les neutres de la charte Mindlet et un violet propre à Chjave, en deux tons : profond sur fond clair, pastel sur fond sombre. Les rapports de contraste sont calculés (WCAG 2.2).",
                         [colours()])
         s_typ = section("Typographie", "Inter porte ce qu'on lit. JetBrains Mono porte ce que le système dit : étiquettes, touches, chemins, codes.",
                         [types()])
         s_grid = section("Espacements", "Unité de 8 px, demi-unité de 4 px pour le fin. Aucun arrondi là où c'est nous qui dessinons.", [grid()])
         s_ico = section("Icônes", "Grille de 16, trait de 1,5 px, extrémités carrées. Dessinées pour Chjave, sans bibliothèque externe.", [icons()])
-        s_cmp = section("Composants · clair", "Chaque action porte sa touche. La sélection est le seul aplat d'herbe.", [components()])
+        s_cmp = section("Composants · clair", "Chaque action porte sa touche. La sélection est le seul aplat violet : Myrte, texte lait.", [components()])
     with theme(DARK):
         dark = components()
     with theme(LIGHT):
-        s_dark = section("Composants · sombre", "Mêmes composants, thème Nuit. L'herbe garde son rôle et son contraste.", [dark])
+        s_dark = section("Composants · sombre", "Mêmes composants, thème Nuit. Le violet garde son rôle et son contraste : Lavande, texte nuit.", [dark])
     return board("00-fondations", "Les fondations.", "Tout ce dont les écrans sont faits. Si une valeur change ici, elle change partout.",
                  [s_col, s_typ, s_grid, s_ico, s_cmp, s_dark], w=2000)
 

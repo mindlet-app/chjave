@@ -139,14 +139,13 @@ struct FooterView: View {
 private struct CopiedFooter: View {
     let clipboard: ClipboardModel
     let banner: ClipboardModel.Banner
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         // Redrawn ten times a second: the bar empties smoothly.
         TimelineView(.periodic(from: .now, by: 0.1)) { timeline in
             VStack(spacing: 0) {
                 HStack(spacing: 10) {
-                    Rectangle().fill(Color.highlight).frame(width: 10, height: 10)
+                    Rectangle().fill(Color.highlightOnInverse).frame(width: 10, height: 10)
                     SystemLabel(title, color: .onInverse)
                     Text(detail(now: timeline.date))
                         .font(Theme.sans(12.5))
@@ -172,7 +171,7 @@ private struct CopiedFooter: View {
                 .padding(.trailing, 12)
                 .frame(height: 33)
                 ProgressBar(
-                    fraction: fraction(now: timeline.date), color: colorScheme == .dark ? .onInverse : .highlight,
+                    fraction: fraction(now: timeline.date), color: .highlightOnInverse,
                     track: .onInverseSecondary, height: 3)
             }
             .background(Color.inverse)

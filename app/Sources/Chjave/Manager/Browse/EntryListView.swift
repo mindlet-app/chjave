@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The middle column: the entries of the view chosen in the sidebar.
 ///
-/// One line is green: the one the keys act on. In the two-factor view each
+/// One line carries the accent: the one the keys act on. In the two-factor view each
 /// line shows its code, live.
 struct EntryListView: View {
     @Bindable var model: ManagerModel

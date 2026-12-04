@@ -4,12 +4,14 @@
 
 Tout est calculé à partir d'une unité u = 8 px. Angles droits, filets de 1 px,
 deux polices (Inter pour lire, JetBrains Mono pour étiqueter).
-Les couleurs viennent de la charte Mindlet (Nuit, Lait, Carte, Grille, Herbe).
+Les couleurs sont celles de kit.py (Nuit, Lait, Carte, Grille, Lavande).
 """
 import json
 import os
 import subprocess
 import sys
+
+from kit import LAVANDE
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "out")
@@ -21,7 +23,7 @@ PAPER = "#F5F3EC"    # Lait   : fond
 CARD = "#ECE8DE"     # Carte  : fond secondaire (pied, en-tête de tableau)
 LINE = "#DAD5C8"     # Grille : filets fins
 TEXT2 = "#5A5E66"    # texte secondaire, 5,86:1 sur Lait (AA)
-ACCENT = "#CBF24E"   # Herbe  : la ligne sélectionnée, rien d'autre
+ACCENT = LAVANDE     # le violet pastel de kit.py, avec du texte Nuit dessus
 SANS, MONO = "Inter", "JetBrains Mono"
 
 W = 640              # largeur de la fenêtre flottante (80 u)
@@ -99,7 +101,7 @@ def hints(x, y, pairs, dark=False):
 
 
 def mark(x, y, s=12):
-    """Signe provisoire : un carré d'encre, un carré d'herbe dedans."""
+    """Signe provisoire : un carré d'encre, un carré violet dedans."""
     return [R(x, y, s, s, fill=INK), R(x + s // 4, y + s // 4, s // 2, s // 2, fill=ACCENT)]
 
 

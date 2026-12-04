@@ -1,7 +1,7 @@
 //! How a line of text looks: bold, greyed, or sitting on a coloured badge.
 //!
 //! A command never writes a colour. It builds a [`Line`] out of pieces that
-//! each have a [`Role`] ("strong", "dim", "the green badge"…), exactly like
+//! each have a [`Role`] ("strong", "dim", "the accent badge"…), exactly like
 //! the mockups do. [`Paint`] then turns the roles into what the terminal in
 //! front of us can show: full colour, the 16 basic colours, bold only, or
 //! nothing at all when the output goes to a file or a pipe.
@@ -27,7 +27,7 @@ pub enum Role {
     Dim,
     /// The letters a search found: bold and underlined, never coloured.
     Found,
-    /// The green badge: "this just happened", "you are here".
+    /// The accent badge: "this just happened", "you are here".
     Good,
     /// The orange badge: "look at this".
     Warn,
@@ -45,7 +45,7 @@ pub struct Span {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Line {
     pub spans: Vec<Span>,
-    /// The line under the cursor in a list: the whole row turns green.
+    /// The line under the cursor in a list: the whole row takes the accent.
     pub selected: bool,
 }
 
@@ -80,7 +80,7 @@ impl Line {
         self
     }
 
-    /// `✓` on its green badge, then a space. Starts a line that says what
+    /// `✓` on its accent badge, then a space. Starts a line that says what
     /// just happened.
     pub fn ok() -> Self {
         Self::new().push(Role::Good, " ✓ ").text(" ")
@@ -275,14 +275,14 @@ impl Paint {
             return String::new();
         }
         if selected {
-            // The whole row sits on Herbe, in dark text. Grey would not be
-            // readable on green, so "dim" becomes normal there.
+            // The whole row sits on Lavande, in dark text. Grey would not
+            // be readable on it, so "dim" becomes normal there.
             let weight = match role {
                 Role::Strong => "1;",
                 Role::Found => "1;4;",
                 _ => "",
             };
-            return format!("{weight}{}", self.badge(HERBE, 102, 191));
+            return format!("{weight}{}", self.badge(LAVANDE, 105, 147));
         }
         match role {
             // Without colour a mark loses its badge, not its meaning
@@ -292,7 +292,7 @@ impl Paint {
             Role::Strong => "1".to_string(),
             Role::Dim => "2".to_string(),
             Role::Found => "1;4".to_string(),
-            Role::Good => format!("1;{}", self.badge(HERBE, 102, 191)),
+            Role::Good => format!("1;{}", self.badge(LAVANDE, 105, 147)),
             Role::Warn => format!("1;{}", self.badge(SIGNAL, 103, 203)),
             Role::Bad => format!("1;{}", self.badge(BRIQUE, 101, 209)),
         }
@@ -314,9 +314,11 @@ impl Paint {
     }
 }
 
-// The Mindlet palette, as in `design/kit.py`.
-/// Herbe `#CBF24E`: the selection, what just happened.
-const HERBE: (u8, u8, u8) = (0xCB, 0xF2, 0x4E);
+// The palette, as in `design/kit.py`. A terminal does not say whether it is
+// light or dark, so every badge sets its text and its background: Lavande,
+// the accent of the dark theme, reads the same on both.
+/// Lavande `#B6AEEE`: the selection, what just happened.
+const LAVANDE: (u8, u8, u8) = (0xB6, 0xAE, 0xEE);
 /// Signal `#FF6A3D`: a warning.
 const SIGNAL: (u8, u8, u8) = (0xFF, 0x6A, 0x3D);
 /// Brique `#FF8A6B`: an error, in its dark-theme shade.
@@ -348,7 +350,7 @@ mod tests {
     #[test]
     fn full_colour_uses_the_exact_palette() {
         let text = Paint::Full.render(&Line::ok());
-        assert!(text.contains("48;2;203;242;78"), "{text:?}");
+        assert!(text.contains("48;2;182;174;238"), "{text:?}");
         let text = Paint::Full.render(&Line::fail());
         assert!(text.contains("48;2;255;138;107"), "{text:?}");
     }
@@ -376,11 +378,11 @@ mod tests {
     }
 
     #[test]
-    fn a_selected_row_is_green_from_edge_to_edge() {
+    fn a_selected_row_is_coloured_from_edge_to_edge() {
         let line = Line::new().dim("a/").strong("b").fill(6).selected();
         let text = Paint::Full.render(&line);
-        assert_eq!(text.matches("48;2;203;242;78").count(), 3);
-        // Grey on green would be unreadable: no "faint" code on that row.
+        assert_eq!(text.matches("48;2;182;174;238").count(), 3);
+        // Grey on the accent would be unreadable: no "faint" code on that row.
         assert!(!text.contains("[2m") && !text.contains("[2;"));
     }
 

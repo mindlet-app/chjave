@@ -31,6 +31,10 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
       "password copied", then a small ring until the clipboard is cleared.
       A pill at the top centre on screens without a notch.
 - [ ] Check with real input: mouse, focus, Touch ID, GnuPG passphrase dialog
+- [ ] A choice of colours in the settings. Every colour is a role written once in
+      `design/kit.py` (`accent`, `on_accent`, `accent_inv`…) and the code only names
+      roles, so a theme is one more set of values: the kit exports each set, the app
+      reads the chosen one instead of the single set compiled in today.
 - [ ] Move and rename, history and restore, sharing, health, import, settings
 - [ ] Resolve a sync conflict in the app
 - [ ] Fonts bundled in the app, real menu bar icon

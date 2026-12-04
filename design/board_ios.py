@@ -1,6 +1,6 @@
 """Planche 04 : l'application iPhone de Chjave, et le remplissage automatique natif (Safari et apps).
 
-Règle centrale : notre DA (angles droits, filets, mono en capitales, herbe rare) pour tout ce que l'app dessine ;
+Règle centrale : notre DA (angles droits, filets, mono en capitales, violet rare) pour tout ce que l'app dessine ;
 l'aspect du système, simplifié en gris neutre et arrondi, pour ce qu'iOS dessine (barre d'état, clavier, barre de
 suggestions, Face ID, feuilles et menus système). Les briques iPhone vivent ici, pas dans kit.py.
 
@@ -106,7 +106,7 @@ def tag11(s, solid=False, color=None, fill=None):
 
 
 def ibtn(label, kind="primary", ico=None, w="fill", h_=52, size=17, trailing=None):
-    """Bouton iPhone : 52 pt de haut, texte de 17 pt. accent = herbe = l'action qui va partir."""
+    """Bouton iPhone : 52 pt de haut, texte de 17 pt. accent = violet = l'action qui va partir."""
     fills = {"primary": (C.inv, C.on_inv, None), "secondary": (None, C.ink, C.ink), "ghost": (None, C.ink, None),
              "danger": (None, C.danger, C.danger), "danger-solid": (C.danger, C.bg, None),
              "accent": (C.accent, C.on_accent, None), "disabled": (C.surface, C.text3, None)}
@@ -135,7 +135,7 @@ def ifield(label, value="", placeholder="", focus=False, mono_=False, trailing=N
 
 
 def itoggle(on=False):
-    """Interrupteur carré, 52 × 30. Allumé = plein encre (pas d'herbe : un écran de réglages en aurait dix)."""
+    """Interrupteur carré, 52 × 30. Allumé = plein encre (pas de violet : un écran de réglages en aurait dix)."""
     knob = rect(22, 22, fill=C.on_inv if on else C.text2)
     return h([knob], w=52, h=30, pad=[3, 3, 3, 3], fill=C.inv if on else C.surface, stroke=C.ink if on else C.text3,
              justify="max" if on else "min", align="center", name="interrupteur")
@@ -233,7 +233,7 @@ def searchbar(value="", placeholder="Chercher une entrée", focus=False, right=N
 
 
 def tabbar(active=0):
-    """Barre d'onglets à nous : trois cases, celle où l'on est en herbe."""
+    """Barre d'onglets à nous : trois cases, celle où l'on est en violet."""
     cells = []
     for i, (ic, name) in enumerate((("menu", "tout"), ("folder", "dossiers"), ("sliders", "réglages"))):
         on = i == active
@@ -429,7 +429,7 @@ def sec_open():
         "Du verrou à l'entrée en deux gestes. La recherche est en haut, la liste suit l'usage, l'état de la synchro ne quitte pas l'écran.",
         [strip([
             scr("01 Verrouillé", s_locked(),
-                "À l'ouverture, Face ID part tout seul : aucun bouton à toucher. Le bouton d'herbe relance l'essai s'il échoue ; "
+                "À l'ouverture, Face ID part tout seul : aucun bouton à toucher. Le bouton violet relance l'essai s'il échoue ; "
                 "la passphrase reste le recours. Rien du coffre n'est affiché avant, pas même un nom.",
                 sys="Le glyphe Face ID dans la Dynamic Island, la barre d'état et l'indicateur d'accueil sont dessinés par iOS."),
             scr("02 Accueil", s_home(),
@@ -437,7 +437,7 @@ def sec_open():
                 "Toucher la ligne ouvre l'entrée ; le carré de droite copie le mot de passe sans l'ouvrir (un geste, un résultat). "
                 "L'état de la synchro est en haut à droite, en toutes lettres."),
             scr("03 Recherche", s_search(),
-                "Le champ prend le focus dès qu'on le touche. Les lettres trouvées sont soulignées. Le premier résultat est en herbe : "
+                "Le champ prend le focus dès qu'on le touche. Les lettres trouvées sont soulignées. Le premier résultat est en violet : "
                 "c'est lui que la touche retour copie, comme ↵ sur Mac.",
                 sys="Clavier iOS. Le libellé de la touche retour se choisit dans une liste fixée par iOS (« accéder », « rechercher », « OK »…) : "
                     "on ne peut pas y écrire « copier »."),
@@ -457,10 +457,10 @@ def drow(label, value, trailing=None, right=None, extra=None, last=False):
 
 
 def itoast(title, sub, frac=0.78):
-    """Confirmation de copie : contraste inversé, compte à rebours en herbe."""
-    body = h([rect(12, 12, fill=C.accent), v([L(title, color=C.on_inv), t(sub, size=16, color=C.on_inv2, lh=22)], gap=2)],
+    """Confirmation de copie : contraste inversé, compte à rebours en violet."""
+    body = h([rect(12, 12, fill=C.accent_inv), v([L(title, color=C.on_inv), t(sub, size=16, color=C.on_inv2, lh=22)], gap=2)],
              gap=12, pad=[14, 16, 14, 16], w="fill", align="min")
-    return v([body, progress(frac, w=PW - 32, color=C.accent, track="#3A3D45", height=4)], w=PW - 32, fill=C.inv,
+    return v([body, progress(frac, w=PW - 32, color=C.accent_inv, track=C.on_inv2, height=4)], w=PW - 32, fill=C.inv,
              name="confirmation")
 
 
@@ -549,7 +549,7 @@ def sec_entry():
         [strip([
             scr("05 Détail", s_detail(),
                 "Le mot de passe reste masqué ; l'œil le révèle. Toucher une ligne copie sa valeur. Les deux actions les plus fréquentes "
-                "sont en bas, sous le pouce : le mot de passe en herbe, le code 2FA à côté. Le code se lit de loin et montre le temps qu'il lui reste."),
+                "sont en bas, sous le pouce : le mot de passe en violet, le code 2FA à côté. Le code se lit de loin et montre le temps qu'il lui reste."),
             scr("06 Copié, et on le dit", s_copied(),
                 "Après la copie, un bandeau dit ce qui est dans le presse-papiers et pour combien de temps. Ici le mot de passe a été révélé : "
                 "en mono, pour distinguer 0 et O, l et 1.",
@@ -665,7 +665,7 @@ def faux_qr(n=25, m=6, fg="#0B0C0F", bg="#F5F3EC"):
 
 def s_scan():
     cam = "#23262C"
-    corners = vec("M2 36V2h34M182 2h34v34M216 182v34h-34M36 216H2v-34", 218, 218, "#CBF24E", 3, cap="square")
+    corners = vec("M2 36V2h34M182 2h34v34M216 182v34h-34M36 216H2v-34", 218, 218, LAVANDE, 3, cap="square")
     qr = faux_qr()
     view = v([gap(40), v([qr], pad=22, name="mire"), gap(20),
               t("Vise le QR code que le site affiche.", size=17, color="#F5F3EC", lh=24)], w=PW, h=420, fill=cam,
@@ -729,7 +729,7 @@ def sec_write():
         [strip([
             scr("09 Nouvelle entrée", phone(s_new()),
                 "Cinq champs, dans l'ordre où on les a sous la main. Le dossier se choisit, le nom se tape. « Générer » évite d'inventer un mot de passe. "
-                "Le bandeau dit une fois ce que Git laisse voir (défaut n° 7). « Enregistrer » est la seule herbe : c'est ce qui va partir."),
+                "Le bandeau dit une fois ce que Git laisse voir (défaut n° 7). « Enregistrer » est le seul violet : c'est ce qui va partir."),
             scr("10 Générateur", s_generator(),
                 "Une feuille monte du bas, le formulaire reste visible derrière. Trois modes : aléatoire, mots (plus facile à dicter), code PIN. "
                 "La force est calculée en bits, pas en adjectifs seuls. Un bouton, qui dit ce qu'il fait."),
@@ -743,7 +743,7 @@ def sec_write():
                 sys="Clavier iOS (variante « adresse e-mail »)."),
             scr("13 Supprimer", s_delete(),
                 "La suppression se confirme dans une feuille qui dit les conséquences : chez qui l'entrée disparaît, et ce qu'il en reste. "
-                "Le bouton est en brique et répète le verbe. Aucune herbe ici : rien d'heureux ne va partir."),
+                "Le bouton est en brique et répète le verbe. Aucun violet ici : rien d'heureux ne va partir."),
         ])])
 
 
@@ -998,7 +998,7 @@ def sec_autofill():
     legend = v([lab("à lire d'abord", color=LIGHT.ink, size=11), who_draws()], gap=14)
     row2 = strip([
         scr("18 Plusieurs comptes pour ce site", s_af_multi(),
-            "Deux comptes GitHub : la clé de la barre ouvre notre liste. Les comptes du site d'abord, le dernier utilisé en herbe, puis tout le coffre. "
+            "Deux comptes GitHub : la clé de la barre ouvre notre liste. Les comptes du site d'abord, le dernier utilisé en violet, puis tout le coffre. "
             "Toucher une ligne remplit. La recherche est la même que dans l'app.",
             sys="Le cadre de la feuille (coins arrondis, poignée) est à iOS ; le contenu est notre extension. "
                 "À vérifier : si iOS affiche les deux comptes côte à côte dans la barre avant qu'on ouvre la liste."),
@@ -1131,7 +1131,7 @@ def sec_arrive():
                 "On colle l'adresse du dépôt, ou on scanne le QR code que l'app Mac affiche (il porte la même adresse). "
                 "L'iPhone crée sa propre clé SSH : on peut la révoquer seule s'il est perdu. Le filet du haut montre l'avancée."),
             scr("24 Étape 2 · la clé privée", s_ob_key(),
-                "Deux chemins : le QR code affiché par le Mac (le plus court, en herbe) ou un fichier. Le bandeau dit l'essentiel : "
+                "Deux chemins : le QR code affiché par le Mac (le plus court, en violet) ou un fichier. Le bandeau dit l'essentiel : "
                 "la clé reste protégée par sa passphrase, et ne passe par aucun serveur.",
                 sys="À vérifier avec la clé de Mehdi : une clé ed25519 tient dans un QR code ; une clé RSA 4096 demandera plusieurs QR codes à la suite, ou le fichier."),
             scr("25 Étape 3 · Face ID", s_ob_faceid(),
@@ -1296,7 +1296,7 @@ def sec_settings():
         [strip([
             scr("32 Réglages · haut de page", s_settings_1(),
                 "Chaque ligne montre sa valeur : pas besoin d'entrer pour savoir. Le remplissage automatique affiche son état réel, lu auprès d'iOS, "
-                "et un raccourci vers la bonne page des Réglages. Les interrupteurs sont en encre : l'herbe reste à l'onglet, « tu es ici ».",
+                "et un raccourci vers la bonne page des Réglages. Les interrupteurs sont en encre : le violet reste à l'onglet, « tu es ici ».",
                 sys="L'état « activé » vient d'iOS (ASCredentialIdentityStore.getState). L'activer ou le couper se fait dans Réglages, pas ici."),
             scr("33 Réglages · suite", s_settings_2(),
                 "Les clés : l'empreinte, la date de la dernière sauvegarde et un rappel quand elle vieillit (défaut n° 6). "
@@ -1343,10 +1343,10 @@ def sec_dark():
         "Le thème Nuit suit le réglage d'iOS. Et deux moments où rien ne va comme prévu : un coffre vide, une entrée qu'on ne peut pas ouvrir.",
         [strip([
             scr("34 Accueil · sombre", dark(s_home),
-                "Même écran, thème Nuit. L'herbe garde son rôle (l'onglet où l'on est) et son contraste. Les filets passent en gris sombre, le texte en lait.",
+                "Même écran, thème Nuit. Le violet garde son rôle (l'onglet où l'on est) et son contraste. Les filets passent en gris sombre, le texte en lait.",
                 tags=("sombre",)),
             scr("35 Détail · sombre", dark(s_detail),
-                "Le code 2FA reste lisible de loin. Le bouton d'herbe est le seul aplat vif de l'écran, comme en clair.",
+                "Le code 2FA reste lisible de loin. Le bouton violet est le seul aplat vif de l'écran, comme en clair.",
                 tags=("sombre",)),
             scr("36 Coffre vide", s_empty(),
                 "Après un premier lancement sur un dépôt neuf. L'écran dit pourquoi il est vide et propose les deux façons de le remplir. "

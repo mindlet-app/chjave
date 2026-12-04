@@ -193,7 +193,7 @@ private struct JournalRow: View {
                     .foregroundStyle(quiet)
                     .frame(width: 44, alignment: .leading)
                 sign(ink).frame(width: 104, alignment: .leading)
-                Avatar(name: line.commit.author, solid: line.isMine)
+                Avatar(name: line.commit.author, solid: line.isMine, onSelection: isSelected)
                 Text(sentence)
                     .font(Theme.sans(13.5))
                     .foregroundStyle(ink)

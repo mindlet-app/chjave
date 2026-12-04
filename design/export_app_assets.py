@@ -21,9 +21,10 @@ INFO = {"author": "xcode", "version": 1}
 COLOURS = {
     "Paper": "bg", "Surface": "surface", "Hairline": "line",
     "Ink": "ink", "SecondaryInk": "text2", "TertiaryInk": "text3",
-    "Highlight": "accent", "OnHighlight": "on_accent",
+    "Highlight": "accent", "OnHighlight": "on_accent", "HighlightOnInverse": "accent_inv",
     "Danger": "danger", "Warning": "warn",
     "Inverse": "inv", "OnInverse": "on_inv", "OnInverseSecondary": "on_inv2",
+    "Scrim": "scrim",
 }
 # Ces noms du kit sont des mots réservés de Swift.
 RENAMED = {"return": "returnKey", "import": "importFile", "export": "exportFile"}

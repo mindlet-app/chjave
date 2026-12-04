@@ -1,7 +1,7 @@
 """Planche 03 : la ligne de commande. `chjave` dans un terminal macOS, sombre par défaut, clair aussi.
 
 Chaque écran est une fenêtre de terminal : une pile de lignes de 20 px, chaque ligne une rangée de
-segments en JetBrains Mono 13. Un segment a un rôle (commande, texte, atténué, pastille d'herbe…),
+segments en JetBrains Mono 13. Un segment a un rôle (commande, texte, atténué, pastille violette…),
 jamais une couleur écrite en dur : les couleurs viennent du thème courant.
 
     term([cmd("chjave otp mindlet/github -c"),
@@ -32,7 +32,7 @@ def _style(role):
         "g": (C.text3, 400, None, False),       # suggestion fantôme
         "u": (C.ink, 700, None, True),          # lettres trouvées par le filtre
         "E": (C.danger, 600, None, False),      # texte d'erreur
-        "a": (C.on_accent, 700, C.accent, False),   # pastille d'herbe : ce qui vient d'arriver, tu es ici
+        "a": (C.on_accent, 700, C.accent, False),   # pastille violette : ce qui vient d'arriver, tu es ici
         "w": ("#0B0C0F", 700, C.warn, False),       # pastille signal : à regarder
         "x": (C.bg, 700, C.danger, False),          # pastille brique : échec
     }[role]
@@ -102,7 +102,7 @@ def prompt():
 
 
 def sel(*items):
-    """La ligne sélectionnée : toute la largeur en herbe, texte nuit."""
+    """La ligne sélectionnée : toute la largeur en violet."""
     return {"items": list(items)}
 
 
@@ -125,7 +125,7 @@ def fail(*items):
 
 
 def ask(*items, live=False):
-    """Une question. live : c'est là que tu es (pastille d'herbe). Sinon elle est passée, donc atténuée."""
+    """Une question. live : c'est là que tu es (pastille violette). Sinon elle est passée, donc atténuée."""
     return [("a" if live else "d", " ? "), " "] + list(items)
 
 
@@ -731,12 +731,12 @@ def make():
                 "Tu tapes chjave, rien d'autre. Le sélecteur prend tout le terminal, sur l'écran alternatif : ton historique revient intact à la sortie. La liste est triée par usage et la première ligne est déjà sélectionnée, donc chjave puis ↵ suffit pour le compte le plus utilisé. Dans un script ou un pipe, il n'y a personne pour choisir : chjave seul affiche alors l'aide courte (clig.dev : rien d'interactif si l'entrée n'est pas un terminal).",
                 sys_="La fenêtre, la police et les teintes exactes sont celles du terminal de l'utilisateur. Chjave ne demande que les 16 couleurs ANSI ; la planche montre un profil aux couleurs de Chjave. Aucune couleur si NO_COLOR est défini et non vide (no-color.org), si TERM=dumb, avec --no-color, ou quand la sortie n'est pas un terminal (clig.dev)."),
             scr("02 Filtre « git »", s_filter(),
-                "Chaque frappe réduit la liste, le compteur passe à 4 / 23. Les lettres trouvées sont grasses et soulignées, pas colorées : on comprend pourquoi une ligne est là, et l'herbe reste réservée à la sélection. L'identifiant départage mindlet/github et perso/github. Un terminal ne reçoit pas ⌘ : le code 2FA est sur ctrl-o (o comme OTP), là où la fenêtre flottante utilise ⌘↵. chjave git ouvre le sélecteur déjà filtré."),
+                "Chaque frappe réduit la liste, le compteur passe à 4 / 23. Les lettres trouvées sont grasses et soulignées, pas colorées : on comprend pourquoi une ligne est là, et le violet reste réservée à la sélection. L'identifiant départage mindlet/github et perso/github. Un terminal ne reçoit pas ⌘ : le code 2FA est sur ctrl-o (o comme OTP), là où la fenêtre flottante utilise ⌘↵. chjave git ouvre le sélecteur déjà filtré."),
             scr("03 Retour au shell", s_back(),
-                "↵ : le sélecteur disparaît, une seule ligne reste. Elle dit ce qui est dans le presse-papiers et quand il sera vidé (clig.dev : « si tu changes un état, dis-le »). La commande rend la main tout de suite, l'effacement se fait en arrière-plan, comme pass -c. Pour le code, on relance : mindlet/github est maintenant en tête, donc chjave puis ctrl-o. L'herbe est toujours un fond avec un texte noir imposé : son contraste ne dépend pas du thème du terminal.",
+                "↵ : le sélecteur disparaît, une seule ligne reste. Elle dit ce qui est dans le presse-papiers et quand il sera vidé (clig.dev : « si tu changes un état, dis-le »). La commande rend la main tout de suite, l'effacement se fait en arrière-plan, comme pass -c. Pour le code, on relance : mindlet/github est maintenant en tête, donc chjave puis ctrl-o. Le violet est toujours un fond avec un texte noir imposé : son contraste ne dépend pas du thème du terminal.",
                 sys_="La copie porte le type « org.nspasteboard.ConcealedType » : les historiques de presse-papiers l'ignorent."),
             scr("04 Détail · terminal clair", s_detail(),
-                "Tab ouvre l'entrée sans quitter le sélecteur. Chaque champ porte sa touche, et ↵ copie toujours le mot de passe. Il reste masqué : r le révèle, il se masque de nouveau après 10 secondes. Le code 2FA s'affiche avec le temps qu'il lui reste. Sur fond clair rien ne change : l'herbe est un fond, tout le reste est de l'encre.",
+                "Tab ouvre l'entrée sans quitter le sélecteur. Chaque champ porte sa touche, et ↵ copie toujours le mot de passe. Il reste masqué : r le révèle, il se masque de nouveau après 10 secondes. Le code 2FA s'affiche avec le temps qu'il lui reste. Sur fond clair rien ne change : le violet est un fond, tout le reste est de l'encre.",
                 tags=("ensuite", "clair")),
         ])
         b = sec("Lire", "Les commandes de pass, en plus lisible. Rien n'est affiché en clair sans le demander.", [
@@ -750,7 +750,7 @@ def make():
         ])
         c = sec("Écrire", "Créer, générer, modifier, ranger, supprimer. Chaque changement est chiffré, enregistré dans Git et envoyé, puis une ligne dit ce qui s'est passé.", [
             scr("08 chjave add · en cours", s_add_live(),
-                "Cinq questions, toutes visibles d'entrée : on sait où on en est et ce qui reste. La pastille d'herbe marque la question en cours. Le chemin se complète avec tab, et la ligne du dessous dit avec qui l'entrée sera partagée avant même qu'elle existe. ↑ revient à la question d'avant, esc annule sans rien écrire."),
+                "Cinq questions, toutes visibles d'entrée : on sait où on en est et ce qui reste. La pastille violette marque la question en cours. Le chemin se complète avec tab, et la ligne du dessous dit avec qui l'entrée sera partagée avant même qu'elle existe. ↑ revient à la question d'avant, esc annule sans rien écrire."),
             scr("09 chjave add · terminé", s_add_done(),
                 "Le mot de passe est généré par défaut (s pour le saisir, sans écho). Pour le 2FA, on colle l'adresse otpauth:// donnée par le site : elle n'est jamais réaffichée, Chjave dit seulement ce qu'il a reconnu. La dernière ligne résume : ajouté, pour qui, envoyé. Tout se fait aussi sans question, pour les scripts : chjave add mindlet/sentry --user … --gen (clig.dev : ne jamais rendre une question obligatoire, ne pas lire un secret dans une option)."),
             scr("10 chjave gen", s_gen(),
@@ -767,11 +767,11 @@ def make():
         ])
         d = sec("Synchroniser et remonter le temps", "Là où pass fait le commit mais pas le push, Chjave fait les deux, et montre toujours où en est la copie sur GitHub.", [
             scr("14 chjave status · 3 à envoyer", s_status(),
-                "Une commande pour voir l'état : le coffre, la clé, le dépôt, la synchro. L'envoi est automatique après chaque changement ; « à envoyer » n'apparaît que si le réseau a manqué, et la ligne dit depuis quand. L'herbe marque ce qui va partir. Le pied du sélecteur affiche le même état à la place de « synchronisé » (clig.dev : rendre l'état du système facile à voir)."),
+                "Une commande pour voir l'état : le coffre, la clé, le dépôt, la synchro. L'envoi est automatique après chaque changement ; « à envoyer » n'apparaît que si le réseau a manqué, et la ligne dit depuis quand. Le violet marque ce qui va partir. Le pied du sélecteur affiche le même état à la place de « synchronisé » (clig.dev : rendre l'état du système facile à voir)."),
             scr("15 chjave sync", s_sync(),
                 "Reçu, puis envoyé, puis une ligne de résumé. On lit des noms d'entrées et des personnes, pas des messages Git. Pendant l'échange, une ligne « connexion à github.com… » s'affiche en moins de 100 ms, pour que le terminal ne paraisse jamais figé (clig.dev : répondre vite compte plus qu'aller vite)."),
             scr("16 chjave log", s_log(),
-                "L'histoire d'une entrée : quand, qui, quel champ. Jamais la valeur : le résumé vient du message de commit que Chjave écrit au moment du changement, rien n'est déchiffré. Les versions sont numérotées pour les humains ; l'identifiant Git reste là, en retrait, pour qui en a besoin. L'herbe dit où tu es.",
+                "L'histoire d'une entrée : quand, qui, quel champ. Jamais la valeur : le résumé vient du message de commit que Chjave écrit au moment du changement, rien n'est déchiffré. Les versions sont numérotées pour les humains ; l'identifiant Git reste là, en retrait, pour qui en a besoin. Le violet dit où tu es.",
                 tags=("ensuite",)),
             scr("17 chjave restore", s_restore(),
                 "Avant de restaurer, Chjave dit ce qui change, champ par champ, sans montrer de secret. Restaurer ajoute une version au lieu d'en effacer : on peut toujours revenir en arrière, et la ligne finale donne la commande pour le faire. Il rappelle aussi que le site, lui, n'a pas changé. Sans --to, la liste de l'écran 16 s'ouvre avec une ligne sélectionnée.",

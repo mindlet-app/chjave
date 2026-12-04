@@ -127,7 +127,7 @@ fn remote_line(ctx: &Ctx, health: &Health) -> Line {
     }
 }
 
-/// Where the store stands against its remote. Herbe marks what is about
+/// Where the store stands against its remote. The accent marks what is about
 /// to leave.
 fn sync_line(ctx: &Ctx, health: &Health) -> Line {
     let m = &ctx.m;

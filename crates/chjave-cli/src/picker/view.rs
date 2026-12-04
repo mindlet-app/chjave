@@ -160,7 +160,7 @@ fn row(
 }
 
 /// The path of an entry: the folder greyed, the name in ink, and the
-/// letters the search found bold and underlined. Not coloured: Herbe is
+/// letters the search found bold and underlined. Not coloured: the accent is
 /// kept for the selection, and one understands why a line is there.
 fn path_with_found_letters(hit: &Hit, selected: bool) -> Line {
     let path = &hit.entry.path;
@@ -279,7 +279,7 @@ mod tests {
         assert!(frame.lines[0].plain().ends_with("4 / 6  "));
         assert_eq!(frame.cursor, (5, 0));
 
-        // The selected row: green from edge to edge, "git" underlined.
+        // The selected row: coloured from edge to edge, "git" underlined.
         let first = &frame.lines[2];
         assert!(first.selected);
         assert_eq!(first.width(), 70);
@@ -291,7 +291,7 @@ mod tests {
             .collect();
         assert_eq!(found, ["git"]);
         let painted = Paint::Full.render(first);
-        assert!(painted.contains("1;4;38;2;11;12;15;48;2;203;242;78mgit"));
+        assert!(painted.contains("1;4;38;2;11;12;15;48;2;182;174;238mgit"));
 
         // The other rows are not selected.
         assert!(!frame.lines[3].selected);

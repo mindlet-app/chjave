@@ -53,8 +53,3 @@ struct SheetFrame<Content: View, Info: View, Buttons: View>: View {
         .accessibilityAddTraits(.isModal)
     }
 }
-
-extension Color {
-    /// The veil between a sheet and the window under it. Dark in both themes.
-    static let scrim = Color(red: 0x0B / 255, green: 0x0C / 255, blue: 0x0F / 255)
-}
