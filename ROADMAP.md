@@ -16,10 +16,16 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
 - [x] Sync with Git from the panel and the menu, state always visible
 - [x] Explicit errors: missing key, locked agent, no 2FA code, offline
 
-## Daily use
+## Mac application window
 
-- [ ] Detail of an entry (`Tab`), actions (`⌘K`)
-- [ ] Create, edit, move, delete an entry
+- [x] Three columns: sections and folders, list, detail of an entry
+- [x] Reveal, copy password, username and 2FA code; "Codes 2FA" and "Récents" views
+- [x] Create (with the password generator), edit, delete an entry
+- [x] Sync state and journal, offline
+- [x] First launch in four steps: store, key, backup, Mac
+- [x] Locked window, dark theme
+- [ ] Check with real input: mouse, focus, Touch ID, GnuPG passphrase dialog
+- [ ] Move and rename, history and restore, sharing, health, import, settings
 - [ ] Resolve a sync conflict in the app
 - [ ] Fonts bundled in the app, real menu bar icon
 
@@ -33,6 +39,5 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
 
 ## Later
 
-- [ ] Mac application window: folders, sharing, history, settings, health
 - [ ] iPhone app and AutoFill
 - [ ] Intel Macs, signed and notarized builds

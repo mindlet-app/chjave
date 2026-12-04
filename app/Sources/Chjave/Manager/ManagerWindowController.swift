@@ -9,31 +9,169 @@ import SwiftUI
 @MainActor
 final class ManagerWindowController: NSObject, NSWindowDelegate {
     private let services: Services
-    private var window: NSWindow?
+    private let model: ManagerModel
+    private var window: ManagerWindow?
 
     init(services: Services) {
         self.services = services
+        model = ManagerModel(services: services)
     }
 
     /// Shows the window. `newEntry` opens it on the form for a new entry.
     func show(newEntry: Bool = false) {
-        if window == nil {
-            let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 960, height: 640),
-                styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
-            window.title = "Chjave"
-            window.isReleasedWhenClosed = false
-            window.delegate = self
-            window.contentView = NSHostingView(rootView: Text(verbatim: "Chjave").frame(width: 960, height: 640))
-            window.center()
-            self.window = window
-        }
+        let window = window ?? makeWindow()
         NSApplication.shared.setActivationPolicy(.regular)
-        NSApplication.shared.activate()
-        window?.makeKeyAndOrderFront(nil)
+        // In front even if macOS refuses to make Chjave the active app.
+        window.orderFrontRegardless()
+        // Becoming a regular app takes one turn of the run loop: asking to
+        // be the active app before that is ignored.
+        DispatchQueue.main.async {
+            NSRunningApplication.current.activate(options: .activateAllWindows)
+            window.makeKeyAndOrderFront(nil)
+        }
+        model.appear()
+        if newEntry { openNewEntry() }
+    }
+
+    private func makeWindow() -> ManagerWindow {
+        let window = ManagerWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 1180, height: 721),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
+        // A real title bar, in the colour of the sidebar under it.
+        window.titlebarAppearsTransparent = true
+        window.backgroundColor = NSColor(resource: .surface)
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        window.onKey = { [model] stroke in model.handle(stroke) }
+        window.contentView = NSHostingView(rootView: ManagerView(model: model))
+        window.setContentSize(NSSize(width: 1180, height: 721))
+        window.center()
+        window.setFrameAutosaveName("manager")
+        self.window = window
+        followScreen()
+        #if DEBUG
+            registerForDebug(window)
+        #endif
+        return window
+    }
+
+    /// The title says where you are: the first launch has its own.
+    private func followScreen() {
+        withObservationTracking {
+            window?.title = model.screen == .setup ? String(localized: .setupWindowTitle) : "Chjave"
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.followScreen() }
+        }
+    }
+
+    /// Opens the sheet for a new entry once the window knows what to show:
+    /// at launch the store is still being looked at.
+    private func openNewEntry() {
+        Task {
+            for _ in 0..<40 where model.screen == .loading {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            model.newEntry()
+        }
+    }
+
+    // MARK: NSWindowDelegate
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        // The footer of the window says what was copied: no second banner.
+        services.clipboard.isShownInWindow = true
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        services.clipboard.isShownInWindow = false
+        model.resignedKey()
     }
 
     func windowWillClose(_ notification: Notification) {
+        services.clipboard.isShownInWindow = false
+        model.resignedKey()
         NSApplication.shared.setActivationPolicy(.accessory)
+    }
+
+    #if DEBUG
+        /// Gives the debug driver the window, a few actions and what the
+        /// model holds. Nothing secret is reported.
+        private func registerForDebug(_ window: NSWindow) {
+            let model = model
+            DebugDriver.windows["manager"] = window
+            DebugDriver.commands["select"] = { model.select($0) }
+            DebugDriver.commands["section"] = { name in
+                switch name {
+                case "all": model.section = .all
+                case "otp": model.section = .otp
+                case "recents": model.section = .recents
+                case "sync": model.section = .sync
+                default: model.section = .folder(name)
+                }
+            }
+            DebugDriver.commands["screen"] = { name in
+                let screens: [String: ManagerModel.Screen] = ["locked": .locked, "setup": .setup, "main": .main]
+                model.forcedScreen = screens[name]
+            }
+            DebugDriver.commands["setup-step"] = { name in
+                let steps: [String: SetupModel.Step] = ["store": .store, "key": .key, "backup": .backup, "mac": .mac]
+                if let step = steps[name] { model.setup.debugShow(step) }
+            }
+            DebugDriver.commands["setup-import"] = { model.setup.importBackup(from: URL(fileURLWithPath: $0)) }
+            DebugDriver.commands["setup-export"] = { model.setup.exportKey(to: URL(fileURLWithPath: $0)) }
+            DebugDriver.commands["size"] = { text in
+                let parts = text.split(separator: "x").compactMap { Double($0) }
+                if parts.count == 2 { window.setContentSize(NSSize(width: parts[0], height: parts[1])) }
+            }
+            DebugDriver.facts["manager"] = {
+                var facts: [String: Any] = [:]
+                facts["visible"] = window.isVisible
+                facts["key"] = window.isKeyWindow
+                facts["title"] = window.title
+                facts["focus"] = window.firstResponder.map { String(describing: type(of: $0)) } ?? "none"
+                facts["screen"] = "\(model.screen)"
+                facts["section"] = "\(model.section)"
+                facts["filter"] = model.filter
+                facts["rows"] = model.entryRows.map(\.path)
+                facts["selection"] = model.selection ?? ""
+                facts["detail"] = String("\(model.detail.state)".prefix(7))
+                facts["revealed"] = model.detail.isRevealed
+                facts["editing"] = model.form != nil
+                facts["formRevealed"] = model.form?.isRevealed ?? false
+                facts["formFailure"] = model.form?.failure.map { String(localized: $0.title) } ?? ""
+                facts["sheet"] = model.sheet.map { String("\($0)".prefix(6)) } ?? ""
+                facts["journal"] = model.journal.lines.map { ($0.isPending ? "pending " : "done ") + $0.commit.message }
+                facts["setupStep"] = "\(model.setup.step)"
+                facts["setupFailure"] = model.setup.failure.map { String(localized: $0.title) } ?? ""
+                facts["setupWorking"] = model.setup.isWorking
+                if case .new(let new) = model.sheet {
+                    // The path and the recipe only: never the password.
+                    facts["new"] = [
+                        "path": new.path, "username": new.username, "url": new.url, "otp": !new.otpUri.isEmpty,
+                        "length": new.generator.length, "generated": new.generator.isGenerated,
+                        "failure": new.failure.map { String(localized: $0.title) } ?? "",
+                    ]
+                }
+                return facts
+            }
+        }
+    #endif
+}
+
+/// The window itself. It reads every key press before the text fields do,
+/// and offers it to the model: one place decides what a shortcut does,
+/// whether the keyboard is in a field or not.
+final class ManagerWindow: NSWindow {
+    /// Return false to let the key through.
+    var onKey: ((KeyStroke) -> Bool)?
+
+    override func sendEvent(_ event: NSEvent) {
+        // While an input method is composing (accents, Japanese…), arrows,
+        // Return and Escape belong to it.
+        let isComposing = (firstResponder as? NSTextView)?.hasMarkedText() ?? false
+        if !isComposing, let stroke = KeyStroke(event), onKey?(stroke) == true {
+            return
+        }
+        super.sendEvent(event)
     }
 }

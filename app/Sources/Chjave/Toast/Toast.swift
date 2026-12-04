@@ -101,6 +101,7 @@ final class ToastController {
     private func observe() {
         withObservationTracking {
             _ = clipboard.banner
+            _ = clipboard.isShownInWindow
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.update()
@@ -110,7 +111,8 @@ final class ToastController {
     }
 
     private func update() {
-        guard clipboard.banner != nil else {
+        // The main window, when it is in front, says it in its own footer.
+        guard clipboard.banner != nil, !clipboard.isShownInWindow else {
             panel.orderOut(nil)
             return
         }

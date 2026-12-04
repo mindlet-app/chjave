@@ -11,6 +11,7 @@
     ///     type:git                      real key presses, to the key window
     ///     key:down                      also up, escape, return, cmd-return, cmd-<letter>
     ///     do:menu                       an action registered by name
+    ///     select:perso/github           a command registered by name, with its argument
     ///     appearance:dark               also light
     ///     snapshot:panel:/a/b.png       draws a registered window into an image
     ///     state:/a/b.json               writes what the models hold
@@ -20,6 +21,8 @@
         static var windows: [String: NSWindow] = [:]
         /// Actions that can be run, by name.
         static var actions: [String: () -> Void] = [:]
+        /// Commands that take an argument, by name: `select:perso/github`.
+        static var commands: [String: (String) -> Void] = [:]
         /// Extra facts for `state`, by name.
         static var facts: [String: () -> Any] = [:]
 
@@ -80,18 +83,23 @@
                 NSApplication.shared.appearance = NSAppearance(named: argument == "dark" ? .darkAqua : .aqua)
             case "snapshot":
                 let target = argument.split(separator: ":", maxSplits: 1).map(String.init)
-                if target.count == 2, let window = windows[target[0]] { snapshot(window, to: target[1]) }
+                // "manager+bar" also draws the title bar.
+                let name = target[0].replacingOccurrences(of: "+bar", with: "")
+                if target.count == 2, let window = windows[name] {
+                    snapshot(window, to: target[1], withTitleBar: name != target[0])
+                }
             case "state":
                 let state = facts.mapValues { $0() }
                 try? JSONSerialization.data(withJSONObject: state, options: [.prettyPrinted, .sortedKeys])
                     .write(to: URL(fileURLWithPath: argument))
-            default: break
+            default: commands[parts[0]]?(argument)
             }
         }
 
         private static func pressNamed(_ name: String) {
             let special: [String: UnicodeScalar] = [
                 "up": UnicodeScalar(NSUpArrowFunctionKey)!, "down": UnicodeScalar(NSDownArrowFunctionKey)!,
+                "left": UnicodeScalar(NSLeftArrowFunctionKey)!, "right": UnicodeScalar(NSRightArrowFunctionKey)!,
                 "escape": "\u{1b}", "return": "\r", "tab": "\t", "delete": UnicodeScalar(NSDeleteCharacter)!,
             ]
             var flags: NSEvent.ModifierFlags = []
@@ -107,7 +115,10 @@
         /// Sends a key press to the window that has the keyboard, as the
         /// system would.
         private static func press(_ characters: String, flags: NSEvent.ModifierFlags = []) {
-            guard let window = NSApplication.shared.keyWindow ?? windows["panel"],
+            // A script cannot bring the app to the front: without a key window,
+            // the main window gets the keys when it is open, else the panel.
+            let open = windows["manager"].flatMap { $0.isVisible ? $0 : nil }
+            guard let window = NSApplication.shared.keyWindow ?? open ?? windows["panel"],
                 let event = NSEvent.keyEvent(
                     with: .keyDown, location: .zero, modifierFlags: flags,
                     timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
@@ -116,8 +127,9 @@
             window.sendEvent(event)
         }
 
-        private static func snapshot(_ window: NSWindow, to path: String) {
-            guard let view = window.contentView, let image = view.bitmapImageRepForCachingDisplay(in: view.bounds)
+        private static func snapshot(_ window: NSWindow, to path: String, withTitleBar: Bool = false) {
+            guard let view = withTitleBar ? window.contentView?.superview : window.contentView,
+                let image = view.bitmapImageRepForCachingDisplay(in: view.bounds)
             else { return }
             view.cacheDisplay(in: view.bounds, to: image)
             try? image.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))

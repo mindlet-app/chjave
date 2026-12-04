@@ -1,0 +1,76 @@
+import ChjaveCore
+import Foundation
+import Observation
+
+/// An entry being edited: a copy of its fields, changed freely until saved.
+@MainActor
+@Observable
+final class EntryFormModel {
+    let entry: Entry
+    var username: String
+    var url: String
+    var password: String
+    /// The `otpauth://` address the site gives. Empty: no two-factor code.
+    var otpUri: String
+    var notes: String
+
+    var isRevealed = false
+    /// True while the address of the code is being typed or pasted, in
+    /// place of the line that sums up the current setup.
+    var isEditingOtp: Bool
+    var failure: Failure?
+    var isSaving = false
+
+    /// How many versions the entry has today.
+    let versionCount: Int
+    /// True when saving also sends the change to a remote.
+    let isSent: Bool
+
+    private let original: SecretData
+
+    init(entry: Entry, secret: SecretData, versionCount: Int, isSent: Bool) {
+        self.entry = entry
+        original = secret
+        username = secret.username ?? ""
+        url = secret.url ?? ""
+        password = secret.password
+        otpUri = secret.otpUri ?? ""
+        notes = secret.notes
+        isEditingOtp = (secret.otpUri?.nonBlank) == nil
+        self.versionCount = versionCount
+        self.isSent = isSent
+    }
+
+    /// What will be written if the form is saved.
+    var secret: SecretData {
+        SecretData(
+            password: password, username: username.nonBlank, url: url.nonBlank, otpUri: otpUri.nonBlank, notes: notes)
+    }
+
+    var passwordChanged: Bool { password != original.password }
+
+    var strength: PasswordStrength { estimateStrength(password: password) }
+
+    /// The two-factor setup, read from the address. Nil while it is empty
+    /// or not valid.
+    var otp: OtpCode? {
+        guard let uri = otpUri.nonBlank else { return nil }
+        return try? otpCode(uri: uri, unixSeconds: UInt64(Date.now.timeIntervalSince1970))
+    }
+
+    var otpIsInvalid: Bool { otpUri.nonBlank != nil && otp == nil }
+
+    var canSave: Bool { !password.isEmpty && !otpIsInvalid }
+
+    /// Replaces the password with a fresh one, shown so it can be checked.
+    func generate() {
+        let recipe = PasswordRecipe.random(length: 20, digits: true, symbols: true, avoidLookalikes: false)
+        password = generatePassword(recipe: recipe).password
+        isRevealed = true
+    }
+
+    func removeOtp() {
+        otpUri = ""
+        isEditingOtp = true
+    }
+}

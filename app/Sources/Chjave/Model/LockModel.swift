@@ -14,6 +14,8 @@ import Observation
 @Observable
 final class LockModel {
     private(set) var isLocked = true
+    /// When Chjave locked itself. Nil when it has been locked since launch.
+    private(set) var lockedSince: Date?
 
     /// How long Chjave stays unlocked without being used.
     static let idleLimit: TimeInterval = 10 * 60
@@ -23,6 +25,8 @@ final class LockModel {
     /// False when this Mac cannot ask at all (no password set): then there
     /// is nothing to lock with, and Chjave does not pretend.
     private let isAvailable: Bool
+    /// True when a finger can unlock: the locked screen then says so.
+    let usesBiometry = LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
 
     init() {
         var available = LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil)
@@ -45,13 +49,16 @@ final class LockModel {
             let granted = (try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) ?? false
             guard granted else { return false }
             isLocked = false
+            lockedSince = nil
         }
         lastUse = .now
         return true
     }
 
     func lock() {
-        if isAvailable { isLocked = true }
+        guard isAvailable, !isLocked else { return }
+        isLocked = true
+        lockedSince = .now
     }
 
     /// Locks if the idle limit has passed. Cheap: call it when a window shows.

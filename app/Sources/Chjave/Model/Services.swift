@@ -7,6 +7,8 @@ final class Services {
     let vault = VaultModel()
     let clipboard: ClipboardModel
     let lock = LockModel()
+    /// False when another app already holds `⌥Space`: the first launch says so.
+    var hotKeyIsFree = true
 
     init() {
         #if DEBUG

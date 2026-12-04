@@ -19,7 +19,7 @@ use chjave_core::otp::Totp;
 use chjave_core::secret::Secret;
 use chjave_core::store::{self, Store};
 use chjave_core::usage::{self, Usage};
-use chjave_core::{health, search};
+use chjave_core::{change, health, search};
 
 uniffi::setup_scaffolding!();
 
@@ -333,6 +333,26 @@ impl From<gpg::Key> for KeyInfo {
     }
 }
 
+/// What a change of the history did.
+#[derive(uniffi::Enum)]
+pub enum ChangeKind {
+    Added,
+    Edited,
+    Removed,
+    /// A commit Chjave did not write: only its message is known.
+    Other,
+}
+
+/// A commit message, understood. See `chjave_core::change`.
+#[derive(uniffi::Record)]
+pub struct Change {
+    pub kind: ChangeKind,
+    /// The entry: "mindlet/github". Empty for `ChangeKind::Other`.
+    pub path: String,
+    /// The fields an edit touched: "password", "username", "url", "otp", "notes".
+    pub fields: Vec<String>,
+}
+
 /// Facts about everything Chjave depends on. See `chjave_core::health`.
 #[derive(uniffi::Record)]
 pub struct Health {
@@ -452,6 +472,30 @@ impl Vault {
         Ok(self.store.recipients(&path)?)
     }
 
+    /// The people an entry is, or would be, encrypted for. A key GnuPG does
+    /// not know comes back with an empty name: only what `.gpg-id` says.
+    pub fn readers(&self, path: String) -> Result<Vec<KeyInfo>> {
+        let gpg = Gpg::find()?;
+        let keys = self.store.recipients(&path)?;
+        Ok(keys
+            .into_iter()
+            .map(|key| match gpg.public_key(&key) {
+                Some(known) => known.into(),
+                None => KeyInfo {
+                    fingerprint: key,
+                    user_id: String::new(),
+                    created: None,
+                    expires: None,
+                },
+            })
+            .collect())
+    }
+
+    /// The name Git signs your changes with, to tell them from the others.
+    pub fn author(&self) -> Option<String> {
+        self.store.repository().ok()?.author()
+    }
+
     /// Reads the sync state. No network.
     pub fn sync_status(&self) -> Result<SyncStatus> {
         Ok(self.store.repository()?.status()?.into())
@@ -510,6 +554,29 @@ fn now() -> u64 {
 #[uniffi::export]
 pub fn default_store_path() -> String {
     Store::default_root().display().to_string()
+}
+
+/// Where Chjave keeps its own files: `$CHJAVE_DATA_DIR`, else the place the
+/// system reserves for that.
+#[uniffi::export]
+pub fn default_data_dir() -> String {
+    usage::default_data_dir().display().to_string()
+}
+
+/// Reads a commit message of the store: what happened, to which entry.
+#[uniffi::export]
+pub fn describe_change(message: String) -> Change {
+    let change = change::Change::read(&message);
+    Change {
+        kind: match change.kind {
+            change::Kind::Added => ChangeKind::Added,
+            change::Kind::Edited => ChangeKind::Edited,
+            change::Kind::Removed => ChangeKind::Removed,
+            change::Kind::Other => ChangeKind::Other,
+        },
+        path: change.path,
+        fields: change.fields,
+    }
 }
 
 /// Keeps the entries that match `query`, best first. An empty query keeps
@@ -620,7 +687,8 @@ pub fn create_store(store_path: Option<String>, recipients: Vec<String>) -> Resu
 #[uniffi::export]
 pub fn clone_store(url: String, store_path: Option<String>) -> Result<u32> {
     let root = store_path.map_or_else(Store::default_root, PathBuf::from);
-    git::Repository::clone_from(&url, &root)?;
+    // A remote whose default branch does not exist clones empty: take its only branch.
+    git::Repository::clone_from(&url, &root)?.settle_branch()?;
     Ok(Store::open(root)?.entries()?.len() as u32)
 }
 

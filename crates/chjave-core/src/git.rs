@@ -85,6 +85,34 @@ impl Repository {
         Ok(repository)
     }
 
+    /// Puts the files of a fresh clone in place when Git left the folder
+    /// empty. That happens when the remote names a default branch it does
+    /// not have: a bare repository made as "master" and only ever pushed to
+    /// as "main". With exactly one branch on the remote there is no doubt
+    /// about which one is meant. Returns whether a commit is checked out.
+    pub fn settle_branch(&self) -> Result<bool> {
+        let has_commit = |repository: &Self| -> Result<bool> {
+            let head = repository.run(&["rev-parse", "--verify", "--quiet", "HEAD"])?;
+            Ok(head.status.success())
+        };
+        if has_commit(self)? {
+            return Ok(true);
+        }
+        let listed = check(self.run(&[
+            "for-each-ref",
+            "--format=%(refname:lstrip=3)",
+            "refs/remotes/origin",
+        ])?)?;
+        let names = String::from_utf8_lossy(&listed.stdout).into_owned();
+        let branches: Vec<&str> = names.lines().filter(|name| *name != "HEAD").collect();
+        let [branch] = branches.as_slice() else {
+            return Ok(false);
+        };
+        let remote = format!("origin/{branch}");
+        check(self.run(&["checkout", "--quiet", "-b", branch, "--track", &remote])?)?;
+        has_commit(self)
+    }
+
     pub fn exists(&self) -> bool {
         self.root.join(".git").exists()
     }
@@ -359,6 +387,41 @@ mod tests {
         )
         .unwrap();
         assert_eq!(repository.author().as_deref(), Some("Ada Example"));
+    }
+
+    #[test]
+    fn a_clone_left_empty_takes_the_only_branch() {
+        let folder = tempfile::tempdir().unwrap();
+        // A remote that says "master" and only holds "main".
+        let source = Repository::at(folder.path().join("source")).unwrap();
+        fs::create_dir_all(&source.root).unwrap();
+        source.init().unwrap();
+        for arguments in [
+            &["config", "user.name", "Ada Example"][..],
+            &["config", "user.email", "ada@example.com"],
+            &["commit", "--quiet", "--allow-empty", "-m", "First"],
+            &["symbolic-ref", "HEAD", "refs/heads/master"],
+        ] {
+            check(source.run(arguments).unwrap()).unwrap();
+        }
+        let address = source.root.to_string_lossy().into_owned();
+        let copy = Repository::clone_from(&address, folder.path().join("copy")).unwrap();
+        assert!(copy.settle_branch().unwrap());
+        assert_eq!(copy.log(1, None).unwrap()[0].message, "First");
+        assert_eq!(copy.status().unwrap().branch.as_deref(), Some("main"));
+        // Nothing to do the second time.
+        assert!(copy.settle_branch().unwrap());
+    }
+
+    #[test]
+    fn an_empty_remote_stays_empty() {
+        let folder = tempfile::tempdir().unwrap();
+        let source = Repository::at(folder.path().join("source")).unwrap();
+        fs::create_dir_all(&source.root).unwrap();
+        source.init().unwrap();
+        let address = source.root.to_string_lossy().into_owned();
+        let copy = Repository::clone_from(&address, folder.path().join("copy")).unwrap();
+        assert!(!copy.settle_branch().unwrap());
     }
 
     #[test]

@@ -1,0 +1,79 @@
+import ChjaveCore
+import Foundation
+import Observation
+
+/// The history of the store, read as a journal: one line per change, said
+/// as a sentence, grouped by day.
+@MainActor
+@Observable
+final class JournalModel {
+    struct Line: Identifiable, Equatable {
+        let commit: Commit
+        /// What the commit did, as the core understands its message.
+        let change: Change
+        /// True for a change made on this Mac, by you.
+        let isMine: Bool
+        /// True while the remote does not have it yet.
+        let isPending: Bool
+
+        var id: String { commit.id }
+        var date: Date { Date(timeIntervalSince1970: TimeInterval(commit.date)) }
+    }
+
+    struct Day: Identifiable, Equatable {
+        /// Midnight of that day.
+        let date: Date
+        let lines: [Line]
+
+        var id: Date { date }
+    }
+
+    /// The changes waiting to be sent, newest first.
+    private(set) var pending: [Line] = []
+    /// What was sent and received, newest day first.
+    private(set) var days: [Day] = []
+    /// The id of the selected line.
+    private(set) var selection: String?
+
+    private let vault: VaultModel
+
+    init(vault: VaultModel) {
+        self.vault = vault
+    }
+
+    var lines: [Line] { pending + days.flatMap(\.lines) }
+
+    var selectedLine: Line? { lines.first { $0.id == selection } }
+
+    func select(_ id: String) {
+        selection = id
+    }
+
+    func moveSelection(by offset: Int) {
+        let lines = lines
+        guard !lines.isEmpty else { return }
+        let current = lines.firstIndex { $0.id == selection } ?? (offset > 0 ? -1 : lines.count)
+        selection = lines[min(max(current + offset, 0), lines.count - 1)].id
+    }
+
+    /// Reads the history again. No network. `fromTheTop` selects the newest
+    /// line, as when the view opens; otherwise the selection stays put.
+    func refresh(fromTheTop: Bool = false) async {
+        let author = await vault.author()
+        let unsent = await vault.unsent()
+        let history = await vault.history(limit: 200)
+        let waiting = Set(unsent.map(\.id))
+
+        let all = history.map { commit in
+            Line(
+                commit: commit, change: describeChange(message: commit.message), isMine: commit.author == author,
+                isPending: waiting.contains(commit.id))
+        }
+        pending = all.filter(\.isPending)
+        let calendar = Calendar.current
+        let sent = Dictionary(grouping: all.filter { !$0.isPending }) { calendar.startOfDay(for: $0.date) }
+        days = sent.keys.sorted(by: >).map { Day(date: $0, lines: sent[$0] ?? []) }
+
+        if fromTheTop || selectedLine == nil { selection = lines.first?.id }
+    }
+}

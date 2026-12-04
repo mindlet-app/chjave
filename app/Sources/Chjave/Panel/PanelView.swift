@@ -172,7 +172,8 @@ struct EntryRow: View {
         // Under a minute, a count of seconds would only flicker.
         guard Date.now.timeIntervalSince(date) >= 60 else { return String(localized: .timeJustNow) }
         let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .abbreviated
+        // `.short` reads "2 min. ago"; the abbreviated style gives "-2 min" in French.
+        formatter.unitsStyle = .short
         return formatter.localizedString(for: date, relativeTo: .now)
     }
 }

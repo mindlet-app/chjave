@@ -1,0 +1,180 @@
+import AppKit
+import ChjaveCore
+
+/// What the person can do in the main window. Every button and every key
+/// ends up in one of these.
+extension ManagerModel {
+    // MARK: Copying
+
+    func copyPassword() {
+        copy { secret, entry in
+            self.services.clipboard.copySecret(
+                secret.password, kind: .password, entryPath: entry.path, lifetime: ClipboardModel.passwordLifetime)
+        }
+    }
+
+    /// Copies the two-factor code. It leaves the clipboard when it stops
+    /// being valid.
+    func copyCode() {
+        copy { secret, entry in
+            guard let uri = secret.otpUri?.nonBlank else { throw VaultError.NoOtp }
+            let code = try otpCode(uri: uri, unixSeconds: UInt64(Date.now.timeIntervalSince1970))
+            self.services.clipboard.copySecret(
+                code.code, kind: .otp, entryPath: entry.path, lifetime: TimeInterval(code.remaining))
+        }
+    }
+
+    /// A username is not a secret: it is copied in clear and stays.
+    func copyUsername() {
+        copy { secret, entry in
+            guard let username = secret.username?.nonBlank else { return }
+            self.services.clipboard.copyPlain(username, kind: .username, entryPath: entry.path)
+        }
+    }
+
+    /// Opens the address of the entry in the browser.
+    func openAddress() {
+        guard let address = detail.secret?.url?.nonBlank else { return }
+        // "github.com" is how people write it; a browser wants a scheme.
+        let text = address.contains("://") ? address : "https://" + address
+        if let url = URL(string: text) { NSWorkspace.shared.open(url) }
+    }
+
+    func clearClipboard() {
+        services.clipboard.clearIfOurs()
+    }
+
+    private func copy(_ write: @escaping @MainActor (SecretData, Entry) throws -> Void) {
+        guard let entry = selectedEntry else { return }
+        Task {
+            do {
+                // The detail usually holds it already; if not, decrypt now.
+                let isShown = detail.entry?.path == entry.path
+                let secret = if isShown, let shown = detail.secret { shown } else { try await read(entry.path) }
+                try write(secret, entry)
+                await vault.markUsed(entry.path)
+            } catch is Locked {
+            } catch {
+                detail.fail(Failure(error), for: entry)
+            }
+        }
+    }
+
+    // MARK: Editing
+
+    func beginEdit() {
+        guard let entry = detail.entry, let secret = detail.secret, sheet == nil else { return }
+        detail.hide()
+        form = EntryFormModel(
+            entry: entry, secret: secret, versionCount: detail.versions.count,
+            isSent: vault.syncStatus?.upstream != nil)
+    }
+
+    func cancelEdit() {
+        form = nil
+    }
+
+    func save() {
+        guard let form, !form.isSaving, form.canSave else { return }
+        form.isSaving = true
+        Task {
+            do {
+                try await vault.update(form.entry.path, form.secret)
+                self.form = nil
+                detail.reload()
+            } catch {
+                form.failure = Failure(error)
+                form.isSaving = false
+            }
+        }
+    }
+
+    // MARK: Creating
+
+    /// Opens the sheet for a new entry, placed in the folder being looked at.
+    func newEntry() {
+        guard screen == .main, sheet == nil else { return }
+        form = nil
+        var folder = selectedEntry?.folder ?? ""
+        if case .folder(let current) = section { folder = current }
+        sheet = .new(NewEntryModel(folders: vault.folders, folder: folder))
+    }
+
+    func create() {
+        guard case .new(let new) = sheet, !new.isSaving, new.canCreate else { return }
+        new.isSaving = true
+        Task {
+            do {
+                let path = new.trimmedPath
+                try await vault.add(path, new.secret)
+                sheet = nil
+                // Show the new entry where it landed.
+                if section != .all {
+                    section = .all
+                }
+                filter = ""
+                select(path)
+            } catch {
+                new.failure = Failure(error)
+                new.isSaving = false
+            }
+        }
+    }
+
+    /// Who would be able to read the entry being created. Only its folder
+    /// decides, so any name in that folder gives the answer.
+    func loadReaders(for new: NewEntryModel) async {
+        new.readers = await vault.readers(of: new.folder.isEmpty ? "x" : new.folder + "/x")
+    }
+
+    // MARK: Deleting
+
+    func askDelete() {
+        guard let entry = selectedEntry, sheet == nil, form == nil else { return }
+        sheet = .delete(entry)
+    }
+
+    func confirmDelete() {
+        guard case .delete(let entry) = sheet else { return }
+        Task {
+            do {
+                // The line below takes the place of the one that goes.
+                let entries = entryRows
+                let index = entries.firstIndex { $0.path == entry.path } ?? 0
+                let next = entries.indices.contains(index + 1) ? entries[index + 1] : entries[..<index].last
+                try await vault.remove(entry.path)
+                sheet = nil
+                select(next?.path)
+            } catch {
+                sheet = nil
+                detail.fail(Failure(error), for: entry)
+            }
+        }
+    }
+
+    func closeSheet() {
+        sheet = nil
+    }
+
+    // MARK: Sync and lock
+
+    func synchronize() {
+        Task {
+            await vault.synchronize()
+            await journal.refresh()
+        }
+    }
+
+    func lock() {
+        services.lock.lock()
+    }
+
+    /// Shows the entry a line of the journal talks about, if it still exists.
+    func openJournalSelection() {
+        guard let path = journal.selectedLine?.change.path, vault.entries.contains(where: { $0.path == path }) else {
+            return
+        }
+        section = .all
+        select(path)
+    }
+}

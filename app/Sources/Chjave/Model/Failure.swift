@@ -66,7 +66,7 @@ struct Failure: Equatable {
         }
     }
 
-    private init(label: LocalizedStringResource, title: LocalizedStringResource, detail: LocalizedStringResource) {
+    init(label: LocalizedStringResource, title: LocalizedStringResource, detail: LocalizedStringResource) {
         self.label = label
         self.title = title
         self.detail = detail

@@ -70,6 +70,19 @@ final class VaultModel {
         (try? vault?.recipients(path: path)) ?? []
     }
 
+    /// The same, with the names GnuPG knows for those keys.
+    func readers(of path: String) async -> [KeyInfo] {
+        guard let vault else { return [] }
+        return (try? await Self.background { try vault.readers(path: path) }) ?? []
+    }
+
+    /// The name Git signs your changes with: how a journal tells "you"
+    /// from the others.
+    func author() async -> String? {
+        guard let vault else { return nil }
+        return try? await Self.background { vault.author() }
+    }
+
     // MARK: Writing
 
     /// Notes that an entry was just used, so it comes first next time.

@@ -32,6 +32,9 @@ final class ClipboardModel {
     }
 
     private(set) var banner: Banner?
+    /// True while a window in front already says what was copied, in its
+    /// footer. The banner at the top of the screen would only repeat it.
+    var isShownInWindow = false
 
     /// How long a password stays in the clipboard.
     static let passwordLifetime: TimeInterval = 45

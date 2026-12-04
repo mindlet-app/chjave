@@ -58,6 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotKey = GlobalHotKey(key: kVK_Space, modifiers: optionKey) { panel.toggle() }
         if hotKey == nil {
             NSLog("Chjave: ⌥Space is not available, another app holds it.")
+            services.hotKeyIsFree = false
         }
         #if DEBUG
             DebugDriver.start(panel: panel, toast: toast, manager: manager, services: services)
