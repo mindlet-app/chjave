@@ -21,17 +21,24 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
     /// whose name starts with `name`.
     func show(newEntry: Bool = false, named name: String = "") {
         let window = window ?? makeWindow()
+        // With a main window open Chjave is a regular app: Dock icon, ⌘Tab.
         NSApplication.shared.setActivationPolicy(.regular)
-        // In front even if macOS refuses to make Chjave the active app.
-        window.orderFrontRegardless()
-        // Becoming a regular app takes one turn of the run loop: asking to
-        // be the active app before that is ignored.
-        DispatchQueue.main.async {
-            NSRunningApplication.current.activate(options: .activateAllWindows)
-            window.makeKeyAndOrderFront(nil)
+        // An app without a Dock icon is never the one in front, and the menu
+        // or the panel that asked for this window has just closed. The polite
+        // request (`activate()`) is refused in that case and the window would
+        // open behind the others: ask to come in front whatever is there.
+        bringToFront(window)
+        // Becoming a regular app can take a moment: ask again if it did.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            if !NSApplication.shared.isActive { self?.bringToFront(window) }
         }
         model.appear()
         if newEntry { openNewEntry(named: name) }
+    }
+
+    private func bringToFront(_ window: NSWindow) {
+        NSApplication.shared.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
     }
 
     private func makeWindow() -> ManagerWindow {
@@ -128,6 +135,7 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
                 var facts: [String: Any] = [:]
                 facts["visible"] = window.isVisible
                 facts["key"] = window.isKeyWindow
+                facts["onScreen"] = window.occlusionState.contains(.visible) && window.isOnActiveSpace
                 facts["title"] = window.title
                 facts["focus"] = window.firstResponder.map { String(describing: type(of: $0)) } ?? "none"
                 facts["screen"] = "\(model.screen)"
@@ -170,8 +178,14 @@ final class ManagerWindow: NSWindow {
         // While an input method is composing (accents, Japanese…), arrows,
         // Return and Escape belong to it.
         let isComposing = (firstResponder as? NSTextView)?.hasMarkedText() ?? false
-        if !isComposing, let stroke = KeyStroke(event), onKey?(stroke) == true {
-            return
+        if !isComposing, let stroke = KeyStroke(event) {
+            if onKey?(stroke) == true { return }
+            // ⌘W closes the window, as everywhere. Chjave has no File menu
+            // to carry that shortcut, so the window answers it itself.
+            if stroke == .command("w") {
+                performClose(nil)
+                return
+            }
         }
         super.sendEvent(event)
     }

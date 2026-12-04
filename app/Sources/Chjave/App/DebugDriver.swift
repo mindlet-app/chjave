@@ -51,6 +51,15 @@
                     "sync": "\(services.vault.syncBadge)", "locked": services.lock.isLocked,
                 ]
             }
+            facts["app"] = {
+                // Whether macOS made Chjave the app in front, and whether it
+                // has a Dock icon (policy 0) or none (policy 1).
+                [
+                    "active": NSApplication.shared.isActive,
+                    "policy": NSApplication.shared.activationPolicy().rawValue,
+                    "frontmost": NSWorkspace.shared.frontmostApplication?.localizedName ?? "",
+                ]
+            }
             facts["toast"] = {
                 ["visible": toast?.panel.isVisible ?? false, "alpha": Double(toast?.panel.alphaValue ?? 0)]
             }
