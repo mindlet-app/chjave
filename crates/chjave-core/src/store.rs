@@ -2,12 +2,33 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
-/// Lists every entry of a password store, as "folder/name".
-pub fn list_entries(root: &Path) -> io::Result<Vec<String>> {
-    let mut entries = Vec::new();
-    walk(root, root, &mut entries)?;
-    entries.sort();
-    Ok(entries)
+/// One entry of the store, such as "mindlet/github".
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Entry {
+    /// Full path inside the store: "mindlet/github".
+    pub path: String,
+    /// Folder part: "mindlet". Empty for an entry at the root.
+    pub folder: String,
+    /// Last part: "github".
+    pub name: String,
+}
+
+impl Entry {
+    fn from_path(path: String) -> Self {
+        let (folder, name) = match path.rsplit_once('/') {
+            Some((folder, name)) => (folder.to_string(), name.to_string()),
+            None => (String::new(), path.clone()),
+        };
+        Self { path, folder, name }
+    }
+}
+
+/// Lists every entry of a password store, sorted by path.
+pub fn list_entries(root: &Path) -> io::Result<Vec<Entry>> {
+    let mut paths = Vec::new();
+    walk(root, root, &mut paths)?;
+    paths.sort();
+    Ok(paths.into_iter().map(Entry::from_path).collect())
 }
 
 fn walk(root: &Path, dir: &Path, entries: &mut Vec<String>) -> io::Result<()> {
@@ -49,6 +70,7 @@ mod tests {
         fs::write(root.join("notes.txt"), "").unwrap();
 
         let entries = list_entries(root).unwrap();
-        assert_eq!(entries, ["mindlet/github", "qonto"]);
+        let paths: Vec<&str> = entries.iter().map(|entry| entry.path.as_str()).collect();
+        assert_eq!(paths, ["mindlet/github", "qonto"]);
     }
 }

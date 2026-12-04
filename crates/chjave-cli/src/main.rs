@@ -10,7 +10,7 @@ fn main() -> ExitCode {
     match store::list_entries(&root) {
         Ok(entries) => {
             for entry in entries {
-                println!("{entry}");
+                println!("{}", entry.path);
             }
             ExitCode::SUCCESS
         }
