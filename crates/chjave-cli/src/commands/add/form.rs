@@ -475,7 +475,7 @@ mod tests {
                 "",
                 " ?  chemin         mindlet/",
                 "    identifiant",
-                "    adresse",
+                "    site web",
                 "    mot de passe",
                 "    code 2fa",
                 "",
@@ -536,7 +536,7 @@ mod tests {
                 "",
                 " ✓  chemin         mindlet/sentry",
                 " ✓  identifiant    contact@exemple.fr",
-                " ✓  adresse        sentry.io",
+                " ✓  site web       sentry.io",
                 " ✓  mot de passe   généré · 20 caractères · 131 bits",
                 " ✓  code 2fa       reconnu · Sentry · 6 chiffres, toutes les 30 s",
             ]

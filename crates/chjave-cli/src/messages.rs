@@ -309,7 +309,7 @@ impl Messages {
     }
 
     pub fn label_url(&self) -> &'static str {
-        self.pick("address", "adresse")
+        self.pick("website", "site web")
     }
 
     pub fn label_otp(&self) -> &'static str {

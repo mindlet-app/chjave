@@ -83,6 +83,12 @@ final class StatusItemController {
         #if DEBUG
             DebugDriver.windows["menu"] = menu
             DebugDriver.actions["menu"] = { [weak self] in self?.toggle() }
+            DebugDriver.facts["menu"] = { [weak self] in
+                [
+                    "visible": self?.menu.isVisible ?? false, "key": self?.menu.isKeyWindow ?? false,
+                    "selection": self?.model.selection ?? -1,
+                ]
+            }
         #endif
     }
 
@@ -98,6 +104,11 @@ final class StatusItemController {
         let anchor = window.convertToScreen(button.convert(button.bounds, to: nil))
         menu.setFrameOrigin(NSPoint(x: anchor.minX, y: anchor.minY - menu.frame.height - 4))
         menu.makeKeyAndOrderFront(nil)
+        // The click that opened the menu is still being handled, by the
+        // window of the menu bar. Once it is over, take the keyboard again.
+        DispatchQueue.main.async { [menu] in
+            if menu.isVisible { menu.makeKey() }
+        }
     }
 
     private func handle(_ key: PanelKey) -> Bool {

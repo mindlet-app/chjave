@@ -65,7 +65,7 @@ struct NewEntrySheet: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, 2)
             Field(.detailUsername, text: $new.username, id: Input.username, focus: $focus)
-            Field(.detailUrl, text: $new.url, id: Input.url, focus: $focus)
+            Field(.detailUrl, text: $new.url, prompt: "https://…", id: Input.url, focus: $focus)
             Field(
                 .newOtp, text: $new.otpUri, prompt: "otpauth://totp/…", mono: true,
                 error: new.otpIsInvalid ? .editOtpInvalid : nil, id: Input.otp, focus: $focus)

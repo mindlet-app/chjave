@@ -23,7 +23,7 @@ struct EditView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(alignment: .top, spacing: 12) {
                         Field(.detailUsername, text: $form.username, id: Input.username, focus: $focus)
-                        Field(.detailUrl, text: $form.url, id: Input.url, focus: $focus)
+                        Field(.detailUrl, text: $form.url, prompt: "https://…", id: Input.url, focus: $focus)
                     }
                     password
                     otp

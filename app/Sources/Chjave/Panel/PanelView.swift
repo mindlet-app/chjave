@@ -97,7 +97,8 @@ struct PanelView: View {
         HStack(spacing: 16) {
             KeyHint(key: "↵", action: .panelKeyCopy)
             KeyHint(key: "⌘↵", action: .panelKeyOtp)
-            KeyHint(key: "ESC", action: .panelKeyClose)
+            KeyHint(key: "⌘N", action: .panelKeyNew)
+            KeyHint(key: "⌘O", action: .panelKeyOpen)
             Spacer()
             if model.isWorking {
                 SystemLabel(.panelWorking, color: .ink)

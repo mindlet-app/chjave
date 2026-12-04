@@ -42,6 +42,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let manager = ManagerWindowController(services: services)
         self.panel = panel
         self.manager = manager
+        panel.onNewEntry = { manager.show(newEntry: true, named: $0) }
+        panel.onOpenApp = { manager.show() }
         toast = ToastController(clipboard: services.clipboard)
         statusItem = StatusItemController(
             services: services,

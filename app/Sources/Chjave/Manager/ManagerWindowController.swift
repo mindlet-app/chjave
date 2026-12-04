@@ -17,8 +17,9 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
         model = ManagerModel(services: services)
     }
 
-    /// Shows the window. `newEntry` opens it on the form for a new entry.
-    func show(newEntry: Bool = false) {
+    /// Shows the window. `newEntry` opens it on the form for a new entry,
+    /// whose name starts with `name`.
+    func show(newEntry: Bool = false, named name: String = "") {
         let window = window ?? makeWindow()
         NSApplication.shared.setActivationPolicy(.regular)
         // In front even if macOS refuses to make Chjave the active app.
@@ -30,7 +31,7 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
             window.makeKeyAndOrderFront(nil)
         }
         model.appear()
-        if newEntry { openNewEntry() }
+        if newEntry { openNewEntry(named: name) }
     }
 
     private func makeWindow() -> ManagerWindow {
@@ -66,12 +67,12 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
 
     /// Opens the sheet for a new entry once the window knows what to show:
     /// at launch the store is still being looked at.
-    private func openNewEntry() {
+    private func openNewEntry(named name: String) {
         Task {
             for _ in 0..<40 where model.screen == .loading {
                 try? await Task.sleep(for: .milliseconds(50))
             }
-            model.newEntry()
+            model.newEntry(named: name)
         }
     }
 

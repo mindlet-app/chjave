@@ -9,12 +9,17 @@ final class PanelController {
     let panel: FloatingPanel
     let model = PanelModel()
     private let services: Services
+    /// `⌘N`: create an entry, named after what was typed. `⌘O`: open the
+    /// main window. Both live there.
+    var onNewEntry: ((String) -> Void)?
+    var onOpenApp: (() -> Void)?
 
     init(services: Services) {
         self.services = services
         panel = FloatingPanel(content: PanelView(model: model, vault: services.vault, lock: services.lock))
         panel.isMovableByWindowBackground = true
         panel.onKey = { [weak self] key in self?.handle(key) ?? false }
+        panel.onCommand = { [weak self] character in self?.handle(command: character) ?? false }
     }
 
     func toggle() {
@@ -42,6 +47,23 @@ final class PanelController {
         case .confirm: if let entry = model.selectedEntry { copy(.password, of: entry) }
         case .alternate: if let entry = model.selectedEntry { copy(.otp, of: entry) }
         case .sync: Task { await services.vault.synchronize() }
+        }
+        return true
+    }
+
+    /// `⌘` plus a letter. False for a letter the panel has no use for:
+    /// `⌘V` still pastes in the search field.
+    private func handle(command character: String) -> Bool {
+        switch character {
+        case "n":
+            // What was searched and not found is most likely the new name.
+            let name = model.hits.isEmpty ? model.query.trimmingCharacters(in: .whitespaces) : ""
+            hide()
+            onNewEntry?(name)
+        case "o":
+            hide()
+            onOpenApp?()
+        default: return false
         }
         return true
     }

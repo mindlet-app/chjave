@@ -92,12 +92,16 @@ extension ManagerModel {
     // MARK: Creating
 
     /// Opens the sheet for a new entry, placed in the folder being looked at.
-    func newEntry() {
+    /// `name` starts the name field: what was typed in the search panel.
+    func newEntry(named name: String = "") {
         guard screen == .main, sheet == nil else { return }
         form = nil
         var folder = selectedEntry?.folder ?? ""
         if case .folder(let current) = section { folder = current }
-        sheet = .new(NewEntryModel(folders: vault.folders, folder: folder))
+        let new = NewEntryModel(folders: vault.folders, folder: folder)
+        // A name with its own folder ("perso/figma") is taken as typed.
+        if !name.isEmpty { new.path = name.contains("/") ? name : new.path + name }
+        sheet = .new(new)
     }
 
     func create() {

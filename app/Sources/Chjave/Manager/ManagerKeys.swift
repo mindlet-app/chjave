@@ -34,9 +34,9 @@ struct KeyStroke: Equatable {
         case .delete: key = .delete
         case .tab, .backTab: key = .tab
         default:
-            guard let characters = event.charactersIgnoringModifiers?.lowercased(), !characters.isEmpty else {
-                return nil
-            }
+            // With ⌘ the digit row means its digit on every keyboard layout.
+            let typed = command ? event.shortcutCharacter : event.charactersIgnoringModifiers?.lowercased()
+            guard let characters = typed, !characters.isEmpty else { return nil }
             key = characters == "\u{1b}" ? .escape : .character(characters)
         }
     }

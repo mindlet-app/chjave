@@ -12,6 +12,7 @@
     ///     key:down                      also up, escape, return, cmd-return, cmd-<letter>
     ///     do:menu                       an action registered by name
     ///     select:perso/github           a command registered by name, with its argument
+    ///     keyboard:azerty               the layout fake key presses come from; also qwerty
     ///     appearance:dark               also light
     ///     snapshot:panel:/a/b.png       draws a registered window into an image
     ///     state:/a/b.json               writes what the models hold
@@ -50,6 +51,9 @@
                     "sync": "\(services.vault.syncBadge)", "locked": services.lock.isLocked,
                 ]
             }
+            facts["toast"] = {
+                ["visible": toast?.panel.isVisible ?? false, "alpha": Double(toast?.panel.alphaValue ?? 0)]
+            }
             facts["clipboard"] = {
                 // The content is only reported for the private test clipboard.
                 let isPrivate = ProcessInfo.processInfo.environment["CHJAVE_PRIVATE_CLIPBOARD"] == "1"
@@ -79,6 +83,7 @@
             case "type": argument.forEach { press(String($0)) }
             case "key": pressNamed(argument)
             case "do": actions[argument]?()
+            case "keyboard": isAzerty = argument == "azerty"
             case "appearance":
                 NSApplication.shared.appearance = NSAppearance(named: argument == "dark" ? .darkAqua : .aqua)
             case "snapshot":
@@ -112,19 +117,38 @@
             press(special[key].map { String($0) } ?? key, flags: flags)
         }
 
-        /// Sends a key press to the window that has the keyboard, as the
-        /// system would.
+        /// The keyboard the fake key presses come from. On a French one the
+        /// digit row types "&é\"'(§è!çà" unless Shift is held.
+        static var isAzerty = false
+
+        /// Where each key sits: its position code on the keyboard, by the
+        /// character it types on a US layout.
+        private static let keyCodes: [Character: UInt16] = [
+            "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9, "b": 11, "q": 12,
+            "w": 13, "e": 14, "r": 15, "y": 16, "t": 17, "1": 18, "2": 19, "3": 20, "4": 21, "6": 22, "5": 23,
+            "=": 24, "9": 25, "7": 26, "-": 27, "8": 28, "0": 29, "o": 31, "u": 32, "i": 34, "p": 35, "l": 37,
+            "j": 38, "k": 40, "n": 45, "m": 46, "\r": 36, "\t": 48, "\u{1b}": 53,
+        ]
+
+        /// Sends a key press the way the system does: through the
+        /// application, which offers it as a shortcut before any window
+        /// sees it as a key.
         private static func press(_ characters: String, flags: NSEvent.ModifierFlags = []) {
             // A script cannot bring the app to the front: without a key window,
             // the main window gets the keys when it is open, else the panel.
             let open = windows["manager"].flatMap { $0.isVisible ? $0 : nil }
+            let code = characters.first.flatMap { keyCodes[$0] } ?? 0xFF
+            var typed = characters
+            if isAzerty, !flags.contains(.shift), let digit = characters.first?.wholeNumberValue {
+                typed = String(Array("à&é\"'(§è!ç")[digit])
+            }
             guard let window = NSApplication.shared.keyWindow ?? open ?? windows["panel"],
                 let event = NSEvent.keyEvent(
                     with: .keyDown, location: .zero, modifierFlags: flags,
                     timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
-                    characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: 0)
+                    characters: typed, charactersIgnoringModifiers: typed, isARepeat: false, keyCode: code)
             else { return }
-            window.sendEvent(event)
+            NSApplication.shared.sendEvent(event)
         }
 
         private static func snapshot(_ window: NSWindow, to path: String, withTitleBar: Bool = false) {

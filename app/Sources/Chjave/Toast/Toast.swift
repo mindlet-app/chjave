@@ -1,53 +1,47 @@
 import AppKit
+import Observation
 import SwiftUI
 
-/// The banner at the top right of the screen. The panel has closed: this
-/// says what is in the clipboard and when it will be cleared.
+/// The notice at the top right of the screen. The panel has closed: this
+/// says what went into the clipboard, then leaves.
 ///
 /// Always in inverse contrast: dark on a light theme, light on a dark one,
 /// so it reads against any window behind it.
 struct ToastView: View {
-    let clipboard: ClipboardModel
-    @Environment(\.colorScheme) private var colorScheme
+    let state: ToastState
+    var dismiss: () -> Void = {}
 
     static let width: CGFloat = 360
 
     var body: some View {
-        // Redrawn ten times a second while visible: the bar empties smoothly.
-        TimelineView(.periodic(from: .now, by: 0.1)) { timeline in
-            if let banner = clipboard.banner {
-                content(banner, now: timeline.date)
+        Group {
+            if let banner = state.banner {
+                content(banner)
             }
         }
         .frame(width: Self.width)
-        .onTapGesture { clipboard.dismissBanner() }
+        .onTapGesture(perform: dismiss)
     }
 
-    private func content(_ banner: ClipboardModel.Banner, now: Date) -> some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                Rectangle()
-                    .fill(Color.highlight)
-                    .frame(width: 12, height: 12)
-                    .border(Color.onInverse, width: 1)
-                VStack(alignment: .leading, spacing: 3) {
-                    SystemLabel(title(banner), color: .onInverse)
-                    Text(detail(banner, now: now))
-                        .font(Theme.sans(13))
-                        .foregroundStyle(Color.onInverseSecondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .monospacedDigit()
-                }
-                Spacer(minLength: 0)
+    private func content(_ banner: ClipboardModel.Banner) -> some View {
+        HStack(spacing: 12) {
+            Rectangle()
+                .fill(Color.highlight)
+                .frame(width: 12, height: 12)
+                .border(Color.onInverse, width: 1)
+            VStack(alignment: .leading, spacing: 3) {
+                SystemLabel(title(banner), color: .onInverse)
+                Text(detail(banner))
+                    .font(Theme.sans(13))
+                    .foregroundStyle(Color.onInverseSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .monospacedDigit()
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 14)
-            ProgressBar(
-                fraction: fraction(banner, now: now),
-                color: colorScheme == .dark ? .onInverse : .highlight,
-                track: .onInverseSecondary, height: 3)
+            Spacer(minLength: 0)
         }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 14)
         .background(Color.inverse)
     }
 
@@ -63,34 +57,49 @@ struct ToastView: View {
         }
     }
 
-    private func detail(_ banner: ClipboardModel.Banner, now: Date) -> LocalizedStringResource {
+    /// The delay is the one at the moment of the copy: the notice is gone
+    /// long before it would need counting down.
+    private func detail(_ banner: ClipboardModel.Banner) -> LocalizedStringResource {
         guard case .copied(let copy) = banner else { return .toastClearedDetail }
-        let seconds = Int((copy.expiresAt?.timeIntervalSince(now) ?? 0).rounded(.up))
+        let seconds = max(Int((copy.expiresAt?.timeIntervalSince(copy.copiedAt) ?? 0).rounded()), 0)
         return switch copy.kind {
-        case .password: .toastPasswordDetail(path: copy.entryPath, seconds: max(seconds, 0))
-        case .otp: .toastOtpDetail(path: copy.entryPath, seconds: max(seconds, 0))
+        case .password: .toastPasswordDetail(path: copy.entryPath, seconds: seconds)
+        case .otp: .toastOtpDetail(path: copy.entryPath, seconds: seconds)
         case .username: .toastPlainDetail(path: copy.entryPath, value: copy.visibleValue ?? "")
         }
     }
-
-    /// How much of the bar is left: full when just copied, empty at the deadline.
-    private func fraction(_ banner: ClipboardModel.Banner, now: Date) -> Double {
-        guard case .copied(let copy) = banner else { return 0 }
-        guard let expiresAt = copy.expiresAt else { return 1 }
-        let total = expiresAt.timeIntervalSince(copy.copiedAt)
-        return total > 0 ? expiresAt.timeIntervalSince(now) / total : 0
-    }
 }
 
-/// Puts the banner on screen while the clipboard has something to say.
+/// What the notice shows. It keeps its last content while it fades out.
+@MainActor
+@Observable
+final class ToastState {
+    var banner: ClipboardModel.Banner?
+}
+
+/// Shows the notice when something is copied, and takes it away after a
+/// moment. The clipboard keeps its own, longer deadline.
 @MainActor
 final class ToastController {
     let panel: FloatingPanel
     private let clipboard: ClipboardModel
+    private let state = ToastState()
+    private var dismissal: Task<Void, Never>?
+    /// Counts the appearances: a fade-out that ends after a newer notice
+    /// came must not close it.
+    private var appearance = 0
+
+    /// Long enough to read two short lines, short enough to be forgotten.
+    private static let visibleFor: Duration = .seconds(2.5)
+    private static let margin: CGFloat = 16
+    /// How far the notice slides down as it appears.
+    private static let travel: CGFloat = 10
 
     init(clipboard: ClipboardModel) {
         self.clipboard = clipboard
-        panel = FloatingPanel(content: ToastView(clipboard: clipboard))
+        panel = FloatingPanel(content: EmptyView())
+        panel.contentView = NSHostingView(
+            rootView: ToastView(state: state) { [weak clipboard] in clipboard?.dismissBanner() })
         panel.takesKeyboard = false
         panel.level = .statusBar
         observe()
@@ -112,14 +121,61 @@ final class ToastController {
 
     private func update() {
         // The main window, when it is in front, says it in its own footer.
-        guard clipboard.banner != nil, !clipboard.isShownInWindow else {
-            panel.orderOut(nil)
+        guard let banner = clipboard.banner, !clipboard.isShownInWindow else {
+            if clipboard.banner == nil { state.banner = nil }
+            hide()
             return
         }
+        // The same copy is announced once: the clipboard keeps it for 45
+        // seconds, the notice does not come back during that time.
+        guard banner != state.banner else { return }
+        state.banner = banner
+        show()
+        dismissal?.cancel()
+        dismissal = Task { [weak self] in
+            try? await Task.sleep(for: Self.visibleFor)
+            guard !Task.isCancelled else { return }
+            self?.hide()
+        }
+    }
+
+    /// Fades in while sliding down a little, from under the menu bar.
+    private func show() {
         guard let area = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame else { return }
-        panel.setContentSize(panel.contentView?.fittingSize ?? .zero)
-        let size = panel.frame.size
-        panel.setFrameOrigin(NSPoint(x: area.maxX - size.width - 16, y: area.maxY - size.height - 16))
+        appearance += 1
+        panel.contentView?.layoutSubtreeIfNeeded()
+        let size = panel.contentView?.fittingSize ?? .zero
+        let place = NSRect(
+            x: area.maxX - size.width - Self.margin, y: area.maxY - size.height - Self.margin,
+            width: size.width, height: size.height)
+        // No movement for who asked macOS for less of it: the fade stays.
+        let travel = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : Self.travel
+        if !panel.isVisible {
+            panel.alphaValue = 0
+            panel.setFrame(place.offsetBy(dx: 0, dy: travel), display: true)
+        }
         panel.orderFrontRegardless()
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.18
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            panel.animator().alphaValue = 1
+            panel.animator().setFrame(place, display: true)
+        }
+    }
+
+    private func hide() {
+        dismissal?.cancel()
+        guard panel.isVisible else { return }
+        let leaving = appearance
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.22
+            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            panel.animator().alphaValue = 0
+        } completionHandler: { [weak self] in
+            Task { @MainActor in
+                guard let self, self.appearance == leaving else { return }
+                self.panel.orderOut(nil)
+            }
+        }
     }
 }

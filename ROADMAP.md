@@ -24,6 +24,12 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
 - [x] Sync state and journal, offline
 - [x] First launch in four steps: store, key, backup, Mac
 - [x] Locked window, dark theme
+- [x] Shortcuts on every keyboard layout: `⌘1` is the 1 key, on AZERTY too
+- [x] `⌘N` and `⌘O` from the floating panel; what was searched becomes the new name
+- [x] A short notice after a copy, fading in and out, instead of a 45 s banner
+- [ ] The copy countdown around the notch of the MacBook, like a Dynamic Island:
+      "password copied", then a small ring until the clipboard is cleared.
+      A pill at the top centre on screens without a notch.
 - [ ] Check with real input: mouse, focus, Touch ID, GnuPG passphrase dialog
 - [ ] Move and rename, history and restore, sharing, health, import, settings
 - [ ] Resolve a sync conflict in the app
@@ -39,5 +45,5 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
 
 ## Later
 
-- [ ] iPhone app and AutoFill
+- [ ] iPhone app and AutoFill; the copy countdown as a Live Activity in the Dynamic Island
 - [ ] Intel Macs, signed and notarized builds

@@ -534,13 +534,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "address"
+            "value": "website"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "adresse"
+            "value": "site web"
           }
         }
       }
@@ -864,13 +864,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check the spelling."
+            "value": "Check the spelling, or create it with ⌘N."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vérifie l’orthographe."
+            "value": "Vérifie l’orthographe, ou crée-la avec ⌘N."
           }
         }
       }
@@ -2326,13 +2326,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "the address"
+            "value": "the website"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "l’adresse"
+            "value": "le site web"
           }
         }
       }
@@ -3235,23 +3235,6 @@
         }
       }
     },
-    "panel.key.close": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "close"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "fermer"
-          }
-        }
-      }
-    },
     "panel.key.copy": {
       "extractionState": "manual",
       "localizations": {
@@ -3265,6 +3248,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "copier"
+          }
+        }
+      }
+    },
+    "panel.key.new": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "new"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "nouveau"
+          }
+        }
+      }
+    },
+    "panel.key.open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "chjave"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "chjave"
           }
         }
       }

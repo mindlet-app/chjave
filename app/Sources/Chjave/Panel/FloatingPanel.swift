@@ -39,7 +39,8 @@ enum PanelKey {
 final class FloatingPanel: NSPanel {
     /// Called for the keys of `PanelKey`. Return false to let the key through.
     var onKey: ((PanelKey) -> Bool)?
-    /// Called for `⌘` plus a character, with that character in lower case.
+    /// Called for `⌘` plus a character, with that character in lower case
+    /// (`NSEvent.shortcutCharacter`: `⌘1` is the 1 key on every layout).
     /// Return false to let the key through.
     var onCommand: ((String) -> Bool)?
     /// Set to false for a window that only shows something, such as a banner.
@@ -74,7 +75,7 @@ final class FloatingPanel: NSPanel {
         }
         if event.type == .keyDown,
             event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command,
-            let character = event.charactersIgnoringModifiers?.lowercased(),
+            let character = event.shortcutCharacter,
             onCommand?(character) == true
         {
             return
