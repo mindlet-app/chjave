@@ -6,12 +6,12 @@
 
 use std::path::Path;
 
-use chjave_core::store;
+use chjave_core::{search, store};
 
 uniffi::setup_scaffolding!();
 
 /// One entry of the store, such as "mindlet/github".
-#[derive(uniffi::Record)]
+#[derive(Clone, uniffi::Record)]
 pub struct Entry {
     /// Full path inside the store: "mindlet/github".
     pub path: String,
@@ -31,6 +31,25 @@ impl From<store::Entry> for Entry {
     }
 }
 
+impl From<Entry> for store::Entry {
+    fn from(entry: Entry) -> Self {
+        Self {
+            path: entry.path,
+            folder: entry.folder,
+            name: entry.name,
+        }
+    }
+}
+
+/// An entry that matches a search.
+#[derive(uniffi::Record)]
+pub struct SearchHit {
+    pub entry: Entry,
+    /// Which characters of `entry.name` were found, counted in Unicode
+    /// scalars from the start of the name. This is what a list highlights.
+    pub name_positions: Vec<u32>,
+}
+
 /// What can go wrong when reading the store.
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum StoreError {
@@ -47,4 +66,18 @@ pub fn list_entries(store_path: String) -> Result<Vec<Entry>, StoreError> {
             reason: error.to_string(),
         })?;
     Ok(entries.into_iter().map(Entry::from).collect())
+}
+
+/// Keeps the entries that match `query`, best first. An empty query keeps
+/// everything, in the order given.
+#[uniffi::export]
+pub fn search_entries(entries: Vec<Entry>, query: String) -> Vec<SearchHit> {
+    let entries: Vec<store::Entry> = entries.into_iter().map(store::Entry::from).collect();
+    search::search(&entries, &query)
+        .into_iter()
+        .map(|hit| SearchHit {
+            name_positions: hit.name_positions().into_iter().map(|p| p as u32).collect(),
+            entry: hit.entry.into(),
+        })
+        .collect()
 }

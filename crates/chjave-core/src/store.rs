@@ -14,7 +14,7 @@ pub struct Entry {
 }
 
 impl Entry {
-    fn from_path(path: String) -> Self {
+    pub(crate) fn from_path(path: String) -> Self {
         let (folder, name) = match path.rsplit_once('/') {
             Some((folder, name)) => (folder.to_string(), name.to_string()),
             None => (String::new(), path.clone()),

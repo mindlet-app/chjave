@@ -26,4 +26,17 @@ struct BridgeTests {
             try listEntries(storePath: "/nowhere/chjave-missing-store")
         }
     }
+
+    @Test func searchesThroughTheBridge() {
+        let entries = [
+            Entry(path: "banque/qonto", folder: "banque", name: "qonto"),
+            Entry(path: "mindlet/github", folder: "mindlet", name: "github"),
+        ]
+
+        let hits = searchEntries(entries: entries, query: "git")
+
+        #expect(hits.map(\.entry.path) == ["mindlet/github"])
+        #expect(hits.first?.namePositions == [0, 1, 2])
+        #expect(searchEntries(entries: entries, query: "").count == 2)
+    }
 }

@@ -34,6 +34,8 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
         INFOPLIST_KEY_NSHumanReadableCopyright: ""
+        # No Dock icon: Chjave lives in the menu bar and in its floating panel.
+        INFOPLIST_KEY_LSUIElement: YES
         ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
         # Strings live in Localizable.xcstrings, in English and French.
         LOCALIZATION_PREFERS_STRING_CATALOGS: YES
