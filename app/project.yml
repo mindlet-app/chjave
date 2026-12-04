@@ -1,0 +1,46 @@
+# The Xcode project, described in a file a human can read.
+# `xcodegen generate` turns it into Chjave.xcodeproj (generated, never committed).
+name: Chjave
+
+options:
+  bundleIdPrefix: app.mindlet
+  deploymentTarget:
+    macOS: "15.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+packages:
+  ChjaveCore:
+    path: Packages/ChjaveCore
+
+targets:
+  Chjave:
+    type: application
+    platform: macOS
+    sources:
+      - Sources/Chjave
+    dependencies:
+      - package: ChjaveCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.mindlet.chjave
+        PRODUCT_NAME: Chjave
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
+        INFOPLIST_KEY_NSHumanReadableCopyright: ""
+        ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
+        # Strings live in Localizable.xcstrings, in English and French.
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+        SWIFT_EMIT_LOC_STRINGS: YES
+        # Signed for this Mac only, for now. No sandbox yet: the app reads
+        # ~/.password-store directly.
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        ENABLE_HARDENED_RUNTIME: YES
+        ENABLE_APP_SANDBOX: NO

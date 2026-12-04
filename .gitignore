@@ -10,3 +10,10 @@ design/__pycache__/
 
 # Local research notes, not part of the project
 transcript-ins-pass.txt
+
+# Swift side: everything here is rebuilt by scripts/run-app.sh
+app/Chjave.xcodeproj/
+app/build/
+app/Packages/ChjaveCore/.build/
+app/Packages/ChjaveCore/ChjaveFFI.xcframework/
+app/Packages/ChjaveCore/Sources/ChjaveCore/chjave_ffi.swift

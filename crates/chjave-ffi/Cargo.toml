@@ -1,0 +1,25 @@
+[package]
+name = "chjave-ffi"
+version = "0.1.0"
+edition = "2024"
+description = "The bridge that lets Swift call chjave-core. No logic lives here."
+
+[lib]
+name = "chjave_ffi"
+# staticlib: linked into the Mac and iPhone apps. cdylib: read by uniffi-bindgen.
+crate-type = ["staticlib", "cdylib"]
+
+# The generator that writes the Swift side of the bridge.
+# Only built when asked for, so the apps never carry it.
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+bindgen = ["uniffi/cli"]
+
+[dependencies]
+chjave-core = { path = "../chjave-core" }
+thiserror = "2"
+uniffi = "0.33"
