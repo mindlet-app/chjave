@@ -7,6 +7,8 @@ import Observation
 @Observable
 final class EntryFormModel {
     let entry: Entry
+    /// Where the entry is, folder included. Changing it moves the entry.
+    var path: String
     var username: String
     var url: String
     var password: String
@@ -30,6 +32,7 @@ final class EntryFormModel {
 
     init(entry: Entry, secret: SecretData, versionCount: Int, isSent: Bool) {
         self.entry = entry
+        path = entry.path
         original = secret
         username = secret.username ?? ""
         url = secret.url ?? ""
@@ -49,6 +52,15 @@ final class EntryFormModel {
 
     var passwordChanged: Bool { password != original.password }
 
+    var trimmedPath: String { path.trimmingCharacters(in: .whitespaces) }
+
+    var pathChanged: Bool { trimmedPath != entry.path }
+
+    /// A name at the end, and no empty folder on the way: "perso/github".
+    var pathIsValid: Bool {
+        trimmedPath.split(separator: "/", omittingEmptySubsequences: false).allSatisfy { !$0.isEmpty }
+    }
+
     var strength: PasswordStrength { estimateStrength(password: password) }
 
     /// The two-factor setup, read from the address. Nil while it is empty
@@ -60,7 +72,7 @@ final class EntryFormModel {
 
     var otpIsInvalid: Bool { otpUri.nonBlank != nil && otp == nil }
 
-    var canSave: Bool { !password.isEmpty && !otpIsInvalid }
+    var canSave: Bool { !password.isEmpty && !otpIsInvalid && pathIsValid }
 
     /// Replaces the password with a fresh one, shown so it can be checked.
     func generate() {

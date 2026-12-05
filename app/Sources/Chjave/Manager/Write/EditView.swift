@@ -9,7 +9,7 @@ struct EditView: View {
     @FocusState private var focus: Input?
 
     private enum Input: Hashable {
-        case username, url, password, otp, notes
+        case path, username, url, password, otp, notes
     }
 
     var body: some View {
@@ -21,6 +21,9 @@ struct EditView: View {
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    Field(
+                        .newName, text: $form.path, mono: true, error: form.pathIsValid ? nil : .editPathInvalid,
+                        help: form.pathIsValid ? .editPathHelp : nil, id: Input.path, focus: $focus)
                     HStack(alignment: .top, spacing: 12) {
                         Field(.detailUsername, text: $form.username, id: Input.username, focus: $focus)
                         Field(.detailUrl, text: $form.url, prompt: "https://…", id: Input.url, focus: $focus)

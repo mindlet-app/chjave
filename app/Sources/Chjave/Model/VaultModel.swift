@@ -100,9 +100,20 @@ final class VaultModel {
         await changed()
     }
 
-    func update(_ path: String, _ secret: SecretData) async throws {
+    /// Saves an entry and, with `newPath`, gives it another name or moves it
+    /// to another folder. Both steps run before the sync starts.
+    func update(_ path: String, _ secret: SecretData, movingTo newPath: String? = nil) async throws {
         let vault = try open()
-        try await Self.background { try vault.update(path: path, secret: secret) }
+        do {
+            try await Self.background {
+                try vault.update(path: path, secret: secret)
+                if let newPath { try vault.rename(from: path, to: newPath) }
+            }
+        } catch {
+            // The content may be saved even if the move failed: show it.
+            await changed()
+            throw error
+        }
         await changed()
     }
 

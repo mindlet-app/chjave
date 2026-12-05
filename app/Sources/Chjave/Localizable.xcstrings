@@ -841,6 +841,40 @@
         }
       }
     },
+    "edit.path.help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change the name or the folder to move the entry. If the new folder is read by other people, Chjave encrypts the entry again for them."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change le nom ou le dossier pour déplacer l’entrée. Si le nouveau dossier est lu par d’autres personnes, Chjave la chiffre de nouveau pour elles."
+          }
+        }
+      }
+    },
+    "edit.path.invalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A name at the end, and no empty folder: “perso/github”."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un nom à la fin, et aucun dossier vide : « perso/github »."
+          }
+        }
+      }
+    },
     "edit.save": {
       "extractionState": "manual",
       "localizations": {
@@ -2439,6 +2473,23 @@
         }
       }
     },
+    "journal.other.renamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ renamed %(previous)@ to %(path)@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ a renommé %(previous)@ en %(path)@"
+          }
+        }
+      }
+    },
     "journal.pending": {
       "extractionState": "manual",
       "localizations": {
@@ -2554,6 +2605,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tu as supprimé %(path)@"
+          }
+        }
+      }
+    },
+    "journal.you.renamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You renamed %(previous)@ to %(path)@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu as renommé %(previous)@ en %(path)@"
           }
         }
       }

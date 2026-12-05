@@ -12,6 +12,7 @@
     ///     key:down                      also up, escape, return, cmd-return, cmd-<letter>
     ///     do:menu                       an action registered by name
     ///     select:perso/github           a command registered by name, with its argument
+    ///     form-path:perso/forum         the name field of the entry being edited
     ///     island:plain                  the island as on a screen without a notch; also notch
     ///     keyboard:azerty               the layout fake key presses come from; also qwerty
     ///     appearance:dark               also light

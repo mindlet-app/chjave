@@ -11,6 +11,8 @@ pub enum Kind {
     Added,
     Edited,
     Removed,
+    /// The entry got another name, or moved to another folder.
+    Renamed,
     /// A commit Chjave did not write: only its message is known.
     Other,
 }
@@ -24,12 +26,17 @@ pub struct Change {
     /// The fields an edit touched, by name: "password", "username", "url",
     /// "otp", "notes". Never their values.
     pub fields: Vec<String>,
+    /// For `Kind::Renamed`, the name the entry had before. Empty otherwise.
+    pub previous: String,
 }
 
 impl Change {
     /// Understands a commit message. Never fails: a message written by
     /// someone else, or by `pass` itself, is `Kind::Other`.
     pub fn read(message: &str) -> Self {
+        if let Some(change) = Self::read_rename(message) {
+            return change;
+        }
         let known = [
             ("Add ", Kind::Added),
             ("Edit ", Kind::Edited),
@@ -53,13 +60,30 @@ impl Change {
                     .filter(|field| !field.is_empty())
                     .map(str::to_string)
                     .collect(),
+                previous: String::new(),
             };
         }
         Self {
             kind: Kind::Other,
             path: String::new(),
             fields: Vec::new(),
+            previous: String::new(),
         }
+    }
+
+    /// "Rename perso/forum to archive/forum", as Chjave writes it, or with
+    /// the final dot `pass mv` adds.
+    fn read_rename(message: &str) -> Option<Self> {
+        let rest = message.strip_prefix("Rename ")?;
+        let rest = rest.strip_suffix('.').unwrap_or(rest);
+        let (from, to) = rest.split_once(" to ")?;
+        let is_name = |part: &str| !part.is_empty() && !part.contains(char::is_whitespace);
+        (is_name(from) && is_name(to)).then(|| Self {
+            kind: Kind::Renamed,
+            path: to.to_string(),
+            fields: Vec::new(),
+            previous: from.to_string(),
+        })
     }
 }
 
@@ -81,6 +105,13 @@ mod tests {
 
         assert_eq!(Change::read("Edit qonto").fields, Vec::<String>::new());
         assert_eq!(Change::read("Remove perso/forum").kind, Kind::Removed);
+
+        let renamed = Change::read("Rename perso/forum to archive/forum");
+        assert_eq!(renamed.kind, Kind::Renamed);
+        assert_eq!(renamed.path, "archive/forum");
+        assert_eq!(renamed.previous, "perso/forum");
+        // `pass mv` ends its message with a dot.
+        assert_eq!(Change::read("Rename a to b.").path, "b");
     }
 
     #[test]
@@ -89,6 +120,7 @@ mod tests {
             "Create the password store",
             "Add the sample entries",
             "Add ",
+            "Rename the folder to something",
             "",
         ] {
             let change = Change::read(message);

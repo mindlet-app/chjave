@@ -339,6 +339,8 @@ pub enum ChangeKind {
     Added,
     Edited,
     Removed,
+    /// The entry got another name, or moved to another folder.
+    Renamed,
     /// A commit Chjave did not write: only its message is known.
     Other,
 }
@@ -351,6 +353,8 @@ pub struct Change {
     pub path: String,
     /// The fields an edit touched: "password", "username", "url", "otp", "notes".
     pub fields: Vec<String>,
+    /// For a rename, the name the entry had before. Empty otherwise.
+    pub previous: String,
 }
 
 /// Facts about everything Chjave depends on. See `chjave_core::health`.
@@ -468,6 +472,14 @@ impl Vault {
         Ok(())
     }
 
+    /// Gives an entry another name, or moves it to another folder. What
+    /// Chjave knows of its use follows it.
+    pub fn rename(&self, from: String, to: String) -> Result<()> {
+        self.store.rename(&from, &to)?;
+        self.remember(|usage| usage.rename(&from, &to));
+        Ok(())
+    }
+
     /// Who an entry is, or would be, encrypted for.
     pub fn recipients(&self, path: String) -> Result<Vec<String>> {
         Ok(self.store.recipients(&path)?)
@@ -579,10 +591,12 @@ pub fn describe_change(message: String) -> Change {
             change::Kind::Added => ChangeKind::Added,
             change::Kind::Edited => ChangeKind::Edited,
             change::Kind::Removed => ChangeKind::Removed,
+            change::Kind::Renamed => ChangeKind::Renamed,
             change::Kind::Other => ChangeKind::Other,
         },
         path: change.path,
         fields: change.fields,
+        previous: change.previous,
     }
 }
 

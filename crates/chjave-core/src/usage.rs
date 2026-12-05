@@ -77,6 +77,13 @@ impl Usage {
         self.records.entry(path.to_string()).or_default().has_otp = Some(has_otp);
     }
 
+    /// Carries what is known of `from` over to its new name `to`.
+    pub fn rename(&mut self, from: &str, to: &str) {
+        if let Some(record) = self.records.remove(from) {
+            self.records.insert(to.to_string(), record);
+        }
+    }
+
     pub fn forget(&mut self, path: &str) {
         self.records.remove(path);
     }

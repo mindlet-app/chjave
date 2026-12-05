@@ -108,6 +108,8 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
             let model = model
             DebugDriver.windows["manager"] = window
             DebugDriver.commands["select"] = { model.select($0) }
+            // The name field of the entry being edited: the driver cannot type "/" in it.
+            DebugDriver.commands["form-path"] = { model.form?.path = $0 }
             DebugDriver.commands["section"] = { name in
                 switch name {
                 case "all": model.section = .all

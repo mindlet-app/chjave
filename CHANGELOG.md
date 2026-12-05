@@ -10,6 +10,15 @@ follow [Semantic Versioning](https://semver.org).
 
 - **Notes when creating an entry**: the new-entry sheet has a Notes field, so recovery
   codes or a security question go in at once instead of through Edit afterwards.
+- **Rename or move an entry**, as `pass mv` does: Edit has a Name field. Typing
+  `perso/github` instead of `github` moves the entry to the `perso` folder. If the new
+  folder is encrypted for other people, the entry is encrypted again for them. Its history
+  and what Chjave knows of its use follow it, and the sync journal says who moved what.
+
+### Fixed
+
+- A save and the sync that follows it could run Git at the same moment, and a `git status`
+  could drop what the save had just staged. Git now runs without its optional locks.
 
 ## [0.1.0] - not released yet
 

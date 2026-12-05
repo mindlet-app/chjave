@@ -243,6 +243,9 @@ private struct JournalRow: View {
         case (.added, false): resource = .journalOtherAdded(name: name, path: change.path)
         case (.removed, true): resource = .journalYouRemoved(path: change.path)
         case (.removed, false): resource = .journalOtherRemoved(name: name, path: change.path)
+        case (.renamed, true): resource = .journalYouRenamed(previous: change.previous, path: change.path)
+        case (.renamed, false):
+            resource = .journalOtherRenamed(name: name, previous: change.previous, path: change.path)
         case (.edited, true):
             resource =
                 fields.isEmpty

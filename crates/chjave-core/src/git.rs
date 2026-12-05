@@ -220,9 +220,14 @@ impl Repository {
         }
         let limit = format!("--max-count={limit}");
         let mut command = self.command();
-        command.args(["log", LOG_FORMAT, &limit, "--"]);
+        command.args(["log", LOG_FORMAT, &limit]);
         if let Some(path) = path {
-            command.arg(path);
+            // An entry keeps its history across a rename. `--follow` only
+            // works for one file: a folder is listed as it is.
+            if path.extension().is_some_and(|extension| extension == "gpg") {
+                command.arg("--follow");
+            }
+            command.arg("--").arg(path);
         }
         let output = command.output()?;
         // A repository without any commit yet has no log: not an error.
@@ -282,6 +287,10 @@ impl Repository {
             .stdin(Stdio::null())
             // Messages in English, so they can be recognised.
             .env("LC_ALL", "C")
+            // A `git status` run by the sync would otherwise write the index
+            // back as it read it, and could drop what a commit had just
+            // staged at the same moment.
+            .env("GIT_OPTIONAL_LOCKS", "0")
             // Never stop to ask a question nobody can answer.
             .env("GIT_TERMINAL_PROMPT", "0")
             .env(

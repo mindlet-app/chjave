@@ -80,8 +80,21 @@ extension ManagerModel {
         form.isSaving = true
         Task {
             do {
-                try await vault.update(form.entry.path, form.secret)
-                self.form = nil
+                // The content first: if the move then fails, nothing typed is lost.
+                let moved = form.pathChanged ? form.trimmedPath : nil
+                try await vault.update(form.entry.path, form.secret, movingTo: moved)
+                if let path = moved {
+                    self.form = nil
+                    entriesChanged()
+                    // Moved out of what the list shows: show everything.
+                    if !entryRows.contains(where: { $0.path == path }) {
+                        section = .all
+                        filter = ""
+                    }
+                    select(path)
+                } else {
+                    self.form = nil
+                }
                 detail.reload()
             } catch {
                 form.failure = Failure(error)

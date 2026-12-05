@@ -283,6 +283,92 @@ fn a_store_from_creation_to_sync() {
     assert!(report.gpg_version.is_some());
     assert!(report.git_version.is_some());
 
+    // --- rename, as `pass mv`: same keys, the file only moves
+    let content = store.read("mindlet/github").unwrap();
+    store.rename("mindlet/github", "perso/github").unwrap();
+    assert!(!store.contains("mindlet/github") && store.contains("perso/github"));
+    assert!(!root.join("mindlet").exists(), "the empty folder goes too");
+    assert_eq!(store.read("perso/github").unwrap(), content);
+    assert_eq!(
+        repository.log(1, None).unwrap()[0].message,
+        "Rename mindlet/github to perso/github"
+    );
+    let followed = repository
+        .log(10, Some(Path::new("perso/github.gpg")))
+        .unwrap();
+    assert!(
+        followed
+            .iter()
+            .any(|commit| commit.message == "Add mindlet/github"),
+        "the history follows the entry"
+    );
+    // The same name: nothing to do, and no commit.
+    let commits = repository.log(100, None).unwrap().len();
+    store.rename("perso/github", "perso/github").unwrap();
+    assert_eq!(repository.log(100, None).unwrap().len(), commits);
+    assert!(matches!(
+        store.rename("perso/nothing", "perso/else"),
+        Err(Error::EntryNotFound { .. })
+    ));
+    assert!(matches!(
+        store.rename("perso/github", "../outside"),
+        Err(Error::InvalidName { .. })
+    ));
+
+    // A folder encrypted for two people: the entry is encrypted again for them.
+    run(Command::new("gpg").args([
+        "--batch",
+        "--pinentry-mode",
+        "loopback",
+        "--passphrase",
+        "",
+        "--quick-generate-key",
+        "Bob <bob@example.com>",
+        "default",
+        "default",
+        "never",
+    ]));
+    let bob = run(Command::new("gpg").args([
+        "--batch",
+        "--with-colons",
+        "--list-keys",
+        "bob@example.com",
+    ]))
+    .lines()
+    .find_map(|line| line.strip_prefix("fpr:"))
+    .and_then(|rest| rest.split(':').find(|field| !field.is_empty()))
+    .expect("Bob's fingerprint")
+    .to_string();
+    fs::create_dir_all(root.join("equipe")).unwrap();
+    fs::write(
+        root.join("equipe/.gpg-id"),
+        format!("{fingerprint}\n{bob}\n"),
+    )
+    .unwrap();
+    store.add("perso/taken", &Secret::parse("pw")).unwrap();
+    assert!(matches!(
+        store.rename("perso/github", "perso/taken"),
+        Err(Error::EntryExists { .. })
+    ));
+    store.remove("perso/taken").unwrap();
+    store.rename("perso/github", "equipe/github").unwrap();
+    let packets = run(Command::new("gpg")
+        .args(["--batch", "--list-packets"])
+        .arg(root.join("equipe/github.gpg")));
+    assert_eq!(
+        packets.matches(":pubkey enc packet:").count(),
+        2,
+        "{packets}"
+    );
+    assert_eq!(store.read("equipe/github").unwrap(), content);
+    // Back where the rest of the test expects it.
+    store.rename("equipe/github", "mindlet/github").unwrap();
+    assert!(
+        root.join("equipe/.gpg-id").exists(),
+        "a folder with its keys stays"
+    );
+    fs::remove_dir_all(root.join("equipe")).unwrap();
+
     // --- a machine without the private key says so
     let stranger = GpgHome::new(&here.join("stranger"));
     // SAFETY: as above, this test is alone in its process.

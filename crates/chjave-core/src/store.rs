@@ -188,6 +188,58 @@ impl Store {
             });
         }
         fs::remove_file(&file)?;
+        self.prune(&file);
+        self.commit(&file, &format!("Remove {path}"))
+    }
+
+    /// Gives an entry another name, in the same folder or another one, as
+    /// `pass mv` does. When the new folder is encrypted for other keys, the
+    /// entry is decrypted and encrypted again for them; otherwise the file
+    /// only moves. Fails if the new name is taken.
+    pub fn rename(&self, from: &str, to: &str) -> Result<()> {
+        let source = self.file(from)?;
+        let target = self.file(to)?;
+        if !source.is_file() {
+            return Err(Error::EntryNotFound {
+                path: from.to_string(),
+            });
+        }
+        if from == to {
+            return Ok(());
+        }
+        if target.exists() {
+            return Err(Error::EntryExists {
+                path: to.to_string(),
+            });
+        }
+        if let Some(folder) = target.parent() {
+            fs::create_dir_all(folder)?;
+        }
+        let mut before = self.recipients(from)?;
+        let mut after = self.recipients(to)?;
+        before.sort();
+        after.sort();
+        if before == after {
+            fs::rename(&source, &target)?;
+        } else {
+            let gpg = Gpg::find()?;
+            let plaintext = gpg.decrypt(&source)?;
+            gpg.encrypt(&plaintext, &after, &target)?;
+            fs::remove_file(&source)?;
+        }
+        self.prune(&source);
+        // The message `pass mv` writes, without its final dot.
+        let message = format!("Rename {from} to {to}");
+        match self.repository() {
+            Ok(repository) => repository.commit(&[&source, &target], &message),
+            Err(Error::GitMissing) => Ok(()),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Removes the folders a deleted or moved `file` left empty, up to the
+    /// root. A folder that still holds anything, `.gpg-id` included, stays.
+    fn prune(&self, file: &Path) {
         let mut folder = file.parent();
         while let Some(current) = folder
             && current != self.root
@@ -196,7 +248,6 @@ impl Store {
             // `remove_dir` only removes an empty folder: it stops by itself.
             folder = current.parent();
         }
-        self.commit(&file, &format!("Remove {path}"))
     }
 
     /// Who `path` is, or would be, encrypted for: the keys listed in the
