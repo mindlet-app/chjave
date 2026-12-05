@@ -1,3 +1,4 @@
+import ChjaveAssistant
 import ChjaveCore
 import Foundation
 import Observation
@@ -23,25 +24,65 @@ final class NewEntryModel {
     var failure: Failure?
     var isSaving = false
 
+    // MARK: The assistant
+
+    /// True when the assistant can be asked: a key is saved.
+    let canDescribe: Bool
+    /// The account, in the person's words: "le compte Qonto de Mindlet".
+    var description = ""
+    private(set) var isSuggesting = false
+    /// What the assistant filled in, kept to say why and what to check.
+    private(set) var suggestion: FilingSuggestion?
+    private(set) var suggestionFailure: Failure?
+
     /// The fields of the sheet, in the order `⇥` walks them. The password
     /// comes last: it is already filled, and typing in it replaces it.
     enum Input: CaseIterable, Hashable {
-        case path, username, url, otp, notes, password
+        case describe, path, username, url, otp, notes, password
     }
 
+    /// The fields the sheet shows: the description only with an assistant.
+    var inputs: [Input] { canDescribe ? Input.allCases : Input.allCases.filter { $0 != .describe } }
+
     /// Where the keyboard is. The view follows it, in both directions.
-    var focus: Input? = .path
+    var focus: Input?
 
     /// Moves the keyboard to the next field (+1) or the previous one (-1).
     func moveFocus(by offset: Int) {
-        let all = Input.allCases
+        let all = inputs
         let current = focus.flatMap { all.firstIndex(of: $0) } ?? -1
         focus = all[(current + offset + all.count) % all.count]
     }
 
-    init(folders: [String], folder: String) {
+    init(folders: [String], folder: String, canDescribe: Bool = false) {
         self.folders = folders
+        self.canDescribe = canDescribe
         path = folder.isEmpty ? "" : folder + "/"
+        focus = canDescribe ? .describe : .path
+    }
+
+    var canSuggest: Bool { canDescribe && !isSuggesting && description.nonBlank != nil }
+
+    func startSuggesting() {
+        isSuggesting = true
+        suggestionFailure = nil
+    }
+
+    func failSuggesting(_ failure: Failure) {
+        isSuggesting = false
+        suggestionFailure = failure
+    }
+
+    /// Fills the sheet with what the assistant suggests. The name always
+    /// takes the suggestion; a field already typed in is left alone.
+    func apply(_ suggestion: FilingSuggestion) {
+        isSuggesting = false
+        self.suggestion = suggestion
+        path = suggestion.path
+        if username.nonBlank == nil { username = suggestion.username }
+        if url.nonBlank == nil { url = suggestion.url }
+        if notes.nonBlank == nil { notes = suggestion.notes }
+        focus = .path
     }
 
     var trimmedPath: String { path.trimmingCharacters(in: .whitespaces) }

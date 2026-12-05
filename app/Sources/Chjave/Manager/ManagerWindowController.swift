@@ -1,4 +1,5 @@
 import AppKit
+import ChjaveAssistant
 import SwiftUI
 
 /// The main window of Chjave: the place to manage entries.
@@ -110,6 +111,33 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
             DebugDriver.commands["select"] = { model.select($0) }
             // The name field of the entry being edited: the driver cannot type "/" in it.
             DebugDriver.commands["form-path"] = { model.form?.path = $0 }
+            // The sentence of the new entry, then the question: the driver cannot type spaces.
+            DebugDriver.commands["describe"] = { text in
+                guard case .new(let new) = model.sheet else { return }
+                new.description = text
+                model.suggest()
+            }
+            // A key for the assistant, kept apart under CHJAVE_DEFAULTS_SUITE; "-" removes it.
+            DebugDriver.commands["assistant-key"] = { key in
+                try? key == "-" ? model.services.assistant.forgetKey() : model.services.assistant.saveKey(key)
+            }
+            DebugDriver.commands["assistant-sharing"] = { name in
+                if let sharing = Sharing(rawValue: name) { model.services.assistant.sharing = sharing }
+            }
+            DebugDriver.facts["assistant"] = {
+                var facts: [String: Any] = ["ready": model.services.assistant.isReady]
+                if case .new(let new) = model.sheet {
+                    facts["path"] = new.path
+                    facts["username"] = new.username
+                    facts["url"] = new.url
+                    facts["notes"] = new.notes
+                    facts["suggesting"] = new.isSuggesting
+                    facts["similar"] = new.suggestion?.similar ?? []
+                    facts["failure"] = new.suggestionFailure.map { String(localized: $0.title) } ?? ""
+                    facts["focus"] = new.focus.map { "\($0)" } ?? ""
+                }
+                return facts
+            }
             DebugDriver.commands["section"] = { name in
                 switch name {
                 case "all": model.section = .all

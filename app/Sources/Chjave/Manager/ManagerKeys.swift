@@ -126,6 +126,8 @@ extension ManagerModel {
         switch stroke {
         case KeyStroke(key: .escape): closeSheet()
         case KeyStroke(key: .enter, command: true), .command("s"): create()
+        // In the description, `↵` asks the assistant.
+        case KeyStroke(key: .enter) where new.focus == .describe: suggest()
         // macOS would walk the fields by position, and reach the password
         // second: the sheet has its own order.
         case KeyStroke(key: .tab): new.moveFocus(by: 1)

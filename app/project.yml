@@ -18,6 +18,8 @@ settings:
 packages:
   ChjaveCore:
     path: Packages/ChjaveCore
+  ChjaveAssistant:
+    path: Packages/ChjaveAssistant
 
 targets:
   Chjave:
@@ -30,6 +32,7 @@ targets:
         buildPhase: resources
     dependencies:
       - package: ChjaveCore
+      - package: ChjaveAssistant
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.mindlet.chjave

@@ -10,12 +10,14 @@ final class Services {
     let lock: LockModel
     let hotKey: HotKeyModel
     let loginItem = LoginItem()
+    let assistant: AssistantModel
 
     init() {
         let settings = SettingsModel()
         self.settings = settings
         lock = LockModel(settings: settings)
         hotKey = HotKeyModel(settings: settings)
+        assistant = AssistantModel(settings: settings)
         #if DEBUG
             // Automated checks copy into a private clipboard, not yours.
             if ProcessInfo.processInfo.environment["CHJAVE_PRIVATE_CLIPBOARD"] == "1" {

@@ -1,6 +1,244 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "assistant.error.busy.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too many questions at once."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trop de demandes à la fois."
+          }
+        }
+      }
+    },
+    "assistant.error.keyRejected.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check it, or create another one, then save it in Settings › Assistant."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifie-la, ou crée-en une autre, puis enregistre-la dans Réglages › Assistant."
+          }
+        }
+      }
+    },
+    "assistant.error.keyRejected.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(provider)@ refuses the key."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(provider)@ refuse la clé."
+          }
+        }
+      }
+    },
+    "assistant.error.later.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try again in a moment, or fill in the fields yourself."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réessaie dans un moment, ou remplis les champs toi-même."
+          }
+        }
+      }
+    },
+    "assistant.error.noCredit.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add credit with %(provider)@, then try again. You can also fill in the fields yourself."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoute du crédit chez %(provider)@, puis réessaie. Tu peux aussi remplir les champs toi-même."
+          }
+        }
+      }
+    },
+    "assistant.error.noCredit.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The account of the key has no credit left."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le compte de la clé n’a plus de crédit."
+          }
+        }
+      }
+    },
+    "assistant.error.noKey.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add one in Settings › Assistant."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoute-la dans Réglages › Assistant."
+          }
+        }
+      }
+    },
+    "assistant.error.noKey.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No API key is saved."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune clé d’API n’est enregistrée."
+          }
+        }
+      }
+    },
+    "assistant.error.offline.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The assistant needs the internet. You can fill in the fields yourself."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’assistant a besoin d’internet. Tu peux remplir les champs toi-même."
+          }
+        }
+      }
+    },
+    "assistant.error.refused.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Say it another way, with no secret in the sentence."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dis-le autrement, sans secret dans la phrase."
+          }
+        }
+      }
+    },
+    "assistant.error.refused.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The model would not answer."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le modèle n’a pas voulu répondre."
+          }
+        }
+      }
+    },
+    "assistant.error.unavailable.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(provider)@ does not answer right now."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(provider)@ ne répond pas pour l’instant."
+          }
+        }
+      }
+    },
+    "assistant.error.unreadable.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try again, or pick another model in Settings › Assistant."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réessaie, ou choisis un autre modèle dans Réglages › Assistant."
+          }
+        }
+      }
+    },
+    "assistant.error.unreadable.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The answer cannot be used."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La réponse n’est pas utilisable."
+          }
+        }
+      }
+    },
     "delete.confirm": {
       "extractionState": "manual",
       "localizations": {
@@ -1364,6 +1602,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "La clé de ce dossier n’est pas sur ce Mac."
+          }
+        }
+      }
+    },
+    "error.label.assistant": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "assistant"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "assistant"
           }
         }
       }
@@ -3779,6 +4034,91 @@
         }
       }
     },
+    "new.describe": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "describe the account"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "décrire le compte"
+          }
+        }
+      }
+    },
+    "new.describe.help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chjave suggests a name and fills in the fields. Describe the account, never the password: this sentence goes to %(provider)@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chjave propose un nom et remplit les champs. Décris le compte, jamais le mot de passe : cette phrase part chez %(provider)@."
+          }
+        }
+      }
+    },
+    "new.describe.prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. Mindlet’s Qonto, work email"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ex. Qonto de Mindlet, mail pro"
+          }
+        }
+      }
+    },
+    "new.describe.suggest": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "suggest"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "proposer"
+          }
+        }
+      }
+    },
+    "new.describe.working": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asking %(provider)@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(provider)@ réfléchit"
+          }
+        }
+      }
+    },
     "new.folders": {
       "extractionState": "manual",
       "localizations": {
@@ -3877,6 +4217,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "code 2fa · facultatif"
+          }
+        }
+      }
+    },
+    "new.suggestion.check": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the fields before creating."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifie les champs avant de créer."
+          }
+        }
+      }
+    },
+    "new.suggestion.exists": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(path)@ already exists: change the name before creating."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(path)@ existe déjà : change le nom avant de créer."
+          }
+        }
+      }
+    },
+    "new.suggestion.similar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maybe already there: %(paths)@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Peut-être déjà là : %(paths)@."
           }
         }
       }
@@ -4346,13 +4737,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No account, no audience measurement. Chjave only talks to your Git repository."
+            "value": "No account, no audience measurement. Chjave only talks to your Git repository, and to the assistant you choose in Settings › Assistant, when you ask it."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucun compte, aucune mesure d’audience. Chjave ne parle qu’à ton dépôt Git."
+            "value": "Aucun compte, aucune mesure d’audience. Chjave ne parle qu’à ton dépôt Git, et à l’assistant que tu choisis dans Réglages › Assistant, quand tu le lui demandes."
           }
         }
       }
@@ -4506,6 +4897,346 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apparence"
+          }
+        }
+      }
+    },
+    "settings.assistant": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assistant"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assistant"
+          }
+        }
+      }
+    },
+    "settings.assistant.key.forget": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer"
+          }
+        }
+      }
+    },
+    "settings.assistant.key.missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create one in the %(provider)@ console, then paste it here. It stays in the keychain of this Mac: never in the store, never in the settings."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crée-la dans la console de %(provider)@, puis colle-la ici. Elle reste dans le trousseau de ce Mac : jamais dans le coffre, jamais dans les réglages."
+          }
+        }
+      }
+    },
+    "settings.assistant.key.prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste the key"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colle la clé"
+          }
+        }
+      }
+    },
+    "settings.assistant.key.save": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer"
+          }
+        }
+      }
+    },
+    "settings.assistant.key.saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved in the keychain of this Mac. Chjave only sends it to %(provider)@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrée dans le trousseau de ce Mac. Chjave ne l’envoie qu’à %(provider)@."
+          }
+        }
+      }
+    },
+    "settings.assistant.key.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API key"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clé d’API"
+          }
+        }
+      }
+    },
+    "settings.assistant.model.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haiku is enough to file an entry: the fastest and the cheapest."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haiku suffit pour ranger une entrée : c’est le plus rapide et le moins cher."
+          }
+        }
+      }
+    },
+    "settings.assistant.model.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modèle"
+          }
+        }
+      }
+    },
+    "settings.assistant.never.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passwords, 2FA codes, notes and the encrypted files. The assistant only fills in the fields: you check them before creating."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les mots de passe, les codes 2FA, les notes et les fichiers chiffrés. L’assistant ne fait que remplir les champs : tu vérifies avant de créer."
+          }
+        }
+      }
+    },
+    "settings.assistant.never.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Never sent"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jamais envoyé"
+          }
+        }
+      }
+    },
+    "settings.assistant.provider.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The service that runs the model. Others will come."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le service qui fait tourner le modèle. D’autres viendront."
+          }
+        }
+      }
+    },
+    "settings.assistant.provider.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Provider"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fournisseur"
+          }
+        }
+      }
+    },
+    "settings.assistant.sharing.folders": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+ folders"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+ dossiers"
+          }
+        }
+      }
+    },
+    "settings.assistant.sharing.folders.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The sentence and the names of your folders, so the suggestion follows them. No entry is named."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La phrase et les noms de tes dossiers, pour que la proposition les suive. Aucune entrée n’est nommée."
+          }
+        }
+      }
+    },
+    "settings.assistant.sharing.names": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+ every name"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+ tous les noms"
+          }
+        }
+      }
+    },
+    "settings.assistant.sharing.names.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The sentence and the name of every entry: the suggestion follows your habits and spots the accounts already there. These names tell which services you use."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La phrase et le nom de chaque entrée : la proposition suit tes habitudes et repère les comptes déjà là. Ces noms disent quels services tu utilises."
+          }
+        }
+      }
+    },
+    "settings.assistant.sharing.sentence": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sentence"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La phrase"
+          }
+        }
+      }
+    },
+    "settings.assistant.sharing.sentence.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the sentence you type. Chjave still spots, on this Mac, the entries of the same site."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seulement la phrase que tu tapes. Chjave repère quand même, sur ce Mac, les entrées du même site."
+          }
+        }
+      }
+    },
+    "settings.assistant.sharing.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sent to %(provider)@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoyé à %(provider)@"
           }
         }
       }

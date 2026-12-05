@@ -74,7 +74,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             DebugDriver.windows["settings"] = window
             DebugDriver.commands["settings-section"] = { name in
                 let sections: [String: SettingsWindowModel.Section] = [
-                    "general": .general, "security": .security, "sync": .sync, "keys": .keys, "about": .about,
+                    "general": .general, "security": .security, "sync": .sync, "keys": .keys, "assistant": .assistant,
+                    "about": .about,
                 ]
                 if let section = sections[name] { model.section = section }
             }

@@ -18,6 +18,8 @@ throwaway store helps most. Never include a real password, key or passphrase in 
 - A way past the lock of the window or the panel.
 - A command built from an entry name or a file content that runs something else than
   intended.
+- The assistant sending more than Settings › Assistant allows, or its API key ending up
+  anywhere but the keychain and the request to the provider chosen.
 
 ## What Chjave relies on
 

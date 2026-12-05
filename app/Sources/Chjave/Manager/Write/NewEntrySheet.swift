@@ -1,8 +1,10 @@
+import ChjaveAssistant
 import ChjaveCore
 import SwiftUI
 
 /// The sheet for a new entry. On the left what the person types, on the
-/// right what Chjave offers: a password, already generated.
+/// right what Chjave offers: a password, already generated, and under it a
+/// place for the entry, if an assistant is set up.
 struct NewEntrySheet: View {
     let model: ManagerModel
     @Bindable var new: NewEntryModel
@@ -16,7 +18,10 @@ struct NewEntrySheet: View {
         SheetFrame(kicker: .newKicker, title: Text(.newTitle), width: 820) {
             HStack(alignment: .top, spacing: 24) {
                 left
-                GeneratorView(generator: new.generator, focus: $focus)
+                VStack(spacing: 16) {
+                    GeneratorView(generator: new.generator, focus: $focus)
+                    if new.canDescribe { describe }
+                }
             }
             if let failure = new.failure { Banner(failure) }
         } info: {
@@ -38,10 +43,14 @@ struct NewEntrySheet: View {
             ) { model.create() }
             .disabled(!new.canCreate || new.isSaving)
         }
-        .onAppear { focusName() }
+        .onAppear {
+            if new.focus == .describe { focus = .describe } else { focusName() }
+        }
         // The model decides the order of the fields; a click is told back.
         .onChange(of: new.focus) { focus = new.focus }
         .onChange(of: focus) { new.focus = focus }
+        // A suggestion lands in the name: the caret goes after it, not over it.
+        .onChange(of: new.suggestion) { if new.suggestion != nil { focusName() } }
         // The folder decides who can read: look again when it changes.
         .task(id: new.folder) { await model.loadReaders(for: new) }
     }
@@ -73,6 +82,51 @@ struct NewEntrySheet: View {
             TextArea(label: .detailNotes, text: $new.notes, lines: 3, id: Input.notes, focus: $focus)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The account in a sentence, for the assistant: `↵` asks it. What it
+    /// answers fills the fields on the left, to check before creating.
+    private var describe: some View {
+        let provider = model.services.assistant.provider.name
+        return VStack(alignment: .leading, spacing: 10) {
+            Field(
+                label: .newDescribe, text: $new.description, prompt: String(localized: .newDescribePrompt),
+                help: new.suggestion == nil && new.suggestionFailure == nil ? .newDescribeHelp(provider: provider) : nil,
+                lines: 1...3, id: Input.describe, focus: $focus
+            ) {
+                if new.isSuggesting {
+                    ProgressView().controlSize(.small).accessibilityLabel(Text(.newDescribeWorking(provider: provider)))
+                } else {
+                    Button { model.suggest() } label: { KeyCap(key: "↵").contentShape(Rectangle()) }
+                        .buttonStyle(PressedStyle())
+                        .disabled(!new.canSuggest)
+                        .accessibilityLabel(Text(.newDescribeSuggest))
+                }
+            }
+            if let failure = new.suggestionFailure {
+                Banner(failure)
+            } else if let suggestion = new.suggestion {
+                Banner(text: said(suggestion), kind: suggestion.exists || !suggestion.similar.isEmpty ? .warning : .info)
+            }
+        }
+        .padding(16)
+        .frame(width: GeneratorView.width)
+        .background(Color.surface)
+        .border(Color.hairline, width: 1)
+    }
+
+    /// Why there, then what to look at: a name already taken, an account
+    /// that may already be in the store.
+    private func said(_ suggestion: FilingSuggestion) -> Text {
+        var text = Text(verbatim: suggestion.reason)
+        if suggestion.exists {
+            text = text + Text(verbatim: " ") + Text(.newSuggestionExists(path: suggestion.path)).fontWeight(.semibold)
+        }
+        if !suggestion.similar.isEmpty {
+            let paths = suggestion.similar.formatted(.list(type: .and))
+            text = text + Text(verbatim: " ") + Text(.newSuggestionSimilar(paths: paths)).fontWeight(.semibold)
+        }
+        return text + Text(verbatim: " ") + Text(.newSuggestionCheck)
     }
 
     /// The folders that exist, one click each. The chosen one is filled.
@@ -117,6 +171,9 @@ struct NewEntrySheet: View {
 
 /// The password generator: the password, how strong it is, and the recipe.
 struct GeneratorView: View {
+    /// The width of the right column of the sheet.
+    static let width: CGFloat = 332
+
     @Bindable var generator: GeneratorModel
     var focus: FocusState<NewEntryModel.Input?>.Binding
 
@@ -170,7 +227,7 @@ struct GeneratorView: View {
             }
         }
         .padding(16)
-        .frame(width: 332)
+        .frame(width: Self.width)
         .background(Color.surface)
         .border(Color.hairline, width: 1)
     }

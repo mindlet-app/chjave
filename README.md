@@ -20,7 +20,8 @@ one GnuPG-encrypted file per entry, in `~/.password-store`, synced with Git. Any
 | **Island** | After a copy, the notch says what was copied and counts down until the clipboard is cleared. |
 | **Menu bar item** | Sync state, recent entries, lock. |
 | **Window** | Browse, create, edit and delete entries; password generator; sync journal; first-launch setup. |
-| **Settings** | Clipboard delay, lock, shortcut, sync, keys, about. |
+| **Assistant** | Optional. Describe a new account in a sentence; a model suggests its name and fills in the fields. You bring the API key. |
+| **Settings** | Clipboard delay, lock, shortcut, sync, keys, assistant, about. |
 | **Command line** | `chjave`: a full-screen selector, plus `show`, `otp`, `ls`, `add`, `gen`, `sync`, `status`, `init`, `doctor`. |
 
 English and French. Light and dark. See [ROADMAP.md](ROADMAP.md) for what is done and what comes next.
@@ -60,7 +61,12 @@ cargo install --path crates/chjave-cli
 - **Nothing is kept decrypted.** A password goes to the clipboard, marked as concealed so
   clipboard managers skip it, and is cleared after 45 seconds (the delay is a setting).
 - **No server, no account, no telemetry.** The only network traffic is `git` talking to
-  the remote you chose for your store.
+  the remote you chose for your store, and the assistant if you turn it on.
+- **The assistant sends only what you choose.** It is off until you save an API key
+  (kept in the Mac's keychain). When you ask it, it sends the sentence you typed and, as
+  set in Settings › Assistant, nothing more, the names of your folders, or the name of
+  every entry. Passwords, 2FA codes, notes and the encrypted files never leave the Mac.
+  It only fills in the fields: you check them before anything is created.
 - **What Git shows.** Entry names are file names: readable by anyone who can read the
   repository. Their content is not.
 - **The lock.** The window and the panel lock when the Mac sleeps or after a delay, and
@@ -76,6 +82,9 @@ crates/chjave-core   everything Chjave knows how to do: store, search, GnuPG, Gi
 crates/chjave-cli    the `chjave` command
 crates/chjave-ffi    the bridge to Swift (UniFFI), kept thin
 app/                 the Mac app: Swift 6, SwiftUI and AppKit, described in app/project.yml
+app/Packages/ChjaveAssistant
+                     the assistant: one interface for every model provider, Anthropic first,
+                     and the task of filing an entry, the same for all of them
 design/              the mockups and the design tokens, built by Python scripts
 scripts/             build-core.sh, run-app.sh, release.sh
 ```
@@ -97,6 +106,7 @@ cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 (cd app/Packages/ChjaveCore && swift test)
+(cd app/Packages/ChjaveAssistant && swift test)
 ./scripts/run-app.sh
 ```
 

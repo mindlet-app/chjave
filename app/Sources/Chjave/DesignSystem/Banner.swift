@@ -23,6 +23,12 @@ struct Banner: View {
         self.kind = kind
     }
 
+    /// Words already put together: a sentence and its details.
+    init(text: Text, kind: Kind = .info) {
+        self.text = text
+        self.kind = kind
+    }
+
     /// An error, in place: what happened, then what to do.
     init(_ failure: Failure) {
         var text = Text(failure.title).fontWeight(.semibold) + Text(verbatim: " ") + Text(failure.detail)

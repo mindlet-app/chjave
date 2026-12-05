@@ -19,6 +19,9 @@ struct Field<ID: Hashable, Trailing: View>: View {
     var isSecret = false
     var error: LocalizedStringResource?
     var help: LocalizedStringResource?
+    /// For a sentence: the field grows from the first number of lines to
+    /// the second as the text wraps. Nil keeps it to one line that scrolls.
+    var lines: ClosedRange<Int>?
     /// Where the caret is. Only a form that has to move it passes one.
     var selection: Binding<TextSelection?>?
     let id: ID
@@ -36,7 +39,8 @@ struct Field<ID: Hashable, Trailing: View>: View {
                     .tint(Color.ink)
                     .autocorrectionDisabled()
                     .focused(focus, equals: id)
-                    .frame(height: 20)
+                    .frame(minHeight: 20)
+                    .fixedSize(horizontal: false, vertical: lines != nil)
                 trailing()
             }
             .padding(.horizontal, 12)
@@ -65,6 +69,8 @@ struct Field<ID: Hashable, Trailing: View>: View {
         let hint = Text(verbatim: prompt).foregroundStyle(Color.tertiaryInk)
         if isSecret {
             SecureField(text: $text, prompt: hint) { Text(label) }
+        } else if let lines {
+            TextField(text: $text, prompt: hint, axis: .vertical) { Text(label) }.lineLimit(lines)
         } else if let selection {
             TextField(text: $text, selection: selection, prompt: hint) { Text(label) }
         } else {

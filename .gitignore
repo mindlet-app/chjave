@@ -16,6 +16,7 @@ app/Chjave.xcodeproj/
 app/build/
 app/build-release/
 app/Packages/ChjaveCore/.build/
+app/Packages/ChjaveAssistant/.build/
 app/Packages/ChjaveCore/ChjaveFFI.xcframework/
 app/Packages/ChjaveCore/Sources/ChjaveCore/chjave_ffi.swift
 

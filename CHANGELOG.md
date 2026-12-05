@@ -6,6 +6,18 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+
+- **The assistant**, optional: in the new-entry sheet, describe the account in a sentence
+  ("le compte Qonto de Mindlet, avec mon mail pro") and press `↵`. A model suggests where
+  to file it (`mindlet/qonto.com`), fills in the username, the address and the notes, says
+  why, and warns when the name is taken or the account may already be there. Nothing is
+  created until you check and press `⌘↵`.
+- **Settings › Assistant**: the provider (Anthropic for now), the model (Haiku 5.5 by
+  default), the API key, saved in the keychain of the Mac, and what is sent with the
+  sentence: nothing more, the names of the folders, or the name of every entry.
+  Passwords, 2FA codes, notes and the encrypted files are never sent.
+
 ## [0.1.0] - 2026-12-05
 
 The first version meant to be installed. It works on the real store, with the real key.

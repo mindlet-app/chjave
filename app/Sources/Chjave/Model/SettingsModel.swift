@@ -1,4 +1,5 @@
 import AppKit
+import ChjaveAssistant
 import Observation
 
 /// What the person chose in the Settings window, kept between launches.
@@ -57,6 +58,21 @@ final class SettingsModel {
         didSet { defaults.set(revealLifetime, forKey: Key.revealLifetime) }
     }
 
+    /// The service the assistant asks: "anthropic". See `Providers`.
+    var assistantProvider: String {
+        didSet { defaults.set(assistantProvider, forKey: Key.assistantProvider) }
+    }
+
+    /// The model the assistant asks, by the provider's own name for it.
+    var assistantModel: String {
+        didSet { defaults.set(assistantModel, forKey: Key.assistantModel) }
+    }
+
+    /// What leaves the Mac with the sentence: see `Sharing`.
+    var assistantSharing: Sharing {
+        didSet { defaults.set(assistantSharing.rawValue, forKey: Key.assistantSharing) }
+    }
+
     private let defaults: UserDefaults
 
     private enum Key {
@@ -67,6 +83,9 @@ final class SettingsModel {
         static let locksOnSleep = "lock.onSleep"
         static let clipboardLifetime = "clipboard.lifetime"
         static let revealLifetime = "reveal.lifetime"
+        static let assistantProvider = "assistant.provider"
+        static let assistantModel = "assistant.model"
+        static let assistantSharing = "assistant.sharing"
     }
 
     init() {
@@ -97,6 +116,11 @@ final class SettingsModel {
         locksOnSleep = defaults.object(forKey: Key.locksOnSleep) as? Bool ?? true
         clipboardLifetime = duration(Key.clipboardLifetime, among: Self.clipboardLifetimes, standard: 45)
         revealLifetime = duration(Key.revealLifetime, among: Self.revealLifetimes, standard: 10)
+        // Checked against what the providers offer by `AssistantModel`.
+        assistantProvider = defaults.string(forKey: Key.assistantProvider) ?? "anthropic"
+        assistantModel = defaults.string(forKey: Key.assistantModel) ?? ""
+        // The folders by default: enough to follow them, no account named.
+        assistantSharing = defaults.string(forKey: Key.assistantSharing).flatMap(Sharing.init) ?? .folders
     }
 
     /// Gives every window of Chjave the chosen look. Nil lets macOS decide.

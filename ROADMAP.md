@@ -44,6 +44,11 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
       the menu runs
 - [x] Logo, app icon, menu bar icon drawn from the sign; fonts bundled in the app
 - [x] Move and rename an entry from Edit, as `pass mv` does
+- [x] The assistant: describe a new account in a sentence, a model suggests where to file
+      it and fills in the fields. Anthropic first, behind an interface any provider can
+      take; the key in the keychain; the person chooses what leaves the Mac
+- [ ] The assistant, next: more providers (OpenAI…), and "tidy my store", a plan of moves
+      to accept one by one
 - [ ] History and restore, sharing, health, import
 - [ ] Resolve a sync conflict in the app
 

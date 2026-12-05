@@ -1,3 +1,4 @@
+import ChjaveAssistant
 import ChjaveCore
 import Foundation
 
@@ -63,6 +64,41 @@ struct Failure: Equatable {
         case .Io(let message):
             self.init(label: .errorLabelGeneric, title: .errorUnknownTitle, detail: .errorUnknownDetail)
             technical = message
+        }
+    }
+
+    /// Why the assistant gave no answer. `provider` is its name: "Anthropic".
+    init(assistant error: any Error, provider: String) {
+        guard let error = error as? AssistantError else {
+            self.init(error)
+            return
+        }
+        let label = LocalizedStringResource.errorLabelAssistant
+        switch error {
+        case .noKey:
+            self.init(label: label, title: .assistantErrorNoKeyTitle, detail: .assistantErrorNoKeyDetail)
+        case .keyRejected:
+            self.init(
+                label: label, title: .assistantErrorKeyRejectedTitle(provider: provider),
+                detail: .assistantErrorKeyRejectedDetail)
+        case .noCredit:
+            self.init(
+                label: label, title: .assistantErrorNoCreditTitle, detail: .assistantErrorNoCreditDetail(provider: provider))
+        case .busy:
+            self.init(label: label, title: .assistantErrorBusyTitle, detail: .assistantErrorLaterDetail)
+        case .unavailable:
+            self.init(
+                label: label, title: .assistantErrorUnavailableTitle(provider: provider), detail: .assistantErrorLaterDetail)
+        case .offline:
+            self.init(label: label, title: .errorOfflineTitle, detail: .assistantErrorOfflineDetail)
+        case .refused:
+            self.init(label: label, title: .assistantErrorRefusedTitle, detail: .assistantErrorRefusedDetail)
+        case .unreadable(let reason):
+            self.init(label: label, title: .assistantErrorUnreadableTitle, detail: .assistantErrorUnreadableDetail)
+            technical = reason
+        case .rejected(let status, let message):
+            self.init(label: label, title: .assistantErrorUnreadableTitle, detail: .assistantErrorUnreadableDetail)
+            technical = "HTTP \(status) " + message
         }
     }
 

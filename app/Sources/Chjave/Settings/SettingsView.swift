@@ -1,3 +1,4 @@
+import ChjaveAssistant
 import ChjaveCore
 import SwiftUI
 
@@ -84,6 +85,7 @@ struct SettingsView: View {
         case .security: SecuritySection(settings: model.settings)
         case .sync: SyncSection(model: model)
         case .keys: KeysSection(model: model)
+        case .assistant: AssistantSection(assistant: model.services.assistant)
         case .about: AboutSection(model: model)
         }
     }
@@ -96,6 +98,7 @@ extension SettingsWindowModel.Section {
         case .security: .settingsSecurity
         case .sync: .settingsSync
         case .keys: .settingsKeys
+        case .assistant: .settingsAssistant
         case .about: .settingsAbout
         }
     }
@@ -106,6 +109,7 @@ extension SettingsWindowModel.Section {
         case .security: .Icons.lock
         case .sync: .Icons.sync
         case .keys: .Icons.key
+        case .assistant: .Icons.bolt
         case .about: .Icons.info
         }
     }
@@ -383,6 +387,117 @@ private struct KeysSection: View {
 
     private var backupDetail: LocalizedStringResource {
         setup.exportedAt.map { .settingsBackupDone(day: $0.formatted(date: .long, time: .omitted)) } ?? .settingsBackupNever
+    }
+}
+
+// MARK: - Assistant
+
+/// The assistant that files a new entry from a sentence: who runs it, its
+/// key, and what may leave the Mac. Each line says what it sends.
+private struct AssistantSection: View {
+    let assistant: AssistantModel
+
+    @State private var key = ""
+    @State private var failure: Failure?
+    @FocusState private var focus: Input?
+
+    enum Input: Hashable { case key }
+
+    private var provider: String { assistant.provider.name }
+
+    var body: some View {
+        @Bindable var assistant = assistant
+        SettingRow(title: .settingsAssistantProviderTitle, detail: Text(.settingsAssistantProviderDetail)) {
+            Segmented(
+                options: assistant.providers.map { ($0.id, verbatim($0.name)) },
+                selection: Binding(get: { assistant.provider.id }, set: { assistant.choose(provider: $0) })
+            )
+            .fixedSize()
+        }
+        SettingRow(title: .settingsAssistantModelTitle, detail: Text(.settingsAssistantModelDetail)) {
+            Segmented(
+                options: assistant.provider.models.map { ($0.id, verbatim($0.name)) },
+                selection: Binding(get: { assistant.model.id }, set: { assistant.choose(model: $0) })
+            )
+            .fixedSize()
+        }
+        SettingRow(title: .settingsAssistantKeyTitle, detail: Text(keyDetail)) {
+            if assistant.hasKey {
+                HStack(spacing: 12) {
+                    Value(text: "••••••••", quiet: true)
+                    ActionButton(title: .settingsAssistantKeyForget, kind: .danger, size: .small) { forget() }
+                }
+            } else {
+                HStack(spacing: 8) {
+                    SecureField(
+                        text: $key,
+                        prompt: Text(.settingsAssistantKeyPrompt).foregroundStyle(Color.tertiaryInk)
+                    ) { Text(.settingsAssistantKeyTitle) }
+                    .textFieldStyle(.plain)
+                    .font(Theme.mono(12.5, weight: .regular))
+                    .foregroundStyle(Color.ink)
+                    .focused($focus, equals: .key)
+                    .onSubmit { save() }
+                    .padding(.horizontal, 10)
+                    .frame(width: 200, height: 28)
+                    .background(focus == .key ? Color.paper : Color.surface)
+                    .border(focus == .key ? Color.ink : Color.hairline, width: focus == .key ? 2 : 1)
+                    ActionButton(title: .settingsAssistantKeySave, kind: .secondary, size: .small) { save() }
+                        .disabled(key.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
+        if let failure {
+            Banner(failure).padding(.vertical, 10)
+        }
+        SettingRow(title: .settingsAssistantSharingTitle(provider: provider), detail: Text(sharingDetail)) {
+            Segmented(
+                options: [
+                    (.sentence, .settingsAssistantSharingSentence), (.folders, .settingsAssistantSharingFolders),
+                    (.names, .settingsAssistantSharingNames),
+                ],
+                selection: $assistant.sharing
+            )
+            .fixedSize()
+        }
+        SettingRow(title: .settingsAssistantNeverTitle, detail: Text(.settingsAssistantNeverDetail), isLast: true)
+    }
+
+    private var keyDetail: LocalizedStringResource {
+        assistant.hasKey
+            ? .settingsAssistantKeySaved(provider: provider) : .settingsAssistantKeyMissing(provider: provider)
+    }
+
+    private var sharingDetail: LocalizedStringResource {
+        switch assistant.sharing {
+        case .sentence: .settingsAssistantSharingSentenceDetail
+        case .folders: .settingsAssistantSharingFoldersDetail
+        case .names: .settingsAssistantSharingNamesDetail
+        }
+    }
+
+    /// A name that is the same in every language: a provider, a model.
+    private func verbatim(_ name: String) -> LocalizedStringResource {
+        LocalizedStringResource(String.LocalizationValue(stringLiteral: name))
+    }
+
+    private func save() {
+        do {
+            try assistant.saveKey(key)
+            key = ""
+            failure = nil
+        } catch {
+            failure = Failure(error)
+        }
+    }
+
+    private func forget() {
+        do {
+            try assistant.forgetKey()
+            failure = nil
+        } catch {
+            failure = Failure(error)
+        }
     }
 }
 

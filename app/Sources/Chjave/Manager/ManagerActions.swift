@@ -112,10 +112,28 @@ extension ManagerModel {
         form = nil
         var folder = selectedEntry?.folder ?? ""
         if case .folder(let current) = section { folder = current }
-        let new = NewEntryModel(folders: vault.folders, folder: folder)
+        let new = NewEntryModel(folders: vault.folders, folder: folder, canDescribe: services.assistant.isReady)
         // A name with its own folder ("perso/figma") is taken as typed.
-        if !name.isEmpty { new.path = name.contains("/") ? name : new.path + name }
+        if !name.isEmpty {
+            new.path = name.contains("/") ? name : new.path + name
+            new.focus = .path
+        }
         sheet = .new(new)
+    }
+
+    /// Asks the assistant where the account described goes, and fills the
+    /// sheet with its answer. Nothing is created: the person checks first.
+    func suggest() {
+        guard case .new(let new) = sheet, new.canSuggest, let description = new.description.nonBlank else { return }
+        let assistant = services.assistant
+        new.startSuggesting()
+        Task {
+            do {
+                new.apply(try await assistant.suggest(description, entries: vault.entries.map(\.path)))
+            } catch {
+                new.failSuggesting(Failure(assistant: error, provider: assistant.provider.name))
+            }
+        }
     }
 
     func create() {
