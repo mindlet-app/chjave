@@ -53,13 +53,29 @@ IN_KEYCHAIN="$("$BIN/generate_keys" -p 2>/dev/null || true)"
 [ -n "$IN_KEYCHAIN" ] || fail "No EdDSA key in the keychain: see the header of this script."
 [ "$IN_APP" = "$IN_KEYCHAIN" ] || fail "The app trusts another key than the keychain's."
 
+# CHANGELOG.md is wrapped at 90 columns. GitHub keeps every line break of a
+# release page, Sparkle too: each paragraph and each item goes back on one line.
+unwrap() {
+    python3 -c '
+import sys
+out = []
+for line in sys.stdin.read().splitlines():
+    starts = line.startswith(("- ", "#", "|", "```")) or line[:2].rstrip(".").isdigit()
+    if out and out[-1] and line.strip() and not starts and not out[-1].startswith("#"):
+        out[-1] += " " + line.strip()
+    else:
+        out.append(line)
+print("\n".join(out))
+'
+}
+
 echo "Notes"
 NOTES="$DIST/notes-$VERSION.md"
 awk -v version="$VERSION" '
     $0 ~ "^## \\[" version "\\]" { inside = 1; next }
     inside && /^## \[/ { exit }
     inside { print }
-' "$ROOT/CHANGELOG.md" | sed '/./,$!d' >"$NOTES"
+' "$ROOT/CHANGELOG.md" | sed '/./,$!d' | unwrap >"$NOTES"
 echo "  $NOTES"
 
 echo "Signatures"
