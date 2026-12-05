@@ -1242,3 +1242,96 @@ fn run_explains_what_is_wrong() {
     let absent = sandbox.run_in(&project, &["run", "--", "no-such-program-here"]);
     assert_eq!(absent.code, 127, "{}", absent.err);
 }
+
+/// The answers of `chjave mcp` to `messages`, one JSON-RPC message per line.
+fn mcp(sandbox: &Sandbox, messages: &[Value]) -> Vec<Value> {
+    let input: String = messages
+        .iter()
+        .map(|message| format!("{message}\n"))
+        .collect();
+    let run = sandbox.run_with_input(&["mcp"], &input);
+    assert_eq!(run.code, 0, "{}", run.err);
+    run.out
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect()
+}
+
+fn tool(id: u64, name: &str, arguments: Value) -> Value {
+    serde_json::json!({ "jsonrpc": "2.0", "id": id, "method": "tools/call",
+        "params": { "name": name, "arguments": arguments } })
+}
+
+#[test]
+fn mcp_works_on_the_store_and_never_gives_a_secret() {
+    use serde_json::json;
+    let Some(sandbox) = Sandbox::with_store() else {
+        return;
+    };
+    sandbox.add_github();
+    let replies = mcp(
+        &sandbox,
+        &[
+            json!({ "jsonrpc": "2.0", "id": 0, "method": "initialize",
+                "params": { "protocolVersion": "2025-06-18", "capabilities": {},
+                    "clientInfo": { "name": "test", "version": "1" } } }),
+            json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
+            json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }),
+            tool(2, "get_entry", json!({ "path": "mindlet/github" })),
+            tool(
+                3,
+                "update_entry",
+                json!({ "path": "mindlet/github", "append_notes": "Second line.", "new_password": true }),
+            ),
+            tool(
+                4,
+                "create_entry",
+                json!({ "path": "dev/sentry", "env": "sentry_token", "expires": "2027-03-01" }),
+            ),
+            tool(
+                5,
+                "copy_to_clipboard",
+                json!({ "path": "mindlet/github", "field": "username" }),
+            ),
+            tool(
+                6,
+                "move_entry",
+                json!({ "from": "dev/sentry", "to": "dev/sentry-prod" }),
+            ),
+            tool(7, "delete_entry", json!({ "path": "dev/sentry-prod" })),
+            tool(8, "get_entry", json!({ "path": "web/nothing" })),
+        ],
+    );
+    // The notification has no answer: one reply per question.
+    assert_eq!(replies.len(), 9);
+    assert_eq!(replies[0]["result"]["protocolVersion"], "2025-06-18");
+    assert_eq!(replies[1]["result"]["tools"].as_array().unwrap().len(), 10);
+    let result = |index: usize| &replies[index]["result"]["structuredContent"];
+    assert_eq!(result(2)["username"], "ada@example.com");
+    assert_eq!(result(2)["has_password"], true);
+    assert_eq!(result(3)["changed"], json!(["password", "notes"]));
+    assert_eq!(result(4)["password_length"], 24);
+    assert_eq!(result(5)["copied"], true);
+    assert_eq!(
+        fs::read_to_string(sandbox.path("clipboard")).unwrap(),
+        "ada@example.com"
+    );
+    assert_eq!(result(7)["deleted"], true);
+    assert_eq!(replies[8]["result"]["isError"], true);
+
+    // No reply carries a password, the old one or a new one.
+    let all = serde_json::to_string(&replies).unwrap();
+    assert!(!all.contains(PASSWORD));
+    // Away from a terminal, `show` prints the password alone.
+    let shown = sandbox.run(&["show", "mindlet/github"]).out;
+    let new_password = shown.trim_end();
+    assert_eq!(new_password.chars().count(), 24);
+    assert_ne!(new_password, PASSWORD);
+    assert!(!all.contains(new_password));
+    assert_eq!(
+        sandbox
+            .run(&["show", "mindlet/github", "--field", "notes"])
+            .out,
+        "Second line.\n"
+    );
+}

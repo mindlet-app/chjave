@@ -155,8 +155,8 @@ impl Line {
         self.text(" ".repeat(gap)).join(right)
     }
 
-    /// The text alone, without any style: what the tests compare.
-    #[cfg(test)]
+    /// The text alone, without any style: what the tests compare, and
+    /// what `chjave mcp` sends.
     pub fn plain(&self) -> String {
         self.spans.iter().map(|span| span.text.as_str()).collect()
     }

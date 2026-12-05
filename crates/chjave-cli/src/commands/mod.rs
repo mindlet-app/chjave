@@ -10,6 +10,7 @@ pub mod generate;
 pub mod help;
 pub mod init;
 pub mod ls;
+pub mod mcp;
 pub mod otp;
 pub mod pick;
 pub mod run;

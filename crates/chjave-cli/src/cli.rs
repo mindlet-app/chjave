@@ -56,6 +56,7 @@ pub enum Command {
     Status,
     Init(InitArgs),
     Doctor,
+    Mcp,
     Help(HelpArgs),
 }
 
@@ -75,6 +76,7 @@ impl Command {
             Command::Status => "status",
             Command::Init(_) => "init",
             Command::Doctor => "doctor",
+            Command::Mcp => "mcp",
             Command::Help(_) => "help",
         }
     }

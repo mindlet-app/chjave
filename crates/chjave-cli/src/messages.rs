@@ -1376,6 +1376,10 @@ impl Messages {
                 "Check what Chjave depends on, and say how to repair it.",
                 "Vérifier ce dont Chjave dépend, et dire comment le réparer.",
             ),
+            "mcp" => self.pick(
+                "Serve the store to an assistant (MCP, on stdin and stdout). Secrets never leave this Mac.",
+                "Servir le coffre à un assistant (MCP, sur stdin et stdout). Les secrets ne quittent jamais ce Mac.",
+            ),
             "help" => self.pick(
                 "Show the help, the exit codes (codes), or the help of a command.",
                 "Afficher l'aide, les codes de sortie (codes), ou l'aide d'une commande.",
@@ -1504,6 +1508,10 @@ impl Messages {
                     ),
                 ),
             ],
+            "mcp" => vec![(
+                "claude mcp add chjave -- chjave mcp",
+                self.pick("give it to Claude Code", "le donner à Claude Code"),
+            )],
             "help" => vec![(
                 "chjave help codes",
                 self.pick("the exit codes", "les codes de sortie"),

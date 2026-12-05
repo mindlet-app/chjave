@@ -29,7 +29,7 @@ pub fn report(ctx: &Ctx, verb: &str, failure: &Failure) {
     }
 }
 
-fn explain(ctx: &Ctx, verb: &str, failure: &Failure) -> Vec<Line> {
+pub fn explain(ctx: &Ctx, verb: &str, failure: &Failure) -> Vec<Line> {
     let m = &ctx.m;
     match failure {
         Failure::Quiet(_) => Vec::new(),

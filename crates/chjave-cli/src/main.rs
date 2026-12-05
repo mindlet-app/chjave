@@ -119,6 +119,7 @@ fn run(ctx: &Ctx, cli: &Cli, command: &mut clap::Command) -> Outcome {
         Some(Command::Status) => commands::status::run(ctx),
         Some(Command::Init(args)) => commands::init::run(ctx, args),
         Some(Command::Doctor) => commands::doctor::run(ctx),
+        Some(Command::Mcp) => commands::mcp::run(ctx),
         Some(Command::Help(args)) => commands::help::run(ctx, args, command),
     }
     .map_err(|failure| match failure {

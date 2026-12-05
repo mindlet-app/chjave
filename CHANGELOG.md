@@ -6,6 +6,13 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+
+- **`chjave mcp`**: an assistant that speaks the Model Context Protocol (Claude Code,
+  Claude Desktop) can find, create, change, move and delete entries, copy a password or a
+  2FA code to the clipboard, and sync. Passwords and 2FA secrets are used on the Mac and
+  never sent to the assistant.
+
 ## [0.2.0] - 2026-12-05
 
 Chjave now updates itself. Install this version by hand once; the next ones come on their own.

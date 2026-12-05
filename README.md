@@ -79,6 +79,30 @@ copies `export NAME='value'`, `⌘⇧C` the line for `.env.chjave`. The assistan
 too: describe "la clé Stripe de test de Mindlet" and it suggests `mindlet/dev/stripe-test`
 with `STRIPE_SECRET_KEY`.
 
+## Assistants (MCP)
+
+`chjave mcp` serves the store to an assistant that speaks the
+[Model Context Protocol](https://modelcontextprotocol.io), Claude Code or Claude Desktop
+for instance. The assistant starts it and talks to it on its standard input and output;
+nothing listens on the network.
+
+```bash
+claude mcp add --scope user chjave -- chjave mcp
+```
+
+The assistant can then list and find entries, read an entry's username, address,
+variable and expiry, create an entry, change its fields, add lines to its notes, give it a
+new password, rename, move or delete it, copy a password, a 2FA code or a username to the
+clipboard, list the dev secrets and their expiry, see the state of the sync and sync.
+Every change is committed and sent, as in the window.
+
+**A secret never goes to the assistant.** Passwords and 2FA secrets are decrypted on the
+Mac and used there: the assistant copies them to the clipboard (concealed, cleared after
+45 seconds) and never reads them. A new password is generated on the Mac and only its
+length is told. Notes are given only when asked for by name, since people keep recovery
+codes in them. Decrypting goes through `gpg-agent`: when the key is locked, its own dialog
+asks for the passphrase.
+
 ## Requirements
 
 - A Mac with Apple silicon, macOS 15 or later
@@ -125,6 +149,9 @@ cargo install --path crates/chjave-cli
   set in Settings › Assistant, nothing more, the names of your folders, or the name of
   every entry. Passwords, 2FA codes, notes and the encrypted files never leave the Mac.
   It only fills in the fields: you check them before anything is created.
+- **`chjave mcp` gives no secret to an assistant.** It uses passwords and 2FA codes on the
+  Mac (the clipboard) and never writes them in a reply. Notes are given only when asked
+  for. Entry names, usernames, addresses and variable names are told.
 - **Dev secrets stay in memory.** `chjave run` hands the values to the program it starts and
   writes nothing, except the `?file` values: private files, removed when the program ends.
   The variable names and expiry dates are remembered in Chjave's usage file, never the
