@@ -43,7 +43,8 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
 - [x] A full menu bar while a window is open, one path per shortcut: what a menu lists,
       the menu runs
 - [x] Logo, app icon, menu bar icon drawn from the sign; fonts bundled in the app
-- [ ] Move and rename, history and restore, sharing, health, import
+- [x] Move and rename an entry from Edit, as `pass mv` does
+- [ ] History and restore, sharing, health, import
 - [ ] Resolve a sync conflict in the app
 
 ## Command line

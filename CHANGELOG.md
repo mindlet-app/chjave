@@ -6,24 +6,7 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
-### Added
-
-- **Notes when creating an entry**: the new-entry sheet has a Notes field, so recovery
-  codes or a security question go in at once instead of through Edit afterwards.
-- **Rename or move an entry**, as `pass mv` does: Edit has a Name field. Typing
-  `perso/github` instead of `github` moves the entry to the `perso` folder. If the new
-  folder is encrypted for other people, the entry is encrypted again for them. Its history
-  and what Chjave knows of its use follow it, and the sync journal says who moved what.
-- **An installation window**: the disk image opens on the app, Applications and a path
-  of squares between them, on the paper of the app, with one line: drag Chjave into
-  Applications.
-
-### Fixed
-
-- A save and the sync that follows it could run Git at the same moment, and a `git status`
-  could drop what the save had just staged. Git now runs without its optional locks.
-
-## [0.1.0] - not released yet
+## [0.1.0] - 2026-12-05
 
 The first version meant to be installed. It works on the real store, with the real key.
 
@@ -46,9 +29,17 @@ The first version meant to be installed. It works on the real store, with the re
 - App icon, menu bar icon and logo. Inter and JetBrains Mono ship inside the app.
 - `scripts/release.sh` builds a signed disk image, and notarizes it when a Developer ID
   certificate is available.
+- **Notes when creating an entry**: the new-entry sheet has a Notes field, so recovery
+  codes or a security question go in at once instead of through Edit afterwards.
+- **Rename or move an entry**, as `pass mv` does: Edit has a Name field. Typing
+  `perso/github` instead of `github` moves the entry to the `perso` folder. If the new
+  folder is encrypted for other people, the entry is encrypted again for them. Its history
+  and what Chjave knows of its use follow it, and the sync journal says who moved what.
+- **An installation window**: the disk image opens on the app, Applications and a path
+  of squares between them, on the paper of the app, with one line: drag Chjave into
+  Applications.
 
 ### Known limits
 
 - Apple silicon only.
-- Not notarized yet: the build runs on the Mac that built it.
-- No move, rename, history, sharing or import in the app yet. See [ROADMAP.md](ROADMAP.md).
+- No history and restore, sharing or import in the app yet. See [ROADMAP.md](ROADMAP.md).

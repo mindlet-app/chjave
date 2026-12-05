@@ -33,14 +33,18 @@ English and French. Light and dark. See [ROADMAP.md](ROADMAP.md) for what is don
 
 ## Install
 
-There is no public download yet. Build it on your Mac:
+Download `Chjave-<version>.dmg` from the
+[latest release](https://github.com/mindlet-app/chjave/releases/latest), open it, and drag
+Chjave into Applications. It is signed by Mindlet and notarized by Apple.
+
+To build it yourself instead:
 
 ```bash
 ./scripts/run-app.sh
 ```
 
 That builds the Rust core, generates the Xcode project, builds the app and opens it.
-To install a release build in `/Applications`, see [Releasing](#releasing).
+To make a release build of your own, see [Releasing](#releasing).
 
 The command line alone:
 
