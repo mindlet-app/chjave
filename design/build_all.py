@@ -21,6 +21,7 @@ PAGES = [  # (nom de la page, module, ce qu'elle contient)
     ("02 Mac · Application", "board_mac_app"),
     ("03 Ligne de commande", "board_cli"),
     ("04 iPhone", "board_ios"),
+    ("06 Installation", "board_installation"),
 ]
 DOC = os.path.join(HERE, "chjave.figcraft")
 
