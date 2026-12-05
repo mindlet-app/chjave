@@ -5,12 +5,14 @@
 
 pub mod add;
 pub mod doctor;
+pub mod env;
 pub mod generate;
 pub mod help;
 pub mod init;
 pub mod ls;
 pub mod otp;
 pub mod pick;
+pub mod run;
 pub mod show;
 pub mod status;
 pub mod sync;

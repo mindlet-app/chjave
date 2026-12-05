@@ -135,13 +135,38 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
                     facts["similar"] = new.suggestion?.similar ?? []
                     facts["failure"] = new.suggestionFailure.map { String(localized: $0.title) } ?? ""
                     facts["focus"] = new.focus.map { "\($0)" } ?? ""
+                    facts["kind"] = "\(new.kind)"
+                    facts["env"] = new.env
                 }
                 return facts
+            }
+            // A field of the new entry, by name: the driver cannot type "/", "_" or "-".
+            DebugDriver.commands["new-field"] = { text in
+                guard case .new(let new) = model.sheet, let equals = text.firstIndex(of: "=") else { return }
+                let value = String(text[text.index(after: equals)...])
+                switch text[..<equals] {
+                case "path": new.path = value
+                case "env": new.env = value
+                case "expires": new.expires = value
+                case "kind": new.kind = value == "dev" ? .dev : .account
+                default: break
+                }
+            }
+            DebugDriver.commands["create"] = { _ in model.create() }
+            DebugDriver.facts["dev"] = {
+                [
+                    "due": model.dueCount,
+                    "entries": model.vault.entries.filter(\.isDevSecret).map {
+                        ["path": $0.path, "env": $0.env ?? "", "expires": $0.expires ?? ""]
+                    },
+                    "detailEnv": model.detail.secret?.env ?? "",
+                ]
             }
             DebugDriver.commands["section"] = { name in
                 switch name {
                 case "all": model.section = .all
                 case "otp": model.section = .otp
+                case "dev": model.section = .dev
                 case "recents": model.section = .recents
                 case "sync": model.section = .sync
                 default: model.section = .folder(name)

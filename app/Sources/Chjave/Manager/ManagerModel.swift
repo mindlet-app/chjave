@@ -47,6 +47,8 @@ final class ManagerModel {
         case all
         /// Only the entries that have a two-factor code, with their codes.
         case otp
+        /// The secrets for developers: those that expire first on top.
+        case dev
         case recents
         case folder(String)
         /// The sync state and its journal, in place of list and detail.
@@ -229,7 +231,7 @@ final class ManagerModel {
     var rowsShowFolder: Bool {
         switch section {
         case .all: !filter.isEmpty
-        case .otp, .recents: true
+        case .otp, .dev, .recents: true
         case .folder, .sync: false
         }
     }
@@ -251,6 +253,12 @@ final class ManagerModel {
 
     func count(in folder: String) -> Int {
         vault.entries.count { $0.folder == folder }
+    }
+
+    /// How many secrets expired or expire within 30 days: the reminder in
+    /// the sidebar.
+    var dueCount: Int {
+        vault.entries.count { $0.expiry?.isDue == true }
     }
 
     private func sectionChanged() {
@@ -276,6 +284,7 @@ final class ManagerModel {
             switch section {
             case .all, .sync: entries
             case .otp: entries.filter { $0.hasOtp == true }
+            case .dev: entries.filter(\.isDevSecret)
             case .recents: vault.recents(limit: 20)
             case .folder(let folder): entries.filter { $0.folder == folder }
             }
@@ -294,6 +303,13 @@ final class ManagerModel {
             }
         } else if case .folder = section {
             rows = scoped.sorted(by: byName).map { .entry($0) }
+        } else if section == .dev {
+            // What needs renewing first, the soonest on top; then by name.
+            rows = scoped.sorted { a, b in
+                let (left, right) = (a.expiry.map(\.daysLeft) ?? .max, b.expiry.map(\.daysLeft) ?? .max)
+                return left != right ? left < right : byName(a, b)
+            }
+            .map { .entry($0) }
         } else {
             rows = scoped.map { .entry($0) }
         }
@@ -315,10 +331,13 @@ final class ManagerModel {
         guard await services.lock.ensureUnlocked() else { throw Locked() }
         let secret = try await vault.read(path)
         facts[path] = EntryFacts(username: secret.username?.nonBlank, otpUri: secret.otpUri?.nonBlank)
-        // The core just learnt whether this entry has a two-factor code:
-        // read the list again if its line said otherwise.
+        // The core just learnt whether this entry has a two-factor code, a
+        // variable, an expiry: read the list again if its line said otherwise.
+        let known = vault.entries.first { $0.path == path }
         let hasOtp = secret.otpUri?.nonBlank != nil
-        if vault.entries.first(where: { $0.path == path })?.hasOtp != hasOtp { await vault.reload() }
+        if known?.hasOtp != hasOtp || known?.env != secret.env?.nonBlank || known?.expires != secret.expires?.nonBlank {
+            await vault.reload()
+        }
         return secret
     }
 

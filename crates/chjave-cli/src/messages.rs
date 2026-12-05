@@ -320,6 +320,14 @@ impl Messages {
         "notes"
     }
 
+    pub fn label_env(&self) -> &'static str {
+        "variable"
+    }
+
+    pub fn label_expires(&self) -> &'static str {
+        self.pick("expires", "expire le")
+    }
+
     pub fn label_readers(&self) -> &'static str {
         self.pick("readable by", "lisible par")
     }
@@ -360,6 +368,48 @@ impl Messages {
             Field::Url => self.label_url(),
             Field::Otp => self.label_otp(),
             Field::Notes => self.label_notes(),
+            Field::Env => self.label_env(),
+            Field::Expires => self.label_expires(),
+        }
+    }
+
+    /// "in 86 days", "tomorrow".
+    pub fn expires_in(&self, days: i64) -> String {
+        match (self.lang, days) {
+            (Lang::En, 1) => "tomorrow".to_string(),
+            (Lang::En, _) => format!("in {days} days"),
+            (Lang::Fr, 1) => "demain".to_string(),
+            (Lang::Fr, _) => format!("dans {days} jours"),
+        }
+    }
+
+    /// "expired today", "expired 4 days ago".
+    pub fn expired_ago(&self, days: i64) -> String {
+        match (self.lang, days) {
+            (Lang::En, 0) => "expires today".to_string(),
+            (Lang::En, 1) => "expired yesterday".to_string(),
+            (Lang::En, _) => format!("expired {days} days ago"),
+            (Lang::Fr, 0) => "expire aujourd'hui".to_string(),
+            (Lang::Fr, 1) => "expiré hier".to_string(),
+            (Lang::Fr, _) => format!("expiré depuis {days} jours"),
+        }
+    }
+
+    pub fn bad_variable_name(&self, name: &str) -> String {
+        match self.lang {
+            Lang::En => format!(
+                "“{name}” cannot be a variable name: letters, digits and _, not starting with a digit."
+            ),
+            Lang::Fr => format!(
+                "« {name} » ne peut pas être un nom de variable : des lettres, des chiffres et _, sans commencer par un chiffre."
+            ),
+        }
+    }
+
+    pub fn bad_day(&self, day: &str) -> String {
+        match self.lang {
+            Lang::En => format!("“{day}” is not a date. Write it as 2027-03-01."),
+            Lang::Fr => format!("« {day} » n'est pas une date. Écris-la comme 2027-03-01."),
         }
     }
 
@@ -1171,6 +1221,10 @@ impl Messages {
         self.pick("write", "écrire")
     }
 
+    pub fn group_dev(&self) -> &'static str {
+        self.pick("develop", "développer")
+    }
+
     pub fn group_sync(&self) -> &'static str {
         self.pick("sync", "synchroniser")
     }
@@ -1267,6 +1321,10 @@ impl Messages {
             Exit::Key => self.pick("key locked or missing", "clé verrouillée ou absente"),
             Exit::Remote => self.pick("remote unreachable", "dépôt injoignable"),
             Exit::Conflict => self.pick("conflict to settle", "conflit à régler"),
+            Exit::NotStarted => self.pick(
+                "chjave run could not start the program",
+                "chjave run n'a pas pu lancer le programme",
+            ),
             Exit::Interrupted => self.pick("interrupted by ctrl-c", "interrompu par ctrl-c"),
         }
     }
@@ -1293,6 +1351,14 @@ impl Messages {
             "gen" => self.pick(
                 "Make a password and print it. It is stored nowhere.",
                 "Fabriquer un mot de passe et l'afficher. Il n'est rangé nulle part.",
+            ),
+            "run" => self.pick(
+                "Start a program with its secrets in its environment, and nowhere else.",
+                "Lancer un programme avec ses secrets dans son environnement, et nulle part ailleurs.",
+            ),
+            "env" => self.pick(
+                "Print the variables of chjave run as export lines, for a shell or direnv.",
+                "Écrire les variables de chjave run en lignes export, pour un shell ou direnv.",
             ),
             "sync" => self.pick(
                 "Receive then send the changes of the store.",
@@ -1388,6 +1454,43 @@ impl Messages {
                 ),
                 ("chjave gen --pin 6", self.pick("a code", "un code")),
             ],
+            "run" => vec![
+                (
+                    "chjave run -- npm run dev",
+                    self.pick(
+                        "the secrets of .env.chjave, here",
+                        "les secrets du .env.chjave d'ici",
+                    ),
+                ),
+                (
+                    "chjave run --with mindlet/dev -- make deploy",
+                    self.pick(
+                        "every entry of a folder, by its env: line",
+                        "chaque entrée d'un dossier, par sa ligne env:",
+                    ),
+                ),
+                (
+                    "chjave run --env-file .env.prod.chjave -- ./deploy.sh",
+                    self.pick("another file", "un autre fichier"),
+                ),
+            ],
+            "env" => vec![
+                (
+                    "chjave env",
+                    self.pick(
+                        "the variables, values masked",
+                        "les variables, valeurs masquées",
+                    ),
+                ),
+                (
+                    "eval \"$(chjave env)\"",
+                    self.pick("load them in this shell", "les charger dans ce shell"),
+                ),
+                (
+                    "echo 'eval \"$(chjave env)\"' > .envrc",
+                    self.pick("with direnv", "avec direnv"),
+                ),
+            ],
             "init" => vec![
                 (
                     "chjave init",
@@ -1441,8 +1544,8 @@ impl Messages {
                 "afficher le mot de passe et les notes en clair",
             ),
             ("show", "field") => self.pick(
-                "print one field alone: password, username, url, otp or notes",
-                "afficher un champ seul : password, username, url, otp ou notes",
+                "print one field alone: password, username, url, otp, notes, env or expires",
+                "afficher un champ seul : password, username, url, otp, notes, env ou expires",
             ),
             ("ls", "folder") => self.pick("list this folder only", "ne lister que ce dossier"),
             (_, "length") => self.pick(
@@ -1479,6 +1582,34 @@ impl Messages {
                 "read the otpauth:// address from the next line of the standard input",
                 "lire l'adresse otpauth:// sur la ligne suivante de l'entrée standard",
             ),
+            ("add", "env") => self.pick(
+                "a secret for developers: the variable programs read it from",
+                "un secret de dev : la variable où les programmes le lisent",
+            ),
+            ("add", "from_file") => self.pick(
+                "the whole entry from a file, kept as is: a key file",
+                "toute l'entrée depuis un fichier, gardé tel quel : un fichier de clé",
+            ),
+            ("add", "expires") => self.pick(
+                "the day it stops working, such as 2027-03-01",
+                "le jour où il cesse de marcher, par exemple 2027-03-01",
+            ),
+            ("run" | "env", "env_file") => self.pick(
+                "the file of references (.env.chjave by default)",
+                "le fichier de références (.env.chjave par défaut)",
+            ),
+            ("run" | "env", "with") => self.pick(
+                "an entry or a folder, under the name of its env: line; repeatable",
+                "une entrée ou un dossier, sous le nom de sa ligne env: ; répétable",
+            ),
+            ("run", "command") => self.pick(
+                "the program and its arguments, after --",
+                "le programme et ses arguments, après --",
+            ),
+            ("env", "reveal") => self.pick(
+                "print the values even on a terminal",
+                "écrire les valeurs même dans un terminal",
+            ),
             ("init", "key") => self.pick(
                 "the GnuPG key to encrypt a new store for",
                 "la clé GnuPG pour laquelle chiffrer un nouveau coffre",
@@ -1501,6 +1632,210 @@ impl Messages {
             ),
             _ => "",
         }
+    }
+
+    // ------------------------------------------------------------ run, env
+
+    pub fn run_no_command(&self) -> String {
+        self.pick(
+            "Which program? Write it after --: chjave run -- npm run dev",
+            "Quel programme ? Écris-le après -- : chjave run -- npm run dev",
+        )
+        .to_string()
+    }
+
+    pub fn run_nothing(&self) -> String {
+        self.pick(
+            "There is no .env.chjave here, and no --with.",
+            "Il n'y a pas de .env.chjave ici, ni de --with.",
+        )
+        .to_string()
+    }
+
+    pub fn run_nothing_hint(&self) -> String {
+        self.pick(
+            "Write one line per variable in .env.chjave, such as STRIPE_SECRET_KEY=chjave://mindlet/dev/stripe-test",
+            "Écris une ligne par variable dans .env.chjave, par exemple STRIPE_SECRET_KEY=chjave://mindlet/dev/stripe-test",
+        )
+        .to_string()
+    }
+
+    pub fn env_file_unreadable(&self, file: &str) -> String {
+        match self.lang {
+            Lang::En => format!("I cannot read {file}."),
+            Lang::Fr => format!("Je n'arrive pas à lire {file}."),
+        }
+    }
+
+    /// "in .env.chjave, line 4".
+    pub fn at_line(&self, file: &str, line: usize) -> String {
+        match self.lang {
+            Lang::En => format!("{file}, line {line}"),
+            Lang::Fr => format!("{file}, ligne {line}"),
+        }
+    }
+
+    pub fn env_line_no_equals(&self) -> String {
+        self.pick(
+            "This line is not NAME=value.",
+            "Cette ligne n'est pas de la forme NOM=valeur.",
+        )
+        .to_string()
+    }
+
+    pub fn env_line_unclosed(&self, name: &str) -> String {
+        match self.lang {
+            Lang::En => format!("The quote of {name} is not closed."),
+            Lang::Fr => format!("Le guillemet de {name} n'est pas fermé."),
+        }
+    }
+
+    pub fn variable_twice(&self, name: &str) -> String {
+        match self.lang {
+            Lang::En => format!("{name} is given twice."),
+            Lang::Fr => format!("{name} est donnée deux fois."),
+        }
+    }
+
+    pub fn reference_bad_path(&self, name: &str) -> String {
+        match self.lang {
+            Lang::En => format!("{name}: chjave:// must be followed by an entry name."),
+            Lang::Fr => format!("{name} : chjave:// doit être suivi d'un nom d'entrée."),
+        }
+    }
+
+    pub fn reference_unknown_part(&self, name: &str, part: &str) -> String {
+        match self.lang {
+            Lang::En => format!(
+                "{name}: “#{part}” is not a part. Use #password, #username, #url, #notes, #otp or #all."
+            ),
+            Lang::Fr => format!(
+                "{name} : « #{part} » n'est pas une partie. Utilise #password, #username, #url, #notes, #otp ou #all."
+            ),
+        }
+    }
+
+    pub fn reference_unknown_option(&self, name: &str, option: &str) -> String {
+        match self.lang {
+            Lang::En => format!("{name}: “?{option}” is not an option. Only ?file exists."),
+            Lang::Fr => format!("{name} : « ?{option} » n'est pas une option. Seul ?file existe."),
+        }
+    }
+
+    pub fn reference_bad_file(&self, name: &str, file: &str) -> String {
+        match self.lang {
+            Lang::En => format!("{name}: “{file}” must be a file name, without a folder."),
+            Lang::Fr => format!("{name} : « {file} » doit être un nom de fichier, sans dossier."),
+        }
+    }
+
+    pub fn reference_no_entry(&self, name: &str, path: &str) -> String {
+        match self.lang {
+            Lang::En => format!("{name}: no entry is named {path}."),
+            Lang::Fr => format!("{name} : aucune entrée ne s'appelle {path}."),
+        }
+    }
+
+    pub fn reference_empty(&self, name: &str, path: &str, part: &str) -> String {
+        match self.lang {
+            Lang::En => format!("{name}: {path} has nothing in “{part}”."),
+            Lang::Fr => format!("{name} : {path} n'a rien dans « {part} »."),
+        }
+    }
+
+    pub fn no_env_line(&self, path: &str) -> String {
+        match self.lang {
+            Lang::En => format!("{path} has no env: line: I do not know its variable."),
+            Lang::Fr => format!("{path} n'a pas de ligne env: : je ne connais pas sa variable."),
+        }
+    }
+
+    pub fn no_env_line_hint(&self, suggested: &str) -> String {
+        match self.lang {
+            Lang::En => format!(
+                "Add a line such as “env: {suggested}” to the entry, or name it in .env.chjave."
+            ),
+            Lang::Fr => format!(
+                "Ajoute une ligne comme « env: {suggested} » à l'entrée, ou nomme-la dans .env.chjave."
+            ),
+        }
+    }
+
+    pub fn bad_variable_in(&self, path: &str, name: &str) -> String {
+        match self.lang {
+            Lang::En => format!("The env: line of {path} is not a variable name: “{name}”."),
+            Lang::Fr => {
+                format!("La ligne env: de {path} n'est pas un nom de variable : « {name} ».")
+            }
+        }
+    }
+
+    pub fn skipped_without_env(&self, path: &str) -> String {
+        match self.lang {
+            Lang::En => format!("{path} skipped: no env: line"),
+            Lang::Fr => format!("{path} ignorée : pas de ligne env:"),
+        }
+    }
+
+    /// "3 variables for npm".
+    pub fn run_giving(&self, n: usize, program: &str) -> String {
+        let count = self.count(n, ("variable", "variables"), ("variable", "variables"));
+        match self.lang {
+            Lang::En => format!("{count} for {program}"),
+            Lang::Fr => format!("{count} pour {program}"),
+        }
+    }
+
+    pub fn run_files_failed(&self) -> String {
+        self.pick(
+            "I could not write the key files.",
+            "Je n'ai pas pu écrire les fichiers de clés.",
+        )
+        .to_string()
+    }
+
+    pub fn run_not_found(&self, program: &str) -> String {
+        match self.lang {
+            Lang::En => format!("There is no program named {program}."),
+            Lang::Fr => format!("Aucun programme ne s'appelle {program}."),
+        }
+    }
+
+    pub fn run_not_started(&self, program: &str) -> String {
+        match self.lang {
+            Lang::En => format!("I could not start {program}."),
+            Lang::Fr => format!("Je n'ai pas pu lancer {program}."),
+        }
+    }
+
+    pub fn env_no_files(&self, name: &str) -> String {
+        match self.lang {
+            Lang::En => format!("{name} is a key file: a shell cannot get it."),
+            Lang::Fr => format!("{name} est un fichier de clé : un shell ne peut pas le recevoir."),
+        }
+    }
+
+    pub fn env_no_files_hint(&self) -> String {
+        self.pick(
+            "Nobody would remove the file afterwards. Use chjave run -- <program>.",
+            "Personne ne supprimerait le fichier ensuite. Utilise chjave run -- <programme>.",
+        )
+        .to_string()
+    }
+
+    pub fn file_kept_as_is(&self) -> &'static str {
+        self.pick("kept as is", "gardé tel quel")
+    }
+
+    pub fn file_reference_hint(&self) -> &'static str {
+        self.pick("In .env.chjave: ", "Dans .env.chjave : ")
+    }
+
+    pub fn env_hint(&self) -> &'static str {
+        self.pick(
+            "eval \"$(chjave env)\" loads them · --reveal shows them",
+            "eval \"$(chjave env)\" les charge · --reveal les affiche",
+        )
     }
 
     // ------------------------------------------------------------ doctor

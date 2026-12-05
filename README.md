@@ -20,11 +20,63 @@ one GnuPG-encrypted file per entry, in `~/.password-store`, synced with Git. Any
 | **Island** | After a copy, the notch says what was copied and counts down until the clipboard is cleared. |
 | **Menu bar item** | Sync state, recent entries, lock. |
 | **Window** | Browse, create, edit and delete entries; password generator; sync journal; first-launch setup. |
+| **Dev secrets** | API keys and tokens with their variable name and expiry. `chjave run` gives them to a program, never to a `.env` file. |
 | **Assistant** | Optional. Describe a new account in a sentence; a model suggests its name and fills in the fields. You bring the API key. |
 | **Settings** | Clipboard delay, lock, shortcut, sync, keys, assistant, about. |
-| **Command line** | `chjave`: a full-screen selector, plus `show`, `otp`, `ls`, `add`, `gen`, `sync`, `status`, `init`, `doctor`. |
+| **Command line** | `chjave`: a full-screen selector, plus `show`, `otp`, `ls`, `add`, `gen`, `run`, `env`, `sync`, `status`, `init`, `doctor`. |
 
 English and French. Light and dark. See [ROADMAP.md](ROADMAP.md) for what is done and what comes next.
+
+## Secrets for developers
+
+An API key is an entry like any other, with two more lines that `pass` keeps as they are:
+
+```
+sk_test_…
+env: STRIPE_SECRET_KEY
+expires: 2027-03-01
+```
+
+`env:` names the variable the key goes into, `expires:` the day it stops working. Store one
+from the command line, or in the window with **New › Dev secret**:
+
+```bash
+chjave add mindlet/dev/stripe-test --env STRIPE_SECRET_KEY --expires 2027-03-01
+chjave add mindlet/dev/apple-asc --from-file AuthKey_ABC123.p8   # a key file, kept as is
+```
+
+A project says what it needs in `.env.chjave`, a file that holds no secret and can be
+committed:
+
+```bash
+# .env.chjave
+STRIPE_SECRET_KEY=chjave://mindlet/dev/stripe-test
+DATABASE_USER=chjave://mindlet/dev/postgres#username
+ASC_KEY_PATH=chjave://mindlet/dev/apple-asc?file=AuthKey.p8
+NODE_ENV=development
+```
+
+A reference is `chjave://PATH`, then `#password` (the default), `#username`, `#url`,
+`#notes`, `#otp` (the current code) or `#all`. With `?file`, the value is written to a
+private file (mode `0600`, in a folder only you can open) and the variable holds its path.
+
+```bash
+chjave run -- npm run dev                 # the variables of .env.chjave, for this program only
+chjave run --with mindlet/dev -- cargo run   # every entry of a folder that has an env: line
+eval "$(chjave env)"                      # the same variables, in this shell
+```
+
+`chjave run` decrypts what the file names, starts the program with those variables, and
+gives back its exit code. Nothing is written to disk, except the `?file` values, removed
+as soon as the program ends, ctrl-c included. `chjave env` prints `export` lines in a pipe
+and masks the values on a terminal; it refuses `?file`, since nobody would be left to
+remove the file.
+
+In the window, **Dev secrets** (`⌘2`) lists them, the ones expiring soonest first: a red
+tag once expired, an orange one within 30 days, and their count in the sidebar. `⌘⇧E`
+copies `export NAME='value'`, `⌘⇧C` the line for `.env.chjave`. The assistant knows them
+too: describe "la clé Stripe de test de Mindlet" and it suggests `mindlet/dev/stripe-test`
+with `STRIPE_SECRET_KEY`.
 
 ## Requirements
 
@@ -67,6 +119,10 @@ cargo install --path crates/chjave-cli
   set in Settings › Assistant, nothing more, the names of your folders, or the name of
   every entry. Passwords, 2FA codes, notes and the encrypted files never leave the Mac.
   It only fills in the fields: you check them before anything is created.
+- **Dev secrets stay in memory.** `chjave run` hands the values to the program it starts and
+  writes nothing, except the `?file` values: private files, removed when the program ends.
+  The variable names and expiry dates are remembered in Chjave's usage file, never the
+  values.
 - **What Git shows.** Entry names are file names: readable by anyone who can read the
   repository. Their content is not.
 - **The lock.** The window and the panel lock when the Mac sleeps or after a delay, and

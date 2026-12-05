@@ -57,6 +57,10 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
 - [x] `chjave` alone: full-screen selector, `↵` copies the password, `ctrl-o` the 2FA code
 - [x] `show`, `otp`, `ls`, `add`, `gen`, `status`, `sync`, `init`, `doctor`, with `--json`
 - [x] English and French, colours that degrade (`NO_COLOR`), exit codes that mean something
+- [x] Secrets for developers: `env:` and `expires:` lines, `.env.chjave` references,
+      `run` and `env`, `add --env --expires --from-file`; a Dev section in the window
+- [ ] Dev secrets, next: a hook for direnv, a reminder from the menu bar before a key
+      expires, `${VAR}` expansion in `.env.chjave`
 - [ ] `edit`, `mv`, `rm`, `log`, `restore`, `share`, shell completion
 - [ ] `gen --words` (needs a word list)
 

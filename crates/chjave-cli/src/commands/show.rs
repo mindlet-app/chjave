@@ -8,6 +8,7 @@
 use std::borrow::Cow;
 use std::path::Path;
 
+use chjave_core::dev::{Day, Expiry};
 use chjave_core::git::Commit;
 use chjave_core::otp::Totp;
 use chjave_core::secret::Secret;
@@ -16,10 +17,10 @@ use serde::Serialize;
 
 use super::{DOT, MASK, copied_line, copy};
 use crate::cli::{Field, ShowArgs};
-use crate::context::Ctx;
+use crate::context::{self, Ctx};
 use crate::exit::{Exit, Failure, Outcome};
 use crate::readers::Readers;
-use crate::style::Line;
+use crate::style::{Line, Role};
 
 /// The width of the column of labels on a card.
 const LABELS: usize = 15;
@@ -28,7 +29,7 @@ pub fn run(ctx: &Ctx, args: &ShowArgs) -> Outcome {
     let m = &ctx.m;
     let store = ctx.store()?;
     let secret = store.read(&args.path)?;
-    ctx.remember(&args.path, secret.has_otp(), true);
+    ctx.remember(&args.path, &secret, true);
 
     if let Some(field) = args.field {
         let value = field_value(ctx, &args.path, &secret, field)?;
@@ -76,6 +77,8 @@ fn field_value<'a>(
         Field::Password => Ok(Cow::Borrowed(secret.password.as_str())),
         Field::Username => filled(&secret.username),
         Field::Url => filled(&secret.url),
+        Field::Env => filled(&secret.env),
+        Field::Expires => filled(&secret.expires),
         Field::Notes if secret.notes.is_empty() => Err(missing()),
         Field::Notes => Ok(Cow::Borrowed(secret.notes.as_str())),
         Field::Otp => {
@@ -104,6 +107,12 @@ fn card(ctx: &Ctx, store: &Store, path: &str, secret: &Secret, reveal: bool) {
     }
     if let Some(url) = filled(&secret.url) {
         out.line(row(m.label_url()).text(url));
+    }
+    if let Some(env) = secret.env() {
+        out.line(row(m.label_env()).text(env));
+    }
+    if let Some(expires) = secret.expires() {
+        out.line(expiry_line(ctx, row(m.label_expires()), expires));
     }
     out.line(row(m.label_otp()).text(m.yes_no(secret.has_otp())));
 
@@ -144,6 +153,23 @@ fn card(ctx: &Ctx, store: &Store, path: &str, secret: &Secret, reveal: bool) {
     }
 }
 
+/// The expiry and where it stands: "2027-03-01 · in 86 days", on an
+/// orange badge when it is soon, on a red one once past.
+pub fn expiry_line(ctx: &Ctx, line: Line, expires: &str) -> Line {
+    let m = &ctx.m;
+    let line = line.text(expires);
+    match Expiry::of(expires, Day::from_unix(context::now())) {
+        None => line,
+        Some(Expiry::Later { days }) => line.dim(format!("{DOT}{}", m.expires_in(days))),
+        Some(Expiry::Soon { days }) => line
+            .text("  ")
+            .push(Role::Warn, format!(" {} ", m.expires_in(days))),
+        Some(Expiry::Expired { days }) => line
+            .text("  ")
+            .push(Role::Bad, format!(" {} ", m.expired_ago(days))),
+    }
+}
+
 /// What `--json` prints. The keys are stable and in English. The password
 /// and the notes are only there with `--reveal`; the secret behind the
 /// two-factor codes is never there.
@@ -152,6 +178,8 @@ struct Card<'a> {
     path: &'a str,
     username: Option<&'a str>,
     url: Option<&'a str>,
+    env: Option<&'a str>,
+    expires: Option<&'a str>,
     otp: bool,
     readers: Vec<String>,
     modified_at: Option<String>,
@@ -166,6 +194,8 @@ fn json<'a>(ctx: &Ctx, store: &Store, path: &'a str, secret: &'a Secret, reveal:
         path,
         username: filled(&secret.username),
         url: filled(&secret.url),
+        env: secret.env(),
+        expires: secret.expires(),
         otp: secret.has_otp(),
         readers: Readers::new()
             .of(store, path)

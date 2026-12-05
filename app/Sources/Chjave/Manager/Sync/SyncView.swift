@@ -267,6 +267,8 @@ private struct JournalRow: View {
         case "url": String(localized: .journalFieldUrl)
         case "otp": String(localized: .journalFieldOtp)
         case "notes": String(localized: .journalFieldNotes)
+        case "env": String(localized: .journalFieldEnv)
+        case "expires": String(localized: .journalFieldExpires)
         default: nil
         }
     }

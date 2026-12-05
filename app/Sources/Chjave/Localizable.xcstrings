@@ -494,6 +494,57 @@
         }
       }
     },
+    "detail.env": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Variable"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Variable"
+          }
+        }
+      }
+    },
+    "detail.expires": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expires"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expire le"
+          }
+        }
+      }
+    },
+    "detail.export": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export"
+          }
+        }
+      }
+    },
     "detail.hide": {
       "extractionState": "manual",
       "localizations": {
@@ -541,6 +592,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%(when)@ · %(who)@"
+          }
+        }
+      }
+    },
+    "detail.noEnv": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No variable: add one to use it with chjave run."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas de variable : ajoutes-en une pour t'en servir avec chjave run."
           }
         }
       }
@@ -749,6 +817,23 @@
         }
       }
     },
+    "detail.reference": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In .env.chjave"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans .env.chjave"
+          }
+        }
+      }
+    },
     "detail.reveal": {
       "extractionState": "manual",
       "localizations": {
@@ -796,6 +881,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "identifiant"
+          }
+        }
+      }
+    },
+    "detail.value": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Value"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valeur"
           }
         }
       }
@@ -2014,6 +2116,98 @@
         }
       }
     },
+    "expiry.ago": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "expired yesterday"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "expired %(days)lld days ago"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "expiré hier"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "expiré depuis %(days)lld jours"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "expiry.in": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "in %(days)lld days"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dans %(days)lld jours"
+          }
+        }
+      }
+    },
+    "expiry.today": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "expires today"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "expire aujourd'hui"
+          }
+        }
+      }
+    },
+    "expiry.tomorrow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "expires tomorrow"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "expire demain"
+          }
+        }
+      }
+    },
     "footer.browse": {
       "extractionState": "manual",
       "localizations": {
@@ -2490,6 +2684,23 @@
         }
       }
     },
+    "generator.value": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Value · paste the key, or keep this one"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valeur · colle la clé, ou garde celle-ci"
+          }
+        }
+      }
+    },
     "journal.empty.detail": {
       "extractionState": "manual",
       "localizations": {
@@ -2537,6 +2748,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rien n’a encore changé."
+          }
+        }
+      }
+    },
+    "journal.field.env": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the variable"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "la variable"
+          }
+        }
+      }
+    },
+    "journal.field.expires": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the expiry"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "l'expiration"
           }
         }
       }
@@ -3082,6 +3327,40 @@
         }
       }
     },
+    "list.noDev.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An API key, a token: create it with ⌘N, Dev secret, and give it the variable programs read it from. In a project, one line in .env.chjave names it, and chjave run -- npm run dev gives it to the program alone."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une clé d'API, un jeton : crée-le avec ⌘N, Secret de dev, et donne-lui la variable que les programmes lisent. Dans un projet, une ligne de .env.chjave le nomme, et chjave run -- npm run dev le donne au seul programme."
+          }
+        }
+      }
+    },
+    "list.noDev.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No secret for developers yet."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun secret de dev pour l'instant."
+          }
+        }
+      }
+    },
     "list.noRecents.detail": {
       "extractionState": "manual",
       "localizations": {
@@ -3129,6 +3408,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "sans identifiant"
+          }
+        }
+      }
+    },
+    "list.secrets": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld secret"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld secrets"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld secret"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld secrets"
+                }
+              }
+            }
           }
         }
       }
@@ -3524,6 +3844,23 @@
         }
       }
     },
+    "menuBar.copyExport": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy as Export Line"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copier en ligne export"
+          }
+        }
+      }
+    },
     "menuBar.copyPassword": {
       "extractionState": "manual",
       "localizations": {
@@ -3537,6 +3874,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Copier le mot de passe"
+          }
+        }
+      }
+    },
+    "menuBar.copyReference": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy the .env.chjave Line"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copier la ligne .env.chjave"
           }
         }
       }
@@ -4119,6 +4473,108 @@
         }
       }
     },
+    "new.env": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Variable"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Variable"
+          }
+        }
+      }
+    },
+    "new.env.help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The name programs read it from. In a project: %(line)@ in .env.chjave."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le nom sous lequel les programmes le lisent. Dans un projet : %(line)@ dans .env.chjave."
+          }
+        }
+      }
+    },
+    "new.env.invalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letters, digits and _, not starting with a digit."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Des lettres, des chiffres et _, sans commencer par un chiffre."
+          }
+        }
+      }
+    },
+    "new.expires": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expires (optional)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expire le (facultatif)"
+          }
+        }
+      }
+    },
+    "new.expires.help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chjave shows it in Dev secrets 30 days before."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chjave le signale dans Secrets de dev 30 jours avant."
+          }
+        }
+      }
+    },
+    "new.expires.invalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write the date as 2027-03-01."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écris la date comme 2027-03-01."
+          }
+        }
+      }
+    },
     "new.folders": {
       "extractionState": "manual",
       "localizations": {
@@ -4149,6 +4605,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "nouvelle entrée"
+          }
+        }
+      }
+    },
+    "new.kind.account": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compte"
+          }
+        }
+      }
+    },
+    "new.kind.dev": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dev secret"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Secret de dev"
           }
         }
       }
@@ -4200,6 +4690,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "dossier/nom"
+          }
+        }
+      }
+    },
+    "new.nameHelpDev": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The first folder says who can read it, dev groups the secrets of a team: mindlet/dev/stripe-test. No secret in a name."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le premier dossier dit qui peut le lire, dev regroupe les secrets d'une équipe : mindlet/dev/stripe-test. Pas de secret dans un nom."
           }
         }
       }
@@ -4323,6 +4830,40 @@
         }
       }
     },
+    "notice.export.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(path)@ · cleared from the clipboard in %(seconds)lld s"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(path)@ · effacée du presse-papiers dans %(seconds)lld s"
+          }
+        }
+      }
+    },
+    "notice.export.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "export line copied"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ligne export copiée"
+          }
+        }
+      }
+    },
     "notice.otp.detail": {
       "extractionState": "manual",
       "localizations": {
@@ -4404,6 +4945,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%(path)@ · %(value)@"
+          }
+        }
+      }
+    },
+    "notice.reference.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "reference copied"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "référence copiée"
           }
         }
       }
@@ -7288,6 +7846,64 @@
         }
       }
     },
+    "sidebar.dev": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dev secrets"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Secrets de dev"
+          }
+        }
+      }
+    },
+    "sidebar.dev.due": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld secret to renew"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld secrets to renew"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld secret à renouveler"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld secrets à renouveler"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "sidebar.folders": {
       "extractionState": "manual",
       "localizations": {
@@ -8182,6 +8798,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tout est à jour."
+          }
+        }
+      }
+    },
+    "tag.daysLeft": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(days)lld d left"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "J-%(days)lld"
+          }
+        }
+      }
+    },
+    "tag.expired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "expired"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "expiré"
           }
         }
       }

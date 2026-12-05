@@ -19,7 +19,8 @@ struct NewEntrySheet: View {
             HStack(alignment: .top, spacing: 24) {
                 left
                 VStack(spacing: 16) {
-                    GeneratorView(generator: new.generator, focus: $focus)
+                    GeneratorView(
+                        generator: new.generator, focus: $focus, label: new.kind == .dev ? .generatorValue : nil)
                     if new.canDescribe { describe }
                 }
             }
@@ -57,6 +58,8 @@ struct NewEntrySheet: View {
 
     private var left: some View {
         VStack(alignment: .leading, spacing: 12) {
+            Segmented(options: [(.account, .newKindAccount), (.dev, .newKindDev)], selection: $new.kind)
+                .padding(.bottom, 4)
             Field(
                 .newName, text: $new.path, prompt: String(localized: .newNamePrompt), mono: true, selection: $caret,
                 id: Input.path, focus: $focus)
@@ -67,17 +70,38 @@ struct NewEntrySheet: View {
                     HStack(spacing: 6) { chips(limit: 3) }
                 }
             }
-            Text(.newNameHelp)
+            Text(new.kind == .dev ? .newNameHelpDev : .newNameHelp)
                 .font(Theme.sans(12))
                 .foregroundStyle(Color.secondaryInk)
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, 2)
-            Field(.detailUsername, text: $new.username, id: Input.username, focus: $focus)
-            Field(.detailUrl, text: $new.url, prompt: "https://…", id: Input.url, focus: $focus)
-            Field(
-                .newOtp, text: $new.otpUri, prompt: "otpauth://totp/…", mono: true,
-                error: new.otpIsInvalid ? .editOtpInvalid : nil, id: Input.otp, focus: $focus)
+            switch new.kind {
+            case .account:
+                Field(.detailUsername, text: $new.username, id: Input.username, focus: $focus)
+                Field(.detailUrl, text: $new.url, prompt: "https://…", id: Input.url, focus: $focus)
+                Field(
+                    .newOtp, text: $new.otpUri, prompt: "otpauth://totp/…", mono: true,
+                    error: new.otpIsInvalid ? .editOtpInvalid : nil, id: Input.otp, focus: $focus)
+            case .dev:
+                HStack(alignment: .top, spacing: 12) {
+                    Field(
+                        .newEnv, text: $new.env, prompt: variableFor(path: new.trimmedPath), mono: true,
+                        error: new.envIsInvalid ? .newEnvInvalid : nil, id: Input.env, focus: $focus)
+                    Field(
+                        .newExpires, text: $new.expires, prompt: "2027-03-01", mono: true,
+                        error: new.expiresIsInvalid ? .newExpiresInvalid : nil,
+                        help: new.expiresIsInvalid ? nil : .newExpiresHelp, id: Input.expires, focus: $focus)
+                    .frame(width: 168)
+                }
+                if !new.envIsInvalid, !new.trimmedPath.hasSuffix("/"), !new.trimmedPath.isEmpty {
+                    Text(.newEnvHelp(line: Formats.reference(variable: new.variable, path: new.trimmedPath)))
+                        .font(Theme.sans(12))
+                        .foregroundStyle(Color.secondaryInk)
+                        .lineSpacing(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             // `↵` goes to the next line here; `⌘↵` still creates the entry.
             TextArea(label: .detailNotes, text: $new.notes, lines: 3, id: Input.notes, focus: $focus)
         }
@@ -176,10 +200,12 @@ struct GeneratorView: View {
 
     @Bindable var generator: GeneratorModel
     var focus: FocusState<NewEntryModel.Input?>.Binding
+    /// Said above the password in place of "generated" or "typed".
+    var label: LocalizedStringResource?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SystemLabel(generator.isGenerated ? .generatorGenerated : .generatorTyped)
+            SystemLabel(label ?? (generator.isGenerated ? .generatorGenerated : .generatorTyped))
             HStack(spacing: 8) {
                 // It can be typed over: the account may already exist.
                 TextField(text: Binding(get: { generator.password }, set: { generator.type($0) })) {

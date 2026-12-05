@@ -7,6 +7,8 @@ struct SidebarRow: View {
     let title: Text
     var key: String?
     var count: Int?
+    /// The colour of the count: grey, or a colour when it asks for action.
+    var countColor: Color = .secondaryInk
     let isOn: Bool
     let action: () -> Void
 
@@ -21,7 +23,8 @@ struct SidebarRow: View {
                 Spacer(minLength: 4)
                 if let key { KeyCap(key: key, color: .secondaryInk) }
                 if let count {
-                    Text(verbatim: "\(count)").font(Theme.mono(11, weight: .regular)).foregroundStyle(Color.secondaryInk)
+                    Text(verbatim: "\(count)").font(Theme.mono(11, weight: countColor == .secondaryInk ? .regular : .semibold))
+                        .foregroundStyle(countColor)
                 }
             }
             .padding(.leading, 16)

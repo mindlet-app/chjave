@@ -124,6 +124,8 @@ impl Form {
             username: filled(&self.username),
             url: filled(&self.url),
             otp_uri: filled(&self.otp_uri),
+            env: None,
+            expires: None,
             notes: String::new(),
         }
     }

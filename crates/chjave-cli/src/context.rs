@@ -9,6 +9,7 @@ use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use chjave_core::secret::Secret;
 use chjave_core::store::Store;
 use chjave_core::usage::{self, Usage};
 use serde::Serialize;
@@ -121,14 +122,15 @@ impl Ctx {
     }
 
     /// Notes what was learned by decrypting `path`: whether it has a
-    /// two-factor code and, when `used`, that it was just used. This is
-    /// what sorts the selector and puts `2fa` in `ls`.
+    /// two-factor code, its variable and expiry and, when `used`, that it
+    /// was just used. This is what sorts the selector, puts `2fa` in `ls`
+    /// and lists the secrets for developers in the app.
     ///
     /// Losing this note only costs the order of a list, so a failure to
     /// save it never fails the command.
-    pub fn remember(&self, path: &str, has_otp: bool, used: bool) {
+    pub fn remember(&self, path: &str, secret: &Secret, used: bool) {
         let mut usage = load_usage();
-        usage.set_has_otp(path, has_otp);
+        usage.learn(path, secret);
         if used {
             usage.mark_used(path, now());
         }

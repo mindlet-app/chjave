@@ -60,7 +60,7 @@ pub fn run(ctx: &Ctx, query: &[String]) -> Outcome {
         Choice::Interrupted => Ok(Exit::Interrupted),
         Choice::Password(entry) => {
             let secret = store.read(&entry.path)?;
-            ctx.remember(&entry.path, secret.has_otp(), true);
+            ctx.remember(&entry.path, &secret, true);
             let seconds = copy(ctx, &secret.password)?;
             ctx.err
                 .line(copied_line(m.copied(&entry.path), m.cleared_in(seconds)));
@@ -68,7 +68,7 @@ pub fn run(ctx: &Ctx, query: &[String]) -> Outcome {
         }
         Choice::Otp(entry) => {
             let secret = store.read(&entry.path)?;
-            ctx.remember(&entry.path, secret.has_otp(), true);
+            ctx.remember(&entry.path, &secret, true);
             let uri = secret.otp_uri.as_deref().ok_or_else(|| Failure::NoOtp {
                 path: entry.path.clone(),
             })?;

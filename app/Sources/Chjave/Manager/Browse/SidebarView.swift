@@ -23,6 +23,7 @@ struct SidebarView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     row(.all, icon: .Icons.key, title: Text(.sidebarAll), key: "⌘1")
+                    devRow
                     row(.otp, icon: .Icons.clock, title: Text(.sidebarOtp), key: "⌘3")
                     row(.recents, icon: .Icons.history, title: Text(.sidebarRecents), key: "⌘4")
 
@@ -50,6 +51,19 @@ struct SidebarView: View {
         .frame(width: Self.width)
         .background(Color.surface)
         .overlay(alignment: .trailing) { Rectangle().fill(Color.hairline).frame(width: 1) }
+    }
+
+    /// The secrets for developers. Those to renew are counted in orange:
+    /// the reminder, in sight whatever the section.
+    private var devRow: some View {
+        let due = model.dueCount
+        return SidebarRow(
+            icon: .Icons.terminal, title: Text(.sidebarDev), key: due > 0 ? nil : "⌘2", count: due > 0 ? due : nil,
+            countColor: .warning, isOn: model.section == .dev
+        ) {
+            model.section = .dev
+        }
+        .help(due > 0 ? Text(.sidebarDevDue(count: due)) : Text(verbatim: ""))
     }
 
     private func row(

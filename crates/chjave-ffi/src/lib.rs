@@ -19,7 +19,7 @@ use chjave_core::otp::Totp;
 use chjave_core::secret::Secret;
 use chjave_core::store::{self, Store};
 use chjave_core::usage::{self, Usage};
-use chjave_core::{change, health, search};
+use chjave_core::{change, dev, health, search};
 
 uniffi::setup_scaffolding!();
 
@@ -123,6 +123,10 @@ pub struct Entry {
     pub has_otp: Option<bool>,
     /// Unix time of the last use on this machine, if any.
     pub last_used: Option<u64>,
+    /// The variable of a secret for developers, as last decrypted here.
+    pub env: Option<String>,
+    /// Its expiry, as written: "2027-03-01".
+    pub expires: Option<String>,
 }
 
 impl Entry {
@@ -130,6 +134,8 @@ impl Entry {
         let record = usage.record(&entry.path);
         Self {
             has_otp: record.and_then(|record| record.has_otp),
+            env: record.and_then(|record| record.env.clone()),
+            expires: record.and_then(|record| record.expires.clone()),
             last_used: record
                 .map(|record| record.last_used)
                 .filter(|last_used| *last_used > 0),
@@ -165,6 +171,11 @@ pub struct SecretData {
     pub url: Option<String>,
     /// The `otpauth://` address that two-factor codes are computed from.
     pub otp_uri: Option<String>,
+    /// The variable programs read it from: "STRIPE_SECRET_KEY". Set for a
+    /// secret for developers.
+    pub env: Option<String>,
+    /// The day it stops working: "2027-03-01".
+    pub expires: Option<String>,
     pub notes: String,
 }
 
@@ -175,6 +186,8 @@ impl From<&Secret> for SecretData {
             username: secret.username.clone(),
             url: secret.url.clone(),
             otp_uri: secret.otp_uri.clone(),
+            env: secret.env.clone(),
+            expires: secret.expires.clone(),
             notes: secret.notes.clone(),
         }
     }
@@ -187,6 +200,8 @@ impl From<SecretData> for Secret {
         secret.username = data.username;
         secret.url = data.url;
         secret.otp_uri = data.otp_uri;
+        secret.env = data.env;
+        secret.expires = data.expires;
         secret.notes = data.notes;
         secret
     }
@@ -436,7 +451,7 @@ impl Vault {
     /// Decrypts an entry. GnuPG may ask for the passphrase.
     pub fn read(&self, path: String) -> Result<SecretData> {
         let secret = self.store.read(&path)?;
-        self.remember(|usage| usage.set_has_otp(&path, secret.has_otp()));
+        self.remember(|usage| usage.learn(&path, &secret));
         Ok(SecretData::from(&secret))
     }
 
@@ -448,7 +463,7 @@ impl Vault {
     pub fn add(&self, path: String, secret: SecretData) -> Result<()> {
         let secret = Secret::from(secret);
         self.store.add(&path, &secret)?;
-        self.remember(|usage| usage.set_has_otp(&path, secret.has_otp()));
+        self.remember(|usage| usage.learn(&path, &secret));
         Ok(())
     }
 
@@ -462,7 +477,7 @@ impl Vault {
             return Ok(());
         }
         self.store.update(&path, &secret, &changed)?;
-        self.remember(|usage| usage.set_has_otp(&path, secret.has_otp()));
+        self.remember(|usage| usage.learn(&path, &secret));
         Ok(())
     }
 
@@ -564,6 +579,38 @@ fn now() -> u64 {
 // ------------------------------------------------------------------ functions
 
 /// The version of the core this app was built with: "0.1.0".
+/// `export NAME='value'`, quoted for any POSIX shell.
+#[uniffi::export]
+pub fn export_line(name: String, value: String) -> String {
+    dev::export_line(&name, &value)
+}
+
+/// True for a name a shell accepts as a variable.
+#[uniffi::export]
+pub fn is_variable_name(name: String) -> bool {
+    dev::is_variable_name(&name)
+}
+
+/// A variable name for an entry: "STRIPE_TEST" for "mindlet/dev/stripe-test".
+#[uniffi::export]
+pub fn variable_for(path: String) -> String {
+    dev::variable_for(&path)
+}
+
+/// Days from the day of `unix_seconds` (UTC) to `expires`: negative once
+/// past, 0 on the day itself. Nil when the date cannot be read.
+#[uniffi::export]
+pub fn days_until(expires: String, unix_seconds: u64) -> Option<i64> {
+    let day = dev::Day::parse(&expires)?;
+    Some(day.days() - dev::Day::from_unix(unix_seconds).days())
+}
+
+/// True when `text` is a date `expires:` can hold: "2027-03-01".
+#[uniffi::export]
+pub fn is_day(text: String) -> bool {
+    dev::Day::parse(&text).is_some()
+}
+
 #[uniffi::export]
 pub fn core_version() -> String {
     chjave_core::VERSION.to_string()

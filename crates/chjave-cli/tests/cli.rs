@@ -1029,3 +1029,213 @@ fn init_brings_a_store_from_a_remote() {
     assert_eq!(again.code, 1);
     assert!(again.err.contains("nothing was copied"), "{}", again.err);
 }
+
+impl Sandbox {
+    /// `chjave` started from `folder`, where `run` looks for `.env.chjave`.
+    fn run_in(&self, folder: &Path, arguments: &[&str]) -> Run {
+        finish(self.chjave().current_dir(folder).args(arguments), None)
+    }
+
+    /// Adds a secret for developers.
+    fn add_dev(&self, path: &str, value: &str, options: &[&str]) {
+        let mut arguments = vec!["add", path, "--password-stdin"];
+        arguments.extend_from_slice(options);
+        let added = self.run_with_input(&arguments, &format!("{value}\n"));
+        assert_eq!(added.code, 0, "{}", added.err);
+    }
+
+    /// A project folder with this `.env.chjave`.
+    fn project(&self, env_file: &str) -> PathBuf {
+        let folder = self.path("project");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join(".env.chjave"), env_file).unwrap();
+        folder
+    }
+}
+
+#[test]
+fn a_secret_for_developers_has_its_variable_and_expiry() {
+    let Some(sandbox) = Sandbox::with_store() else {
+        return;
+    };
+    sandbox.add_dev(
+        "mindlet/dev/stripe-test",
+        "sk_test_123",
+        &["--env", "STRIPE_SECRET_KEY", "--expires", "2027-03-01"],
+    );
+    let field = |name: &str| sandbox.run(&["show", "mindlet/dev/stripe-test", "--field", name]);
+    assert_eq!(field("env").out, "STRIPE_SECRET_KEY\n");
+    assert_eq!(field("expires").out, "2027-03-01\n");
+    let card = sandbox
+        .run(&["show", "mindlet/dev/stripe-test", "--json"])
+        .json();
+    assert_eq!(card["env"], "STRIPE_SECRET_KEY");
+    assert_eq!(card["expires"], "2027-03-01");
+
+    // `pass` reads the same file: the value first, then the two lines.
+    let usage = fs::read_to_string(sandbox.path("data/usage.json")).unwrap();
+    assert!(usage.contains("STRIPE_SECRET_KEY") && !usage.contains("sk_test_123"));
+
+    // A name a shell would refuse, a date nobody can count: refused
+    // before anything is written.
+    let bad = sandbox.run_with_input(
+        &[
+            "add",
+            "mindlet/dev/x",
+            "--password-stdin",
+            "--env",
+            "MY-KEY",
+        ],
+        "v\n",
+    );
+    assert_eq!(bad.code, 2, "{}", bad.err);
+    let bad = sandbox.run_with_input(
+        &[
+            "add",
+            "mindlet/dev/x",
+            "--password-stdin",
+            "--expires",
+            "march",
+        ],
+        "v\n",
+    );
+    assert_eq!(bad.code, 2, "{}", bad.err);
+    assert_eq!(sandbox.run(&["show", "mindlet/dev/x"]).code, 3);
+}
+
+#[test]
+fn run_gives_the_secrets_to_the_program_alone() {
+    let Some(sandbox) = Sandbox::with_store() else {
+        return;
+    };
+    sandbox.add_github();
+    sandbox.add_dev(
+        "mindlet/dev/stripe-test",
+        "sk_test_123",
+        &["--env", "STRIPE_SECRET_KEY"],
+    );
+    let project = sandbox.project(
+        "# the shop\n\
+         STRIPE_SECRET_KEY=chjave://mindlet/dev/stripe-test\n\
+         GITHUB_USER=chjave://mindlet/github#username\n\
+         MODE=test # not a secret\n",
+    );
+
+    let run = sandbox.run_in(
+        &project,
+        &[
+            "run",
+            "--",
+            "sh",
+            "-c",
+            "echo \"$STRIPE_SECRET_KEY $GITHUB_USER $MODE\"; exit 7",
+        ],
+    );
+    assert_eq!(run.out, "sk_test_123 ada@example.com test\n", "{}", run.err);
+    // The exit code is the program's.
+    assert_eq!(run.code, 7);
+    // Chjave itself says no value.
+    assert!(!run.err.contains("sk_test_123"), "{}", run.err);
+
+    // `env`: export lines in a pipe, masked values in JSON.
+    let env = sandbox.run_in(&project, &["env"]);
+    assert_eq!(env.code, 0, "{}", env.err);
+    assert!(env.out.contains("export STRIPE_SECRET_KEY='sk_test_123'\n"));
+    assert!(env.out.contains("export MODE='test'\n"));
+    let json = sandbox.run_in(&project, &["env", "--json"]).json();
+    assert_eq!(json[0]["name"], "STRIPE_SECRET_KEY");
+    assert_eq!(json[0]["path"], "mindlet/dev/stripe-test");
+    assert!(json[0].get("value").is_none());
+    assert_eq!(json[2]["value"], "test");
+
+    // `--with` reads the variable from the entry itself, and skips the
+    // entries of the folder that have none.
+    sandbox.add_dev("mindlet/dev/notes", "nothing", &[]);
+    let with = sandbox.run(&[
+        "run",
+        "--with",
+        "mindlet/dev",
+        "--",
+        "sh",
+        "-c",
+        "echo \"$STRIPE_SECRET_KEY\"",
+    ]);
+    assert_eq!(with.out, "sk_test_123\n", "{}", with.err);
+    assert!(with.err.contains("mindlet/dev/notes"), "{}", with.err);
+    // Named alone, an entry without variable is an error.
+    let alone = sandbox.run(&["run", "--with", "mindlet/github", "--", "true"]);
+    assert_eq!(alone.code, 1, "{}", alone.err);
+    assert!(alone.err.contains("env:"), "{}", alone.err);
+}
+
+#[test]
+fn a_key_file_lives_as_long_as_the_program() {
+    let Some(sandbox) = Sandbox::with_store() else {
+        return;
+    };
+    let key = "-----BEGIN PRIVATE KEY-----\nMIGTAgEAMBMG\nurl: not a field here\n-----END PRIVATE KEY-----\n";
+    fs::write(sandbox.path("AuthKey.p8"), key).unwrap();
+    let added = sandbox.run(&[
+        "add",
+        "mindlet/dev/apple-asc",
+        "--from-file",
+        sandbox.path("AuthKey.p8").to_str().unwrap(),
+    ]);
+    assert_eq!(added.code, 0, "{}", added.err);
+    let project = sandbox.project("KEY_PATH=chjave://mindlet/dev/apple-asc?file=AuthKey.p8\n");
+
+    let run = sandbox.run_in(
+        &project,
+        &[
+            "run",
+            "--",
+            "sh",
+            "-c",
+            "echo \"$KEY_PATH\"; cat \"$KEY_PATH\"",
+        ],
+    );
+    assert_eq!(run.code, 0, "{}", run.err);
+    let mut lines = run.out.lines();
+    let path = PathBuf::from(lines.next().unwrap());
+    assert!(path.ends_with("KEY_PATH/AuthKey.p8"), "{path:?}");
+    // Byte for byte: no line moved, nothing added.
+    assert_eq!(run.out, format!("{}\n{key}", path.display()));
+    assert!(lines.next().is_some());
+    assert!(!path.exists(), "the key file was left behind");
+    assert!(!path.parent().unwrap().parent().unwrap().exists());
+
+    // A shell would keep the file forever: `env` refuses it.
+    let env = sandbox.run_in(&project, &["env"]);
+    assert_eq!(env.code, 1);
+    assert!(env.err.contains("chjave run"), "{}", env.err);
+}
+
+#[test]
+fn run_explains_what_is_wrong() {
+    let Some(sandbox) = Sandbox::with_store() else {
+        return;
+    };
+    // No .env.chjave and no --with.
+    let empty = sandbox.path("empty");
+    fs::create_dir_all(&empty).unwrap();
+    let nothing = sandbox.run_in(&empty, &["run", "--", "true"]);
+    assert_eq!(nothing.code, 1, "{}", nothing.err);
+    assert!(nothing.err.contains(".env.chjave"), "{}", nothing.err);
+
+    // A wrong line says where it is.
+    let project = sandbox.project("A=1\nB=chjave://mindlet/x#pwd\n");
+    let wrong = sandbox.run_in(&project, &["run", "--", "true"]);
+    assert_eq!(wrong.code, 2, "{}", wrong.err);
+    assert!(wrong.err.contains("line 2"), "{}", wrong.err);
+
+    // An entry that does not exist.
+    fs::write(project.join(".env.chjave"), "B=chjave://mindlet/nope\n").unwrap();
+    let missing = sandbox.run_in(&project, &["run", "--", "true"]);
+    assert_eq!(missing.code, 3, "{}", missing.err);
+    assert!(missing.err.contains("mindlet/nope"), "{}", missing.err);
+
+    // A program that does not exist: 127, as a shell says.
+    fs::write(project.join(".env.chjave"), "A=1\n").unwrap();
+    let absent = sandbox.run_in(&project, &["run", "--", "no-such-program-here"]);
+    assert_eq!(absent.code, 127, "{}", absent.err);
+}

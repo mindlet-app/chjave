@@ -15,6 +15,12 @@ final class EntryFormModel {
     /// The `otpauth://` address the site gives. Empty: no two-factor code.
     var otpUri: String
     var notes: String
+    /// The variable of a secret for developers. Empty: none.
+    var env: String
+    /// Its expiry, "2027-03-01". Empty: none.
+    var expires: String
+    /// True when the form shows the variable and the expiry.
+    let isDevSecret: Bool
 
     var isRevealed = false
     /// True while the address of the code is being typed or pasted, in
@@ -39,6 +45,9 @@ final class EntryFormModel {
         password = secret.password
         otpUri = secret.otpUri ?? ""
         notes = secret.notes
+        env = secret.env ?? ""
+        expires = secret.expires ?? ""
+        isDevSecret = secret.isDevSecret || entry.isDevSecret
         isEditingOtp = (secret.otpUri?.nonBlank) == nil
         self.versionCount = versionCount
         self.isSent = isSent
@@ -47,8 +56,13 @@ final class EntryFormModel {
     /// What will be written if the form is saved.
     var secret: SecretData {
         SecretData(
-            password: password, username: username.nonBlank, url: url.nonBlank, otpUri: otpUri.nonBlank, notes: notes)
+            password: password, username: username.nonBlank, url: url.nonBlank, otpUri: otpUri.nonBlank,
+            env: env.nonBlank, expires: expires.nonBlank, notes: notes)
     }
+
+    var envIsInvalid: Bool { env.nonBlank.map { !isVariableName(name: $0) } ?? false }
+
+    var expiresIsInvalid: Bool { expires.nonBlank.map { !isDay(text: $0) } ?? false }
 
     var passwordChanged: Bool { password != original.password }
 
@@ -72,7 +86,7 @@ final class EntryFormModel {
 
     var otpIsInvalid: Bool { otpUri.nonBlank != nil && otp == nil }
 
-    var canSave: Bool { !password.isEmpty && !otpIsInvalid && pathIsValid }
+    var canSave: Bool { !password.isEmpty && !otpIsInvalid && pathIsValid && !envIsInvalid && !expiresIsInvalid }
 
     /// Replaces the password with a fresh one, shown so it can be checked.
     func generate() {

@@ -70,6 +70,7 @@ struct EntryListView: View {
         switch model.section {
         case .all, .sync: Text(.sidebarAll)
         case .otp: Text(.sidebarOtp)
+        case .dev: Text(.sidebarDev)
         case .recents: Text(.sidebarRecents)
         case .folder(let folder): Text(verbatim: folder)
         }
@@ -77,7 +78,11 @@ struct EntryListView: View {
 
     private var count: LocalizedStringResource {
         let count = model.entryRows.count
-        return model.section == .otp ? .listAccounts(count: count) : .listCount(count: count)
+        return switch model.section {
+        case .otp: .listAccounts(count: count)
+        case .dev: .listSecrets(count: count)
+        default: .listCount(count: count)
+        }
     }
 
     private var filterField: some View {
@@ -126,6 +131,8 @@ struct EntryListView: View {
             } else {
                 note(.detailOtp, .listNoCodesTitle)
             }
+        } else if model.section == .dev {
+            note(.sidebarDev, .listNoDevTitle)
         } else if model.section == .recents {
             note(.menuRecents, .listNoRecentsTitle)
         } else {
@@ -197,7 +204,10 @@ struct EntryListView: View {
     /// without a key.
     private func subtitle(_ entry: Entry) -> String {
         let text: String =
-            if let facts = model.facts[entry.path] {
+            if let env = entry.env, model.section == .dev || model.facts[entry.path]?.username == nil {
+                // A secret for developers is known by its variable.
+                env
+            } else if let facts = model.facts[entry.path] {
                 facts.username ?? String(localized: .listNoUsername)
             } else if let lastUsed = entry.lastUsed {
                 String(localized: .listUsed(when: EntryRow.ago(lastUsed)))
@@ -236,8 +246,13 @@ private struct ManagerEntryRow: View {
                     .font(Theme.mono(15))
                     .monospacedDigit()
                     .foregroundStyle(isSelected ? Color.onHighlight : code == nil ? Color.tertiaryInk : Color.ink)
-            } else if entry.hasOtp == true {
-                Tag(text: .tagOtp, color: isSelected ? .onHighlight : nil)
+            } else {
+                if let expiry = entry.expiry, let tag = expiry.tag {
+                    Tag(text: tag, color: isSelected ? .onHighlight : expiry.isOverdue ? .danger : .warning)
+                }
+                if entry.hasOtp == true {
+                    Tag(text: .tagOtp, color: isSelected ? .onHighlight : nil)
+                }
             }
         }
         .padding(.leading, 16)

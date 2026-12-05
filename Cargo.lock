@@ -223,11 +223,13 @@ dependencies = [
  "clap",
  "crossterm",
  "jiff",
+ "libc",
  "serde",
  "serde_json",
  "sha2",
  "tempfile",
  "unicode-width",
+ "zeroize",
 ]
 
 [[package]]

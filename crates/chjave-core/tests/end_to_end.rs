@@ -135,6 +135,8 @@ fn a_store_from_creation_to_sync() {
         otp_uri: Some(
             "otpauth://totp/GitHub:ada?secret=JBSWY3DPEHPK3PXP&issuer=GitHub".to_string(),
         ),
+        env: None,
+        expires: None,
         notes: "recovery codes are in the safe".to_string(),
     };
     store.add("mindlet/github", &github).unwrap();

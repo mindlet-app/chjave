@@ -160,9 +160,9 @@ enum ManagerCommand: CaseIterable {
     // These work from any window, and with none open.
     case newEntry, synchronize, lock, clearClipboard
     // The sections of the sidebar.
-    case showAll, showOtp, showRecents, showSync
+    case showAll, showDev, showOtp, showRecents, showSync
     // The list, and the selected entry.
-    case filter, edit, reveal, copyPassword, copyUsername, copyCode, openAddress, delete
+    case filter, edit, reveal, copyPassword, copyUsername, copyCode, copyExport, copyReference, openAddress, delete
 
     /// False for what only makes sense with the main window in front.
     var worksFromAnywhere: Bool {
@@ -175,6 +175,7 @@ enum ManagerCommand: CaseIterable {
     var section: ManagerModel.Section? {
         switch self {
         case .showAll: .all
+        case .showDev: .dev
         case .showOtp: .otp
         case .showRecents: .recents
         case .showSync: .sync
@@ -196,7 +197,7 @@ extension ManagerModel {
         case .synchronize: return vault.syncBadge != .localOnly && vault.syncBadge != .syncing
         case .lock: return services.lock.canLock
         case .clearClipboard: return services.clipboard.holdsSecret
-        case .showAll, .showOtp, .showRecents, .showSync: return screen == .main
+        case .showAll, .showDev, .showOtp, .showRecents, .showSync: return screen == .main
         case .filter: return isBrowsing
         case .edit, .reveal: return isBrowsing && detail.secret != nil
         case .copyPassword: return isBrowsing && selectedEntry != nil
@@ -205,6 +206,8 @@ extension ManagerModel {
             guard isBrowsing, selectedEntry != nil else { return false }
             return detail.secret.map { $0.username?.nonBlank != nil } ?? true
         case .copyCode: return isBrowsing && selectedEntry.map { $0.hasOtp != false } ?? false
+        // The variable is only known once the entry is decrypted.
+        case .copyExport, .copyReference: return isBrowsing && detail.secret?.env?.nonBlank != nil
         case .openAddress: return isBrowsing && detail.secret?.url?.nonBlank != nil
         // In the filter field, ⌘⌫ erases what was typed, as everywhere.
         case .delete: return isBrowsing && selectedEntry != nil && !isFiltering
@@ -218,13 +221,15 @@ extension ManagerModel {
         case .synchronize: synchronize()
         case .lock: lock()
         case .clearClipboard: clearClipboard()
-        case .showAll, .showOtp, .showRecents, .showSync: command.section.map { section = $0 }
+        case .showAll, .showDev, .showOtp, .showRecents, .showSync: command.section.map { section = $0 }
         case .filter: isFiltering = true
         case .edit: beginEdit()
         case .reveal: detail.toggleReveal()
         case .copyPassword: copyPassword()
         case .copyUsername: copyUsername()
         case .copyCode: copyCode()
+        case .copyExport: copyExport()
+        case .copyReference: copyReference()
         case .openAddress: openAddress()
         case .delete: askDelete()
         }

@@ -9,7 +9,7 @@ struct EditView: View {
     @FocusState private var focus: Input?
 
     private enum Input: Hashable {
-        case path, username, url, password, otp, notes
+        case path, env, expires, username, url, password, otp, notes
     }
 
     var body: some View {
@@ -24,6 +24,17 @@ struct EditView: View {
                     Field(
                         .newName, text: $form.path, mono: true, error: form.pathIsValid ? nil : .editPathInvalid,
                         help: form.pathIsValid ? .editPathHelp : nil, id: Input.path, focus: $focus)
+                    if form.isDevSecret {
+                        HStack(alignment: .top, spacing: 12) {
+                            Field(
+                                .newEnv, text: $form.env, prompt: variableFor(path: form.trimmedPath), mono: true,
+                                error: form.envIsInvalid ? .newEnvInvalid : nil, id: Input.env, focus: $focus)
+                            Field(
+                                .newExpires, text: $form.expires, prompt: "2027-03-01", mono: true,
+                                error: form.expiresIsInvalid ? .newExpiresInvalid : nil, id: Input.expires,
+                                focus: $focus)
+                        }
+                    }
                     HStack(alignment: .top, spacing: 12) {
                         Field(.detailUsername, text: $form.username, id: Input.username, focus: $focus)
                         Field(.detailUrl, text: $form.url, prompt: "https://…", id: Input.url, focus: $focus)
@@ -61,7 +72,7 @@ struct EditView: View {
     private var password: some View {
         VStack(alignment: .leading, spacing: 8) {
             Field(
-                label: .detailPassword, text: $form.password, mono: form.isRevealed, isSecret: !form.isRevealed,
+                label: form.isDevSecret ? .detailValue : .detailPassword, text: $form.password, mono: form.isRevealed, isSecret: !form.isRevealed,
                 error: form.password.isEmpty ? .editPasswordEmpty : nil, id: Input.password, focus: $focus
             ) {
                 HStack(spacing: 16) {

@@ -13,6 +13,10 @@ import Observation
 final class ClipboardModel {
     enum Kind: Equatable {
         case password, otp, username
+        /// `export NAME='value'`: a secret.
+        case export
+        /// `NAME=chjave://path`: a name, not a secret.
+        case reference
     }
 
     /// What the island, or the footer of the main window, says.

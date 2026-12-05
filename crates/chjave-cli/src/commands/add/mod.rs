@@ -19,6 +19,7 @@ pub mod form;
 
 use std::io::{self, BufRead, IsTerminal};
 
+use chjave_core::dev::{Day, is_variable_name};
 use chjave_core::generate::generate;
 use chjave_core::otp::Totp;
 use chjave_core::secret::Secret;
@@ -38,8 +39,18 @@ pub fn run(ctx: &Ctx, args: &AddArgs) -> Outcome {
     let m = &ctx.m;
     let store = ctx.store()?;
 
-    // Any option that settles the password means "no question".
-    let scripted = args.r#gen || args.password_stdin || args.otp_stdin || !ctx.can_ask();
+    if let Some(file) = &args.from_file {
+        return add_file(ctx, &store, args, file);
+    }
+    check_dev_options(ctx, args)?;
+    // Any option that settles the password means "no question". A secret
+    // for developers is pasted, not answered: it is scripted too.
+    let scripted = args.r#gen
+        || args.password_stdin
+        || args.otp_stdin
+        || args.env.is_some()
+        || args.expires.is_some()
+        || !ctx.can_ask();
     let (path, secret) = if scripted {
         from_options(ctx, &store, args)?
     } else {
@@ -50,7 +61,7 @@ pub fn run(ctx: &Ctx, args: &AddArgs) -> Outcome {
     };
 
     store.add(&path, &secret)?;
-    ctx.remember(&path, secret.has_otp(), false);
+    ctx.remember(&path, &secret, false);
     let sending = send_after_change(ctx, &store);
 
     let readers: Vec<String> = Readers::new()
@@ -75,7 +86,7 @@ pub fn run(ctx: &Ctx, args: &AddArgs) -> Outcome {
     if !scripted || args.clip {
         match copy(ctx, &secret.password) {
             Ok(seconds) => {
-                ctx.remember(&path, secret.has_otp(), true);
+                ctx.remember(&path, &secret, true);
                 ctx.err.line(Line::more().dim(format!(
                     "{}{DOT}{}",
                     m.add_password_copied(),
@@ -90,6 +101,60 @@ pub fn run(ctx: &Ctx, args: &AddArgs) -> Outcome {
         ctx.err.line(warning);
     }
     Ok(Exit::Ok)
+}
+
+/// `--from-file`: the entry is the file, byte for byte. What a key file
+/// needs, given by `chjave run` with `chjave://PATH?file`. Read from a path,
+/// never from an option: nothing secret shows in the list of processes.
+fn add_file(ctx: &Ctx, store: &Store, args: &AddArgs, file: &std::path::Path) -> Outcome {
+    let m = &ctx.m;
+    let path = args
+        .path
+        .clone()
+        .ok_or_else(|| Failure::Usage(m.add_path_missing()))?;
+    if let Some(reason) = refuse_path(store, &path) {
+        return Err(reason);
+    }
+    let text = zeroize::Zeroizing::new(std::fs::read_to_string(file).map_err(|error| {
+        Failure::with_detail(
+            m.env_file_unreadable(&file.display().to_string()),
+            error.to_string(),
+        )
+    })?);
+    if text.trim().is_empty() {
+        return Err(Failure::Usage(m.add_empty_password()));
+    }
+    store.add_text(&path, &text)?;
+    let sending = send_after_change(ctx, store);
+    let mut details = format!("{DOT}{}", m.file_kept_as_is());
+    if sending.sent {
+        details.push_str(&format!("{DOT}{}", m.word_sent()));
+    }
+    ctx.err.line(Line::ok().strong(m.added(&path)).dim(details));
+    ctx.err.line(
+        Line::more()
+            .dim(m.file_reference_hint())
+            .text(format!("NAME=chjave://{path}?file")),
+    );
+    if let Some(warning) = sending.warning {
+        ctx.err.line(warning);
+    }
+    Ok(Exit::Ok)
+}
+
+/// `--env` must be a name a shell accepts, `--expires` a day it can count.
+fn check_dev_options(ctx: &Ctx, args: &AddArgs) -> Result<(), Failure> {
+    if let Some(name) = &args.env
+        && !is_variable_name(name)
+    {
+        return Err(Failure::Usage(ctx.m.bad_variable_name(name)));
+    }
+    if let Some(day) = &args.expires
+        && Day::parse(day).is_none()
+    {
+        return Err(Failure::Usage(ctx.m.bad_day(day)));
+    }
+    Ok(())
 }
 
 /// The entry described by the options alone.
@@ -135,6 +200,8 @@ fn from_options(ctx: &Ctx, store: &Store, args: &AddArgs) -> Result<(String, Sec
         username: args.user.clone(),
         url: args.url.clone(),
         otp_uri,
+        env: args.env.clone(),
+        expires: args.expires.clone(),
         notes: String::new(),
     };
     Ok((path, secret))

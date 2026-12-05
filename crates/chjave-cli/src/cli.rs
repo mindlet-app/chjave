@@ -50,6 +50,8 @@ pub enum Command {
     Ls(LsArgs),
     Add(AddArgs),
     Gen(GenArgs),
+    Run(RunArgs),
+    Env(EnvArgs),
     Sync,
     Status,
     Init(InitArgs),
@@ -67,6 +69,8 @@ impl Command {
             Command::Ls(_) => "ls",
             Command::Add(_) => "add",
             Command::Gen(_) => "gen",
+            Command::Run(_) => "run",
+            Command::Env(_) => "env",
             Command::Sync => "sync",
             Command::Status => "status",
             Command::Init(_) => "init",
@@ -107,6 +111,9 @@ pub enum Field {
     // The current two-factor code, never the secret it comes from.
     Otp,
     Notes,
+    /// The variable of a secret for developers.
+    Env,
+    Expires,
 }
 
 impl Field {
@@ -118,6 +125,8 @@ impl Field {
             Field::Url => "url",
             Field::Otp => "otp",
             Field::Notes => "notes",
+            Field::Env => "env",
+            Field::Expires => "expires",
         }
     }
 }
@@ -192,11 +201,62 @@ pub struct AddArgs {
     #[arg(long)]
     pub otp_stdin: bool,
 
+    #[arg(long, value_name = "NAME")]
+    pub env: Option<String>,
+
+    /// The whole entry from a file, kept as is: a key file.
+    #[arg(
+        long,
+        value_name = "FILE",
+        conflicts_with_all = ["gen", "password_stdin", "otp_stdin", "user", "url", "env", "expires"]
+    )]
+    pub from_file: Option<std::path::PathBuf>,
+
+    #[arg(long, value_name = "DATE")]
+    pub expires: Option<String>,
+
     #[command(flatten)]
     pub recipe: RecipeArgs,
 
     #[arg(short, long)]
     pub clip: bool,
+}
+
+/// Which secrets a program gets. Shared by `run` and `env`.
+#[derive(Args, Debug, Clone)]
+pub struct SourceArgs {
+    /// `.env.chjave` in the current folder when nothing is said.
+    #[arg(long, value_name = "FILE")]
+    pub env_file: Option<std::path::PathBuf>,
+
+    /// An entry, or a folder of entries, given under their own `env:` name.
+    #[arg(long = "with", value_name = "PATH")]
+    pub with: Vec<String>,
+}
+
+#[derive(Args, Debug)]
+pub struct RunArgs {
+    #[command(flatten)]
+    pub source: SourceArgs,
+
+    /// The program and its arguments, after `--`.
+    #[arg(
+        value_name = "COMMAND",
+        required = true,
+        num_args = 1..,
+        trailing_var_arg = true,
+        allow_hyphen_values = true
+    )]
+    pub command: Vec<String>,
+}
+
+#[derive(Args, Debug)]
+pub struct EnvArgs {
+    #[command(flatten)]
+    pub source: SourceArgs,
+
+    #[arg(long)]
+    pub reveal: bool,
 }
 
 #[derive(Args, Debug)]
@@ -408,8 +468,37 @@ mod tests {
         let text: Vec<String> = lines.iter().map(Line::plain).collect();
         assert!(text[0].contains("nope"), "{text:?}");
         assert!(
-            text[1].contains("password, username, url, otp, notes"),
+            text[1].contains("password, username, url, otp, notes, env, expires"),
             "{text:?}"
         );
+    }
+
+    #[test]
+    fn run_keeps_the_options_of_the_program() {
+        let cli = parse(&[
+            "chjave",
+            "run",
+            "--with",
+            "mindlet/dev",
+            "--",
+            "npm",
+            "run",
+            "dev",
+            "--json",
+        ])
+        .unwrap();
+        let Some(Command::Run(args)) = cli.command else {
+            panic!("not run");
+        };
+        assert_eq!(args.source.with, ["mindlet/dev"]);
+        assert_eq!(args.command, ["npm", "run", "dev", "--json"]);
+        assert!(!cli.json);
+        // Without `--`, the program starts at the first word that is not an option.
+        let cli = parse(&["chjave", "run", "node", "-e", "1"]).unwrap();
+        let Some(Command::Run(args)) = cli.command else {
+            panic!("not run");
+        };
+        assert_eq!(args.command, ["node", "-e", "1"]);
+        assert!(parse(&["chjave", "run"]).is_err());
     }
 }

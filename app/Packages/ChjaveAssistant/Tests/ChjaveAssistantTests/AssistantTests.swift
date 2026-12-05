@@ -74,7 +74,7 @@ func request(_ sharing: Sharing) -> FilingRequest {
 @Suite struct TheAnthropicRequest {
     @Test func headersAndBody() async throws {
         let transport = FakeTransport(
-            body: try message(#"{"path":"x","username":"","url":"","notes":"","reason":"","similar":[]}"#))
+            body: try message(#"{"path":"x","username":"","url":"","notes":"","env":"","reason":"","similar":[]}"#))
         let provider = AnthropicProvider(transport: transport)
         _ = try await Filer.suggest(request(.folders), provider: provider, model: "claude-haiku-5-5", apiKey: "test-key")
 
@@ -108,7 +108,7 @@ func request(_ sharing: Sharing) -> FilingRequest {
 
     @Test func readsTheTextBlockAfterThinking() async throws {
         let suggestion = try await suggest(
-            #"{"path":" /mindlet/qonto.com/ ","username":"mehdi@example.com","url":"https://app.qonto.com","notes":"","reason":"Compte de la société.","similar":[]}"#
+            #"{"path":" /mindlet/qonto.com/ ","username":"mehdi@example.com","url":"https://app.qonto.com","notes":"","env":"","reason":"Compte de la société.","similar":[]}"#
         )
         #expect(suggestion.path == "mindlet/qonto.com")
         #expect(suggestion.username == "mehdi@example.com")
@@ -119,20 +119,20 @@ func request(_ sharing: Sharing) -> FilingRequest {
 
     @Test func similarOnlyNamesRealEntries() async throws {
         let suggestion = try await suggest(
-            #"{"path":"mindlet/qonto.com","username":"","url":"","notes":"","reason":"","similar":["perso/qonto.com","perso/invented.com"]}"#
+            #"{"path":"mindlet/qonto.com","username":"","url":"","notes":"","env":"","reason":"","similar":["perso/qonto.com","perso/invented.com"]}"#
         )
         #expect(suggestion.similar == ["perso/qonto.com"])
     }
 
     @Test func findsTheSameDomainEvenWithTheSentenceAlone() async throws {
         let suggestion = try await suggest(
-            #"{"path":"mindlet/qonto.com","username":"","url":"","notes":"","reason":"","similar":[]}"#, .sentence)
+            #"{"path":"mindlet/qonto.com","username":"","url":"","notes":"","env":"","reason":"","similar":[]}"#, .sentence)
         #expect(suggestion.similar == ["perso/qonto.com"])
     }
 
     @Test func saysWhenThePathIsTaken() async throws {
         let suggestion = try await suggest(
-            #"{"path":"perso/github.com","username":"","url":"","notes":"","reason":"","similar":["perso/github.com"]}"#
+            #"{"path":"perso/github.com","username":"","url":"","notes":"","env":"","reason":"","similar":["perso/github.com"]}"#
         )
         #expect(suggestion.exists)
         #expect(suggestion.similar == ["mindlet/github.com"])
@@ -147,13 +147,30 @@ func request(_ sharing: Sharing) -> FilingRequest {
         #expect(Filer.lookalikes(of: "perso/wifi-home", in: ["perso/wifi-home"]).isEmpty)
     }
 
+    @Test func aSecretForDevelopersGetsItsVariable() async throws {
+        let suggestion = try await suggest(
+            #"{"path":"mindlet/dev/stripe-test","username":"","url":"","notes":"","env":"stripe_secret_key","reason":"","similar":[]}"#
+        )
+        #expect(suggestion.path == "mindlet/dev/stripe-test")
+        #expect(suggestion.env == "STRIPE_SECRET_KEY")
+        let wrong = try await suggest(
+            #"{"path":"mindlet/dev/x","username":"","url":"","notes":"","env":"STRIPE-KEY","reason":"","similar":[]}"#
+        )
+        #expect(wrong.env == "")
+    }
+
+    @Test func theInstructionsKnowDevSecrets() {
+        #expect(Filer.instructions.contains("mindlet/dev/stripe-test"))
+        #expect(Filer.schema["required"]?.array?.contains("env") == true)
+    }
+
     @Test func dropsDotsAndEmptyParts() {
         #expect(Filer.clean("../perso//./github.com/") == "perso/github.com")
     }
 
     @Test func noPathIsNoAnswer() async {
         await #expect(throws: AssistantError.unreadable("no path")) {
-            try await suggest(#"{"path":" ","username":"","url":"","notes":"","reason":"","similar":[]}"#)
+            try await suggest(#"{"path":" ","username":"","url":"","notes":"","env":"","reason":"","similar":[]}"#)
         }
     }
 }

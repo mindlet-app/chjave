@@ -8,6 +8,19 @@ follow [Semantic Versioning](https://semver.org).
 
 ### Added
 
+- **Secrets for developers.** An entry can name its variable (`env: STRIPE_SECRET_KEY`)
+  and its expiry (`expires: 2027-03-01`), two lines `pass` keeps as they are.
+- **`chjave run`** starts a program with the secrets a project's `.env.chjave` names
+  (`STRIPE_SECRET_KEY=chjave://mindlet/dev/stripe-test`), or those of a folder with
+  `--with`. Nothing is written to disk; a `?file` reference becomes a private file, removed
+  when the program ends. The exit code is the program's, 127 if it could not start.
+- **`chjave env`** prints the same variables as `export` lines, for `eval` or direnv.
+- **`chjave add`** takes `--env`, `--expires`, and `--from-file` for a key file kept byte
+  for byte. `show` displays the variable and how many days are left.
+- **Dev secrets in the window** (`⌘2`): sorted by expiry, tagged when expired or due within
+  30 days, counted in the sidebar. A "Dev secret" kind in the new-entry sheet; `⌘⇧E` copies
+  `export NAME='value'`, `⌘⇧C` the `.env.chjave` line. The assistant suggests the path
+  `<owner>/dev/<service>-<env>` and the variable name.
 - **The assistant**, optional: in the new-entry sheet, describe the account in a sentence
   ("le compte Qonto de Mindlet, avec mon mail pro") and press `↵`. A model suggests where
   to file it (`mindlet/qonto.com`), fills in the username, the address and the notes, says

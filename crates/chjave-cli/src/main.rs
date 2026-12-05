@@ -90,7 +90,12 @@ fn main() -> ExitCode {
         no_input: cli.no_input,
         typed: typed(&arguments),
     };
-    let verb = cli.command.as_ref().map_or("show", Command::verb);
+    // The verb a suggestion is written with: an entry `run` cannot find
+    // is one to look at with `show`.
+    let verb = match &cli.command {
+        Some(Command::Run(_) | Command::Env(_)) | None => "show",
+        Some(command) => command.verb(),
+    };
     match run(&ctx, &cli, &mut command) {
         Ok(exit) => exit.into(),
         Err(failure) => {
@@ -108,6 +113,8 @@ fn run(ctx: &Ctx, cli: &Cli, command: &mut clap::Command) -> Outcome {
         Some(Command::Ls(args)) => commands::ls::run(ctx, args),
         Some(Command::Add(args)) => commands::add::run(ctx, args),
         Some(Command::Gen(args)) => commands::generate::run(ctx, args),
+        Some(Command::Run(args)) => commands::run::run(ctx, args),
+        Some(Command::Env(args)) => commands::env::run(ctx, args),
         Some(Command::Sync) => commands::sync::run(ctx),
         Some(Command::Status) => commands::status::run(ctx),
         Some(Command::Init(args)) => commands::init::run(ctx, args),

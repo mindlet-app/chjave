@@ -1,8 +1,11 @@
 //! Remembering which entries are used, to show them first.
 //!
 //! This is a small JSON file kept outside the store. It holds entry names,
-//! counts and dates, never a secret. It also notes which entries have a
-//! two-factor code: that is only known once an entry was decrypted.
+//! counts and dates, never a secret. It also notes what is only known once
+//! an entry was decrypted, and says nothing about its value: whether it has
+//! a two-factor code, and for a secret for developers the name of its
+//! variable and its expiry. That is what lists and reminders are made of
+//! without decrypting the whole store.
 
 use std::collections::BTreeMap;
 use std::env;
@@ -12,6 +15,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::error::Result;
+use crate::secret::Secret;
 use crate::store::Entry;
 
 /// After this many days without use, an entry counts half as much.
@@ -28,6 +32,12 @@ pub struct Record {
     /// Whether the entry has a two-factor code. Unknown until decrypted once.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub has_otp: Option<bool>,
+    /// The variable of a secret for developers: `STRIPE_SECRET_KEY`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub env: Option<String>,
+    /// Its expiry, as written in the entry: `2027-03-01`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires: Option<String>,
 }
 
 /// The usage file, loaded in memory.
@@ -75,6 +85,23 @@ impl Usage {
     /// Notes whether `path` has a two-factor code.
     pub fn set_has_otp(&mut self, path: &str, has_otp: bool) {
         self.records.entry(path.to_string()).or_default().has_otp = Some(has_otp);
+    }
+
+    /// Notes what decrypting `path` taught: its two-factor code, its
+    /// variable, its expiry. Names and dates only, never a value.
+    pub fn learn(&mut self, path: &str, secret: &Secret) {
+        let record = self.records.entry(path.to_string()).or_default();
+        record.has_otp = Some(secret.has_otp());
+        record.env = secret.env().map(str::to_string);
+        record.expires = secret.expires().map(str::to_string);
+    }
+
+    /// Every entry known to be a secret for developers, by path.
+    pub fn dev_secrets(&self) -> impl Iterator<Item = (&str, &Record)> {
+        self.records
+            .iter()
+            .filter(|(_, record)| record.env.is_some() || record.expires.is_some())
+            .map(|(path, record)| (path.as_str(), record))
     }
 
     /// Carries what is known of `from` over to its new name `to`.
@@ -201,6 +228,27 @@ mod tests {
             (record.count, record.last_used, record.has_otp),
             (1, 42, Some(true))
         );
+    }
+
+    #[test]
+    fn learns_the_variable_and_the_expiry_but_never_the_value() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("usage.json");
+        let mut usage = Usage::load(&file);
+        let secret = Secret::parse("sk_test_123\nenv: STRIPE_SECRET_KEY\nexpires: 2027-03-01");
+        usage.learn("mindlet/dev/stripe-test", &secret);
+        usage.learn("perso/github.com", &Secret::parse("hunter2"));
+        usage.save().unwrap();
+
+        let saved = fs::read_to_string(&file).unwrap();
+        assert!(saved.contains("STRIPE_SECRET_KEY") && !saved.contains("sk_test_123"));
+        let loaded = Usage::load(&file);
+        let dev: Vec<&str> = loaded.dev_secrets().map(|(path, _)| path).collect();
+        assert_eq!(dev, ["mindlet/dev/stripe-test"]);
+
+        // A line removed from the entry is forgotten here too.
+        usage.learn("mindlet/dev/stripe-test", &Secret::parse("sk_test_123"));
+        assert_eq!(usage.dev_secrets().count(), 0);
     }
 
     #[test]

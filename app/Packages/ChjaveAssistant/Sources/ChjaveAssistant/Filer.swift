@@ -37,6 +37,9 @@ public struct FilingSuggestion: Sendable, Equatable {
     public var username: String
     public var url: String
     public var notes: String
+    /// For a secret for developers, the variable programs read it from:
+    /// "STRIPE_SECRET_KEY". Empty for an account.
+    public var env: String
     /// Why there, in one sentence.
     public var reason: String
     /// Entries of the store that may be the same account. Checked on the
@@ -61,7 +64,8 @@ public enum Filer {
     static let instructions = """
         You file entries in a password store kept with pass, the standard Unix password manager. \
         An entry is an encrypted file and its path is its name; folders are separated by "/". \
-        From a short description of an account, propose where to file it and what to fill in.
+        From a short description of an account or of a secret for developers, propose where to file it \
+        and what to fill in.
 
         How to name:
         - The last part of the path is the domain of the site, in lower case: github.com, qonto.com, \
@@ -71,6 +75,10 @@ public enum Filer {
         company or team for shared ones. Prefer a folder that already exists; create a new top folder \
         only when none fits.
         - Two accounts on the same site: the domain becomes a folder, e.g. google.com/contact.
+        - A secret for developers (an API key, a token, a webhook secret, a key file, a database URL) \
+        goes in a dev folder under the folder of who can read it, named after the service and, when \
+        the description says it, the environment: mindlet/dev/stripe-test, mindlet/dev/openai, \
+        perso/dev/github-token. Not the domain: the service name, short, lower case, with dashes.
         - At most three levels. No spaces, no accents, nothing secret: names are not encrypted.
         - When existing names are given, follow their habits: case, separators, depth, language.
 
@@ -80,6 +88,9 @@ public enum Filer {
         - url: the address of the sign-in page if you know it with confidence, else "https://" and \
         the domain, else "".
         - notes: only facts from the description worth keeping, such as what the account is for; else "".
+        - env: for a secret for developers, the environment variable programs usually read it from, \
+        in upper case with underscores, as the service documents it: STRIPE_SECRET_KEY, OPENAI_API_KEY, \
+        GITHUB_TOKEN, DATABASE_URL. "" for an account people sign in to.
         - reason: one short sentence, in the language asked for, saying why this place.
         - similar: paths from the list of entries that may be the same account; [] when no list is given.
 
@@ -93,10 +104,11 @@ public enum Filer {
             "username": ["type": "string"],
             "url": ["type": "string"],
             "notes": ["type": "string"],
+            "env": ["type": "string"],
             "reason": ["type": "string"],
             "similar": ["type": "array", "items": ["type": "string"]],
         ],
-        "required": ["path", "username", "url", "notes", "reason", "similar"],
+        "required": ["path", "username", "url", "notes", "env", "reason", "similar"],
         "additionalProperties": false,
     ]
 
@@ -148,8 +160,14 @@ public enum Filer {
         let existing = Set(request.entries)
         let named = (answer["similar"]?.array ?? []).compactMap(\.string).filter { existing.contains($0) }
         let similar = (named + lookalikes(of: path, in: request.entries)).filter { $0 != path }
+        // A name a shell would refuse is no use: it is left out.
+        let env = text("env").uppercased()
+        let isVariable =
+            env.first.map { $0.isLetter || $0 == "_" } == true
+            && env.allSatisfy { ($0.isASCII && ($0.isLetter || $0.isNumber)) || $0 == "_" }
         return FilingSuggestion(
-            path: path, username: text("username"), url: text("url"), notes: text("notes"), reason: text("reason"),
+            path: path, username: text("username"), url: text("url"), notes: text("notes"),
+            env: isVariable ? env : "", reason: text("reason"),
             similar: similar.reduce(into: []) { if !$0.contains($1) { $0.append($1) } },
             exists: existing.contains(path))
     }

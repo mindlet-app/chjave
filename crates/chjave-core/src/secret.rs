@@ -4,6 +4,11 @@
 //! and the lines below are `key: value` pairs, an `otpauth://` address for
 //! two-factor codes, or plain notes. This module reads that text into named
 //! fields, in any order, and writes it back.
+//!
+//! A secret for developers (an API key, a token) is an entry like any
+//! other, with two more lines: `env: STRIPE_SECRET_KEY`, the variable a
+//! program reads it from, and `expires: 2027-03-01`, the day it stops
+//! working. `pass` shows them as two lines of notes: nothing breaks.
 
 use std::fmt;
 
@@ -17,6 +22,12 @@ pub struct Secret {
     pub url: Option<String>,
     /// The `otpauth://` address that two-factor codes are computed from.
     pub otp_uri: Option<String>,
+    /// The environment variable a program reads the password from:
+    /// `STRIPE_SECRET_KEY`. What makes an entry a secret for developers.
+    pub env: Option<String>,
+    /// The day the secret stops working, as written: `2027-03-01`.
+    /// `crate::dev::Day` reads it.
+    pub expires: Option<String>,
     /// Every other line, kept as written.
     pub notes: String,
 }
@@ -25,6 +36,8 @@ pub struct Secret {
 const USERNAME_KEYS: &[&str] = &["username", "user", "login", "email", "identifiant"];
 const URL_KEYS: &[&str] = &["url", "website", "site", "adresse"];
 const OTP_KEYS: &[&str] = &["otpauth", "otp", "totp"];
+const ENV_KEYS: &[&str] = &["env"];
+const EXPIRES_KEYS: &[&str] = &["expires", "expiry", "expiration", "expire"];
 
 impl Secret {
     /// Reads the decrypted text of an entry.
@@ -53,6 +66,14 @@ impl Secret {
                         secret.url = Some(value.to_string());
                         continue;
                     }
+                    if ENV_KEYS.contains(&key.as_str()) && secret.env.is_none() {
+                        secret.env = Some(value.to_string());
+                        continue;
+                    }
+                    if EXPIRES_KEYS.contains(&key.as_str()) && secret.expires.is_none() {
+                        secret.expires = Some(value.to_string());
+                        continue;
+                    }
                     if OTP_KEYS.contains(&key.as_str())
                         && value.starts_with("otpauth://")
                         && secret.otp_uri.is_none()
@@ -71,7 +92,8 @@ impl Secret {
     }
 
     /// Writes the entry back as text, in one fixed order: password, username,
-    /// address, two-factor setup, notes. `pass` and `pass-otp` read it as is.
+    /// address, variable, expiry, two-factor setup, notes. `pass` and
+    /// `pass-otp` read it as is.
     pub fn to_text(&self) -> String {
         let mut text = String::new();
         text.push_str(&self.password);
@@ -81,6 +103,12 @@ impl Secret {
         }
         if let Some(url) = non_empty(&self.url) {
             text.push_str(&format!("url: {url}\n"));
+        }
+        if let Some(env) = non_empty(&self.env) {
+            text.push_str(&format!("env: {env}\n"));
+        }
+        if let Some(expires) = non_empty(&self.expires) {
+            text.push_str(&format!("expires: {expires}\n"));
         }
         if let Some(otp_uri) = non_empty(&self.otp_uri) {
             text.push_str(otp_uri);
@@ -106,6 +134,12 @@ impl Secret {
         if non_empty(&self.url) != non_empty(&other.url) {
             changed.push("url");
         }
+        if non_empty(&self.env) != non_empty(&other.env) {
+            changed.push("env");
+        }
+        if non_empty(&self.expires) != non_empty(&other.expires) {
+            changed.push("expires");
+        }
         if non_empty(&self.otp_uri) != non_empty(&other.otp_uri) {
             changed.push("otp");
         }
@@ -117,6 +151,16 @@ impl Secret {
 
     pub fn has_otp(&self) -> bool {
         non_empty(&self.otp_uri).is_some()
+    }
+
+    /// The variable of a secret for developers, if it is one.
+    pub fn env(&self) -> Option<&str> {
+        non_empty(&self.env)
+    }
+
+    /// The expiry, as written, if there is one.
+    pub fn expires(&self) -> Option<&str> {
+        non_empty(&self.expires)
     }
 }
 
@@ -132,6 +176,8 @@ impl fmt::Debug for Secret {
             .field("username", &self.username)
             .field("url", &self.url)
             .field("otp_uri", &self.otp_uri.as_ref().map(|_| "<hidden>"))
+            .field("env", &self.env)
+            .field("expires", &self.expires)
             .field("notes", &format_args!("{} characters", self.notes.len()))
             .finish()
     }
@@ -183,6 +229,23 @@ mod tests {
         let text = "hunter2\nusername: me\nurl: example.com\n\
                     otpauth://totp/x?secret=JBSWY3DPEHPK3PXP\nline one\nline two\n";
         assert_eq!(Secret::parse(text).to_text(), text);
+    }
+
+    #[test]
+    fn reads_and_writes_a_secret_for_developers() {
+        let text = "sk_test_123\nEnv: STRIPE_SECRET_KEY\nexpires: 2027-03-01\nfor the shop\n";
+        let secret = Secret::parse(text);
+        assert_eq!(secret.password, "sk_test_123");
+        assert_eq!(secret.env(), Some("STRIPE_SECRET_KEY"));
+        assert_eq!(secret.expires(), Some("2027-03-01"));
+        assert_eq!(secret.notes, "for the shop");
+        assert_eq!(
+            secret.to_text(),
+            "sk_test_123\nenv: STRIPE_SECRET_KEY\nexpires: 2027-03-01\nfor the shop\n"
+        );
+        let mut other = secret.clone();
+        other.expires = Some("2028-01-01".into());
+        assert_eq!(other.changed_fields(&secret), ["expires"]);
     }
 
     #[test]

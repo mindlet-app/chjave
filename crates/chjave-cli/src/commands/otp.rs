@@ -26,7 +26,7 @@ pub fn run(ctx: &Ctx, args: &OtpArgs) -> Outcome {
     let m = &ctx.m;
     let store = ctx.store()?;
     let secret = store.read(&args.path)?;
-    ctx.remember(&args.path, secret.has_otp(), true);
+    ctx.remember(&args.path, &secret, true);
 
     let uri = secret.otp_uri.as_deref().ok_or_else(|| Failure::NoOtp {
         path: args.path.clone(),

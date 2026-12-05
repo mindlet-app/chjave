@@ -7,6 +7,19 @@ import Observation
 @MainActor
 @Observable
 final class NewEntryModel {
+    /// An account on a site, or a secret for developers: an API key, a
+    /// token. They differ by their fields, not by how they are stored.
+    enum Kind: Hashable {
+        case account, dev
+    }
+
+    var kind: Kind {
+        didSet {
+            // The keyboard leaves a field that is no longer shown.
+            if let focus, !inputs.contains(focus) { self.focus = .path }
+        }
+    }
+
     /// Where the entry goes, folder included: "mindlet/notion".
     var path: String
     var username = ""
@@ -15,6 +28,10 @@ final class NewEntryModel {
     var otpUri = ""
     /// Free text: recovery codes, a security question, why the account exists.
     var notes = ""
+    /// The variable programs read a secret for developers from.
+    var env = ""
+    /// The day it stops working: "2027-03-01". Optional.
+    var expires = ""
 
     let generator = GeneratorModel()
     /// The folders that already exist, offered as one-click choices.
@@ -38,11 +55,15 @@ final class NewEntryModel {
     /// The fields of the sheet, in the order `⇥` walks them. The password
     /// comes last: it is already filled, and typing in it replaces it.
     enum Input: CaseIterable, Hashable {
-        case describe, path, username, url, otp, notes, password
+        case describe, path, env, expires, username, url, otp, notes, password
     }
 
-    /// The fields the sheet shows: the description only with an assistant.
-    var inputs: [Input] { canDescribe ? Input.allCases : Input.allCases.filter { $0 != .describe } }
+    /// The fields the sheet shows: the description only with an assistant,
+    /// and the fields of the kind of entry.
+    var inputs: [Input] {
+        let hidden: Set<Input> = kind == .dev ? [.username, .url, .otp] : [.env, .expires]
+        return Input.allCases.filter { !hidden.contains($0) && ($0 != .describe || canDescribe) }
+    }
 
     /// Where the keyboard is. The view follows it, in both directions.
     var focus: Input?
@@ -54,9 +75,10 @@ final class NewEntryModel {
         focus = all[(current + offset + all.count) % all.count]
     }
 
-    init(folders: [String], folder: String, canDescribe: Bool = false) {
+    init(folders: [String], folder: String, canDescribe: Bool = false, kind: Kind = .account) {
         self.folders = folders
         self.canDescribe = canDescribe
+        self.kind = kind
         path = folder.isEmpty ? "" : folder + "/"
         focus = canDescribe ? .describe : .path
     }
@@ -79,6 +101,11 @@ final class NewEntryModel {
         isSuggesting = false
         self.suggestion = suggestion
         path = suggestion.path
+        // A variable means a secret for developers.
+        if let env = suggestion.env.nonBlank {
+            kind = .dev
+            if self.env.nonBlank == nil { self.env = env }
+        }
         if username.nonBlank == nil { username = suggestion.username }
         if url.nonBlank == nil { url = suggestion.url }
         if notes.nonBlank == nil { notes = suggestion.notes }
@@ -104,15 +131,32 @@ final class NewEntryModel {
         return (try? otpCode(uri: uri, unixSeconds: 0)) == nil
     }
 
+    var envIsInvalid: Bool { env.nonBlank.map { !isVariableName(name: $0) } ?? false }
+
+    var expiresIsInvalid: Bool { expires.nonBlank.map { !isDay(text: $0) } ?? false }
+
+    /// The variable the entry will have: the one typed, else the one the
+    /// name suggests ("STRIPE_TEST" for "mindlet/dev/stripe-test").
+    var variable: String { env.nonBlank ?? variableFor(path: trimmedPath) }
+
     var canCreate: Bool {
         let name = trimmedPath.split(separator: "/", omittingEmptySubsequences: false).last ?? ""
-        return !name.isEmpty && !generator.password.isEmpty && !otpIsInvalid
+        let fieldsAreValid = kind == .dev ? !envIsInvalid && !expiresIsInvalid : !otpIsInvalid
+        return !name.isEmpty && !generator.password.isEmpty && fieldsAreValid
     }
 
+    /// What will be encrypted: only the fields of the kind chosen.
     var secret: SecretData {
-        SecretData(
-            password: generator.password, username: username.nonBlank, url: url.nonBlank, otpUri: otpUri.nonBlank,
-            notes: notes)
+        switch kind {
+        case .account:
+            SecretData(
+                password: generator.password, username: username.nonBlank, url: url.nonBlank,
+                otpUri: otpUri.nonBlank, env: nil, expires: nil, notes: notes)
+        case .dev:
+            SecretData(
+                password: generator.password, username: nil, url: nil, otpUri: nil, env: variable,
+                expires: expires.nonBlank, notes: notes)
+        }
     }
 }
 

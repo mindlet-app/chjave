@@ -22,6 +22,9 @@ pub enum Exit {
     Remote = 5,
     /// The same entry changed on both sides.
     Conflict = 6,
+    /// `chjave run` could not start the program: not found, or not
+    /// allowed to run. The number shells give.
+    NotStarted = 127,
     /// Stopped with ctrl-c: 128 + the number of the signal, as shells do.
     Interrupted = 130,
 }
@@ -137,5 +140,6 @@ mod tests {
         assert_eq!(code(Error::GpgMissing), 1);
         assert_eq!(Failure::Usage(String::new()).exit() as u8, 2);
         assert_eq!(Exit::Interrupted as u8, 130);
+        assert_eq!(Exit::NotStarted as u8, 127);
     }
 }

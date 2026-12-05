@@ -33,6 +33,27 @@ extension ManagerModel {
         }
     }
 
+    /// Copies `export NAME='value'`, ready for a terminal. It holds the
+    /// secret: it leaves the clipboard like a password.
+    func copyExport() {
+        copy { secret, entry in
+            guard let name = secret.env?.nonBlank else { return }
+            self.services.clipboard.copySecret(
+                exportLine(name: name, value: secret.password), kind: .export, entryPath: entry.path,
+                lifetime: self.services.settings.clipboardLifetime)
+        }
+    }
+
+    /// Copies the line that names the entry in a project's `.env.chjave`.
+    /// A name and a path: copied in clear, and it stays.
+    func copyReference() {
+        copy { secret, entry in
+            guard let name = secret.env?.nonBlank else { return }
+            let line = Formats.reference(variable: name, path: entry.path)
+            self.services.clipboard.copyPlain(line, kind: .reference, entryPath: entry.path)
+        }
+    }
+
     /// Opens the address of the entry in the browser.
     func openAddress() {
         guard let address = detail.secret?.url?.nonBlank else { return }
@@ -112,7 +133,9 @@ extension ManagerModel {
         form = nil
         var folder = selectedEntry?.folder ?? ""
         if case .folder(let current) = section { folder = current }
-        let new = NewEntryModel(folders: vault.folders, folder: folder, canDescribe: services.assistant.isReady)
+        let new = NewEntryModel(
+            folders: vault.folders, folder: folder, canDescribe: services.assistant.isReady,
+            kind: section == .dev ? .dev : .account)
         // A name with its own folder ("perso/figma") is taken as typed.
         if !name.isEmpty {
             new.path = name.contains("/") ? name : new.path + name

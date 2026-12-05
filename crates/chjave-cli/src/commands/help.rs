@@ -56,6 +56,7 @@ fn overview_lines(m: &Messages) -> Vec<Line> {
     lines.push(Line::new().strong(m.help_commands()));
     lines.push(group(m.group_read(), "show  otp  ls"));
     lines.push(group(m.group_write(), "add  gen"));
+    lines.push(group(m.group_dev(), "run  env"));
     lines.push(group(m.group_sync(), "sync  status"));
     lines.push(group(m.group_setup(), "init  doctor"));
     lines.push(Line::new());
@@ -102,6 +103,7 @@ fn codes(m: &Messages) -> Vec<Line> {
         Exit::Key,
         Exit::Remote,
         Exit::Conflict,
+        Exit::NotStarted,
         Exit::Interrupted,
     ]
     .into_iter()
@@ -188,6 +190,10 @@ mod tests {
             .collect();
         assert_eq!(lines[0], "  0     tout s'est bien passé");
         assert_eq!(lines[3], "  3     entrée introuvable");
-        assert_eq!(lines[7], "  130   interrompu par ctrl-c");
+        assert_eq!(
+            lines[7],
+            "  127   chjave run n'a pas pu lancer le programme"
+        );
+        assert_eq!(lines[8], "  130   interrompu par ctrl-c");
     }
 }

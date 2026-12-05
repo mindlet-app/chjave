@@ -13,6 +13,7 @@ use crate::error::{Error, Result};
 use crate::git::Repository;
 use crate::gpg::Gpg;
 use crate::secret::Secret;
+use zeroize::Zeroizing;
 
 /// One entry of the store, such as "mindlet/github".
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -142,6 +143,13 @@ impl Store {
 
     /// Decrypts an entry. GnuPG may ask for the passphrase.
     pub fn read(&self, path: &str) -> Result<Secret> {
+        Ok(Secret::parse(&self.read_text(path)?))
+    }
+
+    /// Decrypts an entry and gives its text exactly as written, as
+    /// `pass show` prints it: what a key file or a JSON credential needs.
+    /// Wiped from memory when dropped.
+    pub fn read_text(&self, path: &str) -> Result<Zeroizing<String>> {
         let file = self.file(path)?;
         if !file.is_file() {
             return Err(Error::EntryNotFound {
@@ -149,7 +157,9 @@ impl Store {
             });
         }
         let plaintext = Gpg::find()?.decrypt(&file)?;
-        Ok(Secret::parse(&String::from_utf8_lossy(&plaintext)))
+        Ok(Zeroizing::new(
+            String::from_utf8_lossy(&plaintext).into_owned(),
+        ))
     }
 
     /// Adds a new entry. Fails if the name is taken.
@@ -160,6 +170,17 @@ impl Store {
             });
         }
         self.write(path, secret, &format!("Add {path}"))
+    }
+
+    /// Adds a new entry whose text is kept exactly as given: a key file, a
+    /// JSON credential, as `pass insert -m` would. Fails if the name is taken.
+    pub fn add_text(&self, path: &str, text: &str) -> Result<()> {
+        if self.contains(path) {
+            return Err(Error::EntryExists {
+                path: path.to_string(),
+            });
+        }
+        self.write_text(path, text, &format!("Add {path}"))
     }
 
     /// Replaces the content of an entry. `changed` names the fields that
@@ -281,12 +302,16 @@ impl Store {
     }
 
     fn write(&self, path: &str, secret: &Secret, message: &str) -> Result<()> {
+        self.write_text(path, &secret.to_text(), message)
+    }
+
+    fn write_text(&self, path: &str, text: &str, message: &str) -> Result<()> {
         let file = self.file(path)?;
         let recipients = self.recipients(path)?;
         if let Some(folder) = file.parent() {
             fs::create_dir_all(folder)?;
         }
-        Gpg::find()?.encrypt(secret.to_text().as_bytes(), &recipients, &file)?;
+        Gpg::find()?.encrypt(text.as_bytes(), &recipients, &file)?;
         self.commit(&file, message)
     }
 

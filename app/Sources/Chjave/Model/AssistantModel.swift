@@ -93,11 +93,20 @@ final class AssistantModel {
     struct StubTransport: HTTPTransport {
         func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
             try await Task.sleep(for: .milliseconds(400))
-            let answer: JSONValue = [
-                "path": "mindlet/qonto.com", "username": "test@example.com", "url": "https://app.qonto.com",
-                "notes": "Compte bancaire de la société.", "reason": "Un compte de la société va dans mindlet.",
-                "similar": [],
-            ]
+            // A sentence about Stripe asks for a secret for developers.
+            let sentence = String(decoding: request.httpBody ?? Data(), as: UTF8.self).lowercased()
+            let answer: JSONValue =
+                sentence.contains("stripe")
+                ? [
+                    "path": "mindlet/dev/stripe-test", "username": "", "url": "", "notes": "Mode test de la boutique.",
+                    "env": "STRIPE_SECRET_KEY", "reason": "Une clé d'API de la société va dans mindlet/dev.",
+                    "similar": [],
+                ]
+                : [
+                    "path": "mindlet/qonto.com", "username": "test@example.com", "url": "https://app.qonto.com",
+                    "notes": "Compte bancaire de la société.", "env": "",
+                    "reason": "Un compte de la société va dans mindlet.", "similar": [],
+                ]
             let message: JSONValue = [
                 "type": "message", "stop_reason": "end_turn",
                 "content": [["type": "text", "text": .string(String(decoding: try answer.encoded(), as: UTF8.self))]],

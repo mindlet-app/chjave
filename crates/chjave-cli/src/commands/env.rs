@@ -1,0 +1,86 @@
+//! `chjave env`: the variables of `chjave run`, for a shell or direnv.
+//!
+//! In a pipe it prints `export NAME='value'` lines, for
+//! `eval "$(chjave env)"` or a `.envrc` that does the same. On a terminal
+//! the values are masked, as `show` masks a password, unless `--reveal`.
+//!
+//! A key file cannot be given this way: once the shell has it, nobody is
+//! left to remove it. `chjave run` gives those.
+
+use chjave_core::dev::export_line;
+use serde::Serialize;
+
+use super::MASK;
+use super::run::{Variable, resolve};
+use crate::cli::EnvArgs;
+use crate::context::Ctx;
+use crate::exit::{Exit, Failure, Outcome};
+use crate::style::Line;
+
+/// The width of the column of names on a terminal.
+const NAMES: usize = 24;
+
+pub fn run(ctx: &Ctx, args: &EnvArgs) -> Outcome {
+    let m = &ctx.m;
+    let variables = resolve(ctx, &args.source)?;
+    if let Some(file) = variables
+        .iter()
+        .find(|v| v.source.as_ref().is_some_and(|s| s.file.is_some()))
+    {
+        return Err(Failure::with_detail(
+            m.env_no_files(&file.name),
+            m.env_no_files_hint(),
+        ));
+    }
+
+    if ctx.json {
+        let list: Vec<Json> = variables
+            .iter()
+            .map(|variable| Json::of(variable, args.reveal))
+            .collect();
+        ctx.print_json(&list);
+    } else if args.reveal || !ctx.out.is_terminal() {
+        for variable in &variables {
+            ctx.out.raw(&export_line(&variable.name, &variable.value));
+        }
+    } else {
+        for variable in &variables {
+            let row = Line::field(2, &variable.name, NAMES);
+            ctx.out.line(match &variable.source {
+                Some(source) => {
+                    row.text(MASK)
+                        .dim(format!("  chjave://{}#{}", source.path, source.part.name()))
+                }
+                None => row.text(variable.value.as_str()),
+            });
+        }
+        ctx.out.blank();
+        ctx.out.line(Line::new().text("  ").dim(m.env_hint()));
+    }
+    Ok(Exit::Ok)
+}
+
+/// What `--json` prints: the values only with `--reveal`.
+#[derive(Serialize)]
+struct Json<'a> {
+    name: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    path: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    part: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    value: Option<&'a str>,
+}
+
+impl<'a> Json<'a> {
+    fn of(variable: &'a Variable, reveal: bool) -> Self {
+        let source = variable.source.as_ref();
+        Json {
+            name: &variable.name,
+            path: source.map(|source| source.path.as_str()),
+            part: source.map(|source| source.part.name()),
+            // A value written in the file is not a secret: always there.
+            value: (reveal || source.is_none()).then_some(variable.value.as_str()),
+        }
+    }
+}

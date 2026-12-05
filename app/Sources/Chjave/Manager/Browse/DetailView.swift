@@ -51,6 +51,8 @@ struct DetailView: View {
             } else if !model.isLoadingCodes {
                 Message(label: .detailOtp, title: .listNoCodesTitle, detail: .listNoCodesDetail)
             }
+        } else if model.section == .dev {
+            Message(label: .sidebarDev, title: .listNoDevTitle, detail: .listNoDevDetail)
         } else if model.section == .recents {
             Message(label: .menuRecents, title: .listNoRecentsTitle, detail: .listNoRecentsDetail)
         } else {
@@ -62,22 +64,11 @@ struct DetailView: View {
         VStack(spacing: 0) {
             password(secret)
             Rule()
-            FieldRow(label: .detailUsername) {
-                value(secret.username?.nonBlank, none: .detailNoneUsername)
-            } actions: {
-                if secret.username?.nonBlank != nil {
-                    RowAction(label: .detailCopy, key: "⌘U", icon: .Icons.copy) { model.copyUsername() }
-                }
+            if secret.isDevSecret {
+                dev(secret, entry: entry)
+            } else {
+                account(secret)
             }
-            Rule()
-            FieldRow(label: .detailUrl) {
-                value(secret.url?.nonBlank, none: .detailNoneUrl)
-            } actions: {
-                if secret.url?.nonBlank != nil {
-                    RowAction(label: .detailOpen, key: "⌘O", icon: .Icons.ext) { model.openAddress() }
-                }
-            }
-            Rule()
             if secret.otpUri?.nonBlank != nil {
                 // Redrawn every second: the code and its countdown are live.
                 TimelineView(.periodic(from: .now, by: 1)) { timeline in
@@ -102,13 +93,90 @@ struct DetailView: View {
         .padding(.top, 4)
     }
 
+    /// A secret for developers: its variable, its expiry, the line that
+    /// names it in a project. A username or an address only if it has one.
+    @ViewBuilder
+    private func dev(_ secret: SecretData, entry: Entry) -> some View {
+        if let env = secret.env?.nonBlank {
+            FieldRow(label: .detailEnv) {
+                Text(verbatim: env)
+                    .font(Theme.mono(15, weight: .regular))
+                    .foregroundStyle(Color.ink)
+                    .lineLimit(1)
+                    .textSelection(.enabled)
+                    .frame(height: 22)
+            } actions: {
+                RowAction(label: .detailExport, key: "⌘⇧E", icon: .Icons.terminal) { model.copyExport() }
+            }
+            Rule()
+        }
+        if let expires = secret.expires?.nonBlank {
+            FieldRow(label: .detailExpires) {
+                ExpiryValue(expires: expires)
+            } actions: {
+                EmptyView()
+            }
+            Rule()
+        }
+        if let env = secret.env?.nonBlank {
+            FieldRow(label: .detailReference) {
+                Text(verbatim: Formats.reference(variable: env, path: entry.path))
+                    .font(Theme.mono(13, weight: .regular))
+                    .foregroundStyle(Color.ink)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .textSelection(.enabled)
+                    .frame(height: 22)
+            } actions: {
+                RowAction(label: .detailCopy, key: "⌘⇧C", icon: .Icons.copy) { model.copyReference() }
+            }
+            Rule()
+        }
+        if let username = secret.username?.nonBlank {
+            FieldRow(label: .detailUsername) {
+                value(username, none: .detailNoneUsername)
+            } actions: {
+                RowAction(label: .detailCopy, key: "⌘U", icon: .Icons.copy) { model.copyUsername() }
+            }
+            Rule()
+        }
+        if let url = secret.url?.nonBlank {
+            FieldRow(label: .detailUrl) {
+                value(url, none: .detailNoneUrl)
+            } actions: {
+                RowAction(label: .detailOpen, key: "⌘O", icon: .Icons.ext) { model.openAddress() }
+            }
+            Rule()
+        }
+    }
+
+    @ViewBuilder
+    private func account(_ secret: SecretData) -> some View {
+        FieldRow(label: .detailUsername) {
+            value(secret.username?.nonBlank, none: .detailNoneUsername)
+        } actions: {
+            if secret.username?.nonBlank != nil {
+                RowAction(label: .detailCopy, key: "⌘U", icon: .Icons.copy) { model.copyUsername() }
+            }
+        }
+        Rule()
+        FieldRow(label: .detailUrl) {
+            value(secret.url?.nonBlank, none: .detailNoneUrl)
+        } actions: {
+            if secret.url?.nonBlank != nil {
+                RowAction(label: .detailOpen, key: "⌘O", icon: .Icons.ext) { model.openAddress() }
+            }
+        }
+        Rule()
+    }
+
     private func password(_ secret: SecretData) -> some View {
         // While in clear, the label counts down to the moment it masks itself.
         TimelineView(.periodic(from: .now, by: 1)) { timeline in
             let remaining = detail.revealedUntil.map { max(Int($0.timeIntervalSince(timeline.date).rounded(.up)), 0) }
             FieldRow {
                 HStack(spacing: 6) {
-                    SystemLabel(.detailPassword)
+                    SystemLabel(secret.isDevSecret ? .detailValue : .detailPassword)
                     if let remaining { SystemLabel(.detailPasswordClear(seconds: remaining), color: .ink) }
                 }
             } value: {
@@ -147,6 +215,31 @@ struct DetailView: View {
             .truncationMode(.middle)
             .textSelection(.enabled)
             .frame(height: 22)
+    }
+}
+
+/// "1 March 2027 · in 86 days", the state in orange when it is soon and
+/// in red once past.
+private struct ExpiryValue: View {
+    let expires: String
+
+    var body: some View {
+        // Redrawn each minute: a detail left open past midnight stays right.
+        TimelineView(.periodic(from: .now, by: 60)) { timeline in
+            let expiry = Expiry(expires, now: timeline.date)
+            HStack(spacing: 8) {
+                Text(verbatim: Formats.expiryDay(expires)).foregroundStyle(Color.ink)
+                if let expiry {
+                    Text(expiry.words)
+                        .foregroundStyle(
+                            expiry.isOverdue ? Color.danger : expiry.isDue ? Color.warning : Color.secondaryInk)
+                        .fontWeight(expiry.isDue ? .semibold : .regular)
+                }
+            }
+            .font(Theme.sans(15))
+            .lineLimit(1)
+            .frame(height: 22)
+        }
     }
 }
 
