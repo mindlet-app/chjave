@@ -118,6 +118,11 @@ The certificate lives in the keychain of the Mac that builds. The notary profile
 once with `xcrun notarytool store-credentials chjave`. The header of the script explains
 each step.
 
+The disk image opens on a window that shows the app, Applications and an arrow between
+them. Finder lays it out, so the first release on a Mac may ask to let the terminal
+control Finder. The background is drawn in `design/board_installation.py`; after a change,
+`python3 design/board_installation.py --export` writes it again to `scripts/dmg/`.
+
 ## Credits
 
 The interface is set in [Inter](https://rsms.me/inter/) and

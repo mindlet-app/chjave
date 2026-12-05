@@ -5,7 +5,7 @@
 #   2. xcodegen                app/project.yml → Chjave.xcodeproj
 #   3. xcodebuild              compiles the app, Release configuration
 #   4. codesign                signs it (see below)
-#   5. hdiutil                 wraps it in dist/Chjave-<version>.dmg
+#   5. scripts/make-dmg.sh     wraps it in dist/Chjave-<version>.dmg, laid out by Finder
 #   6. notarytool, stapler     asks Apple to check it (only when asked, see below)
 #
 # Signing. A Mac refuses to open an app from the Internet unless Apple knows who
@@ -66,15 +66,9 @@ codesign --verify --strict "$APP"
 
 echo "Disk image"
 DMG="$DIST/Chjave-$VERSION.dmg"
-STAGE="$BUILD/dmg"
-rm -rf "$STAGE" "$DMG"
-mkdir -p "$STAGE" "$DIST"
-# ditto keeps the signature intact; cp can lose extended attributes.
-ditto "$APP" "$STAGE/Chjave.app"
-# The shortcut people drag the app onto.
-ln -s /Applications "$STAGE/Applications"
-hdiutil create -quiet -volname "Chjave $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDZO "$DMG"
-rm -rf "$STAGE"
+mkdir -p "$DIST"
+# The app, Applications, and the background that says to drag one onto the other.
+"$ROOT/scripts/make-dmg.sh" "$APP" "$DMG" "Chjave $VERSION"
 
 if [ "$IDENTITY" != "-" ]; then
     codesign --force --sign "$IDENTITY" --timestamp "$DMG"

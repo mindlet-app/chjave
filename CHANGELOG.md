@@ -14,6 +14,9 @@ follow [Semantic Versioning](https://semver.org).
   `perso/github` instead of `github` moves the entry to the `perso` folder. If the new
   folder is encrypted for other people, the entry is encrypted again for them. Its history
   and what Chjave knows of its use follow it, and the sync journal says who moved what.
+- **An installation window**: the disk image opens on the app, Applications and a path
+  of squares between them, on the paper of the app, with one line: drag Chjave into
+  Applications.
 
 ### Fixed
 
