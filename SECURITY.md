@@ -6,7 +6,6 @@ Chjave handles passwords. A weakness here matters more than a bug elsewhere.
 
 Please do not open a public issue. Use GitHub's private report instead: on the repository
 page, **Security** → **Report a vulnerability**. You will get an answer within a few days.
-While the repository is private that button does not exist: tell a maintainer directly.
 
 Say what you did, what you expected, and what happened. A way to reproduce it on a
 throwaway store helps most. Never include a real password, key or passphrase in a report.
