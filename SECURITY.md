@@ -20,6 +20,8 @@ throwaway store helps most. Never include a real password, key or passphrase in 
   intended.
 - A secret given by `chjave run` that outlives the program: a `?file` value left on
   disk, readable by another user, or a value written anywhere else.
+- An update Chjave installs without a valid signature, or from somewhere other than
+  the appcast of the latest release.
 - The assistant sending more than Settings › Assistant allows, or its API key ending up
   anywhere but the keychain and the request to the provider chosen.
 

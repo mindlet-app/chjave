@@ -77,7 +77,9 @@ final class StatusItemController {
         // Every action closes the menu first.
         model.close = { [weak menu] in menu?.orderOut(nil) }
 
-        let view = MenuView(model: model, vault: services.vault, lock: services.lock, hotKey: services.hotKey)
+        let view = MenuView(
+            model: model, vault: services.vault, lock: services.lock, hotKey: services.hotKey,
+            updates: services.updates)
         menu.contentView = NSHostingView(rootView: view)
         menu.onKey = { [weak self] key in self?.handle(key) ?? false }
         menu.onCommand = { [weak self] character in self?.model.runShortcut(character, recents: self?.recents ?? []) ?? false }
@@ -141,6 +143,7 @@ final class StatusItemController {
             _ = services.vault.failure
             _ = services.lock.isLocked
             _ = services.vault.entries
+            _ = services.updates.state
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.refreshIcon()

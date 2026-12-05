@@ -79,6 +79,7 @@ struct MenuView: View {
     let vault: VaultModel
     let lock: LockModel
     let hotKey: HotKeyModel
+    let updates: UpdateModel
 
     static let recentCount = 3
     static let width: CGFloat = 320
@@ -96,6 +97,12 @@ struct MenuView: View {
             .padding(.vertical, 10)
             .background(Color.surface)
             Rule(strong: true)
+            if let update = updateLine {
+                UpdateStrip(text: update.text, action: update.action) {
+                    model.run(updates.act)
+                }
+                Rule()
+            }
 
             // The global shortcut, as chosen in the settings. Not printed when macOS did not grant it.
             row(0, .menuSearch, key: hotKey.isFree ? hotKey.current.label : "", icon: .Icons.search) {
@@ -143,10 +150,57 @@ struct MenuView: View {
             .onHover { if $0 { model.selection = index } }
     }
 
+    /// A new version found or ready: above everything, until it is installed.
+    private var updateLine: (text: Text, action: LocalizedStringResource)? {
+        switch updates.state {
+        case .idle: nil
+        case .available(let version): (Text(.menuUpdateAvailable(version: version)), .menuUpdateShow)
+        case .ready(let version): (Text(.menuUpdateReady(version: version)), .menuUpdateRestart)
+        }
+    }
+
     /// "up to date 2 min ago", once a sync has happened.
     private var lastSync: Text? {
         guard let lastSync = vault.syncStatus?.lastSync, vault.syncStatus?.upstream != nil else { return nil }
         return Text(.menuSyncLast(when: EntryRow.ago(lastSync)))
+    }
+}
+
+/// "Version 0.2.0 ready · Restart": a note with a thick edge, as a banner
+/// is drawn. Not a line of the menu: the accent there means "selected", and
+/// the keyboard's path through the menu stays the same every day.
+private struct UpdateStrip: View {
+    let text: Text
+    let action: LocalizedStringResource
+    let run: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: run) {
+            HStack(spacing: 10) {
+                Icon(.Icons.importFile)
+                text.font(Theme.sans(13, weight: .medium))
+                Spacer()
+                Text(action)
+                    .font(Theme.mono(10.5, weight: .medium))
+                    .textCase(.uppercase)
+                    .kerning(0.84)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .foregroundStyle(isHovered ? Color.onHighlight : Color.ink)
+                    .background(isHovered ? Color.highlight : Color.clear)
+                    .border(Color.ink, width: 1)
+            }
+            .foregroundStyle(Color.ink)
+            .padding(.leading, 14)
+            .padding(.trailing, 14)
+            .padding(.vertical, 9)
+            .background(Color.surface)
+            .overlay(alignment: .leading) { Rectangle().fill(Color.highlight).frame(width: 4) }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
     }
 }
 

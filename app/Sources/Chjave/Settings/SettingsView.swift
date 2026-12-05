@@ -503,6 +503,53 @@ private struct AssistantSection: View {
 
 // MARK: - About
 
+/// Where Chjave stands with its updates, and the two choices Sparkle offers.
+private struct UpdateRows: View {
+    let updates: UpdateModel
+
+    var body: some View {
+        @Bindable var updates = updates
+        SettingRow(title: .settingsUpdates, detail: Text(status)) {
+            if updates.isWorking {
+                ActionButton(title: actionTitle, kind: actionKind, size: .small) { updates.act() }
+                    .disabled(!updates.canCheck && updates.state == .idle)
+            }
+        }
+        SettingRow(title: .settingsUpdatesAuto, detail: Text(.settingsUpdatesAutoDetail)) {
+            Switch(isOn: $updates.checksAutomatically, label: .settingsUpdatesAuto)
+                .disabled(!updates.isWorking)
+        }
+        SettingRow(title: .settingsUpdatesInstallAuto, detail: Text(.settingsUpdatesInstallAutoDetail)) {
+            Switch(isOn: $updates.installsAutomatically, label: .settingsUpdatesInstallAuto)
+                .disabled(!updates.isWorking || !updates.checksAutomatically)
+        }
+    }
+
+    private var status: LocalizedStringResource {
+        guard updates.isEnabled else { return .settingsUpdatesOff }
+        guard updates.isWorking else { return .settingsUpdatesBroken }
+        switch updates.state {
+        case .available(let version): return .settingsUpdatesAvailable(version: version)
+        case .ready(let version): return .settingsUpdatesReady(version: version)
+        case .idle:
+            guard let last = updates.lastCheck else { return .settingsUpdatesNever }
+            return .settingsUpdatesChecked(when: EntryRow.ago(UInt64(last.timeIntervalSince1970)))
+        }
+    }
+
+    private var actionTitle: LocalizedStringResource {
+        switch updates.state {
+        case .idle: .settingsUpdatesCheck
+        case .available: .settingsUpdatesInstall
+        case .ready: .settingsUpdatesRestart
+        }
+    }
+
+    private var actionKind: ButtonKind {
+        updates.state == .idle ? .secondary : .primary
+    }
+}
+
 private struct AboutSection: View {
     let model: SettingsWindowModel
 
@@ -519,6 +566,7 @@ private struct AboutSection: View {
             .padding(.vertical, 14)
             Rule()
         }
+        UpdateRows(updates: model.services.updates)
         SettingRow(title: .settingsAboutPublisher, detail: Text(.settingsAboutCopyright)) {
             Value(text: "SAS Mindlet")
         }
@@ -541,6 +589,9 @@ private struct AboutSection: View {
         }
         SettingRow(title: .settingsAboutFonts, detail: Text(.settingsAboutFontsDetail)) {
             ActionButton(title: .settingsAboutLicence, kind: .ghost, size: .small) { model.openFontLicence() }
+        }
+        SettingRow(title: .settingsAboutUpdater, detail: Text(.settingsAboutUpdaterDetail)) {
+            ActionButton(title: .settingsAboutLicence, kind: .ghost, size: .small) { model.openUpdaterLicence() }
         }
         SettingRow(title: .settingsAboutPrivacy, detail: Text(.settingsAboutPrivacyDetail), isLast: true)
     }

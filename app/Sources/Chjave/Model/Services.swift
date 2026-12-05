@@ -11,6 +11,8 @@ final class Services {
     let hotKey: HotKeyModel
     let loginItem = LoginItem()
     let assistant: AssistantModel
+    /// New versions of the app. Started here, as early as Sparkle asks.
+    let updates = UpdateModel()
 
     init() {
         let settings = SettingsModel()

@@ -22,7 +22,8 @@ one GnuPG-encrypted file per entry, in `~/.password-store`, synced with Git. Any
 | **Window** | Browse, create, edit and delete entries; password generator; sync journal; first-launch setup. |
 | **Dev secrets** | API keys and tokens with their variable name and expiry. `chjave run` gives them to a program, never to a `.env` file. |
 | **Assistant** | Optional. Describe a new account in a sentence; a model suggests its name and fills in the fields. You bring the API key. |
-| **Settings** | Clipboard delay, lock, shortcut, sync, keys, assistant, about. |
+| **Updates** | Once a day Chjave looks for a new version, downloads it, checks its signature and installs it when it quits. |
+| **Settings** | Clipboard delay, lock, shortcut, sync, keys, assistant, updates, about. |
 | **Command line** | `chjave`: a full-screen selector, plus `show`, `otp`, `ls`, `add`, `gen`, `run`, `env`, `sync`, `status`, `init`, `doctor`. |
 
 English and French. Light and dark. See [ROADMAP.md](ROADMAP.md) for what is done and what comes next.
@@ -113,7 +114,12 @@ cargo install --path crates/chjave-cli
 - **Nothing is kept decrypted.** A password goes to the clipboard, marked as concealed so
   clipboard managers skip it, and is cleared after 45 seconds (the delay is a setting).
 - **No server, no account, no telemetry.** The only network traffic is `git` talking to
-  the remote you chose for your store, and the assistant if you turn it on.
+  the remote you chose for your store, the check for a new version on GitHub, and the
+  assistant if you turn it on.
+- **Updates are signed twice.** Each version is signed with Mindlet's Developer ID and
+  notarized by Apple, and the appcast and the disk image are signed with an EdDSA key whose
+  public half is inside the app. A version that fails either check is refused. Settings ›
+  About turns the checks and the automatic install off.
 - **The assistant sends only what you choose.** It is off until you save an API key
   (kept in the Mac's keychain). When you ask it, it sends the sentence you typed and, as
   set in Settings › Assistant, nothing more, the names of your folders, or the name of
@@ -188,6 +194,27 @@ The certificate lives in the keychain of the Mac that builds. The notary profile
 once with `xcrun notarytool store-credentials chjave`. The header of the script explains
 each step.
 
+Then, to put it online:
+
+```bash
+./scripts/publish.sh
+```
+
+It checks that the disk image is notarized, the version has its section in CHANGELOG.md
+and the code is pushed, signs the disk image and the appcast with the EdDSA key, shows
+what it will publish, and after a yes creates the GitHub release with both files. Installed
+copies read `releases/latest/download/appcast.xml` once a day, through
+[Sparkle](https://sparkle-project.org): within a day, each one offers the new version.
+
+Before each release, `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` go up in
+`app/project.yml`: Sparkle compares the second, a whole number.
+
+The EdDSA key is made once, on the Mac that publishes, by
+`app/build-release/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_keys`. The
+private half stays in its keychain; the public half goes in `app/project.yml`
+(`CHJAVE_UPDATE_KEY`). Keep a copy of the private half somewhere safe (`generate_keys -x`):
+without it, installed copies can never be updated again.
+
 The disk image opens on a window that shows the app, Applications and an arrow between
 them. Finder lays it out, so the first release on a Mac may ask to let the terminal
 control Finder. The background is drawn in `design/board_installation.py`; after a change,
@@ -197,7 +224,8 @@ control Finder. The background is drawn in `design/board_installation.py`; after
 
 The interface is set in [Inter](https://rsms.me/inter/) and
 [JetBrains Mono](https://www.jetbrains.com/lp/mono/), both under the SIL Open Font
-License 1.1. `pass` is the work of Jason A. Donenfeld.
+License 1.1. `pass` is the work of Jason A. Donenfeld. Updates are installed by
+[Sparkle](https://sparkle-project.org), under the MIT License; its notice ships in the app.
 
 ## License
 

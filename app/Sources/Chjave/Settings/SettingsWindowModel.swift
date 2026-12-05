@@ -189,6 +189,11 @@ final class SettingsWindowModel {
         show(Bundle.main.url(forResource: "OFL", withExtension: "txt"))
     }
 
+    /// The licence of Sparkle, which installs the updates, shipped inside the app.
+    func openUpdaterLicence() {
+        show(Bundle.main.url(forResource: "Sparkle", withExtension: "txt"))
+    }
+
     /// Opens a text file of the app in TextEdit: `LICENSE` has no extension,
     /// so the Mac would not know which app reads it.
     private func show(_ file: URL?) {

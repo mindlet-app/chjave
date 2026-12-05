@@ -4,7 +4,7 @@
 #   1. scripts/build-core.sh   Rust core → Swift package
 #   2. xcodegen                app/project.yml → Chjave.xcodeproj
 #   3. xcodebuild              compiles the app, Release configuration
-#   4. codesign                signs it (see below)
+#   4. scripts/sign-app.sh     signs it, Sparkle's helpers first (see below)
 #   5. scripts/make-dmg.sh     wraps it in dist/Chjave-<version>.dmg, laid out by Finder
 #   6. notarytool, stapler     asks Apple to check it (only when asked, see below)
 #
@@ -24,7 +24,8 @@
 #                            The disk image is then sent to Apple, and the answer
 #                            is stapled to it. Needs CHJAVE_SIGN_IDENTITY.
 #
-# Nothing is published: the result stays in dist/.
+# Nothing is published: the result stays in dist/. scripts/publish.sh puts it
+# on GitHub, with the appcast that tells installed copies about it.
 set -eu
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -53,16 +54,21 @@ APP="$BUILD/Build/Products/Release/Chjave.app"
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")"
 NUMBER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Contents/Info.plist")"
 
+# A build for other Macs must be able to check its updates: without the public
+# key, Sparkle would refuse every one, and the app would never update again.
+KEY="$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$APP/Contents/Info.plist" 2>/dev/null || true)"
+if [ -z "$KEY" ] && [ "$IDENTITY" != "-" ]; then
+    echo "No update key: set CHJAVE_UPDATE_KEY in app/project.yml (see Releasing in README.md)." >&2
+    exit 2
+fi
+
 echo "Signature"
+"$ROOT/scripts/sign-app.sh" "$APP" "$IDENTITY"
 if [ "$IDENTITY" = "-" ]; then
-    codesign --force --sign - --options runtime "$APP"
     echo "  ad hoc: this build runs on this Mac only"
 else
-    # --timestamp: Apple's clock signs the date too. Notarization asks for it.
-    codesign --force --sign "$IDENTITY" --options runtime --timestamp "$APP"
     echo "  $IDENTITY"
 fi
-codesign --verify --strict "$APP"
 
 echo "Disk image"
 DMG="$DIST/Chjave-$VERSION.dmg"

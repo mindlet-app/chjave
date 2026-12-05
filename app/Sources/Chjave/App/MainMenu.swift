@@ -78,7 +78,7 @@ final class MainMenu: NSMenu {
 
 /// What the menu bar can ask of the app itself.
 enum AppCommand {
-    case about, settings, help
+    case about, checkForUpdates, settings, help
 }
 
 /// Builds the menu bar and runs its commands.
@@ -90,11 +90,13 @@ enum AppCommand {
 final class MainMenuController: NSObject, NSMenuItemValidation {
     private let manager: ManagerWindowController
     private let settings: SettingsWindowController
+    private let updates: UpdateModel
     private let menu = MainMenu(title: "Chjave")
 
-    init(manager: ManagerWindowController, settings: SettingsWindowController) {
+    init(manager: ManagerWindowController, settings: SettingsWindowController, updates: UpdateModel) {
         self.manager = manager
         self.settings = settings
+        self.updates = updates
         super.init()
         build()
         NSApplication.shared.mainMenu = menu
@@ -111,6 +113,7 @@ final class MainMenuController: NSObject, NSMenuItemValidation {
     private func build() {
         let app = add(title: "Chjave")
         app.addItem(item(.menuBarAbout, .about))
+        app.addItem(item(.menuBarCheckForUpdates, .checkForUpdates))
         app.addItem(.separator())
         app.addItem(item(.menuBarSettings, .settings, key: ","))
         app.addItem(.separator())
@@ -227,6 +230,7 @@ final class MainMenuController: NSObject, NSMenuItemValidation {
         case let command as AppCommand:
             switch command {
             case .about: settings.show(.about)
+            case .checkForUpdates: updates.check()
             case .settings: settings.show()
             case .help: NSWorkspace.shared.open(SettingsWindowModel.sourceAddress)
             }
@@ -235,6 +239,10 @@ final class MainMenuController: NSObject, NSMenuItemValidation {
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.representedObject as? AppCommand == .checkForUpdates {
+            item.isHidden = !updates.isWorking
+            return updates.canCheck
+        }
         guard let command = item.representedObject as? ManagerCommand else { return true }
         // The section in front carries a check mark; "Reveal" turns into "Hide".
         if let section = command.section {

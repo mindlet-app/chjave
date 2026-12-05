@@ -40,7 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let panel = PanelController(services: services)
         let manager = ManagerWindowController(services: services)
         let settings = SettingsWindowController(services: services, setup: manager.setup)
-        let menu = MainMenuController(manager: manager, settings: settings)
+        let menu = MainMenuController(manager: manager, settings: settings, updates: services.updates)
         self.panel = panel
         self.manager = manager
         self.settings = settings
@@ -68,6 +68,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if DEBUG
             DebugDriver.start(panel: panel, island: island, manager: manager, services: services)
             DebugDriver.actions["settings"] = { settings.show() }
+            let updates = services.updates
+            DebugDriver.actions["update-check"] = { updates.check() }
+            DebugDriver.actions["update-act"] = { updates.act() }
+            DebugDriver.facts["updates"] = {
+                let state: String =
+                    switch updates.state {
+                    case .idle: "idle"
+                    case .available(let version): "available " + version
+                    case .ready(let version): "ready " + version
+                    }
+                return [
+                    "enabled": updates.isEnabled, "working": updates.isWorking, "state": state,
+                    "canCheck": updates.canCheck, "lastCheck": updates.lastCheck?.description ?? "",
+                ] as [String: Any]
+            }
         #endif
         panel.show()
     }

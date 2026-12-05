@@ -6,5 +6,25 @@
 	     depend on fonts installed on the Mac. Their licence is OFL.txt. -->
 	<key>ATSApplicationFontsPath</key>
 	<string>.</string>
+	<!-- Updates, by Sparkle. The address and the key are build settings,
+	     in project.yml. -->
+	<key>SUFeedURL</key>
+	<string>$(CHJAVE_FEED_URL)</string>
+	<key>SUPublicEDKey</key>
+	<string>$(CHJAVE_UPDATE_KEY)</string>
+	<!-- Check once a day without asking first: the request carries
+	     nothing but the version. Settings › About turns it off. -->
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUAllowsAutomaticUpdates</key>
+	<true/>
+	<key>SUAutomaticallyUpdate</key>
+	<true/>
+	<!-- Signatures, with the key above: the appcast itself, and each disk
+	     image before it is even opened. -->
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
+	<key>SURequireSignedFeed</key>
+	<true/>
 </dict>
 </plist>

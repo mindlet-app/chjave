@@ -3742,6 +3742,74 @@
         }
       }
     },
+    "menu.update.available": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version %(version)@ available"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version %(version)@ disponible"
+          }
+        }
+      }
+    },
+    "menu.update.ready": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version %(version)@ ready"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version %(version)@ prête"
+          }
+        }
+      }
+    },
+    "menu.update.restart": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restart"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redémarrer"
+          }
+        }
+      }
+    },
+    "menu.update.show": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voir"
+          }
+        }
+      }
+    },
     "menuBar.about": {
       "extractionState": "manual",
       "localizations": {
@@ -3772,6 +3840,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tout ramener au premier plan"
+          }
+        }
+      }
+    },
+    "menuBar.checkForUpdates": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check for Updates…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechercher les mises à jour…"
           }
         }
       }
@@ -5295,13 +5380,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No account, no audience measurement. Chjave only talks to your Git repository, and to the assistant you choose in Settings › Assistant, when you ask it."
+            "value": "No account, no audience measurement. Chjave only talks to your Git repository, to GitHub to look for a new version, and to the assistant you choose in Settings › Assistant, when you ask it."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucun compte, aucune mesure d’audience. Chjave ne parle qu’à ton dépôt Git, et à l’assistant que tu choisis dans Réglages › Assistant, quand tu le lui demandes."
+            "value": "Aucun compte, aucune mesure d’audience. Chjave ne parle qu’à ton dépôt Git, à GitHub pour chercher une nouvelle version, et à l’assistant que tu choisis dans Réglages › Assistant, quand tu le lui demandes."
           }
         }
       }
@@ -5353,6 +5438,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Outils trouvés sur ce Mac"
+          }
+        }
+      }
+    },
+    "settings.about.updater": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updater"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Programme de mise à jour"
+          }
+        }
+      }
+    },
+    "settings.about.updaterDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sparkle, under the MIT License."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sparkle, sous licence MIT."
           }
         }
       }
@@ -6594,6 +6713,244 @@
           "stringUnit": {
             "state": "translated",
             "value": "Chjave lui parle avec git, et à rien d’autre."
+          }
+        }
+      }
+    },
+    "settings.updates": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updates"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mises à jour"
+          }
+        }
+      }
+    },
+    "settings.updates.auto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check automatically"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifier automatiquement"
+          }
+        }
+      }
+    },
+    "settings.updates.autoDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once a day, Chjave asks GitHub for a newer version. The request carries the version of Chjave, nothing else."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une fois par jour, Chjave demande à GitHub s’il existe une version plus récente. La demande ne porte que le numéro de version de Chjave."
+          }
+        }
+      }
+    },
+    "settings.updates.available": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version %(version)@ is available."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La version %(version)@ est disponible."
+          }
+        }
+      }
+    },
+    "settings.updates.broken": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updates cannot start: this build has no signing key."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les mises à jour ne peuvent pas démarrer : cette version n’a pas de clé de signature."
+          }
+        }
+      }
+    },
+    "settings.updates.check": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check now"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifier"
+          }
+        }
+      }
+    },
+    "settings.updates.checked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last checked %(when)@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dernière vérification %(when)@."
+          }
+        }
+      }
+    },
+    "settings.updates.install": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installer"
+          }
+        }
+      }
+    },
+    "settings.updates.installAuto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install automatically"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installer automatiquement"
+          }
+        }
+      }
+    },
+    "settings.updates.installAutoDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A new version downloads in the background and installs when Chjave quits. Each one is signed by Mindlet: Chjave refuses any other."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une nouvelle version se télécharge en arrière-plan et s’installe quand Chjave quitte. Chacune est signée par Mindlet : Chjave refuse toute autre."
+          }
+        }
+      }
+    },
+    "settings.updates.never": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not checked yet."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas encore vérifié."
+          }
+        }
+      }
+    },
+    "settings.updates.off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Development builds do not update."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les versions de développement ne se mettent pas à jour."
+          }
+        }
+      }
+    },
+    "settings.updates.ready": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version %(version)@ is downloaded and checked. It is installed when Chjave quits, or now if you restart."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La version %(version)@ est téléchargée et vérifiée. Elle s’installe quand Chjave quitte, ou tout de suite si tu redémarres."
+          }
+        }
+      }
+    },
+    "settings.updates.restart": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restart"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redémarrer"
           }
         }
       }
