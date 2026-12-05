@@ -178,9 +178,24 @@ final class SettingsWindowModel {
         NSWorkspace.shared.open(Self.sourceAddress)
     }
 
+    /// The licence of Chjave itself, the GNU GPL, shipped inside the app.
+    func openCodeLicence() {
+        show(Bundle.main.url(forResource: "LICENSE", withExtension: nil))
+    }
+
     /// The licence of the two typefaces, shipped inside the app.
     func openFontLicence() {
-        guard let file = Bundle.main.url(forResource: "OFL", withExtension: "txt") else { return }
-        NSWorkspace.shared.open(file)
+        show(Bundle.main.url(forResource: "OFL", withExtension: "txt"))
+    }
+
+    /// Opens a text file of the app in TextEdit: `LICENSE` has no extension,
+    /// so the Mac would not know which app reads it.
+    private func show(_ file: URL?) {
+        guard let file else { return }
+        guard let textEdit = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.TextEdit") else {
+            NSWorkspace.shared.open(file)
+            return
+        }
+        NSWorkspace.shared.open([file], withApplicationAt: textEdit, configuration: NSWorkspace.OpenConfiguration())
     }
 }

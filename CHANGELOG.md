@@ -14,6 +14,8 @@ The first version meant to be installed. It works on the real store, with the re
 
 ### Added
 
+- **Licence**: Chjave is free software, under the GNU GPL, version 3 or later. The text
+  ships inside the app and is shown in Settings › About.
 - **Floating panel**, opened from anywhere with `⌥Space`: search, copy the password with
   `↵`, the 2FA code with `⌘↵`, most used entries first.
 - **The island**: after a copy, the notch says what was copied and counts down until the

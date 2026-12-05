@@ -4,3 +4,8 @@ members = ["crates/*"]
 # What `cargo run` and `cargo test` act on when no crate is named.
 # chjave-ffi is left out: it is built by scripts/build-core.sh.
 default-members = ["crates/chjave-core", "crates/chjave-cli"]
+
+[workspace.package]
+# Free software: whoever shares Chjave, changed or not, shares it under the same terms.
+license = "GPL-3.0-or-later"
+repository = "https://github.com/mindlet-app/chjave"

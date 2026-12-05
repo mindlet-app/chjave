@@ -2,6 +2,8 @@
 name = "chjave-ffi"
 version = "0.1.0"
 edition = "2024"
+license.workspace = true
+repository.workspace = true
 description = "The bridge that lets Swift call chjave-core. No logic lives here."
 
 [lib]

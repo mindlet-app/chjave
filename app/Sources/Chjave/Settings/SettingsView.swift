@@ -409,11 +409,16 @@ private struct AboutSection: View {
         }
         SettingRow(title: .settingsAboutSource, detail: nil) {
             HStack(spacing: 12) {
-                Value(text: (SettingsWindowModel.sourceAddress.host() ?? "") + SettingsWindowModel.sourceAddress.path()).fixedSize()
+                Value(text: (SettingsWindowModel.sourceAddress.host() ?? "") + SettingsWindowModel.sourceAddress.path())
                 ActionButton(title: .settingsAboutOpen, kind: .secondary, size: .small, key: "⌘O", icon: .Icons.ext) {
                     model.openSource()
                 }
             }
+            // The address and the button keep their full width: the title gives way.
+            .fixedSize()
+        }
+        SettingRow(title: .settingsAboutCodeLicence, detail: Text(.settingsAboutCodeLicenceDetail)) {
+            ActionButton(title: .settingsAboutLicence, kind: .ghost, size: .small) { model.openCodeLicence() }
         }
         SettingRow(title: .settingsAboutFormat, detail: Text(.settingsAboutFormatDetail))
         SettingRow(title: .settingsAboutTools, detail: nil) {

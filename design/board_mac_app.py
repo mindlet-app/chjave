@@ -1271,9 +1271,12 @@ def settings_about():
     body = [h([mark(40), v([t("Chjave", size=22, weight=600, lh=28), mono("version 0.1.0 (1) · cœur 0.1.0", size=12, color=C.text2, lh=18)], gap=0),
                grow()], gap=14, pad=[14, 0, 14, 0], w="fill", align="center"),
             hr(),
-            setting("Éditeur", "© 2026 SAS Mindlet. Tous droits réservés.", mono("SAS Mindlet", size=12.5, lh=18)),
+            setting("Éditeur", "© 2026 SAS Mindlet.", mono("SAS Mindlet", size=12.5, lh=18)),
             setting("Code source", None, h([mono("github.com/exemple/chjave", size=12.5, lh=18), btn("Ouvrir", "secondary", k="⌘O", ico="ext", size="s")], gap=12,
                                            align="center")),
+            setting("Licence", "Logiciel libre, sous licence GNU GPL, version 3 ou ultérieure. Tu peux utiliser, étudier, modifier et partager "
+                               "Chjave. Qui le partage, modifié ou non, le partage sous la même licence, avec son code source.",
+                    btn("Lire la licence", "ghost", size="s")),
             setting("Format", "Celui de pass : un fichier .gpg par entrée, un dépôt Git. Tu peux alterner avec la ligne de commande, ou partir "
                               "demain sans rien perdre.", None),
             setting("Outils trouvés sur ce Mac", None, mono("GnuPG 2.4.7 · Git 2.47.1", size=12.5, color=C.text2, lh=18)),

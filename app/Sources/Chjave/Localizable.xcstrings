@@ -4085,19 +4085,53 @@
         }
       }
     },
+    "settings.about.codeLicence": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licence"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licence"
+          }
+        }
+      }
+    },
+    "settings.about.codeLicenceDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free software, under the GNU GPL, version 3 or later. You may use, study, change and share Chjave. Whoever shares it, changed or not, shares it under the same licence, with its source code."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logiciel libre, sous licence GNU GPL, version 3 ou ultérieure. Tu peux utiliser, étudier, modifier et partager Chjave. Qui le partage, modifié ou non, le partage sous la même licence, avec son code source."
+          }
+        }
+      }
+    },
     "settings.about.copyright": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "© 2026 SAS Mindlet. All rights reserved."
+            "value": "© 2026 SAS Mindlet."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "© 2026 SAS Mindlet. Tous droits réservés."
+            "value": "© 2026 SAS Mindlet."
           }
         }
       }
@@ -4176,7 +4210,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read the Licence"
+            "value": "Read the licence"
           }
         },
         "fr": {

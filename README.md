@@ -116,4 +116,10 @@ The interface is set in [Inter](https://rsms.me/inter/) and
 [JetBrains Mono](https://www.jetbrains.com/lp/mono/), both under the SIL Open Font
 License 1.1. `pass` is the work of Jason A. Donenfeld.
 
-© 2026 SAS Mindlet. All rights reserved.
+## License
+
+Chjave is free software, under the [GNU General Public License, version 3 or later](LICENSE).
+You may use, study, change and share it. Whoever distributes Chjave, changed or not, must
+do so under the same license and with its source code.
+
+© 2026 SAS Mindlet.

@@ -25,6 +25,9 @@ targets:
     platform: macOS
     sources:
       - Sources/Chjave
+      # The GPL asks that its text travel with every copy of the program.
+      - path: ../LICENSE
+        buildPhase: resources
     dependencies:
       - package: ChjaveCore
     settings:
