@@ -106,9 +106,17 @@ key. To run the app on a store of your choice, set `PASSWORD_STORE_DIR` and `GNU
 ```
 
 builds `dist/Chjave-<version>.dmg`. Without a signing identity the app is signed for this
-Mac only. To distribute it to other Macs, it must be signed with a Developer ID certificate
-and notarized by Apple; the script does both when `CHJAVE_SIGN_IDENTITY` and
-`CHJAVE_NOTARY_PROFILE` are set. The header of the script explains each step.
+Mac only. The build people download is signed with the Developer ID of Mindlet and
+notarized by Apple, so any Mac opens it:
+
+```bash
+CHJAVE_SIGN_IDENTITY="Developer ID Application: Mindlet (H852PCKRZ7)" \
+CHJAVE_NOTARY_PROFILE=chjave ./scripts/release.sh
+```
+
+The certificate lives in the keychain of the Mac that builds. The notary profile is made
+once with `xcrun notarytool store-credentials chjave`. The header of the script explains
+each step.
 
 ## Credits
 

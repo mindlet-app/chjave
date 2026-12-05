@@ -16,7 +16,7 @@
 #
 #   CHJAVE_SIGN_IDENTITY     The name of a "Developer ID Application" certificate,
 #                            as printed by: security find-identity -v -p codesigning
-#                            Example: "Developer ID Application: SAS Mindlet (ABCDE12345)"
+#                            Ours: "Developer ID Application: Mindlet (H852PCKRZ7)"
 #                            The app is then signed for every Mac.
 #
 #   CHJAVE_NOTARY_PROFILE    The name of a keychain profile made once with:

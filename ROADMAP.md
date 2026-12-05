@@ -58,6 +58,5 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
 
 - [ ] iPhone app and AutoFill; the copy countdown as a Live Activity in the Dynamic Island
 - [ ] Intel Macs
-- [ ] Signed and notarized builds: `scripts/release.sh` is ready, it needs a
-      "Developer ID Application" certificate
+- [x] Signed and notarized builds: Developer ID of Mindlet, accepted by Apple
 - [ ] Updates checked from the app, once there is somewhere to publish them
