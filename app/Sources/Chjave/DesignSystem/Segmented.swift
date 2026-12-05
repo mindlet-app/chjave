@@ -15,6 +15,8 @@ struct Segmented<Value: Hashable>: View {
                     Text(option.label)
                         .font(Theme.sans(12, weight: .medium))
                         .foregroundStyle(isOn ? Color.onInverse : Color.ink)
+                        .lineLimit(1)
+                        .padding(.horizontal, 12)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
                         .background(isOn ? Color.inverse : Color.clear)

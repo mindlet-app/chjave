@@ -1,7 +1,6 @@
 import AppKit
 import ChjaveCore
 import Observation
-import ServiceManagement
 import UniformTypeIdentifiers
 
 /// The first launch, in four steps: the store, the key, its backup, the Mac.
@@ -64,7 +63,6 @@ final class SetupModel {
         }
     }
 
-    private(set) var launchesAtLogin = SMAppService.mainApp.status == .enabled
     private(set) var failure: Failure?
     private(set) var isWorking = false
 
@@ -80,12 +78,19 @@ final class SetupModel {
     var storePath: String { services.vault.storePath }
     /// How many folders the store holds, once it was read.
     var folderCount: Int { services.vault.folders.count }
-    var hotKeyIsFree: Bool { services.hotKeyIsFree }
+    var hotKey: HotKeyModel { services.hotKey }
+    var launchesAtLogin: Bool { services.loginItem.state == .on }
     var exportedAt: Date? { record.exportedAt }
 
     /// The key picked at the second step.
     var chosenKey: KeyInfo? {
         health?.secretKeys.first { $0.fingerprint == record.keyFingerprint }
+    }
+
+    /// The key a backup is made of: the one picked at the second step, else
+    /// the first that opens the store (a store set up before Chjave).
+    var backupKey: KeyInfo? {
+        chosenKey ?? health?.usableKeys.first
     }
 
     /// A folder is a store once it says who it is encrypted for. A folder
@@ -311,36 +316,40 @@ final class SetupModel {
     // MARK: The backup
 
     func chooseExportFile() {
-        guard let key = chosenKey else { return }
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = "chjave-" + key.fingerprint.suffix(8).lowercased() + ".asc"
-        panel.allowedContentTypes = [UTType(filenameExtension: "asc") ?? .data]
-        guard panel.runModal() == .OK, let file = panel.url else { return }
+        guard let file = askBackupFile() else { return }
         exportKey(to: file)
     }
 
-    /// Writes the private key to `file`. It stays protected by its passphrase.
     func exportKey(to file: URL) {
-        guard let fingerprint = chosenKey?.fingerprint else { return }
+        work { try await self.writeBackup(to: file) }
+    }
+
+    /// Asks where to save the backup of the key. Nil when the person gives up.
+    func askBackupFile() -> URL? {
+        guard let key = backupKey else { return nil }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "chjave-" + key.fingerprint.suffix(8).lowercased() + ".asc"
+        panel.allowedContentTypes = [UTType(filenameExtension: "asc") ?? .data]
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+
+    /// Writes the private key to `file`, and remembers the date. The file
+    /// stays protected by the passphrase of the key. The Settings window
+    /// saves its backups through here too.
+    func writeBackup(to file: URL) async throws {
+        guard let fingerprint = backupKey?.fingerprint else { return }
         let path = file.path(percentEncoded: false)
-        work {
-            try await Self.background { try exportSecretKey(fingerprint: fingerprint, file: path) }
-            self.record.exportedAt = .now
-            self.save()
-        }
+        try await Self.background { try exportSecretKey(fingerprint: fingerprint, file: path) }
+        record.exportedAt = .now
+        save()
     }
 
     // MARK: The Mac
 
     /// Adds Chjave to the apps macOS opens at login, or removes it.
     func setLaunchesAtLogin(_ wanted: Bool) {
-        do {
-            if wanted { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
-            failure = nil
-        } catch {
-            failure = Failure(error)
-        }
-        launchesAtLogin = SMAppService.mainApp.status == .enabled
+        services.loginItem.set(wanted)
+        failure = services.loginItem.failure
     }
 
     // MARK: Plumbing

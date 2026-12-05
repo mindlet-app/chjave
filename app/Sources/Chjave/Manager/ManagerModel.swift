@@ -105,7 +105,7 @@ final class ManagerModel {
         self.services = services
         setup = SetupModel(services: services)
         journal = JournalModel(vault: services.vault)
-        detail = DetailModel(vault: services.vault)
+        detail = DetailModel(vault: services.vault, settings: services.settings)
         // The detail decrypts through `read`, so what it learns is shared.
         detail.read = { [weak self] path in
             guard let self else { throw Locked() }

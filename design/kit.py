@@ -312,10 +312,22 @@ def icon(name, size=16, color=None, weight=1.5):
             "props": {"fill": "none", "stroke": "none"}, "children": [vec]}
 
 
-def mark(size=12):
-    """Signe provisoire de Chjave : un carré inversé (nuit en clair, lait en sombre), un carré violet au centre."""
-    return h([rect(size // 2, size // 2, fill=C.accent_inv)], w=size, h=size, fill=C.inv, align="center", justify="center",
-             name="mark")
+def mark(size=12, c=None, heart=None):
+    """Le signe de Chjave : un C carré qui garde un carré violet, et une porte pour le laisser sortir.
+    Grille de 8 unités : trait 2u, carré 2u, porte 2u. La construction est dans brand/build_brand.py."""
+    u = size / 8
+    c, heart = c or C.ink, heart or C.accent
+    parts = [(rect(8 * u, 2 * u, fill=c), 0, 0), (rect(8 * u, 2 * u, fill=c), 0, 6 * u), (rect(2 * u, 4 * u, fill=c), 0, 2 * u),
+             (rect(2 * u, u, fill=c), 6 * u, 2 * u), (rect(2 * u, u, fill=c), 6 * u, 5 * u), (rect(2 * u, 2 * u, fill=heart), 3 * u, 3 * u)]
+    node = stack(size, size, parts)
+    node["name"] = "signe"
+    return node
+
+
+def app_icon(size=22):
+    """L'icône de l'app : le signe clair sur fond Myrte, dans les deux thèmes. Le signe occupe la moitié du carré."""
+    return h([mark(size / 2, c=LAIT, heart=LAVANDE)], w=size, h=size, radius=round(size * 0.225), fill=MYRTE,
+             align="center", justify="center", clip=True)
 
 
 # ================================================================ composants

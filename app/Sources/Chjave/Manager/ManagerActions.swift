@@ -9,7 +9,8 @@ extension ManagerModel {
     func copyPassword() {
         copy { secret, entry in
             self.services.clipboard.copySecret(
-                secret.password, kind: .password, entryPath: entry.path, lifetime: ClipboardModel.passwordLifetime)
+                secret.password, kind: .password, entryPath: entry.path,
+                lifetime: self.services.settings.clipboardLifetime)
         }
     }
 

@@ -14,35 +14,42 @@ enum StatusIconState: Equatable {
     case alert
 }
 
-/// Draws the menu bar icon: a square, like the sign, with one mark per
-/// state. One colour only: macOS tints menu bar icons itself, light or dark,
-/// to suit the wallpaper. So the state is read from the shape.
+/// Draws the menu bar icon: the sign of Chjave, with what changes in it
+/// telling the state. One colour only: macOS tints menu bar icons itself,
+/// light or dark, to suit the wallpaper. So the state is read from the shape.
+///
+/// The sign is 8 units of 2 points, with a margin of 1 point: 18 points,
+/// the height macOS gives a menu bar icon.
 enum StatusIcon {
     static func image(_ state: StatusIconState) -> NSImage {
-        // "Waiting" adds a small square beside the box.
-        let size = NSSize(width: state == .waiting ? 25 : 18, height: 18)
+        // "Waiting" adds a small square beside the sign.
+        let size = NSSize(width: state == .waiting ? 24 : 18, height: 18)
         let image = NSImage(size: size, flipped: true) { _ in
+            let u: CGFloat = 2
+            let origin = CGPoint(x: 1, y: 1)
+            func square(_ x: CGFloat, _ y: CGFloat, _ side: CGFloat) {
+                NSRect(x: origin.x + x * u, y: origin.y + y * u, width: side * u, height: side * u).fill()
+            }
             NSColor.black.set()
-            let box = NSBezierPath(rect: NSRect(x: 0.75, y: 0.75, width: 16.5, height: 16.5))
-            box.lineWidth = 1.5
-            box.stroke()
+            // Locked: the door is shut.
+            let c = Mark.c(unit: u, origin: origin, door: state != .locked)
+            NSBezierPath(cgPath: c.cgPath).fill()
 
             switch state {
-            case .idle:
-                NSRect(x: 6, y: 6, width: 6, height: 6).fill()
+            case .idle, .locked:
+                square(3, 3, 2)
             case .waiting:
-                NSRect(x: 6, y: 6, width: 6, height: 6).fill()
-                NSRect(x: 20, y: 0, width: 5, height: 5).fill()
+                square(3, 3, 2)
+                NSRect(x: 20, y: 1, width: 4, height: 4).fill()
             case .syncing:
-                NSImage(resource: .Icons.sync).draw(in: NSRect(x: 3, y: 3, width: 12, height: 12))
-            case .locked:
-                NSImage(resource: .Icons.lock).draw(in: NSRect(x: 3, y: 3, width: 12, height: 12))
+                // The secret is in the doorway: something is going out or coming in.
+                square(6, 3, 2)
             case .alert:
                 let mark = NSAttributedString(
                     string: "!",
-                    attributes: [.font: NSFont.monospacedSystemFont(ofSize: 11, weight: .bold)])
+                    attributes: [.font: NSFont.monospacedSystemFont(ofSize: 8, weight: .heavy)])
                 let bounds = mark.size()
-                mark.draw(at: NSPoint(x: (18 - bounds.width) / 2, y: (18 - bounds.height) / 2))
+                mark.draw(at: NSPoint(x: origin.x + 4 * u - bounds.width / 2, y: origin.y + 4 * u - bounds.height / 2))
             }
             return true
         }
@@ -70,7 +77,7 @@ final class StatusItemController {
         // Every action closes the menu first.
         model.close = { [weak menu] in menu?.orderOut(nil) }
 
-        let view = MenuView(model: model, vault: services.vault, lock: services.lock)
+        let view = MenuView(model: model, vault: services.vault, lock: services.lock, hotKey: services.hotKey)
         menu.contentView = NSHostingView(rootView: view)
         menu.onKey = { [weak self] key in self?.handle(key) ?? false }
         menu.onCommand = { [weak self] character in self?.model.runShortcut(character, recents: self?.recents ?? []) ?? false }

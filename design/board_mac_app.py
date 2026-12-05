@@ -1245,7 +1245,7 @@ def setting(title, text, control, last=False):
 
 
 def settings_window(tab, body, sub):
-    tabs = [("sliders", "Général"), ("lock", "Sécurité"), ("sync", "Synchronisation"), ("key", "Clés"), ("bolt", "Remplissage automatique"), ("info", "À propos")]
+    tabs = [("sliders", "Général"), ("lock", "Sécurité"), ("sync", "Synchronisation"), ("key", "Clés"), ("info", "À propos")]
     hh = SH_ - BAR
     left = v([gap(12)] + [side_row(i, n, key(f"⌘{k + 1}", color=C.text2), "on" if n == tab else None) for k, (i, n) in enumerate(tabs)], w=SBW_, h=hh,
              fill=C.surface, stroke=C.line, sides=(0, 1, 0, 0))
@@ -1256,30 +1256,30 @@ def settings_window(tab, body, sub):
 
 
 def settings_security():
-    body = [setting("Déverrouiller avec Touch ID", "La phrase de passe de ta clé reste dans le Trousseau du Mac, derrière ton empreinte.", toggle(True)),
-            setting("Verrouiller après", "Sans activité dans Chjave. Les secrets déchiffrés quittent alors la mémoire.",
+    body = [setting("Verrouiller après", "Sans usage de Chjave. Pour rouvrir, Touch ID ou ton mot de passe de session.",
                     segmented(["1 min", "5 min", "10 min", "1 h"], 2)),
-            setting("Verrouiller quand le Mac se met en veille", "Et quand la session change d'utilisateur.", toggle(True)),
+            setting("Verrouiller quand le Mac se met en veille", "Et quand son écran s'éteint ou que sa session se verrouille.", toggle(True)),
             setting("Effacer le presse-papiers après", "La copie est marquée secrète : les historiques de presse-papiers l'ignorent.",
                     segmented(["30 s", "45 s", "90 s"], 1)),
-            setting("Masquer un mot de passe révélé après", "Et toujours quand la fenêtre perd le focus.", segmented(["10 s", "30 s", "1 min"], 0)),
-            setting("Phrase de passe de la clé", "Demandée si Touch ID échoue trois fois, ou après un redémarrage.",
-                    btn("Changer…", "secondary", k="⌘P", size="s"), last=True)]
-    return settings_window("Sécurité", body, "⇥ champ suivant · espace bascule")
+            setting("Masquer un mot de passe révélé après", "Compté à partir du moment où tu l'affiches.", segmented(["10 s", "30 s", "1 min"], 0)),
+            setting("Phrase de passe de la clé", "Elle appartient à GnuPG, qui la demande lui-même. Chjave ne la voit jamais et ne la garde jamais.",
+                    None, last=True)]
+    return settings_window("Sécurité", body, "esc fermer")
 
 
 def settings_about():
-    body = [h([mark(40), v([t("Chjave", size=22, weight=600, lh=28), mono("version 0.1.0 (42) · chjave-core 0.1.0", size=12, color=C.text2, lh=18)], gap=0),
-               grow(), btn("Chercher une mise à jour", "secondary", k="⌘U", size="s")], gap=14, pad=[14, 0, 14, 0], w="fill", align="center"),
+    body = [h([mark(40), v([t("Chjave", size=22, weight=600, lh=28), mono("version 0.1.0 (1) · cœur 0.1.0", size=12, color=C.text2, lh=18)], gap=0),
+               grow()], gap=14, pad=[14, 0, 14, 0], w="fill", align="center"),
             hr(),
-            setting("Logiciel libre", "Licence MIT : tu peux lire le code, le modifier et le redistribuer.", btn("Lire la licence", "ghost", k="⌘I", size="s")),
+            setting("Éditeur", "© 2026 SAS Mindlet. Tous droits réservés.", mono("SAS Mindlet", size=12.5, lh=18)),
             setting("Code source", None, h([mono("github.com/exemple/chjave", size=12.5, lh=18), btn("Ouvrir", "secondary", k="⌘O", ico="ext", size="s")], gap=12,
                                            align="center")),
-            setting("Format", "Celui de pass : un fichier .gpg par compte, un dépôt Git. Tu peux alterner avec la ligne de commande, ou partir "
+            setting("Format", "Celui de pass : un fichier .gpg par entrée, un dépôt Git. Tu peux alterner avec la ligne de commande, ou partir "
                               "demain sans rien perdre.", None),
             setting("Outils trouvés sur ce Mac", None, mono("GnuPG 2.4.7 · Git 2.47.1", size=12.5, color=C.text2, lh=18)),
+            setting("Polices", "Inter et JetBrains Mono, sous licence SIL Open Font License.", btn("Lire la licence", "ghost", size="s")),
             setting("Vie privée", "Aucun compte, aucune mesure d'audience. Chjave ne parle qu'à ton dépôt Git.", None, last=True)]
-    return settings_window("À propos", body, "© 2026 sas mindlet")
+    return settings_window("À propos", body, "esc fermer")
 
 
 def touchid_dialog():
@@ -1337,7 +1337,7 @@ def sys_settings():
                group([row(txt("Remplir automatiquement les mots de passe et les clés d'accès"), sys_toggle(True), last=True)]),
                v([cap("Remplir automatiquement à partir de :"),
                   group([row(app_(rect(22, 22, fill=G3, radius=6), "Mots de passe"), sys_toggle(True)),
-                         row(app_(h([mark(10)], w=22, h=22, radius=6, fill="#0B0C0F", align="center", justify="center", clip=True), "Chjave"),
+                         row(app_(app_icon(22), "Chjave"),
                              sys_toggle(True), last=True)])], gap=6, w="fill"),
                v([cap("Codes de validation"),
                   group([row(txt("Configurer les codes dans"), h([t("Chjave", size=13, color=G4, lh=18), icon("down", size=12, color=G4)], gap=4,
@@ -1417,14 +1417,15 @@ def s_system():
         "Ce que Chjave règle, et ce que macOS dessine à sa place. Les réglages sont à nous, à angles droits. Touch ID, Réglages Système "
         "et les propositions de Safari sont au système : on les montre tels quels, en gris, pour savoir où notre interface s'arrête.",
         [scr("26 Réglages · Sécurité", settings_security(),
-             "⌘, ouvre une fenêtre à part, comme toute app Mac. Six rubriques, ⌘1 à ⌘6. Chaque réglage dit en une ligne ce qu'il protège ; "
-             "les durées sont des choix fermés (trois ou quatre valeurs), pas des champs libres. Les valeurs par défaut sont celles de "
-             "la fenêtre flottante : 10 min, 45 s, 10 s.", w=SW_, tags=("ensuite",)),
+             "⌘, ouvre une fenêtre à part, comme toute app Mac : depuis la fenêtre, le panneau, le menu de la barre et la barre des menus. "
+             "Cinq rubriques, ⌘1 à ⌘5. Chaque réglage dit en une ligne ce qu'il protège ; les durées sont des choix fermés, pas des champs "
+             "libres. Par défaut : 10 min, 45 s, 10 s. Rien de décoratif : pas de Touch ID à cocher ni de phrase de passe à changer, "
+             "elle appartient à GnuPG.", w=SW_, tags=("proto",)),
          scr("27 Réglages · À propos", settings_about(),
-             "La version, la licence, le dépôt : ce qu'on cherche dans un logiciel libre avant de lui confier ses mots de passe. Et deux "
-             "promesses vérifiables dans le code : le format est celui de pass, et l'application ne parle à personne d'autre que le dépôt. "
-             "La licence (MIT ici) et l'adresse du dépôt sont des exemples : à décider.",
-             w=SW_, tags=("ensuite",)),
+             "La version, l'éditeur, le dépôt : ce qu'on cherche avant de confier ses mots de passe à un logiciel. Et deux promesses "
+             "vérifiables dans le code : le format est celui de pass, et l'application ne parle à personne d'autre que le dépôt. "
+             "La licence du code n'est pas encore décidée : pas de ligne pour elle.",
+             w=SW_, tags=("proto",)),
          scr("28 Verrouillé", locked_window(),
              "Après 10 minutes, ou à la mise en veille. La fenêtre ne montre plus rien du coffre, même pas les noms. Un seul geste : le "
              "doigt, ou ↵ pour relancer la demande. La phrase de passe reste possible. Le pied garde l'état de la synchro, qui continue "

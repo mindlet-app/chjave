@@ -1,0 +1,27 @@
+# Security
+
+Chjave handles passwords. A weakness here matters more than a bug elsewhere.
+
+## Reporting a weakness
+
+Please do not open a public issue. Use GitHub's private report instead: on the repository
+page, **Security** → **Report a vulnerability**. You will get an answer within a few days.
+While the repository is private that button does not exist: tell a maintainer directly.
+
+Say what you did, what you expected, and what happened. A way to reproduce it on a
+throwaway store helps most. Never include a real password, key or passphrase in a report.
+
+## What counts
+
+- A secret that ends up somewhere it should not: a log, a file, the clipboard past its
+  delay, a crash report, the Git history in clear.
+- A way to make Chjave decrypt, copy or send something the person did not ask for.
+- A way past the lock of the window or the panel.
+- A command built from an entry name or a file content that runs something else than
+  intended.
+
+## What Chjave relies on
+
+Chjave does not do cryptography itself. It asks GnuPG to encrypt and decrypt, and Git to
+sync. A weakness in those tools should be reported to them. The private key and its
+passphrase stay with `gpg-agent`; Chjave never reads either.

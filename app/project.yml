@@ -33,7 +33,13 @@ targets:
         PRODUCT_NAME: Chjave
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
-        INFOPLIST_KEY_NSHumanReadableCopyright: ""
+        # The name under the icon, and who publishes it.
+        INFOPLIST_KEY_CFBundleDisplayName: Chjave
+        INFOPLIST_KEY_NSHumanReadableCopyright: "© 2026 SAS Mindlet"
+        # AppIcon.icon, made by design/brand/build_brand.py in Icon Composer's format.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # The keys Xcode has no setting for: the fonts shipped in the app.
+        INFOPLIST_FILE: Sources/Chjave/Info.plist
         # No Dock icon: Chjave lives in the menu bar and in its floating panel.
         INFOPLIST_KEY_LSUIElement: YES
         ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES

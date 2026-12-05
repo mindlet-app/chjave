@@ -281,6 +281,7 @@ fn a_store_from_creation_to_sync() {
         "Ada Example <ada@example.com>"
     );
     assert!(report.gpg_version.is_some());
+    assert!(report.git_version.is_some());
 
     // --- a machine without the private key says so
     let stranger = GpgHome::new(&here.join("stranger"));

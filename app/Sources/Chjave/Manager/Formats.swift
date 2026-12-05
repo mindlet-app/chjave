@@ -1,3 +1,4 @@
+import ChjaveCore
 import Foundation
 
 /// How the window writes dates, keys and codes. One place, so a date reads
@@ -14,6 +15,14 @@ enum Formats {
 
     static func moment(_ unixSeconds: UInt64) -> String {
         moment(Date(timeIntervalSince1970: TimeInterval(unixSeconds)))
+    }
+
+    /// A delay in full words: "10 minutes", "1 hour".
+    static func duration(_ seconds: TimeInterval) -> String {
+        let formatter = DateComponentsFormatter()
+        formatter.unitsStyle = .full
+        formatter.allowedUnits = [.hour, .minute, .second]
+        return formatter.string(from: seconds) ?? ""
     }
 
     /// "13:38".
@@ -48,6 +57,20 @@ enum Formats {
         let end = Array(fingerprint.suffix(16))
         return stride(from: 0, to: end.count, by: 4).map { String(end[$0..<min($0 + 4, end.count)]) }
             .joined(separator: " ")
+    }
+
+    /// A key in one line: "ada@example.com · A828 3691 723D CDD4 · created
+    /// on 14 March 2025 · no expiry".
+    static func key(_ key: KeyInfo) -> String {
+        var parts = [email(of: key.userId), fingerprint(key.fingerprint)].compactMap(\.self)
+        if let created = key.created { parts.append(String(localized: .setupKeyCreated(day: day(created)))) }
+        parts.append(expiry(of: key))
+        return parts.joined(separator: " · ")
+    }
+
+    /// "no expiry", or the day the key stops being valid.
+    static func expiry(of key: KeyInfo) -> String {
+        key.expires.map { String(localized: .setupKeyExpires(day: day($0))) } ?? String(localized: .setupKeyNoExpiry)
     }
 
     /// The name in "Ada Example <ada@example.com>".

@@ -1,0 +1,49 @@
+# Checks the Rust side on every push: formatting, lints, tests.
+#
+# It runs on Linux, where minutes are cheap. The command line supports Linux, and the
+# core has nothing specific to the Mac. The Mac app is not built here: it needs Xcode,
+# and Mac minutes cost ten times more on a private repository. Build it with
+# scripts/run-app.sh, and a release with scripts/release.sh.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A new push cancels the run of the previous one on the same branch.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # The same Rust as on the Mac where Chjave is written. A newer compiler brings new
+  # lints: raise this number on purpose, not by surprise.
+  RUST_VERSION: "1.94.0"
+
+jobs:
+  rust:
+    name: Rust
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # The tests build throwaway stores: they need the same tools as Chjave itself.
+      - name: Tools
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --component clippy,rustfmt
+          rustup default "$RUST_VERSION"
+          rustc --version
+          gpg --version | head -1
+          git --version
+      - uses: Swatinem/rust-cache@v2
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Lints
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Tests
+        run: cargo test --workspace

@@ -117,6 +117,12 @@ impl Repository {
         self.root.join(".git").exists()
     }
 
+    /// "2.47.1", for diagnostics.
+    pub fn version(&self) -> Result<String> {
+        let output = Command::new(&self.program).arg("--version").output()?;
+        Ok(parse_version(&String::from_utf8_lossy(&output.stdout)))
+    }
+
     /// Turns the store into a repository.
     pub fn init(&self) -> Result<()> {
         if !self.exists() {
@@ -289,6 +295,16 @@ impl Repository {
 /// that never appears in them (the "unit separator").
 const LOG_FORMAT: &str = "--pretty=format:%H%x1f%an%x1f%at%x1f%s";
 
+/// The number in "git version 2.39.5 (Apple Git-154)": Apple adds its own
+/// build after it.
+fn parse_version(text: &str) -> String {
+    let first = text.lines().next().unwrap_or_default();
+    let version = first
+        .split(' ')
+        .find(|word| word.starts_with(|c: char| c.is_ascii_digit()));
+    version.unwrap_or_default().to_string()
+}
+
 fn parse_log(text: &str) -> Vec<Commit> {
     text.lines()
         .filter_map(|line| {
@@ -358,6 +374,16 @@ fn without_credentials(url: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_the_version_whoever_built_git() {
+        assert_eq!(parse_version("git version 2.47.1\n"), "2.47.1");
+        assert_eq!(
+            parse_version("git version 2.39.5 (Apple Git-154)\n"),
+            "2.39.5"
+        );
+        assert_eq!(parse_version(""), "");
+    }
 
     #[test]
     fn hides_credentials_in_a_remote_address() {

@@ -1,0 +1,37 @@
+# Changelog
+
+What changed in each version of Chjave, newest first.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
+follow [Semantic Versioning](https://semver.org).
+
+## [Unreleased]
+
+Nothing yet.
+
+## [0.1.0] - not released yet
+
+The first version meant to be installed. It works on the real store, with the real key.
+
+### Added
+
+- **Floating panel**, opened from anywhere with `⌥Space`: search, copy the password with
+  `↵`, the 2FA code with `⌘↵`, most used entries first.
+- **The island**: after a copy, the notch says what was copied and counts down until the
+  clipboard is cleared. On a screen without a notch it hangs from the menu bar.
+- **Menu bar item**: sync state, recent entries, lock.
+- **Window**: sections and folders, list, detail; create, edit and delete an entry;
+  password generator; sync state and journal; first launch in four steps; lock with
+  Touch ID.
+- **Settings, main menu and About window.**
+- **Command line** `chjave`: full-screen selector, `show`, `otp`, `ls`, `add`, `gen`,
+  `status`, `sync`, `init`, `doctor`, each with `--json`.
+- English and French, light and dark themes, shortcuts that work on every keyboard layout.
+- App icon, menu bar icon and logo. Inter and JetBrains Mono ship inside the app.
+- `scripts/release.sh` builds a signed disk image, and notarizes it when a Developer ID
+  certificate is available.
+
+### Known limits
+
+- Apple silicon only.
+- Not notarized yet: the build runs on the Mac that built it.
+- No move, rename, history, sharing or import in the app yet. See [ROADMAP.md](ROADMAP.md).

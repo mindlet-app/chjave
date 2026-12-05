@@ -55,32 +55,9 @@ struct SidebarView: View {
     private func row(
         _ section: ManagerModel.Section, icon: ImageResource, title: Text, key: String? = nil, count: Int? = nil
     ) -> some View {
-        let isOn = model.section == section
-        return Button {
+        SidebarRow(icon: icon, title: title, key: key, count: count, isOn: model.section == section) {
             model.section = section
-        } label: {
-            HStack(spacing: 10) {
-                Icon(icon).foregroundStyle(isOn ? Color.ink : Color.secondaryInk)
-                title
-                    .font(Theme.sans(13, weight: isOn ? .semibold : .regular))
-                    .foregroundStyle(Color.ink)
-                    .lineLimit(1)
-                Spacer(minLength: 4)
-                if let key { KeyCap(key: key, color: .secondaryInk) }
-                if let count {
-                    Text(verbatim: "\(count)").font(Theme.mono(11, weight: .regular)).foregroundStyle(Color.secondaryInk)
-                }
-            }
-            .padding(.leading, 16)
-            .padding(.trailing, 12)
-            .frame(height: 30)
-            // The chosen view: a paper line with an ink edge.
-            .background(isOn ? Color.paper : Color.clear)
-            .overlay(alignment: .leading) { Rectangle().fill(isOn ? Color.ink : Color.clear).frame(width: 3) }
-            .contentShape(Rectangle())
         }
-        .buttonStyle(PressedStyle())
-        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 

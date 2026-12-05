@@ -6,11 +6,16 @@ import AppKit
 final class Services {
     let vault = VaultModel()
     let clipboard: ClipboardModel
-    let lock = LockModel()
-    /// False when another app already holds `⌥Space`: the first launch says so.
-    var hotKeyIsFree = true
+    let settings: SettingsModel
+    let lock: LockModel
+    let hotKey: HotKeyModel
+    let loginItem = LoginItem()
 
     init() {
+        let settings = SettingsModel()
+        self.settings = settings
+        lock = LockModel(settings: settings)
+        hotKey = HotKeyModel(settings: settings)
         #if DEBUG
             // Automated checks copy into a private clipboard, not yours.
             if ProcessInfo.processInfo.environment["CHJAVE_PRIVATE_CLIPBOARD"] == "1" {

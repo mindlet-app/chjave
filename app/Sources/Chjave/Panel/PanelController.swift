@@ -10,9 +10,10 @@ final class PanelController {
     let model = PanelModel()
     private let services: Services
     /// `⌘N`: create an entry, named after what was typed. `⌘O`: open the
-    /// main window. Both live there.
+    /// main window. Both live there. `⌘,`: open the settings.
     var onNewEntry: ((String) -> Void)?
     var onOpenApp: (() -> Void)?
+    var onSettings: (() -> Void)?
 
     init(services: Services) {
         self.services = services
@@ -63,6 +64,9 @@ final class PanelController {
         case "o":
             hide()
             onOpenApp?()
+        case ",":
+            hide()
+            onSettings?()
         default: return false
         }
         return true
@@ -91,7 +95,7 @@ final class PanelController {
                 case .password, .username:
                     services.clipboard.copySecret(
                         secret.password, kind: .password, entryPath: entry.path,
-                        lifetime: ClipboardModel.passwordLifetime)
+                        lifetime: services.settings.clipboardLifetime)
                 }
                 hide()
                 await services.vault.markUsed(entry.path)

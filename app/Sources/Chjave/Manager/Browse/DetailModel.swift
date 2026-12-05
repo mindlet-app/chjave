@@ -26,20 +26,19 @@ final class DetailModel {
     /// Until when the password shows in clear. Nil when it is masked.
     private(set) var revealedUntil: Date?
 
-    /// How long a password stays in clear before it masks itself.
-    static let revealLifetime: TimeInterval = 10
-
     /// How to decrypt. Set by the window's model, which also checks the lock.
     @ObservationIgnored var read: @MainActor (String) async throws -> SecretData = { _ in
         throw ManagerModel.Locked()
     }
 
     private let vault: VaultModel
+    private let settings: SettingsModel
     private var loading: Task<Void, Never>?
     private var masking: Task<Void, Never>?
 
-    init(vault: VaultModel) {
+    init(vault: VaultModel, settings: SettingsModel) {
         self.vault = vault
+        self.settings = settings
     }
 
     var secret: SecretData? {
@@ -102,15 +101,17 @@ final class DetailModel {
         state = .failed(failure)
     }
 
-    /// Shows the password in clear for a few seconds, or masks it again.
+    /// Shows the password in clear for the time chosen in the settings, or
+    /// masks it again.
     func toggleReveal() {
         guard secret != nil, !isRevealed else {
             hide()
             return
         }
-        revealedUntil = .now.addingTimeInterval(Self.revealLifetime)
+        let lifetime = settings.revealLifetime
+        revealedUntil = .now.addingTimeInterval(lifetime)
         masking = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(Self.revealLifetime))
+            try? await Task.sleep(for: .seconds(lifetime))
             guard !Task.isCancelled else { return }
             self?.revealedUntil = nil
         }

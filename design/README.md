@@ -63,7 +63,7 @@ mono en capitales, une couleur vive en aplat et rarement.
 - **Contraste** : AA au minimum (4,5:1 pour le texte). Brume (`text3`) ne porte jamais une information seule.
 - **Thèmes** : clair (Lait) et sombre (Nuit). Montrer les écrans clés dans les deux.
 - **Ton des textes** : français, tutoiement, phrases courtes, un bouton dit ce qu'il fait (« Copier le code », pas « OK »).
-- **Signe** : le carré à cœur violet est provisoire. Ce n'est pas un logo.
+- **Signe** : un C carré qui garde un carré violet, avec une porte à droite. Construit sur 8 unités dans `brand/build_brand.py`, qui sort aussi l'icône de l'app. Voir `brand/README.md`.
 
 ## Données d'exemple
 

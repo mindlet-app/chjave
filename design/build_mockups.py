@@ -101,8 +101,11 @@ def hints(x, y, pairs, dark=False):
 
 
 def mark(x, y, s=12):
-    """Signe provisoire : un carré d'encre, un carré violet dedans."""
-    return [R(x, y, s, s, fill=INK), R(x + s // 4, y + s // 4, s // 2, s // 2, fill=ACCENT)]
+    """Le signe : un C carré qui garde un carré violet. Même grille de 8 unités que kit.mark()."""
+    u = s / 8
+    return [R(x, y, s, 2 * u, fill=INK), R(x, y + 6 * u, s, 2 * u, fill=INK), R(x, y + 2 * u, 2 * u, 4 * u, fill=INK),
+            R(x + 6 * u, y + 2 * u, 2 * u, u, fill=INK), R(x + 6 * u, y + 5 * u, 2 * u, u, fill=INK),
+            R(x + 3 * u, y + 3 * u, 2 * u, 2 * u, fill=ACCENT)]
 
 
 # ---------------------------------------------------------------- la fenêtre

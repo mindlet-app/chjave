@@ -114,7 +114,7 @@ struct SetupView: View {
             default: .setupContinue
             }
         case .backup: .setupContinue
-        case .mac: .setupMacFinish
+        case .mac: .setupMacFinish(shortcut: model.hotKey.current.label)
         }
     }
 }
@@ -295,7 +295,7 @@ private struct StoreStep: View {
                     if let key = health.usableKeys.first {
                         Found(
                             title: String(localized: .setupStoreFoundKey(name: Formats.name(of: key.userId))),
-                            detail: Formats.fingerprint(key.fingerprint) + " · " + expiry(key))
+                            detail: Formats.fingerprint(key.fingerprint) + " · " + Formats.expiry(of: key))
                     } else {
                         Found(title: String(localized: .setupStoreFoundNoKey), detail: nil, isMissing: true)
                     }
@@ -360,11 +360,6 @@ private struct Found: View {
     }
 }
 
-/// "no expiry", or the day the key stops being valid.
-private func expiry(_ key: KeyInfo) -> String {
-    key.expires.map { String(localized: .setupKeyExpires(day: Formats.day($0))) } ?? String(localized: .setupKeyNoExpiry)
-}
-
 // MARK: 2. The key
 
 private struct KeyStep: View {
@@ -404,13 +399,8 @@ private struct KeyStep: View {
         .task(id: model.keyChoice) { focus = model.keyChoice == .create ? .name : nil }
     }
 
-    /// "ada@example.com · A828 3691 723D CDD4 · created 14 March 2025 · no expiry".
     private func describe(_ option: SetupModel.KeyOption) -> String {
-        let key = option.key
-        var parts = [Formats.email(of: key.userId), Formats.fingerprint(key.fingerprint)].compactMap(\.self)
-        if let created = key.created { parts.append(String(localized: .setupKeyCreated(day: Formats.day(created)))) }
-        parts.append(expiry(key))
-        let line = parts.joined(separator: " · ")
+        let line = Formats.key(option.key)
         return option.isSelectable ? line : line + ". " + String(localized: .setupKeyWrong)
     }
 }
@@ -468,17 +458,20 @@ private struct MacStep: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                // The shortcut in use: ⌥ Space, unless another one was recorded in the settings.
+                let keys = model.hotKey.current.keys
                 HStack(spacing: 8) {
-                    BigKey(text: "⌥")
-                    Text(verbatim: "+").font(Theme.sans(15)).foregroundStyle(Color.secondaryInk)
-                    BigKey(text: String(localized: .keySpace).uppercased())
+                    ForEach(Array(keys.enumerated()), id: \.offset) { index, key in
+                        if index > 0 { Text(verbatim: "+").font(Theme.sans(15)).foregroundStyle(Color.secondaryInk) }
+                        BigKey(text: key.uppercased())
+                    }
                 }
                 .accessibilityElement()
-                .accessibilityLabel(Text(verbatim: "⌥ " + String(localized: .keySpace)))
+                .accessibilityLabel(Text(verbatim: model.hotKey.current.label))
             }
             Rule()
             HStack(spacing: 8) {
-                if model.hotKeyIsFree {
+                if model.hotKey.isFree {
                     Icon(.Icons.check, size: 14).foregroundStyle(Color.ink)
                     Text(.setupMacHotkeyFree).font(Theme.sans(13)).foregroundStyle(Color.ink)
                 } else {

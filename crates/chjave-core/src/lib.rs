@@ -15,3 +15,6 @@ pub mod store;
 pub mod usage;
 
 pub use error::{Error, Result};
+
+/// The version of this crate, for an "about" screen or a diagnostic.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");

@@ -359,6 +359,7 @@ pub struct Health {
     pub gpg_program: Option<String>,
     pub gpg_version: Option<String>,
     pub git_found: bool,
+    pub git_version: Option<String>,
     pub store_path: String,
     pub store_exists: bool,
     pub entry_count: u32,
@@ -550,6 +551,12 @@ fn now() -> u64 {
 
 // ------------------------------------------------------------------ functions
 
+/// The version of the core this app was built with: "0.1.0".
+#[uniffi::export]
+pub fn core_version() -> String {
+    chjave_core::VERSION.to_string()
+}
+
 /// Where the store is unless told otherwise.
 #[uniffi::export]
 pub fn default_store_path() -> String {
@@ -663,6 +670,7 @@ pub fn inspect_health(store_path: Option<String>) -> Health {
             .map(|program| program.display().to_string()),
         gpg_version: health.gpg_version,
         git_found: health.git_found,
+        git_version: health.git_version,
         store_path: health.store_path.display().to_string(),
         store_exists: health.store_exists,
         entry_count: health.entry_count as u32,

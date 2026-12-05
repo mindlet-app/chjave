@@ -10,7 +10,7 @@ import SwiftUI
 final class ManagerWindowController: NSObject, NSWindowDelegate {
     private let services: Services
     private let model: ManagerModel
-    private var window: ManagerWindow?
+    private var window: KeyedWindow?
 
     init(services: Services) {
         self.services = services
@@ -22,27 +22,36 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
     func show(newEntry: Bool = false, named name: String = "") {
         let window = window ?? makeWindow()
         // With a main window open Chjave is a regular app: Dock icon, ⌘Tab.
-        NSApplication.shared.setActivationPolicy(.regular)
-        // An app without a Dock icon is never the one in front, and the menu
-        // or the panel that asked for this window has just closed. The polite
-        // request (`activate()`) is refused in that case and the window would
-        // open behind the others: ask to come in front whatever is there.
-        bringToFront(window)
-        // Becoming a regular app can take a moment: ask again if it did.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
-            if !NSApplication.shared.isActive { self?.bringToFront(window) }
-        }
+        Foreground.show(window)
         model.appear()
         if newEntry { model.newEntryWhenReady(named: name) }
     }
 
-    private func bringToFront(_ window: NSWindow) {
-        NSApplication.shared.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
+    /// What the first launch knows about the keys and their backup. The
+    /// Settings window reads it too.
+    var setup: SetupModel { model.setup }
+
+    // MARK: The menu bar
+
+    /// Whether the menu bar can run `command`, the keyboard being in
+    /// `front`. Most commands need the main window there.
+    func canRun(_ command: ManagerCommand, in front: NSWindow?) -> Bool {
+        guard command.worksFromAnywhere || (front != nil && front === window) else { return false }
+        return model.canRun(command)
     }
 
-    private func makeWindow() -> ManagerWindow {
-        let window = ManagerWindow(
+    func run(_ command: ManagerCommand) {
+        // A new entry is created in the main window: it comes first.
+        if command == .newEntry, model.canRun(command) { show(newEntry: true) } else { model.run(command) }
+    }
+
+    /// The section of the sidebar in front, for its check mark in the menu.
+    var section: ManagerModel.Section { model.section }
+    /// True while the password of the selected entry shows in clear.
+    var isRevealed: Bool { model.detail.isRevealed }
+
+    private func makeWindow() -> KeyedWindow {
+        let window = KeyedWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1180, height: 721),
             styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
         // A real title bar, in the colour of the sidebar under it.
@@ -89,7 +98,7 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         services.clipboard.isShownInWindow = false
         model.keyChanged(false)
-        NSApplication.shared.setActivationPolicy(.accessory)
+        if let window { Foreground.closed(window) }
     }
 
     #if DEBUG
@@ -156,28 +165,4 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
             }
         }
     #endif
-}
-
-/// The window itself. It reads every key press before the text fields do,
-/// and offers it to the model: one place decides what a shortcut does,
-/// whether the keyboard is in a field or not.
-final class ManagerWindow: NSWindow {
-    /// Return false to let the key through.
-    var onKey: ((KeyStroke) -> Bool)?
-
-    override func sendEvent(_ event: NSEvent) {
-        // While an input method is composing (accents, Japanese…), arrows,
-        // Return and Escape belong to it.
-        let isComposing = (firstResponder as? NSTextView)?.hasMarkedText() ?? false
-        if !isComposing, let stroke = KeyStroke(event) {
-            if onKey?(stroke) == true { return }
-            // ⌘W closes the window, as everywhere. Chjave has no File menu
-            // to carry that shortcut, so the window answers it itself.
-            if stroke == .command("w") {
-                performClose(nil)
-                return
-            }
-        }
-        super.sendEvent(event)
-    }
 }

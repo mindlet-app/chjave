@@ -85,8 +85,9 @@ struct FooterView: View {
                 Spacer(minLength: 16)
                 if model.detail.state == .loading || model.isLoadingCodes {
                     SystemLabel(.panelWorking, color: .ink)
-                } else if model.form == nil {
-                    KeyHint(key: "⌥ " + String(localized: .keySpace).uppercased(), action: .footerQuickSearch)
+                } else if model.form == nil, model.services.hotKey.isFree {
+                    // The global shortcut, as chosen in the settings. Not shown when macOS did not grant it.
+                    KeyHint(key: model.services.hotKey.current.label.uppercased(), action: .footerQuickSearch)
                 }
             }
             .padding(.leading, 16)

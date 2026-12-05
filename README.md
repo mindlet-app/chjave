@@ -1,0 +1,119 @@
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="design/brand/chjave-lockup-on-dark.svg">
+    <img src="design/brand/chjave-lockup.svg" alt="Chjave" height="40">
+  </picture>
+</p>
+
+An interface for [`pass`](https://www.passwordstore.org), the standard Unix password manager.
+"Chjave" is the Corsican word for "key".
+
+Chjave does not replace `pass`. It reads and writes the same store, with the same tools:
+one GnuPG-encrypted file per entry, in `~/.password-store`, synced with Git. Anything
+`pass` can read, Chjave can read, and the other way round.
+
+## What is here
+
+| | |
+| --- | --- |
+| **Floating panel** | `⌥Space` from anywhere. Type a few letters, `↵` copies the password, `⌘↵` the 2FA code. |
+| **Island** | After a copy, the notch says what was copied and counts down until the clipboard is cleared. |
+| **Menu bar item** | Sync state, recent entries, lock. |
+| **Window** | Browse, create, edit and delete entries; password generator; sync journal; first-launch setup. |
+| **Settings** | Clipboard delay, lock, shortcut, sync, keys, about. |
+| **Command line** | `chjave`: a full-screen selector, plus `show`, `otp`, `ls`, `add`, `gen`, `sync`, `status`, `init`, `doctor`. |
+
+English and French. Light and dark. See [ROADMAP.md](ROADMAP.md) for what is done and what comes next.
+
+## Requirements
+
+- A Mac with Apple silicon, macOS 15 or later
+- GnuPG and Git: `brew install gnupg git`
+- An existing `pass` store, or let the first launch create one
+
+## Install
+
+There is no public download yet. Build it on your Mac:
+
+```bash
+./scripts/run-app.sh
+```
+
+That builds the Rust core, generates the Xcode project, builds the app and opens it.
+To install a release build in `/Applications`, see [Releasing](#releasing).
+
+The command line alone:
+
+```bash
+cargo install --path crates/chjave-cli
+```
+
+## Security model
+
+- **Your secrets never leave GnuPG.** Chjave asks `gpg` to decrypt one entry at a time, when
+  you ask for it. The private key and its passphrase stay with `gpg-agent`; Chjave never
+  sees either.
+- **Nothing is kept decrypted.** A password goes to the clipboard, marked as concealed so
+  clipboard managers skip it, and is cleared after 45 seconds (the delay is a setting).
+- **No server, no account, no telemetry.** The only network traffic is `git` talking to
+  the remote you chose for your store.
+- **What Git shows.** Entry names are file names: readable by anyone who can read the
+  repository. Their content is not.
+- **The lock.** The window and the panel lock when the Mac sleeps or after a delay, and
+  open again with Touch ID. This lock guards the interface. The guard of the secrets
+  themselves is your GnuPG key.
+
+Found a weakness? See [SECURITY.md](SECURITY.md).
+
+## How it is built
+
+```
+crates/chjave-core   everything Chjave knows how to do: store, search, GnuPG, Git, 2FA, generator
+crates/chjave-cli    the `chjave` command
+crates/chjave-ffi    the bridge to Swift (UniFFI), kept thin
+app/                 the Mac app: Swift 6, SwiftUI and AppKit, described in app/project.yml
+design/              the mockups and the design tokens, built by Python scripts
+scripts/             build-core.sh, run-app.sh, release.sh
+```
+
+One rule: logic needed twice lives in the core. The app and the command line are two
+faces of the same Rust code.
+
+Colours, sizes and icons are written once, in `design/kit.py`. The mockups and the app's
+asset catalogue are both generated from it, so the code only names roles (`accent`,
+`surface`…), never values. See [design/README.md](design/README.md) and, for the logo,
+[design/brand/README.md](design/brand/README.md).
+
+## Development
+
+You need Rust (stable), Xcode 26 or later, and XcodeGen (`brew install xcodegen`).
+
+```bash
+cargo fmt --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+(cd app/Packages/ChjaveCore && swift test)
+./scripts/run-app.sh
+```
+
+The tests never touch your own store: each one builds a throwaway store with a throwaway
+key. To run the app on a store of your choice, set `PASSWORD_STORE_DIR` and `GNUPGHOME`.
+
+## Releasing
+
+```bash
+./scripts/release.sh
+```
+
+builds `dist/Chjave-<version>.dmg`. Without a signing identity the app is signed for this
+Mac only. To distribute it to other Macs, it must be signed with a Developer ID certificate
+and notarized by Apple; the script does both when `CHJAVE_SIGN_IDENTITY` and
+`CHJAVE_NOTARY_PROFILE` are set. The header of the script explains each step.
+
+## Credits
+
+The interface is set in [Inter](https://rsms.me/inter/) and
+[JetBrains Mono](https://www.jetbrains.com/lp/mono/), both under the SIL Open Font
+License 1.1. `pass` is the work of Jason A. Donenfeld.
+
+© 2026 SAS Mindlet. All rights reserved.

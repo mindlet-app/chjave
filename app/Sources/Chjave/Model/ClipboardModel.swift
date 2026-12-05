@@ -5,8 +5,9 @@ import Observation
 ///
 /// A secret is copied "concealed": a type that clipboard managers agree to
 /// skip (nspasteboard.org), so it never lands in a history. It is cleared
-/// after 45 seconds, but only if the clipboard still holds it: if you copied
-/// something else meanwhile, Chjave leaves that alone.
+/// after a delay chosen in the settings (45 seconds unless changed), but
+/// only if the clipboard still holds it: if you copied something else
+/// meanwhile, Chjave leaves that alone.
 @MainActor
 @Observable
 final class ClipboardModel {
@@ -36,9 +37,6 @@ final class ClipboardModel {
     /// footer. The island would only repeat it.
     var isShownInWindow = false
 
-    /// How long a password stays in the clipboard.
-    static let passwordLifetime: TimeInterval = 45
-
     private let pasteboard: NSPasteboard
     /// The pasteboard counts every change. Remembering the count of our own
     /// write is how we know, later, that nobody wrote after us.
@@ -49,6 +47,11 @@ final class ClipboardModel {
 
     init(pasteboard: NSPasteboard = .general) {
         self.pasteboard = pasteboard
+    }
+
+    /// True while the clipboard holds a secret Chjave put there.
+    var holdsSecret: Bool {
+        ownChangeCount == pasteboard.changeCount
     }
 
     /// Copies a secret and schedules its removal after `lifetime` seconds.

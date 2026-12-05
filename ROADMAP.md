@@ -38,9 +38,13 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
       `design/kit.py` (`accent`, `on_accent`, `accent_inv`…) and the code only names
       roles, so a theme is one more set of values: the kit exports each set, the app
       reads the chosen one instead of the single set compiled in today.
-- [ ] Move and rename, history and restore, sharing, health, import, settings
+- [x] Settings window (`⌘,`): open at login, appearance, global shortcut, lock delay,
+      lock on sleep, clipboard and reveal delays, sync, keys and their backup, about
+- [x] A full menu bar while a window is open, one path per shortcut: what a menu lists,
+      the menu runs
+- [x] Logo, app icon, menu bar icon drawn from the sign; fonts bundled in the app
+- [ ] Move and rename, history and restore, sharing, health, import
 - [ ] Resolve a sync conflict in the app
-- [ ] Fonts bundled in the app, real menu bar icon
 
 ## Command line
 
@@ -53,4 +57,7 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
 ## Later
 
 - [ ] iPhone app and AutoFill; the copy countdown as a Live Activity in the Dynamic Island
-- [ ] Intel Macs, signed and notarized builds
+- [ ] Intel Macs
+- [ ] Signed and notarized builds: `scripts/release.sh` is ready, it needs a
+      "Developer ID Application" certificate
+- [ ] Updates checked from the app, once there is somewhere to publish them

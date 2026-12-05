@@ -7,6 +7,12 @@ struct LockedView: View {
 
     private var lock: LockModel { model.services.lock }
 
+    private var detail: LocalizedStringResource {
+        let settings = model.services.settings
+        let delay = Formats.duration(settings.idleLimit)
+        return settings.locksOnSleep ? .lockedDetail(delay: delay) : .lockedDetailNoSleep(delay: delay)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
@@ -20,8 +26,8 @@ struct LockedView: View {
                     .font(Theme.sans(30, weight: .semibold))
                     .kerning(-0.45)
                     .foregroundStyle(Color.ink)
-                // The delay is read from the lock itself: the sentence cannot drift from what it does.
-                Text(.lockedDetail(minutes: Int(LockModel.idleLimit / 60)))
+                // The delay is read from the settings the lock obeys: the sentence cannot drift from what it does.
+                Text(detail)
                     .font(Theme.sans(14))
                     .foregroundStyle(Color.secondaryInk)
                     .lineSpacing(4)

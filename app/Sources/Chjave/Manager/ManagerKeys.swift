@@ -48,11 +48,17 @@ struct KeyStroke: Equatable {
     }
 }
 
-/// Every shortcut of the main window, in one place.
+/// The keys of the main window that the menu bar does not list: arrows,
+/// `↵`, `ESC`, and what a form or a sheet does with its own keys.
 ///
 /// The window hands each key press to `handle` before any text field sees
 /// it. Returning false lets the key through: that is how letters still
 /// reach the field being typed in.
+///
+/// A shortcut has one path. What the menu bar lists (`⌘N`, `⌘1`, `⌘S`…)
+/// is a `ManagerCommand`, run by the menu; it only reaches `handle` when
+/// its menu item is disabled, and then it means something else here: `⌘S`
+/// saves the form in front.
 extension ManagerModel {
     func handle(_ stroke: KeyStroke) -> Bool {
         switch screen {
@@ -76,18 +82,7 @@ extension ManagerModel {
 
     /// The keys of the three columns, and of the sync view.
     private func handleMain(_ stroke: KeyStroke) -> Bool {
-        switch stroke {
-        case .command("n"): newEntry()
-        case .command("1"): section = .all
-        case .command("3"): section = .otp
-        case .command("4"): section = .recents
-        case .command("j"): section = .sync
-        case .command("s"): synchronize()
-        case .command("l"): lock()
-        case KeyStroke(key: .delete, command: true, shift: true): clearClipboard()
-        default: return section == .sync ? handleJournal(stroke) : handleBrowse(stroke)
-        }
-        return true
+        section == .sync ? handleJournal(stroke) : handleBrowse(stroke)
     }
 
     private func handleBrowse(_ stroke: KeyStroke) -> Bool {
@@ -95,16 +90,6 @@ extension ManagerModel {
         case KeyStroke(key: .up): moveSelection(by: -1)
         case KeyStroke(key: .down): moveSelection(by: 1)
         case KeyStroke(key: .enter): copyPassword()
-        case KeyStroke(key: .enter, command: true): copyCode()
-        case .command("f"): isFiltering = true
-        case .command("e"): beginEdit()
-        case .command("r"): detail.toggleReveal()
-        case .command("u"): copyUsername()
-        case .command("o"): openAddress()
-        case KeyStroke(key: .delete, command: true):
-            // In the filter field, ⌘⌫ erases what was typed, as everywhere.
-            if isFiltering { return false }
-            askDelete()
         case KeyStroke(key: .escape):
             guard isFiltering || !filter.isEmpty else { return false }
             filter = ""
@@ -164,5 +149,82 @@ extension ManagerModel {
         default: return false
         }
         return true
+    }
+}
+
+/// What the menu bar can ask of the main window. Each one is a line of a
+/// menu, with its shortcut: see `MainMenu`.
+enum ManagerCommand: CaseIterable {
+    // These work from any window, and with none open.
+    case newEntry, synchronize, lock, clearClipboard
+    // The sections of the sidebar.
+    case showAll, showOtp, showRecents, showSync
+    // The list, and the selected entry.
+    case filter, edit, reveal, copyPassword, copyUsername, copyCode, openAddress, delete
+
+    /// False for what only makes sense with the main window in front.
+    var worksFromAnywhere: Bool {
+        switch self {
+        case .newEntry, .synchronize, .lock, .clearClipboard: true
+        default: false
+        }
+    }
+
+    var section: ManagerModel.Section? {
+        switch self {
+        case .showAll: .all
+        case .showOtp: .otp
+        case .showRecents: .recents
+        case .showSync: .sync
+        default: nil
+        }
+    }
+}
+
+extension ManagerModel {
+    /// Whether `command` can run right now. The menu bar greys out the rest,
+    /// and a greyed shortcut is left to `handle`.
+    func canRun(_ command: ManagerCommand) -> Bool {
+        // A form or a sheet in front keeps the keyboard for itself.
+        guard sheet == nil, form == nil else { return false }
+        let isBrowsing = screen == .main && section != .sync
+        switch command {
+        // Locked, or still reading the store: the sheet opens once the entries are on screen.
+        case .newEntry: return screen != .setup
+        case .synchronize: return vault.syncBadge != .localOnly && vault.syncBadge != .syncing
+        case .lock: return services.lock.canLock
+        case .clearClipboard: return services.clipboard.holdsSecret
+        case .showAll, .showOtp, .showRecents, .showSync: return screen == .main
+        case .filter: return isBrowsing
+        case .edit, .reveal: return isBrowsing && detail.secret != nil
+        case .copyPassword: return isBrowsing && selectedEntry != nil
+        case .copyUsername:
+            // Unknown until the entry is decrypted: then it is tried.
+            guard isBrowsing, selectedEntry != nil else { return false }
+            return detail.secret.map { $0.username?.nonBlank != nil } ?? true
+        case .copyCode: return isBrowsing && selectedEntry.map { $0.hasOtp != false } ?? false
+        case .openAddress: return isBrowsing && detail.secret?.url?.nonBlank != nil
+        // In the filter field, ⌘⌫ erases what was typed, as everywhere.
+        case .delete: return isBrowsing && selectedEntry != nil && !isFiltering
+        }
+    }
+
+    func run(_ command: ManagerCommand) {
+        guard canRun(command) else { return }
+        switch command {
+        case .newEntry: newEntryWhenReady(named: "")
+        case .synchronize: synchronize()
+        case .lock: lock()
+        case .clearClipboard: clearClipboard()
+        case .showAll, .showOtp, .showRecents, .showSync: command.section.map { section = $0 }
+        case .filter: isFiltering = true
+        case .edit: beginEdit()
+        case .reveal: detail.toggleReveal()
+        case .copyPassword: copyPassword()
+        case .copyUsername: copyUsername()
+        case .copyCode: copyCode()
+        case .openAddress: openAddress()
+        case .delete: askDelete()
+        }
     }
 }

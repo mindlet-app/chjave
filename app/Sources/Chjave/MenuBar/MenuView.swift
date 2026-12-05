@@ -10,6 +10,7 @@ struct MenuActions {
     var copyPassword: (Entry) -> Void = { _ in }
     var sync: () -> Void = {}
     var lock: () -> Void = {}
+    var settings: () -> Void = {}
     var quit: () -> Void = {}
 }
 
@@ -21,8 +22,9 @@ final class MenuModel {
     @ObservationIgnored var actions = MenuActions()
     @ObservationIgnored var close: () -> Void = {}
 
-    /// Lines that are always there: search, new, open, sync, lock, quit.
-    static let fixedRows = 6
+    /// Lines that are always there: search, new, open, sync, lock,
+    /// settings, quit.
+    static let fixedRows = 7
 
     func move(by offset: Int, among count: Int) {
         selection = min(max(selection + offset, 0), count - 1)
@@ -35,7 +37,7 @@ final class MenuModel {
     }
 
     /// Runs the selected line. Lines are numbered from the top: three fixed
-    /// ones, the recent entries, then three fixed ones.
+    /// ones, the recent entries, then four fixed ones.
     func runSelected(recents: [Entry]) {
         let afterRecents = selection - 3 - recents.count
         switch selection {
@@ -47,6 +49,7 @@ final class MenuModel {
             switch afterRecents {
             case 0: run(actions.sync)
             case 1: run(actions.lock)
+            case 2: run(actions.settings)
             default: run(actions.quit)
             }
         }
@@ -58,6 +61,7 @@ final class MenuModel {
         case "n": run(actions.newEntry)
         case "o": run(actions.openApp)
         case "l": run(actions.lock)
+        case ",": run(actions.settings)
         case "q": run(actions.quit)
         case "1", "2", "3":
             guard let index = Int(character), recents.indices.contains(index - 1) else { return false }
@@ -74,6 +78,7 @@ struct MenuView: View {
     let model: MenuModel
     let vault: VaultModel
     let lock: LockModel
+    let hotKey: HotKeyModel
 
     static let recentCount = 3
     static let width: CGFloat = 320
@@ -92,7 +97,10 @@ struct MenuView: View {
             .background(Color.surface)
             Rule(strong: true)
 
-            row(0, .menuSearch, key: "⌥ " + String(localized: .keySpace), icon: .Icons.search) { model.run(model.actions.search) }
+            // The global shortcut, as chosen in the settings. Not printed when macOS did not grant it.
+            row(0, .menuSearch, key: hotKey.isFree ? hotKey.current.label : "", icon: .Icons.search) {
+                model.run(model.actions.search)
+            }
             row(1, .menuNew, key: "⌘N", icon: .Icons.plus) { model.run(model.actions.newEntry) }
             row(2, .menuOpen, key: "⌘O", icon: .Icons.ext) { model.run(model.actions.openApp) }
 
@@ -119,7 +127,8 @@ struct MenuView: View {
             row(base, .menuSync, subtitle: lastSync, key: "⌘S", icon: .Icons.sync) { model.run(model.actions.sync) }
             row(base + 1, .menuLock, key: "⌘L", icon: .Icons.lock) { model.run(model.actions.lock) }
             Rule()
-            row(base + 2, .menuQuit, key: "⌘Q", icon: nil) { model.run(model.actions.quit) }
+            row(base + 2, .menuSettings, key: "⌘,", icon: .Icons.sliders) { model.run(model.actions.settings) }
+            row(base + 3, .menuQuit, key: "⌘Q", icon: nil) { model.run(model.actions.quit) }
         }
         .frame(width: Self.width)
         .background(Color.paper)

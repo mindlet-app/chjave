@@ -16,6 +16,7 @@ pub struct Health {
     pub gpg_program: Option<PathBuf>,
     pub gpg_version: Option<String>,
     pub git_found: bool,
+    pub git_version: Option<String>,
 
     pub store_path: PathBuf,
     pub store_exists: bool,
@@ -64,6 +65,10 @@ pub fn inspect(store_path: &Path) -> Health {
 
     if let Ok(repository) = Repository::at(store_path) {
         health.git_found = true;
+        health.git_version = repository
+            .version()
+            .ok()
+            .filter(|version| !version.is_empty());
         health.sync = repository.status().unwrap_or_default();
     }
     health
