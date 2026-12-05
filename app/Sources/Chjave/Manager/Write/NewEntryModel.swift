@@ -12,6 +12,8 @@ final class NewEntryModel {
     var url = ""
     /// The `otpauth://` address the site gives, if any.
     var otpUri = ""
+    /// Free text: recovery codes, a security question, why the account exists.
+    var notes = ""
 
     let generator = GeneratorModel()
     /// The folders that already exist, offered as one-click choices.
@@ -24,7 +26,7 @@ final class NewEntryModel {
     /// The fields of the sheet, in the order `⇥` walks them. The password
     /// comes last: it is already filled, and typing in it replaces it.
     enum Input: CaseIterable, Hashable {
-        case path, username, url, otp, password
+        case path, username, url, otp, notes, password
     }
 
     /// Where the keyboard is. The view follows it, in both directions.
@@ -69,7 +71,7 @@ final class NewEntryModel {
     var secret: SecretData {
         SecretData(
             password: generator.password, username: username.nonBlank, url: url.nonBlank, otpUri: otpUri.nonBlank,
-            notes: "")
+            notes: notes)
     }
 }
 

@@ -69,6 +69,8 @@ struct NewEntrySheet: View {
             Field(
                 .newOtp, text: $new.otpUri, prompt: "otpauth://totp/…", mono: true,
                 error: new.otpIsInvalid ? .editOtpInvalid : nil, id: Input.otp, focus: $focus)
+            // `↵` goes to the next line here; `⌘↵` still creates the entry.
+            TextArea(label: .detailNotes, text: $new.notes, lines: 3, id: Input.notes, focus: $focus)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

@@ -6,7 +6,10 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- **Notes when creating an entry**: the new-entry sheet has a Notes field, so recovery
+  codes or a security question go in at once instead of through Edit afterwards.
 
 ## [0.1.0] - not released yet
 
