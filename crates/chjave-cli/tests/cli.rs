@@ -904,7 +904,10 @@ fn help_starts_with_examples_and_wrong_commands_exit_2() {
         codes.out
     );
 
-    assert_eq!(sandbox.run(&["--version"]).out, "chjave 0.1.0\n");
+    assert_eq!(
+        sandbox.run(&["--version"]).out,
+        format!("chjave {}\n", env!("CARGO_PKG_VERSION"))
+    );
 
     // Badly written commands: 2, with the reason on the error output.
     for arguments in [

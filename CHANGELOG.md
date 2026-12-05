@@ -6,13 +6,16 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
+Chjave now updates itself. Install this version by hand once; the next ones come on their own.
+
 ### Added
 
 - **Updates**, by [Sparkle](https://sparkle-project.org): once a day Chjave looks for a new
   version, downloads it in the background, checks its signatures and installs it when it
   quits. The menu bar says when one is ready, with a button to restart now. Settings ›
-  About shows the state and turns the checks or the automatic install off. Copies of
-  0.1.0 have no updater: install this version by hand once.
+  About shows the state and turns the checks or the automatic install off.
 - **Secrets for developers.** An entry can name its variable (`env: STRIPE_SECRET_KEY`)
   and its expiry (`expires: 2027-03-01`), two lines `pass` keeps as they are.
 - **`chjave run`** starts a program with the secrets a project's `.env.chjave` names

@@ -12,15 +12,15 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.1.0"
+    MARKETING_VERSION: "0.2.0"
     # Sparkle compares this number, not the version: it goes up by one at each release.
-    CURRENT_PROJECT_VERSION: "1"
+    CURRENT_PROJECT_VERSION: "2"
     # Where the app looks for a new version: the appcast attached to the latest
     # release on GitHub. scripts/publish.sh writes it.
     CHJAVE_FEED_URL: https://github.com/mindlet-app/chjave/releases/latest/download/appcast.xml
     # The public half of the EdDSA key that signs each update. The private half
     # stays in the keychain of the Mac that publishes (Sparkle's generate_keys).
-    CHJAVE_UPDATE_KEY: ""
+    CHJAVE_UPDATE_KEY: "nYM7eEgcDCnFo/v/mcyn/q/qr2ANqYhH7ttMy/t/G1g="
 
 packages:
   ChjaveCore:
