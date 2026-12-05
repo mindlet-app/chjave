@@ -149,13 +149,19 @@ def make():
 
 
 DMG = os.path.join(HERE, "..", "scripts", "dmg")
+PAPER_W, PAPER_H = 2560, 1600  # le papier exporté : plus grand que tout écran de Mac, en points
 
 
 def export():
-    """Écrit le fond de l'image disque pour scripts/release.sh : background.png (640 × 400) et
-    background@2x.png (1280 × 800), que dmgbuild réunit en une image pour écrans Retina."""
+    """Écrit le fond de l'image disque pour scripts/release.sh : background.png et background@2x.png,
+    que scripts/make-dmg.sh réunit en une image pour écrans Retina. La composition tient dans les
+    640 × 400 du haut à gauche, la taille de la fenêtre à l'ouverture."""
     os.makedirs(DMG, exist_ok=True)
-    node = stack(W, H, fond_porte())
+    # Le Finder n'étire jamais l'image : elle reste en haut à gauche et le reste de la fenêtre est
+    # blanc. Le papier continue donc bien au-delà de 640 × 400, pour qui agrandit la fenêtre.
+    with theme(LIGHT):
+        paper = [(rect(PAPER_W, PAPER_H, fill=C.bg), 0, 0)]
+    node = stack(PAPER_W, PAPER_H, paper + fond_porte())
     node["name"], node["x"], node["y"] = "dmg/background", 0, 0
     for scale, name in ((1, "background"), (2, "background@2x")):
         base = os.path.join(DMG, name)

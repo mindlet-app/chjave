@@ -16,7 +16,8 @@ DMG="$2"
 VOLUME="$3"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
-# The window, in points: the size of the background. Icons are placed by their centre.
+# The window, in points, when it opens. The background is larger: Finder never stretches it,
+# so the paper goes on for whoever makes the window bigger. Icons are placed by their centre.
 WIDTH=640
 HEIGHT=400
 ICON=128
@@ -46,6 +47,14 @@ tiffutil -cathidpicheck "$HERE/dmg/background.png" "$HERE/dmg/background@2x.png"
 hdiutil create -quiet -volname "$VOLUME" -srcfolder "$STAGE" -fs HFS+ -format UDRW \
     -size "$(( $(du -sm "$STAGE" | cut -f1) + 20 ))m" "$WORK/rw.dmg"
 hdiutil attach -quiet -readwrite -noverify -noautoopen -mountpoint "$MOUNT" "$WORK/rw.dmg"
+
+# Finder learns of the new disk a moment after it is mounted.
+i=0
+until [ "$(osascript -e "tell application \"Finder\" to exists disk \"$VOLUME\"")" = true ]; do
+    i=$((i + 1))
+    if [ $i -gt 40 ]; then echo "Finder does not see $VOLUME." >&2; exit 1; fi
+    sleep 0.25
+done
 
 osascript <<EOF
 tell application "Finder"
