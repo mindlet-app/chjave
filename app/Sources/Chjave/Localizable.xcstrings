@@ -3133,23 +3133,6 @@
         }
       }
     },
-    "generator.another": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "another"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "un autre"
-          }
-        }
-      }
-    },
     "generator.digits": {
       "extractionState": "manual",
       "localizations": {
@@ -3163,23 +3146,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Chiffres"
-          }
-        }
-      }
-    },
-    "generator.generated": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "password · generated"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "mot de passe · généré"
           }
         }
       }
@@ -3252,6 +3218,125 @@
         }
       }
     },
+    "generator.recipe": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generator recipe"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recette du générateur"
+          }
+        }
+      }
+    },
+    "generator.recipeHelp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How ⌘G makes a password. Kept for next time."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comment ⌘G fabrique un mot de passe. Gardé pour la prochaine fois."
+          }
+        }
+      }
+    },
+    "generator.summary.digits": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "digits"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "chiffres"
+          }
+        }
+      }
+    },
+    "generator.summary.length": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(length)lld characters"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(length)lld caractères"
+          }
+        }
+      }
+    },
+    "generator.summary.lookalikes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "no lookalikes"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sans ambigus"
+          }
+        }
+      }
+    },
+    "generator.summary.pin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN of %(length)lld digits"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "code PIN de %(length)lld chiffres"
+          }
+        }
+      }
+    },
+    "generator.summary.symbols": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "symbols"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "symboles"
+          }
+        }
+      }
+    },
     "generator.symbols": {
       "extractionState": "manual",
       "localizations": {
@@ -3265,40 +3350,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Symboles"
-          }
-        }
-      }
-    },
-    "generator.typed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "password · typed"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "mot de passe · saisi"
-          }
-        }
-      }
-    },
-    "generator.value": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Value · paste the key, or keep this one"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Valeur · colle la clé, ou garde celle-ci"
           }
         }
       }
@@ -9290,6 +9341,23 @@
         }
       }
     },
+    "new.folder.new": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New folder: %(folder)@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouveau dossier : %(folder)@"
+          }
+        }
+      }
+    },
     "new.folders": {
       "extractionState": "manual",
       "localizations": {
@@ -9354,6 +9422,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Secret de dev"
+          }
+        }
+      }
+    },
+    "new.kind.switch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "⌃⇥ switches between an account and a dev secret"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "⌃⇥ passe d’un compte à un secret de dev"
           }
         }
       }
@@ -9443,6 +9528,23 @@
         }
       }
     },
+    "new.password.prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste or type it, or ⌘G to make one"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colle-le ou tape-le, ou ⌘G pour en fabriquer un"
+          }
+        }
+      }
+    },
     "new.suggestion.check": {
       "extractionState": "manual",
       "localizations": {
@@ -9507,6 +9609,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Un compte, un fichier."
+          }
+        }
+      }
+    },
+    "new.value.prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste the key or the token"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colle la clé ou le jeton"
           }
         }
       }
@@ -14771,23 +14890,6 @@
         }
       }
     },
-    "strength.fair.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "To break: within reach of someone determined and well equipped."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "À casser : à la portée de quelqu’un de décidé et bien équipé."
-          }
-        }
-      }
-    },
     "strength.strong": {
       "extractionState": "manual",
       "localizations": {
@@ -14801,40 +14903,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "fort · %(bits)lld bits"
-          }
-        }
-      }
-    },
-    "strength.strong.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "To break: centuries, with today’s hardware."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "À casser : des siècles, avec le matériel d’aujourd’hui."
-          }
-        }
-      }
-    },
-    "strength.typed.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You typed this one: Chjave can only estimate its strength, as if every character were drawn at random."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Celui-ci, tu l’as saisi : Chjave ne peut qu’estimer sa force, comme si chaque caractère était tiré au hasard."
           }
         }
       }
@@ -14856,23 +14924,6 @@
         }
       }
     },
-    "strength.veryStrong.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "To break: billions of years, even with all the hardware in the world."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "À casser : des milliards d’années, même avec tout le matériel du monde."
-          }
-        }
-      }
-    },
     "strength.weak": {
       "extractionState": "manual",
       "localizations": {
@@ -14886,23 +14937,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "faible · %(bits)lld bits"
-          }
-        }
-      }
-    },
-    "strength.weak.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "To break: hours at most. Keep it for a code a site limits to a few tries."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "À casser : quelques heures au plus. À garder pour un code qu’un site limite à quelques essais."
           }
         }
       }

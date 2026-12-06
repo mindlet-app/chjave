@@ -11,6 +11,8 @@ final class Services {
     let hotKey: HotKeyModel
     let loginItem = LoginItem()
     let assistant: AssistantModel
+    /// How passwords are generated, kept from one launch to the next.
+    let generator: GeneratorSettings
     /// New versions of the app. Started here, as early as Sparkle asks.
     let updates = UpdateModel()
 
@@ -20,6 +22,7 @@ final class Services {
         lock = LockModel(settings: settings)
         hotKey = HotKeyModel(settings: settings)
         assistant = AssistantModel(settings: settings)
+        generator = GeneratorSettings(defaults: settings.defaults)
         #if DEBUG
             // Automated checks copy into a private clipboard, not yours.
             if ProcessInfo.processInfo.environment["CHJAVE_PRIVATE_CLIPBOARD"] == "1" {

@@ -15,6 +15,22 @@ follow [Semantic Versioning](https://semver.org).
   known beside them: a 2FA code, a variable, an expiry, the last use. Options that cannot
   go together are not offered together. Nothing is decrypted to complete a word.
 
+### Changed
+
+- **Creating an entry, reordered.** The sheet has the fields of an entry being edited, in
+  the same order and the same shapes. The password is one wide field, empty at first:
+  paste it, type it, or `⌘G` to make one. The recipe of the generator (random or PIN,
+  length, digits, symbols) is folded under it and kept from one launch to the next, for
+  new and edited entries alike.
+- **Several dev secrets in a row.** After creating one from Dev secrets, the list stays
+  there, on the new secret. `⌃⇥` switches the sheet between an account and a dev secret.
+- **The folder, completed as it is typed.** The name starts empty, except in a folder;
+  typing "mi" offers `mindlet/`, "dev" offers `mindlet/dev/`, and `⇥` takes the first.
+  With an empty name, the folder of the last entry created comes first, and the folders
+  of dev secrets for a secret. A folder that does not exist yet is said so.
+- **All, easier to read.** Each line says whether it is an account or a dev secret, and
+  the folder titles sit on a grey band.
+
 ## [0.3.0] - 2026-12-06
 
 History and restore, conflicts settled field by field, health, import, sharing a folder,

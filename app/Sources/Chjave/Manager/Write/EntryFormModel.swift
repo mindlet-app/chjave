@@ -12,7 +12,12 @@ final class EntryFormModel {
     var path: String
     var username: String
     var url: String
-    var password: String
+    /// The password, typed or generated, and whether it is shown.
+    let draft: PasswordDraft
+    var password: String {
+        get { draft.text }
+        set { draft.text = newValue }
+    }
     /// The `otpauth://` address the site gives, or the secret alone.
     /// Empty: no two-factor code.
     var otpUri: String {
@@ -28,7 +33,10 @@ final class EntryFormModel {
     /// True when the form shows the variable and the expiry.
     let isDevSecret: Bool
 
-    var isRevealed = false
+    var isRevealed: Bool {
+        get { draft.isRevealed }
+        set { draft.isRevealed = newValue }
+    }
     /// True while the address of the code is being typed or pasted, in
     /// place of the line that sums up the current setup.
     var isEditingOtp: Bool
@@ -48,7 +56,7 @@ final class EntryFormModel {
         original = secret
         username = secret.username ?? ""
         url = secret.url ?? ""
-        password = secret.password
+        draft = PasswordDraft(text: secret.password)
         otpUri = secret.otpUri ?? ""
         notes = secret.notes
         env = secret.env ?? ""
@@ -81,8 +89,6 @@ final class EntryFormModel {
         trimmedPath.split(separator: "/", omittingEmptySubsequences: false).allSatisfy { !$0.isEmpty }
     }
 
-    var strength: PasswordStrength { estimateStrength(password: password) }
-
     /// The two-factor setup, read from the address. Nil while it is empty
     /// or not valid.
     var otp: OtpCode? {
@@ -110,10 +116,8 @@ final class EntryFormModel {
     var canSave: Bool { !password.isEmpty && !otpIsInvalid && pathIsValid && !envIsInvalid && !expiresIsInvalid }
 
     /// Replaces the password with a fresh one, shown so it can be checked.
-    func generate() {
-        let recipe = PasswordRecipe.random(length: 20, digits: true, symbols: true, avoidLookalikes: false)
-        password = generatePassword(recipe: recipe).password
-        isRevealed = true
+    func generate(with settings: GeneratorSettings) {
+        draft.generate(with: settings)
     }
 
     func removeOtp() {

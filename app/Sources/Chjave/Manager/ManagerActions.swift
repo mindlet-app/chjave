@@ -161,15 +161,20 @@ extension ManagerModel {
 
     // MARK: Creating
 
-    /// Opens the sheet for a new entry, placed in the folder being looked at.
+    /// Opens the sheet for a new entry: in the folder being looked at, a
+    /// secret for developers from their section. Elsewhere the name starts
+    /// empty, and the folders are offered as it is typed.
     /// `name` starts the name field: what was typed in the search panel.
     func newEntry(named name: String = "") {
         guard screen == .main, sheet == nil else { return }
         form = nil
-        var folder = selectedEntry?.folder ?? ""
+        var folder = ""
         if case .folder(let current) = section { folder = current }
+        let devFolders = Set(vault.entries.filter(\.isDevSecret).map(\.folder)).filter { !$0.isEmpty }
         let new = NewEntryModel(
-            folders: vault.folders, folder: folder, canDescribe: services.assistant.isReady,
+            folders: vault.folders, folder: folder,
+            devFolders: devFolders.sorted { $0.localizedStandardCompare($1) == .orderedAscending },
+            recentFolder: lastCreatedFolder, canDescribe: services.assistant.isReady,
             kind: section == .dev ? .dev : .account)
         // A name with its own folder ("perso/figma") is taken as typed.
         if !name.isEmpty {
@@ -202,10 +207,17 @@ extension ManagerModel {
                 let path = new.trimmedPath
                 try await vault.add(path, new.secret)
                 sheet = nil
-                // Show the new entry where it landed.
-                if section != .all {
-                    section = .all
-                }
+                lastCreatedFolder = new.folder
+                // Show the new entry where it landed: in the same list when
+                // it belongs there, so that the next one is made from it too.
+                let staysHere =
+                    switch section {
+                    case .all: true
+                    case .dev: new.kind == .dev
+                    case .folder(let folder): new.folder == folder
+                    default: false
+                    }
+                if !staysHere { section = .all }
                 filter = ""
                 select(path)
             } catch {

@@ -9,7 +9,7 @@
     ///
     ///     show | hide | toggle          the search panel
     ///     type:git                      real key presses, to the key window
-    ///     key:down                      also up, escape, return, cmd-return, cmd-<letter>
+    ///     key:down                      also up, escape, return, tab, cmd-return, cmd-<letter>, ctrl-tab
     ///     do:menu                       an action registered by name
     ///     select:perso/github           a command registered by name, with its argument
     ///     form-path:perso/forum         the name field of the entry being edited
@@ -135,7 +135,9 @@
             ]
             var flags: NSEvent.ModifierFlags = []
             var key = name
-            for (prefix, flag) in [("cmd-", NSEvent.ModifierFlags.command), ("shift-", .shift), ("alt-", .option)]
+            for (prefix, flag) in [
+                ("cmd-", NSEvent.ModifierFlags.command), ("shift-", .shift), ("alt-", .option), ("ctrl-", .control),
+            ]
             where key.hasPrefix(prefix) {
                 flags.insert(flag)
                 key.removeFirst(prefix.count)

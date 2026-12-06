@@ -13,6 +13,8 @@ struct KeyStroke: Equatable {
     let key: Key
     var command = false
     var shift = false
+    /// Only with `⇥`: `⌃⇥` switches between two kinds of things.
+    var control = false
 
     static func command(_ character: String) -> KeyStroke {
         KeyStroke(key: .character(character), command: true)
@@ -22,9 +24,13 @@ struct KeyStroke: Equatable {
     init?(_ event: NSEvent) {
         guard event.type == .keyDown else { return nil }
         let held = event.modifierFlags.intersection([.command, .option, .control, .shift])
-        guard held.isSubset(of: [.command, .shift]) else { return nil }
+        let isTab = event.specialKey == .tab || event.specialKey == .backTab
+        guard held.isSubset(of: [.command, .shift]) || (isTab && held.isSubset(of: [.control, .shift])) else {
+            return nil
+        }
         command = held.contains(.command)
         shift = held.contains(.shift)
+        control = held.contains(.control)
         switch event.specialKey {
         case .upArrow: key = .up
         case .downArrow: key = .down
@@ -41,10 +47,11 @@ struct KeyStroke: Equatable {
         }
     }
 
-    init(key: Key, command: Bool = false, shift: Bool = false) {
+    init(key: Key, command: Bool = false, shift: Bool = false, control: Bool = false) {
         self.key = key
         self.command = command
         self.shift = shift
+        self.control = control
     }
 }
 
@@ -285,8 +292,11 @@ extension ManagerModel {
         switch stroke {
         case KeyStroke(key: .escape): cancelEdit()
         case KeyStroke(key: .enter, command: true), .command("s"): save()
-        case .command("g"): form?.generate()
+        case .command("g"): form?.generate(with: services.generator)
         case .command("r"): form?.isRevealed.toggle()
+        case .command("-"): services.generator.changeLength(by: -1)
+        case .command("+"), .command("="), KeyStroke(key: .character("+"), command: true, shift: true):
+            services.generator.changeLength(by: 1)
         default: return false
         }
         return true
@@ -298,15 +308,20 @@ extension ManagerModel {
         case KeyStroke(key: .enter, command: true), .command("s"): create()
         // In the description, `↵` asks the assistant.
         case KeyStroke(key: .enter) where new.focus == .describe: suggest()
-        // macOS would walk the fields by position, and reach the password
-        // second: the sheet has its own order.
+        // An account or a secret for developers.
+        case KeyStroke(key: .tab, control: true), KeyStroke(key: .tab, shift: true, control: true): new.toggleKind()
+        // In the name, `⇥` takes the folder offered first, if any.
+        case KeyStroke(key: .tab) where new.focus == .path && !new.completions.isEmpty:
+            new.complete(with: new.completions[0])
+        // macOS would walk the fields by position: the sheet has its own order.
         case KeyStroke(key: .tab): new.moveFocus(by: 1)
         case KeyStroke(key: .tab, shift: true): new.moveFocus(by: -1)
-        case .command("g"): new.generator.regenerate()
-        case .command("-"): new.generator.changeLength(by: -1)
+        case .command("g"): new.password.generate(with: services.generator)
+        case .command("r"): new.password.isRevealed.toggle()
+        case .command("-"): services.generator.changeLength(by: -1)
         // On most layouts + is ⇧=: both are the same key.
         case .command("+"), .command("="), KeyStroke(key: .character("+"), command: true, shift: true):
-            new.generator.changeLength(by: 1)
+            services.generator.changeLength(by: 1)
         default: return false
         }
         return true

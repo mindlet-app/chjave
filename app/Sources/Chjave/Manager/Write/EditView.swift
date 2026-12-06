@@ -70,25 +70,10 @@ struct EditView: View {
     }
 
     private var password: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Field(
-                label: form.isDevSecret ? .detailValue : .detailPassword, text: $form.password, mono: form.isRevealed, isSecret: !form.isRevealed,
-                error: form.password.isEmpty ? .editPasswordEmpty : nil, id: Input.password, focus: $focus
-            ) {
-                HStack(spacing: 16) {
-                    RowAction(
-                        label: form.isRevealed ? .detailHide : .detailReveal, key: "⌘R",
-                        icon: form.isRevealed ? .Icons.eyeoff : .Icons.eye
-                    ) { form.isRevealed.toggle() }
-                    RowAction(label: .editGenerate, key: "⌘G", icon: .Icons.bolt) { form.generate() }
-                }
-            }
-            HStack {
-                StrengthMeter(strength: form.strength.strength, bits: form.strength.entropyBits)
-                Spacer()
-                if form.passwordChanged { SystemLabel(.editChanged, color: .ink) }
-            }
-        }
+        PasswordInput(
+            label: form.isDevSecret ? .detailValue : .detailPassword, draft: form.draft,
+            settings: model.services.generator, error: form.password.isEmpty ? .editPasswordEmpty : nil,
+            showsStrength: !form.isDevSecret, isChanged: form.passwordChanged, id: Input.password, focus: $focus)
     }
 
     @ViewBuilder

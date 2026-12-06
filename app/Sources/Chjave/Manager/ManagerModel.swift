@@ -85,6 +85,10 @@ final class ManagerModel {
     /// Opens the settings on one section: the key backup lives there.
     var openSettings: (SettingsWindowModel.Section) -> Void = { _ in }
 
+    /// The folder of the last entry created in this window: offered first
+    /// for the next one.
+    var lastCreatedFolder: String?
+
     var section: Section = .all {
         didSet {
             if section != oldValue { sectionChanged() }

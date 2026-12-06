@@ -81,7 +81,7 @@ final class SettingsModel {
         didSet { defaults.set(assistantSharing.rawValue, forKey: Key.assistantSharing) }
     }
 
-    private let defaults: UserDefaults
+    let defaults: UserDefaults
 
     private enum Key {
         static let appearance = "appearance"

@@ -163,19 +163,24 @@ struct EntryListView: View {
                     ForEach(model.rows) { row in
                         switch row {
                         case .group(let folder, let count):
+                            // A grey band: a folder is not an entry.
                             HStack(spacing: 6) {
-                                SystemLabel(verbatim: folder, color: .ink)
-                                SystemLabel(verbatim: "· \(count)")
+                                Icon(.Icons.folder, size: 11).foregroundStyle(Color.secondaryInk)
+                                SystemLabel(verbatim: folder)
+                                SystemLabel(verbatim: "· \(count)", color: .tertiaryInk)
                                 Spacer()
                             }
                             .padding(.leading, 16)
-                            .padding(.top, 12)
+                            .padding(.top, 10)
                             .padding(.bottom, 6)
+                            .background(Color.surface)
                         case .entry(let entry):
                             ManagerEntryRow(
                                 entry: entry, subtitle: subtitle(entry), isSelected: entry.path == model.selection,
                                 code: model.section == .otp ? model.code(for: entry.path, at: now) : nil,
-                                showsCode: model.section == .otp
+                                showsCode: model.section == .otp,
+                                // Where both kinds meet, each line says which it is.
+                                showsKind: model.section != .otp && model.section != .dev
                             )
                             .id(entry.path)
                             .contentShape(Rectangle())
@@ -229,9 +234,18 @@ private struct ManagerEntryRow: View {
     let isSelected: Bool
     let code: OtpCode?
     let showsCode: Bool
+    let showsKind: Bool
 
     var body: some View {
         HStack(spacing: 8) {
+            if showsKind {
+                // An account, or a secret for developers: the icons of the sidebar.
+                Icon(entry.isDevSecret ? .Icons.terminal : .Icons.user, size: 13)
+                    .foregroundStyle(isSelected ? Color.onHighlight : Color.secondaryInk)
+                    .frame(width: 16)
+                    .help(Text(entry.isDevSecret ? .newKindDev : .newKindAccount))
+                    .accessibilityLabel(Text(entry.isDevSecret ? .newKindDev : .newKindAccount))
+            }
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: entry.name)
                     .font(Theme.sans(14, weight: .medium))

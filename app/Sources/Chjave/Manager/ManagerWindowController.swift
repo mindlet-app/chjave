@@ -179,6 +179,8 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
                 }
             }
             DebugDriver.commands["create"] = { _ in model.create() }
+            // "generator-recipe:open" unfolds the recipe under the password; "close" folds it.
+            DebugDriver.commands["generator-recipe"] = { model.services.generator.isOpen = $0 == "open" }
             // A picture of a QR code, as if dropped: the driver does not touch the clipboard.
             DebugDriver.commands["qr"] = { path in
                 let image = TwoFactor.image(at: URL(fileURLWithPath: path))
@@ -312,7 +314,8 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
                     // The path and the recipe only: never the password.
                     facts["new"] = [
                         "path": new.path, "username": new.username, "url": new.url, "otp": !new.otpUri.isEmpty,
-                        "length": new.generator.length, "generated": new.generator.isGenerated,
+                        "kind": "\(new.kind)", "completions": new.completions, "password": !new.password.text.isEmpty,
+                        "generated": new.password.isGenerated,
                         "failure": new.failure.map { String(localized: $0.title) } ?? "",
                     ]
                 }

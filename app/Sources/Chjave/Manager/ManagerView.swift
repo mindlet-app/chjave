@@ -124,7 +124,7 @@ struct FooterView: View {
     private var hints: some View {
         if model.form != nil {
             KeyHint(key: "⇥", action: .footerNextField)
-            KeyHintButton(key: "⌘G", label: .footerGenerate) { model.form?.generate() }
+            KeyHintButton(key: "⌘G", label: .footerGenerate) { model.form?.generate(with: model.services.generator) }
             KeyHintButton(key: "⌘R", label: model.form?.isRevealed == true ? .detailHide : .footerReveal) {
                 model.form?.isRevealed.toggle()
             }
