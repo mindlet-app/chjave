@@ -47,6 +47,13 @@ fn main() -> ExitCode {
     }
 
     let m = Messages::new(Lang::detect());
+
+    // What a shell asks while completing a word: the entries, the folders.
+    // Answered before the arguments are read, quickly, never on stderr.
+    if arguments.get(1).map(String::as_str) == Some(commands::completion::ASK_COMMAND) {
+        commands::completion::answer(&m, &arguments[2..]);
+        return ExitCode::SUCCESS;
+    }
     // Colour is settled before the arguments are read: a refused command
     // line is explained in the same colours as everything else.
     let no_color = arguments.iter().any(|argument| argument == "--no-color");
@@ -120,6 +127,7 @@ fn run(ctx: &Ctx, cli: &Cli, command: &mut clap::Command) -> Outcome {
         Some(Command::Init(args)) => commands::init::run(ctx, args),
         Some(Command::Doctor) => commands::doctor::run(ctx),
         Some(Command::Mcp) => commands::mcp::run(ctx),
+        Some(Command::Completion(args)) => commands::completion::run(ctx, args, command),
         Some(Command::Help(args)) => commands::help::run(ctx, args, command),
     }
     .map_err(|failure| match failure {

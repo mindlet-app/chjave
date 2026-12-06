@@ -5,7 +5,7 @@
 //! commands are grouped by intention, the most common first.
 //!
 //! Only what exists is listed. The mockup shows more commands (edit, mv,
-//! rm, log, restore, share, completion): they will join their group when
+//! rm, log, restore, share): they will join their group when
 //! they are built.
 
 use crate::cli::HelpArgs;
@@ -58,7 +58,7 @@ fn overview_lines(m: &Messages) -> Vec<Line> {
     lines.push(group(m.group_write(), "add  gen"));
     lines.push(group(m.group_dev(), "run  env"));
     lines.push(group(m.group_sync(), "sync  status"));
-    lines.push(group(m.group_setup(), "init  doctor  mcp"));
+    lines.push(group(m.group_setup(), "init  doctor  mcp  completion"));
     lines.push(Line::new());
     lines.push(Line::new().strong(m.help_options()));
     lines.push(option("-c, --clip", m.option_help("", "clip")));

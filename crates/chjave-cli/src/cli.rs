@@ -57,6 +57,7 @@ pub enum Command {
     Init(InitArgs),
     Doctor,
     Mcp,
+    Completion(CompletionArgs),
     Help(HelpArgs),
 }
 
@@ -77,6 +78,7 @@ impl Command {
             Command::Init(_) => "init",
             Command::Doctor => "doctor",
             Command::Mcp => "mcp",
+            Command::Completion(_) => "completion",
             Command::Help(_) => "help",
         }
     }
@@ -276,6 +278,18 @@ pub struct InitArgs {
     /// Import a key from a backup file before anything else.
     #[arg(long, value_name = "FILE")]
     pub import_key: Option<std::path::PathBuf>,
+}
+
+#[derive(Args, Debug)]
+pub struct CompletionArgs {
+    #[arg(value_enum, value_name = "SHELL")]
+    pub shell: Shell,
+}
+
+/// The shells `completion` writes for.
+#[derive(ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Shell {
+    Zsh,
 }
 
 #[derive(Args, Debug)]

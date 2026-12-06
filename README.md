@@ -30,7 +30,7 @@ one GnuPG-encrypted file per entry, in `~/.password-store`, synced with Git. Any
 | **Assistant** | Optional. Describe a new account in a sentence; a model suggests its name and fills in the fields. `⌘⇧T` proposes a tidier order, move by move. You bring the API key. |
 | **Updates** | Once a day Chjave looks for a new version, downloads it, checks its signature and installs it when it quits. |
 | **Settings** | Appearance and colour, clipboard delay, lock, shortcut, sync, keys, assistant, updates, about. |
-| **Command line** | `chjave`: a full-screen selector, plus `show`, `otp`, `ls`, `add`, `gen`, `run`, `env`, `sync`, `status`, `init`, `doctor`. |
+| **Command line** | `chjave`: a full-screen selector, plus `show`, `otp`, `ls`, `add`, `gen`, `run`, `env`, `sync`, `status`, `init`, `doctor`. `Tab` completes commands, options, entries and folders in zsh. |
 
 English and French. Light and dark. See [ROADMAP.md](ROADMAP.md) for what is done and what comes next.
 
@@ -135,6 +135,18 @@ The command line alone:
 ```bash
 cargo install --path crates/chjave-cli
 ```
+
+`Tab` then completes in zsh: commands and options with what they do, entries found by
+their letters as the selector finds them (`gthb` gives `perso/github`), the most used
+first, with their 2FA code, variable and expiry beside them. Add this line to `~/.zshrc`,
+after `compinit`:
+
+```bash
+eval "$(chjave completion zsh)"
+```
+
+Or write it once in a folder of your `$fpath`:
+`chjave completion zsh > ~/.zfunc/_chjave`.
 
 ## Security model
 

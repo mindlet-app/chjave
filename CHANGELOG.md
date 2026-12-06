@@ -6,6 +6,15 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+
+- **Completion in zsh** (`chjave completion zsh`). `Tab` completes the commands and their
+  options, each with what it does, and the values they take: entries, folders, fields,
+  dev secrets, the program after `run --`. Entries are found by their letters, as the
+  selector finds them (`gthb` gives `perso/github`), the most used first, with what is
+  known beside them: a 2FA code, a variable, an expiry, the last use. Options that cannot
+  go together are not offered together. Nothing is decrypted to complete a word.
+
 ## [0.3.0] - 2026-12-06
 
 History and restore, conflicts settled field by field, health, import, sharing a folder,

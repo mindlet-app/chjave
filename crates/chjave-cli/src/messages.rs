@@ -1401,6 +1401,10 @@ impl Messages {
                 "Serve the store to an assistant (MCP, on stdin and stdout). Secrets never leave this Mac.",
                 "Servir le coffre à un assistant (MCP, sur stdin et stdout). Les secrets ne quittent jamais ce Mac.",
             ),
+            "completion" => self.pick(
+                "Print the completion of chjave for a shell: commands, options, entries and folders.",
+                "Écrire la complétion de chjave pour un shell : commandes, options, entrées et dossiers.",
+            ),
             "help" => self.pick(
                 "Show the help, the exit codes (codes), or the help of a command.",
                 "Afficher l'aide, les codes de sortie (codes), ou l'aide d'une commande.",
@@ -1533,6 +1537,22 @@ impl Messages {
                 "claude mcp add chjave -- chjave mcp",
                 self.pick("give it to Claude Code", "le donner à Claude Code"),
             )],
+            "completion" => vec![
+                (
+                    "eval \"$(chjave completion zsh)\"",
+                    self.pick(
+                        "in ~/.zshrc, after compinit",
+                        "dans ~/.zshrc, après compinit",
+                    ),
+                ),
+                (
+                    "chjave completion zsh > ~/.zfunc/_chjave",
+                    self.pick(
+                        "or as a file, in a folder of $fpath",
+                        "ou en fichier, dans un dossier de $fpath",
+                    ),
+                ),
+            ],
             "help" => vec![(
                 "chjave help codes",
                 self.pick("the exit codes", "les codes de sortie"),
@@ -1659,7 +1679,64 @@ impl Messages {
                 "a command, or codes for the exit codes",
                 "une commande, ou codes pour les codes de sortie",
             ),
+            ("completion", "shell") => self.pick("the shell: zsh", "le shell : zsh"),
             _ => "",
+        }
+    }
+
+    // ------------------------------------------------------------ completion
+
+    /// The heading of a group of candidates, for shells that show one.
+    pub fn completion_group(&self, kind: &str) -> &'static str {
+        match kind {
+            "otp" => self.pick("entries with a 2fa code", "entrées avec un code 2fa"),
+            "folders" | "places" => self.pick("folders", "dossiers"),
+            "with" => self.pick("dev secrets and folders", "secrets de dev et dossiers"),
+            "commands" => self.pick("commands", "commandes"),
+            "fields" => self.pick("fields", "champs"),
+            "topics" => self.pick("topics", "sujets"),
+            _ => self.pick("entries", "entrées"),
+        }
+    }
+
+    /// Said beside an entry that was never opened on this Mac: whether it
+    /// has a 2FA code is not known yet.
+    pub fn completion_unknown(&self) -> &'static str {
+        self.pick("2fa not known yet", "2fa pas encore connu")
+    }
+
+    pub fn completion_used(&self, ago: &str) -> String {
+        match self.lang {
+            Lang::En => format!("used {ago}"),
+            Lang::Fr => format!("utilisée {ago}"),
+        }
+    }
+
+    pub fn completion_expires(&self, day: &str) -> String {
+        match self.lang {
+            Lang::En => format!("expires {day}"),
+            Lang::Fr => format!("expire le {day}"),
+        }
+    }
+
+    pub fn completion_shared(&self, keys: usize) -> String {
+        match self.lang {
+            Lang::En => format!("shared, {keys} keys"),
+            Lang::Fr => format!("partagé, {keys} clés"),
+        }
+    }
+
+    pub fn completion_exit_codes(&self) -> &'static str {
+        self.pick("the exit codes", "les codes de sortie")
+    }
+
+    pub fn completion_message(&self, what: &str) -> &'static str {
+        match what {
+            "new" => self.pick("name of the new entry", "nom de la nouvelle entrée"),
+            "number" => self.pick("a number", "un nombre"),
+            "date" => self.pick("a day, 2027-03-01", "un jour, 2027-03-01"),
+            "text" => self.pick("text", "texte"),
+            _ => self.pick("value", "valeur"),
         }
     }
 

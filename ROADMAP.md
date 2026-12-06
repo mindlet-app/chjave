@@ -72,7 +72,10 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
       `run` and `env`, `add --env --expires --from-file`; a Dev section in the window
 - [ ] Dev secrets, next: a hook for direnv, a reminder from the menu bar before a key
       expires, `${VAR}` expansion in `.env.chjave`
-- [ ] `edit`, `mv`, `rm`, `log`, `restore`, `share`, shell completion
+- [x] Completion in zsh: commands, options, entries found by their letters and the most
+      used first, folders, fields, dev secrets
+- [ ] Completion in bash and fish
+- [ ] `edit`, `mv`, `rm`, `log`, `restore`, `share`
 - [ ] `gen --words` (needs a word list)
 
 ## Later

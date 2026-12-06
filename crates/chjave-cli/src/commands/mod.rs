@@ -4,6 +4,7 @@
 //! in the layout of the mockups. No rule about passwords lives here.
 
 pub mod add;
+pub mod completion;
 pub mod doctor;
 pub mod env;
 pub mod generate;
