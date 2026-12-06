@@ -17,13 +17,18 @@ one GnuPG-encrypted file per entry, in `~/.password-store`, synced with Git. Any
 | | |
 | --- | --- |
 | **Floating panel** | `⌥Space` from anywhere. Type a few letters, `↵` copies the password, `⌘↵` the 2FA code. |
-| **Island** | After a copy, the notch says what was copied and counts down until the clipboard is cleared. |
+| **Island** | After a copy, the notch says what was copied and counts down until the clipboard is cleared; a click clears it now. Sync, conflicts and the lock speak there too. |
 | **Menu bar item** | Sync state, recent entries, lock. |
 | **Window** | Browse, create, edit and delete entries; password generator; sync journal; first-launch setup. |
+| **History** | Every version of an entry (`⌘Y`), compared with today field by field; restore the fields you choose. |
+| **Conflicts** | When two Macs changed the same entry, both versions side by side, chosen field by field. |
+| **Health** | `⌘5`: the points to look at, the most serious first, each with the button that settles it. |
+| **Import** | `⌘⇧I`: the CSV export of Apple Passwords, Bitwarden, 1Password, Chrome or Firefox, filed and written in one commit. |
+| **Sharing** | Who can decrypt a folder; add a person once their fingerprint is read aloud, take one off with the passwords to change. |
 | **Dev secrets** | API keys and tokens with their variable name and expiry. `chjave run` gives them to a program, never to a `.env` file. |
-| **Assistant** | Optional. Describe a new account in a sentence; a model suggests its name and fills in the fields. You bring the API key. |
+| **Assistant** | Optional. Describe a new account in a sentence; a model suggests its name and fills in the fields. `⌘⇧T` proposes a tidier order, move by move. You bring the API key. |
 | **Updates** | Once a day Chjave looks for a new version, downloads it, checks its signature and installs it when it quits. |
-| **Settings** | Clipboard delay, lock, shortcut, sync, keys, assistant, updates, about. |
+| **Settings** | Appearance and colour, clipboard delay, lock, shortcut, sync, keys, assistant, updates, about. |
 | **Command line** | `chjave`: a full-screen selector, plus `show`, `otp`, `ls`, `add`, `gen`, `run`, `env`, `sync`, `status`, `init`, `doctor`. |
 
 English and French. Light and dark. See [ROADMAP.md](ROADMAP.md) for what is done and what comes next.
@@ -148,7 +153,9 @@ cargo install --path crates/chjave-cli
   (kept in the Mac's keychain). When you ask it, it sends the sentence you typed and, as
   set in Settings › Assistant, nothing more, the names of your folders, or the name of
   every entry. Passwords, 2FA codes, notes and the encrypted files never leave the Mac.
-  It only fills in the fields: you check them before anything is created.
+  It only fills in the fields: you check them before anything is created. To tidy the
+  store, it is sent the name of every entry and which folders are shared, as the sheet
+  says before asking; each move it proposes waits for your `↵`.
 - **`chjave mcp` gives no secret to an assistant.** It uses passwords and 2FA codes on the
   Mac (the clipboard) and never writes them in a reply. Notes are given only when asked
   for. Entry names, usernames, addresses and variable names are told.
