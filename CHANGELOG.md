@@ -6,6 +6,11 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-06
+
+Creating entries, reordered, and completion in zsh. Chjave 0.3.0 offers this version by
+itself: Settings › About.
+
 ### Added
 
 - **Completion in zsh** (`chjave completion zsh`). `Tab` completes the commands and their

@@ -12,9 +12,9 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.3.0"
+    MARKETING_VERSION: "0.3.1"
     # Sparkle compares this number, not the version: it goes up by one at each release.
-    CURRENT_PROJECT_VERSION: "3"
+    CURRENT_PROJECT_VERSION: "4"
     # Where the app looks for a new version: the appcast attached to the latest
     # release on GitHub. scripts/publish.sh writes it.
     CHJAVE_FEED_URL: https://github.com/mindlet-app/chjave/releases/latest/download/appcast.xml
