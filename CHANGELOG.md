@@ -6,12 +6,11 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
-### Changed
+## [0.3.0] - 2026-12-06
 
-- **Reminders in the sidebar say what they count.** Secrets to renew and points of the
-  health show as a small badge, ink on orange with a clock or a warning sign, beside the
-  shortcut, which stays. Orange digits alone were too pale to read (2.3:1); the badge
-  reaches 6.9:1. Hover says it in full: "2 secrets à renouveler".
+History and restore, conflicts settled field by field, health, import, sharing a folder,
+tidying with the assistant, colours, and 2FA codes from a QR code. Chjave 0.2.0 offers
+this version by itself: Settings › About.
 
 ### Added
 
@@ -64,6 +63,13 @@ follow [Semantic Versioning](https://semver.org).
 - **A choice of colours** (Settings › General › Colour): violet, blue, green or graphite
   for the selection and the actions, in light and dark. Each keeps the contrast of the
   violet (at least 8.6:1). Every window follows at once.
+
+### Changed
+
+- **Reminders in the sidebar say what they count.** Secrets to renew and points of the
+  health show as a small badge, ink on orange with a clock or a warning sign, beside the
+  shortcut, which stays. Orange digits alone were too pale to read (2.3:1); the badge
+  reaches 6.9:1. Hover says it in full: "2 secrets à renouveler".
 
 ## [0.2.0] - 2026-12-05
 
