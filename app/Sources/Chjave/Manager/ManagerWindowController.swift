@@ -28,6 +28,12 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
         if newEntry { model.newEntryWhenReady(named: name) }
     }
 
+    /// Shows the window on one section of the sidebar.
+    func show(section: ManagerModel.Section) {
+        show()
+        model.section = section
+    }
+
     /// What the first launch knows about the keys and their backup. The
     /// Settings window reads it too.
     var setup: SetupModel { model.setup }

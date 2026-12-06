@@ -50,7 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.onNewEntry = { manager.show(newEntry: true, named: $0) }
         panel.onOpenApp = { manager.show() }
         panel.onSettings = { settings.show() }
-        island = IslandController(clipboard: services.clipboard)
+        island = IslandController(services: services) { manager.show(section: .sync) }
         statusItem = StatusItemController(
             services: services,
             actions: MenuActions(

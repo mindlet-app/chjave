@@ -3,31 +3,53 @@ import Observation
 import SwiftUI
 
 /// Shows the island when something is copied, shrinks it while the clipboard
-/// holds a secret, and takes it away when the clipboard is cleared.
+/// holds a secret, and takes it away when the clipboard is cleared. It also
+/// gives it, for a moment, to the sync and the lock when they have news.
 @MainActor
 final class IslandController {
     let panel: NSPanel
     let state: IslandState
     private let clipboard: ClipboardModel
+    private let vault: VaultModel
+    private let lock: LockModel
+    /// Opens the sync section of the main window.
+    private let openSync: () -> Void
     private var nextStep: Task<Void, Never>?
+    private var noticeEnd: Task<Void, Never>?
     /// Counts the appearances: a closing that ends after the island came
     /// back must not take it off the screen.
     private var appearance = 0
     /// The last banner said aloud. A copy is announced once.
     private var announced: ClipboardModel.Banner?
+    /// What the sync and the lock last said, to speak only of a change.
+    private var lastActivity: SyncActivity = .idle
+    private var lastNews: SyncNews?
+    private var wasLocked = false
+    private var pointerMonitors: [Any] = []
     /// For tests on a screen with a notch: act as if it had none.
     var ignoresNotch = false
 
     /// Longer than the closing animation.
     private static let closing: Duration = .milliseconds(500)
 
-    init(clipboard: ClipboardModel) {
-        self.clipboard = clipboard
+    init(services: Services, openSync: @escaping () -> Void) {
+        clipboard = services.clipboard
+        vault = services.vault
+        lock = services.lock
+        self.openSync = openSync
         let state = IslandState()
         self.state = state
-        panel = IslandPanel(content: IslandView(state: state), size: IslandMetrics.canvas)
+        let island = IslandPanel(size: IslandMetrics.canvas)
+        panel = island
+        lastNews = vault.news
+        wasLocked = lock.isLocked
+        island.contentView = FirstClickHostingView(rootView: IslandView(state: state) { [weak self] in self?.clicked() })
         observe()
+        observeNews()
+        watchThePointer()
     }
+
+    // MARK: What to show
 
     /// Observation, from outside SwiftUI: run `update` each time the banner
     /// changes. The system calls `onChange` once, so we subscribe again.
@@ -49,17 +71,27 @@ final class IslandController {
         // The main window, when it is in front, says it in its own footer.
         let banner = clipboard.isShownInWindow ? nil : clipboard.banner
         let now = Date.now
-        let phase = IslandState.phase(for: banner, at: now)
+        var phase = IslandState.phase(for: banner, at: now)
+        // A new copy is more urgent than a notice: it takes its place.
+        if state.notice != nil, let banner, phase == .announcing, banner != announced { endNotice() }
+        if state.notice != nil {
+            show(.announcing)
+            followThePointer()
+            return
+        }
         guard let banner, phase != .hidden else {
             hide()
             return
         }
+        if state.isHovered, IslandState.canClear(banner, at: now) { phase = .announcing }
         state.banner = banner
+        // Opened under the pointer, it was announced already.
         if phase == .announcing, banner != announced {
             announced = banner
-            say(banner, at: now)
+            say(String(localized: banner.title) + ". " + String(localized: banner.detail(at: now)))
         }
         show(phase)
+        followThePointer()
         if let change = IslandState.nextChange(for: banner, at: now) {
             nextStep = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(change.timeIntervalSince(now)))
@@ -86,6 +118,8 @@ final class IslandController {
 
     private func hide() {
         state.phase = .hidden
+        state.isHovered = false
+        panel.ignoresMouseEvents = true
         guard panel.isVisible else { return }
         appearance += 1
         let leaving = appearance
@@ -110,23 +144,156 @@ final class IslandController {
             display: true)
     }
 
-    /// VoiceOver cannot see the island open: it is told what was copied.
-    private func say(_ banner: ClipboardModel.Banner, at now: Date) {
-        let words = String(localized: banner.title) + ". " + String(localized: banner.detail(at: now))
+    /// VoiceOver cannot see the island open: it is told what it says.
+    private func say(_ words: String) {
         NSAccessibility.post(
             element: NSApplication.shared, notification: .announcementRequested,
             userInfo: [.announcement: words, .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
+
+    // MARK: News from the sync and the lock
+
+    private func observeNews() {
+        withObservationTracking {
+            _ = vault.syncActivity
+            _ = vault.news
+            _ = lock.isLocked
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.newsChanged()
+                self?.observeNews()
+            }
+        }
+    }
+
+    private func newsChanged() {
+        let activity = vault.syncActivity
+        if activity != lastActivity, let notice = Self.notice(for: activity, waiting: Int(vault.syncStatus?.ahead ?? 0)) {
+            announce(notice)
+        }
+        if activity != .syncing { lastActivity = activity }
+        if let news = vault.news, news != lastNews {
+            announce(.init(title: String(localized: .islandSyncedTitle), detail: String(localized: .islandSyncedDetail(count: news.received)), action: .openSync))
+        }
+        lastNews = vault.news
+        if lock.isLocked, !wasLocked {
+            announce(.init(title: String(localized: .islandLockedTitle), detail: String(localized: .islandLockedDetail)))
+        }
+        wasLocked = lock.isLocked
+    }
+
+    /// What a new sync state has to say, if anything. Going offline matters
+    /// only when changes wait to be sent.
+    static func notice(for activity: SyncActivity, waiting: Int) -> IslandState.Notice? {
+        switch activity {
+        case .idle, .syncing: nil
+        case .offline:
+            waiting > 0
+                ? .init(title: String(localized: .islandOfflineTitle), detail: String(localized: .islandOfflineDetail(count: waiting)), tone: .warning)
+                : nil
+        case .conflict:
+            .init(title: String(localized: .islandConflictTitle), detail: String(localized: .islandConflictDetail), tone: .warning, action: .openSync)
+        case .failed(let reason):
+            .init(title: String(localized: .islandFailedTitle), detail: reason, tone: .warning, action: .openSync)
+        }
+    }
+
+    /// Gives the island to a notice for a moment. Not while Chjave is in
+    /// front: its windows say it already.
+    func announce(_ notice: IslandState.Notice, evenInFront: Bool = false) {
+        guard evenInFront || !NSApplication.shared.isActive else { return }
+        noticeEnd?.cancel()
+        state.notice = notice
+        say(notice.title + ". " + notice.detail)
+        update()
+        noticeEnd = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(IslandState.noticeTime))
+            // Under the pointer, it waits to be read or clicked.
+            while let self, !Task.isCancelled, self.state.isHovered {
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+            guard !Task.isCancelled else { return }
+            self?.endNotice()
+            self?.update()
+        }
+    }
+
+    private func endNotice() {
+        noticeEnd?.cancel()
+        state.notice = nil
+    }
+
+    // MARK: The pointer
+
+    /// The window lets every click through, except on the island when a
+    /// click there does something. Moving the pointer is watched to know.
+    private func watchThePointer() {
+        let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged]
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: moves, handler: { [weak self] _ in
+            MainActor.assumeIsolated { self?.followThePointer() }
+        }) {
+            pointerMonitors.append(global)
+        }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: moves, handler: { [weak self] event in
+            MainActor.assumeIsolated { self?.followThePointer() }
+            return event
+        }) {
+            pointerMonitors.append(local)
+        }
+    }
+
+    /// True when a click on the island would do something now.
+    private var isClickable: Bool {
+        if let notice = state.notice { return notice.action != .none }
+        return !clipboard.isShownInWindow && IslandState.canClear(clipboard.banner, at: .now)
+    }
+
+    private func followThePointer() {
+        guard panel.isVisible, state.phase != .hidden || state.isHovered else {
+            setHovered(false)
+            return
+        }
+        let size = IslandMetrics.size(state.phase, notch: state.notch)
+        let island = NSRect(
+            x: panel.frame.midX - size.width / 2, y: panel.frame.maxY - size.height, width: size.width, height: size.height)
+        setHovered(isClickable && island.contains(NSEvent.mouseLocation))
+    }
+
+    private func setHovered(_ hovered: Bool) {
+        panel.ignoresMouseEvents = !hovered
+        guard hovered != state.isHovered else { return }
+        state.isHovered = hovered
+        // Open under the pointer, back to its signs when it leaves.
+        if state.notice == nil { update() }
+    }
+
+    func clicked() {
+        if let notice = state.notice {
+            guard notice.action == .openSync else { return }
+            endNotice()
+            setHovered(false)
+            update()
+            openSync()
+        } else if IslandState.canClear(clipboard.banner, at: .now) {
+            setHovered(false)
+            clipboard.clearIfOurs()
+        }
+    }
 }
 
-/// The window of the island. It lies over the menu bar, lets every click
-/// through and never takes the keyboard.
+/// A click on the island acts at once: no first click to bring a window to
+/// the front, since this one never comes there.
+private final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+/// The window of the island. It lies over the menu bar, lets clicks through
+/// unless they are for the island, and never takes the keyboard.
 private final class IslandPanel: NSPanel {
-    init(content: some View, size: CGSize) {
+    init(size: CGSize) {
         super.init(
             contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered, defer: true)
-        contentView = NSHostingView(rootView: content)
         // Just above the menu bar and its icons, under the menus they open.
         level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 2)
         // On every desktop, above an app in full screen, and left alone by

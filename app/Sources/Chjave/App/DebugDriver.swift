@@ -40,6 +40,10 @@
             actions["manager-new"] = { manager.show(newEntry: true) }
             actions["lock"] = { services.lock.lock() }
             actions["clear"] = { services.clipboard.clearIfOurs() }
+            actions["island-click"] = { island?.clicked() }
+            actions["island-conflict"] = {
+                island?.announce(IslandController.notice(for: .conflict, waiting: 0)!, evenInFront: true)
+            }
             actions["sync"] = { Task { await services.vault.synchronize() } }
             facts["panel"] = {
                 [
@@ -71,7 +75,8 @@
             facts["island"] = {
                 [
                     "visible": island?.panel.isVisible ?? false, "phase": island.map { "\($0.state.phase)" } ?? "",
-                    "notch": island?.state.hasNotch ?? false,
+                    "notch": island?.state.hasNotch ?? false, "notice": island?.state.notice?.title ?? "",
+                    "hovered": island?.state.isHovered ?? false, "clickThrough": island?.panel.ignoresMouseEvents ?? true,
                     "frame": island.map { NSStringFromRect($0.panel.frame) } ?? "",
                 ]
             }

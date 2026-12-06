@@ -31,7 +31,7 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
       copied", then keeps two small signs, one on each side: the square of Chjave and
       a square outline that empties until the clipboard is cleared. On a screen
       without a notch it hangs from the middle of the menu bar.
-- [ ] The island, next: a click on it clears the clipboard now; sync and lock can
+- [x] The island, next: a click on it clears the clipboard now; sync and lock can
       speak there too
 - [ ] Check with real input: mouse, focus, Touch ID, GnuPG passphrase dialog
 - [ ] A choice of colours in the settings. Every colour is a role written once in

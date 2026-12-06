@@ -7,11 +7,16 @@ import SwiftUI
 /// outline that empties until the clipboard is cleared. On a screen without
 /// a notch it hangs from the middle of the menu bar and does the same.
 ///
+/// It also says, for a moment, what happened while nobody was looking: a
+/// sync that brought changes, one that failed, the lock. A click on it
+/// clears the clipboard now, or opens what the notice is about.
+///
 /// It is black in both themes, the black of the notch, so the two read as
 /// one shape. Its window is always in the light appearance: the colours "on
 /// inverse" are then the light ones, made for a dark surface.
 struct IslandView: View {
     let state: IslandState
+    var onClick: () -> Void = {}
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -28,13 +33,15 @@ struct IslandView: View {
         .frame(width: size.width, height: size.height, alignment: .top)
         .background(Color.island)
         .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius))
+        .contentShape(UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius))
+        .onTapGesture(perform: onClick)
         // Closed on a notch, the island is the notch. Elsewhere it is gone.
         .opacity(phase == .hidden && !state.hasNotch ? 0 : 1)
         .frame(width: IslandMetrics.canvas.width, height: IslandMetrics.canvas.height, alignment: .top)
         // No movement for who asked macOS for less of it.
         .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.8), value: phase)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(state.banner?.title ?? .noticeClearedTitle))
+        .accessibilityLabel(state.notice.map { Text(verbatim: $0.title) } ?? Text(state.banner?.title ?? .noticeClearedTitle))
         .accessibilityHidden(phase == .hidden)
     }
 
@@ -42,7 +49,7 @@ struct IslandView: View {
     private func signs(wing: CGFloat, isOpen: Bool) -> some View {
         HStack(spacing: 0) {
             Rectangle()
-                .fill(Color.highlightOnInverse)
+                .fill(state.notice?.tone == .warning ? Color.warning : Color.highlightOnInverse)
                 .frame(width: 8, height: 8)
                 .padding(.leading, 16)
                 .frame(width: wing, alignment: .leading)
@@ -50,7 +57,7 @@ struct IslandView: View {
             // A `ZStack` and not a `Group`: with nothing to count down, the
             // right side must still take its room.
             ZStack {
-                if let banner = state.banner, banner.copy?.expiresAt != nil {
+                if state.notice == nil, let banner = state.banner, banner.copy?.expiresAt != nil {
                     Countdown(banner: banner, showsSeconds: isOpen)
                 }
             }
@@ -64,13 +71,13 @@ struct IslandView: View {
     /// island opens, so the text does not move: it is only uncovered.
     private var words: some View {
         VStack(alignment: .leading, spacing: 3) {
-            if let banner = state.banner {
+            if let notice = state.notice {
+                SystemLabel(verbatim: notice.title, color: .onInverse)
+                second(notice.detail)
+            } else if let banner = state.banner {
                 SystemLabel(banner.title, color: .onInverse)
-                Text(verbatim: banner.origin)
-                    .font(Theme.sans(13))
-                    .foregroundStyle(Color.onInverseSecondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                // Under the pointer, the island says what a click does.
+                second(state.isHovered ? String(localized: .islandClearNow) : banner.origin)
             }
         }
         .padding(.horizontal, 16)
@@ -79,6 +86,14 @@ struct IslandView: View {
             width: IslandMetrics.size(.announcing, notch: state.notch).width, height: IslandMetrics.textHeight,
             alignment: .topLeading)
     }
+}
+
+private func second(_ text: String) -> some View {
+    Text(verbatim: text)
+        .font(Theme.sans(13))
+        .foregroundStyle(Color.onInverseSecondary)
+        .lineLimit(1)
+        .truncationMode(.middle)
 }
 
 /// The time a secret has left in the clipboard: a square outline that

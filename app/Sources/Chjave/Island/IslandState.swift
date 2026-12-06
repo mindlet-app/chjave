@@ -16,8 +16,27 @@ final class IslandState {
         case counting
     }
 
+    /// Something other than the clipboard to say: a sync that brought
+    /// changes, a conflict, the lock. It takes the island for a moment.
+    struct Notice: Equatable {
+        enum Tone { case plain, warning }
+        /// What a click on the island does while it says this.
+        enum Action { case none, openSync }
+
+        let id = UUID()
+        let title: String
+        let detail: String
+        var tone: Tone = .plain
+        var action: Action = .none
+
+        static func == (a: Notice, b: Notice) -> Bool { a.id == b.id }
+    }
+
     /// Kept while the island closes, so the words do not leave first.
     var banner: ClipboardModel.Banner?
+    var notice: Notice?
+    /// The pointer is on the island and a click there would do something.
+    var isHovered = false
     var phase: Phase = .hidden
     /// The notch the island grows from. Where the screen has none, a notch
     /// with no width and the height of the menu bar.
@@ -27,6 +46,15 @@ final class IslandState {
     /// How long the island stays open after a copy: time to read two short
     /// lines.
     static let announcement: TimeInterval = 2.5
+    /// How long a notice stays: a little more, so it can be clicked.
+    static let noticeTime: TimeInterval = 4
+
+    /// The banner holds a secret that is still in the clipboard: a click
+    /// clears it now.
+    static func canClear(_ banner: ClipboardModel.Banner?, at now: Date) -> Bool {
+        guard let expiresAt = banner?.copy?.expiresAt else { return false }
+        return now < expiresAt
+    }
 
     /// What a banner calls for at a given time.
     static func phase(for banner: ClipboardModel.Banner?, at now: Date) -> Phase {

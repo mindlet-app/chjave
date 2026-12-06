@@ -24,6 +24,8 @@ final class VaultModel {
     /// Where the store stands against its remote. Nil when it has no Git.
     private(set) var syncStatus: SyncStatus?
     private(set) var syncActivity: SyncActivity = .idle
+    /// The last sync that brought changes made elsewhere.
+    private(set) var news: SyncNews?
 
     /// Where the store is: `$PASSWORD_STORE_DIR`, else `~/.password-store`.
     let storePath = defaultStorePath()
@@ -146,6 +148,7 @@ final class VaultModel {
         do {
             report = try await Self.background { try vault.sync() }
             syncActivity = .idle
+            if let received = report?.received.count, received > 0 { news = SyncNews(received: received) }
         } catch VaultError.Offline {
             syncActivity = .offline
         } catch VaultError.Conflict {
@@ -196,6 +199,13 @@ final class VaultModel {
     private nonisolated static func background<T: Sendable>(_ work: @Sendable () throws -> T) async throws -> T {
         try work()
     }
+}
+
+/// Changes that came from the remote, made on another Mac or by someone
+/// else.
+struct SyncNews: Equatable {
+    let received: Int
+    let at = Date.now
 }
 
 /// What the sync is doing right now.
