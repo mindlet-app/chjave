@@ -132,6 +132,8 @@ enum VersionWords {
         case .restored: return String(localized: .historyRestored(fields: fields))
         case .settled: return String(localized: .historySettled)
         case .imported: return String(localized: .historyImported)
+        case .shared: return String(localized: .historyShared(person: change.previous))
+        case .unshared: return String(localized: .historyUnshared(person: change.previous))
         case .removed, .other: return version.commit.message
         }
     }

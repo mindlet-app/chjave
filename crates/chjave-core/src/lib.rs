@@ -14,6 +14,7 @@ pub mod import;
 pub mod otp;
 pub mod search;
 pub mod secret;
+pub mod share;
 pub mod store;
 pub mod usage;
 

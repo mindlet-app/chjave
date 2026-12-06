@@ -35,9 +35,13 @@ struct SidebarView: View {
                             .padding(.top, 18)
                             .padding(.bottom, 6)
                         ForEach(folders, id: \.self) { folder in
-                            row(
-                                .folder(folder), icon: .Icons.folder, title: Text(verbatim: folder),
-                                count: model.count(in: folder))
+                            let people = model.vault.keyCount(of: folder)
+                            SidebarRow(
+                                icon: .Icons.folder, title: Text(verbatim: folder), count: model.count(in: folder),
+                                people: people > 1 ? people : nil, isOn: model.section == .folder(folder)
+                            ) {
+                                model.section = .folder(folder)
+                            }
                         }
                     }
 

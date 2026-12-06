@@ -33,6 +33,18 @@ pub struct Audit {
     pub old: Vec<Aged>,
     /// Every key the store is encrypted for, and the folders that use it.
     pub keys: Vec<KeyCheck>,
+    /// Passwords to change since someone was taken off their folder, and
+    /// not changed yet.
+    pub to_change: Vec<ToChange>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ToChange {
+    pub path: String,
+    /// Who was taken off, as the commit says.
+    pub person: String,
+    /// Unix time of that commit.
+    pub since: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -129,10 +141,26 @@ pub fn audit(store: &Store, now: u64) -> Result<Audit> {
         .reused
         .sort_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
 
-    if let Ok(touched) = store
-        .repository()
-        .and_then(|repository| repository.touched())
+    if let Ok(repository) = store.repository()
+        && let Ok(touched) = repository.touched()
     {
+        // Newest first: a path named twice keeps the latest removal.
+        for (commit, paths) in repository.unshared().unwrap_or_default() {
+            let person = Change::read(&commit.message).previous;
+            for path in paths {
+                let changed_since =
+                    password_changed(&touched, &path).is_some_and(|date| date > commit.date);
+                let known = audit.to_change.iter().any(|item| item.path == path);
+                if !changed_since && !known && entries.iter().any(|entry| entry.path == path) {
+                    audit.to_change.push(ToChange {
+                        path,
+                        person: person.clone(),
+                        since: commit.date,
+                    });
+                }
+            }
+        }
+        audit.to_change.sort_by(|a, b| a.path.cmp(&b.path));
         for path in dated {
             if let Some(since) = password_changed(&touched, &path)
                 && now.saturating_sub(since) > OLD_AFTER
@@ -170,7 +198,9 @@ fn password_changed(touched: &[(crate::git::Commit, Vec<String>)], path: &str) -
                 Kind::Edited | Kind::Restored => {
                     change.fields.iter().any(|field| field == "password")
                 }
-                Kind::Renamed | Kind::Removed | Kind::Other => false,
+                Kind::Renamed | Kind::Removed | Kind::Shared | Kind::Unshared | Kind::Other => {
+                    false
+                }
             };
             password.then_some(commit.date)
         })

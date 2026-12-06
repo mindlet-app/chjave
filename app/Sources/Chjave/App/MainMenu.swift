@@ -172,6 +172,8 @@ final class MainMenuController: NSObject, NSMenuItemValidation {
         store.addItem(item(.menuSync, .synchronize, key: "s"))
         store.addItem(item(.menuLock, .lock, key: "l"))
         store.addItem(.separator())
+        store.addItem(item(.menuBarAddPerson, .addPerson, key: "a", [.command, .shift]))
+        store.addItem(.separator())
         store.addItem(item(.menuBarClearClipboard, .clearClipboard, key: "\u{8}", [.command, .shift]))
 
         let window = add(title: String(localized: .menuBarWindow))

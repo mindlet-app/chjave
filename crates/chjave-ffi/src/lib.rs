@@ -19,7 +19,7 @@ use chjave_core::otp::Totp;
 use chjave_core::secret::Secret;
 use chjave_core::store::{self, Store};
 use chjave_core::usage::{self, Usage};
-use chjave_core::{audit, change, dev, health, import, search};
+use chjave_core::{audit, change, dev, health, import, search, share};
 
 uniffi::setup_scaffolding!();
 
@@ -51,6 +51,10 @@ pub enum VaultError {
     RecipientUnusable { key: String },
     #[error("GnuPG failed: {message}")]
     Gpg { message: String },
+    #[error("no public key was found")]
+    NoKeyFound,
+    #[error("no key of yours would be left to open this folder")]
+    LastOwnKey,
     #[error("this entry has no two-factor code")]
     NoOtp,
     #[error("the two-factor setup is not valid: {reason}")]
@@ -90,6 +94,8 @@ impl From<chjave_core::Error> for VaultError {
             Core::NoRecipients => Self::NoRecipients,
             Core::RecipientUnusable { key } => Self::RecipientUnusable { key },
             Core::Gpg { message } => Self::Gpg { message },
+            Core::NoKeyFound => Self::NoKeyFound,
+            Core::LastOwnKey => Self::LastOwnKey,
             Core::NoOtp => Self::NoOtp,
             Core::InvalidOtp { reason } => Self::InvalidOtp { reason },
             Core::GitMissing => Self::GitMissing,
@@ -392,6 +398,49 @@ pub struct Audit {
     /// Unchanged for more than two years, the oldest first.
     pub old: Vec<OldPassword>,
     pub keys: Vec<KeyCheck>,
+    /// Passwords to change since someone was taken off their folder.
+    pub to_change: Vec<PasswordToChange>,
+}
+
+#[derive(uniffi::Record)]
+pub struct PasswordToChange {
+    pub path: String,
+    /// Who was taken off.
+    pub person: String,
+    /// Unix time.
+    pub since: u64,
+}
+
+/// Someone a folder is encrypted for. See `chjave_core::share`.
+#[derive(uniffi::Record)]
+pub struct Person {
+    /// As written in `.gpg-id`.
+    pub recipient: String,
+    /// The name to show: the key's, else `recipient`.
+    pub name: String,
+    /// None when GnuPG does not know the key.
+    pub key: Option<KeyInfo>,
+    /// When you checked its fingerprint with its owner, on this Mac.
+    pub certified: Option<u64>,
+    /// The private half is here.
+    pub is_mine: bool,
+}
+
+/// Who can decrypt a folder.
+#[derive(uniffi::Record)]
+pub struct FolderSharing {
+    pub folder: String,
+    /// The folder whose `.gpg-id` decides; "" is the root of the store.
+    pub decided_by: String,
+    pub people: Vec<Person>,
+}
+
+/// A folder with its own `.gpg-id`, and how many keys it lists.
+#[derive(uniffi::Record)]
+pub struct SharedFolder {
+    /// "" is the root of the store.
+    pub folder: String,
+    pub keys: u32,
 }
 
 #[derive(uniffi::Record)]
@@ -458,6 +507,15 @@ impl From<audit::Audit> for Audit {
                     recipient: check.recipient,
                     key: check.key.map(KeyInfo::from),
                     folders: check.folders,
+                })
+                .collect(),
+            to_change: report
+                .to_change
+                .into_iter()
+                .map(|item| PasswordToChange {
+                    path: item.path,
+                    person: item.person,
+                    since: item.since,
                 })
                 .collect(),
         }
@@ -536,6 +594,8 @@ pub struct KeyInfo {
     pub user_id: String,
     pub created: Option<u64>,
     pub expires: Option<u64>,
+    /// "ed25519", "rsa4096"… Empty when unknown.
+    pub algorithm: String,
 }
 
 impl From<gpg::Key> for KeyInfo {
@@ -545,6 +605,7 @@ impl From<gpg::Key> for KeyInfo {
             user_id: key.user_id,
             created: key.created,
             expires: key.expires,
+            algorithm: key.algorithm,
         }
     }
 }
@@ -563,6 +624,12 @@ pub enum ChangeKind {
     Settled,
     /// Entries came from another password manager. `path` holds the number.
     Imported,
+    /// Someone can now decrypt a folder. `path` is the folder ("/" for the
+    /// store), `previous` the person.
+    Shared,
+    /// Someone was taken off a folder. `path` is the folder, `previous` the
+    /// person.
+    Unshared,
     /// A commit Chjave did not write: only its message is known.
     Other,
 }
@@ -796,9 +863,75 @@ impl Vault {
                     user_id: String::new(),
                     created: None,
                     expires: None,
+                    algorithm: String::new(),
                 },
             })
             .collect())
+    }
+
+    /// Who can decrypt `folder` ("" for the whole store).
+    pub fn sharing(&self, folder: String) -> Result<FolderSharing> {
+        let gpg = Gpg::find()?;
+        let sharing = share::sharing(&self.store, &gpg, &folder)?;
+        Ok(FolderSharing {
+            folder: sharing.folder,
+            decided_by: sharing.decided_by,
+            people: sharing
+                .people
+                .into_iter()
+                .map(|person| Person {
+                    name: person.name(),
+                    recipient: person.recipient,
+                    key: person.key.map(KeyInfo::from),
+                    certified: person.certified,
+                    is_mine: person.is_mine,
+                })
+                .collect(),
+        })
+    }
+
+    /// Every folder with its own `.gpg-id`. Reads files only: no GnuPG.
+    pub fn shared_folders(&self) -> Result<Vec<SharedFolder>> {
+        Ok(self
+            .store
+            .id_files()?
+            .into_iter()
+            .map(|(folder, keys)| SharedFolder {
+                folder,
+                keys: keys as u32,
+            })
+            .collect())
+    }
+
+    /// The keys in an exported public key, read without adding them to
+    /// GnuPG: what to check before trusting one.
+    pub fn read_public_key(&self, data: Vec<u8>) -> Result<Vec<KeyInfo>> {
+        let gpg = Gpg::find()?;
+        Ok(gpg
+            .read_keys(&data)?
+            .into_iter()
+            .map(KeyInfo::from)
+            .collect())
+    }
+
+    /// Adds the key `fingerprint` from `data` to `folder`, once its owner
+    /// read the fingerprint aloud. Encrypts the folder again; returns how
+    /// many entries. Send it with `sync`.
+    pub fn add_person(&self, folder: String, data: Vec<u8>, fingerprint: String) -> Result<u32> {
+        let gpg = Gpg::find()?;
+        Ok(share::add(&self.store, &gpg, &folder, &data, &fingerprint)? as u32)
+    }
+
+    /// Takes `recipient` off `folder`; the commit lists `to_change`.
+    /// Encrypts the folder again; returns how many entries.
+    pub fn remove_person(
+        &self,
+        folder: String,
+        recipient: String,
+        to_change: Vec<String>,
+    ) -> Result<u32> {
+        let gpg = Gpg::find()?;
+        Ok(share::remove(&self.store, &gpg, &folder, &recipient, &to_change)? as u32)
     }
 
     /// The name Git signs your changes with, to tell them from the others.
@@ -1001,6 +1134,8 @@ pub fn describe_change(message: String) -> Change {
             change::Kind::Restored => ChangeKind::Restored,
             change::Kind::Settled => ChangeKind::Settled,
             change::Kind::Imported => ChangeKind::Imported,
+            change::Kind::Shared => ChangeKind::Shared,
+            change::Kind::Unshared => ChangeKind::Unshared,
             change::Kind::Other => ChangeKind::Other,
         },
         path: change.path,

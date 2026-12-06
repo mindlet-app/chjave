@@ -18,6 +18,7 @@ use chjave_core::health;
 use chjave_core::import;
 use chjave_core::otp::Totp;
 use chjave_core::secret::Secret;
+use chjave_core::share;
 use chjave_core::store::Store;
 
 /// A throwaway GnuPG home. Stops its agent when dropped.
@@ -577,6 +578,104 @@ fn a_store_from_creation_to_sync() {
         copy.import(&entries),
         Err(Error::EntryExists { .. })
     ));
+
+    // --- sharing a folder: one more key, checked; then one less
+    let camille_home = GpgHome::new(&here.join("camille"));
+    run(Command::new("gpg")
+        .arg("--homedir")
+        .arg(&camille_home.0)
+        .args([
+            "--batch",
+            "--pinentry-mode",
+            "loopback",
+            "--passphrase",
+            "",
+            "--quick-generate-key",
+            "Camille Example <camille@example.com>",
+            "default",
+            "default",
+            "never",
+        ]));
+    let camille_key = run(Command::new("gpg")
+        .arg("--homedir")
+        .arg(&camille_home.0)
+        .args(["--armor", "--export", "camille@example.com"]));
+    let offered = gpg.read_keys(camille_key.as_bytes()).unwrap();
+    assert_eq!(offered.len(), 1);
+    assert_eq!(offered[0].name(), "Camille Example");
+    // Read, not yet known.
+    assert!(gpg.public_key(&offered[0].fingerprint).is_none());
+    assert!(matches!(
+        gpg.read_keys(b"not a key"),
+        Err(Error::NoKeyFound)
+    ));
+
+    let before = share::sharing(&copy, &gpg, "imported").unwrap();
+    assert_eq!(before.decided_by, "");
+    assert_eq!(before.people.len(), 1);
+    assert!(before.people[0].is_mine);
+
+    let count = share::add(
+        &copy,
+        &gpg,
+        "imported",
+        camille_key.as_bytes(),
+        &offered[0].fingerprint,
+    )
+    .unwrap();
+    assert_eq!(count, 2);
+    let after = share::sharing(&copy, &gpg, "imported").unwrap();
+    assert_eq!(after.decided_by, "imported");
+    assert_eq!(after.people.len(), 2);
+    let camille = &after.people[1];
+    assert!(!camille.is_mine);
+    assert!(camille.certified.is_some());
+    assert_eq!(camille.name(), "Camille Example");
+    // Camille's key opens it now.
+    let camille_reads = run(Command::new("gpg")
+        .arg("--homedir")
+        .arg(&camille_home.0)
+        .args(["--batch", "--quiet", "--decrypt"])
+        .arg(copy.root().join("imported/one.gpg")));
+    assert!(camille_reads.starts_with("p1"));
+    assert_eq!(
+        copy_repository.log(1, None).unwrap()[0].message,
+        "Share imported with Camille Example"
+    );
+    // Other folders did not change.
+    assert_eq!(share::sharing(&copy, &gpg, "web").unwrap().people.len(), 1);
+
+    // Taking yourself off would lock you out.
+    assert!(matches!(
+        share::remove(&copy, &gpg, "imported", &fingerprint, &[]),
+        Err(Error::LastOwnKey)
+    ));
+    share::remove(
+        &copy,
+        &gpg,
+        "imported",
+        &camille.recipient,
+        &["imported/one".to_string()],
+    )
+    .unwrap();
+    assert_eq!(
+        share::sharing(&copy, &gpg, "imported")
+            .unwrap()
+            .people
+            .len(),
+        1
+    );
+    assert_eq!(copy.read("imported/one").unwrap().password, "p1");
+    let to_change = audit::audit(&copy, now).unwrap().to_change;
+    assert_eq!(to_change.len(), 1);
+    assert_eq!(to_change[0].path, "imported/one");
+    assert_eq!(to_change[0].person, "Camille Example");
+    // A new password settles it. The clock moves on first: dates are seconds.
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    let mut one = copy.read("imported/one").unwrap();
+    one.password = "p1-new".to_string();
+    copy.update("imported/one", &one, &["password"]).unwrap();
+    assert!(audit::audit(&copy, now).unwrap().to_change.is_empty());
 
     // --- a key made by Chjave
     let key = gpg

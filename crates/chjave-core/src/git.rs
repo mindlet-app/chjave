@@ -307,6 +307,40 @@ impl Repository {
             .collect())
     }
 
+    /// Every time someone was taken off a folder, newest first, with the
+    /// passwords the commit said to change ("Change clients/ovh" lines).
+    pub fn unshared(&self) -> Result<Vec<(Commit, Vec<String>)>> {
+        let output = self
+            .command()
+            .args([
+                "log",
+                "--no-merges",
+                "--grep=^Unshare ",
+                "--pretty=format:%x1e%H%x1f%an%x1f%at%x1f%s%x1f%b",
+            ])
+            .output()?;
+        Ok(String::from_utf8_lossy(&output.stdout)
+            .split('\u{1e}')
+            .filter_map(|record| {
+                let mut fields = record.splitn(5, '\u{1f}');
+                let commit = Commit {
+                    id: fields.next()?.trim().to_string(),
+                    author: fields.next()?.to_string(),
+                    date: fields.next()?.parse().ok()?,
+                    message: fields.next()?.to_string(),
+                };
+                let paths = fields
+                    .next()
+                    .unwrap_or_default()
+                    .lines()
+                    .filter_map(|line| line.trim().strip_prefix("Change "))
+                    .map(str::to_string)
+                    .collect();
+                Some((commit, paths))
+            })
+            .collect())
+    }
+
     /// The files this Mac and the remote both changed since they parted,
     /// and differently. Reads what the last sync fetched: no network.
     pub fn conflicts(&self) -> Result<Vec<Conflict>> {

@@ -267,9 +267,20 @@ private struct JournalRow: View {
         // The path of an import is how many entries it brought.
         case (.imported, true): resource = .journalYouImported(count: Int(change.path) ?? 0)
         case (.imported, false): resource = .journalOtherImported(name: name, count: Int(change.path) ?? 0)
+        case (.shared, true): resource = .journalYouShared(folder: Self.folder(change.path), person: change.previous)
+        case (.shared, false):
+            resource = .journalOtherShared(name: name, folder: Self.folder(change.path), person: change.previous)
+        case (.unshared, true): resource = .journalYouUnshared(person: change.previous, folder: Self.folder(change.path))
+        case (.unshared, false):
+            resource = .journalOtherUnshared(name: name, person: change.previous, folder: Self.folder(change.path))
         case (.other, _): return line.commit.message
         }
         return String(localized: resource)
+    }
+
+    /// "clients/", or "/" for the whole store.
+    private static func folder(_ path: String) -> String {
+        path == "/" ? "/" : path + "/"
     }
 
     private static func field(_ name: String) -> String? {

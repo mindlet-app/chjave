@@ -348,7 +348,7 @@ extension ManagerModel {
 
     /// Shows the entry a line of the journal talks about, if it still exists.
     func openJournalSelection() {
-        guard let change = journal.selectedLine?.change, change.kind != .imported,
+        guard let change = journal.selectedLine?.change, ![.imported, .shared, .unshared].contains(change.kind),
             vault.entries.contains(where: { $0.path == change.path })
         else {
             return

@@ -103,6 +103,8 @@ fn core(ctx: &Ctx, verb: &str, error: &Error) -> Vec<Line> {
             to_do(m.to_see_what_gpg_says(), &format!("gpg --list-keys {key}")),
         ],
         Error::Gpg { message } => vec![title(m.gpg_failed()), said("gpg", message)],
+        Error::NoKeyFound => vec![title(m.no_key_found())],
+        Error::LastOwnKey => vec![title(m.last_own_key())],
         // `NoOtp` normally arrives as `Failure::NoOtp`, with the entry.
         Error::NoOtp => vec![title(m.no_otp_here())],
         Error::InvalidOtp { reason } => vec![title(m.invalid_otp()), said(m.word_detail(), reason)],

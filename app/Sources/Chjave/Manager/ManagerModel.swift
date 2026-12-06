@@ -72,6 +72,8 @@ final class ManagerModel {
         case restore(HistoryModel)
         case conflict(ConflictModel)
         case imported(ImportDone)
+        case addPerson(AddPersonModel)
+        case removePerson(RemovePersonModel)
     }
 
     let services: Services
@@ -111,6 +113,9 @@ final class ManagerModel {
     /// An export of another password manager, in place of the whole
     /// window until it is written or dropped.
     var importing: ImportModel?
+    /// The folder of the sidebar, shown for itself in place of an entry:
+    /// who can decrypt it. Nil once an entry is selected.
+    var folderDetail: FolderModel?
     var sheet: Sheet?
 
     private(set) var facts: [String: EntryFacts] = [:]
@@ -268,6 +273,7 @@ final class ManagerModel {
     }
 
     func select(_ path: String?) {
+        if path != nil { folderDetail = nil }
         guard path != selection else { return }
         selection = path
         form = nil
@@ -279,6 +285,11 @@ final class ManagerModel {
         let entries = entryRows
         guard !entries.isEmpty else { return }
         let current = entries.firstIndex { $0.path == selection } ?? (offset > 0 ? -1 : entries.count)
+        // Above the first entry of a folder: the folder itself.
+        if case .folder = section, current == 0, offset < 0, filter.isEmpty {
+            showFolder()
+            return
+        }
         select(entries[min(max(current + offset, 0), entries.count - 1)].path)
     }
 
@@ -297,6 +308,8 @@ final class ManagerModel {
         isFiltering = false
         form = nil
         history = nil
+        folderDetail = nil
+        if case .folder = section { showFolder() }
         rebuild()
         switch section {
         case .otp: loadCodes()
@@ -351,6 +364,11 @@ final class ManagerModel {
             rows = scoped.map { .entry($0) }
         }
 
+        // The folder itself is on screen: no entry is selected.
+        if folderDetail != nil, filter.isEmpty {
+            if selection != nil { select(nil) }
+            return
+        }
         let paths = entryRows.map(\.path)
         if let selection, paths.contains(selection) { return }
         select(paths.first)

@@ -39,9 +39,12 @@ final class VaultModel {
         do {
             let vault = try open()
             entries = try await Self.background { try vault.entries() }
+            let shared = (try? await Self.background { try vault.sharedFolders() }) ?? []
+            keyCounts = Dictionary(shared.map { ($0.folder, Int($0.keys)) }, uniquingKeysWith: { first, _ in first })
             failure = nil
         } catch {
             entries = []
+            keyCounts = [:]
             failure = error as? VaultError
         }
         isLoaded = true
@@ -61,6 +64,71 @@ final class VaultModel {
             .sorted { ($0.lastUsed ?? 0) > ($1.lastUsed ?? 0) }
             .prefix(limit)
             .map(\.self)
+    }
+
+    /// Folders with their own `.gpg-id`, and how many keys it lists. ""
+    /// is the root of the store.
+    private(set) var keyCounts: [String: Int] = [:]
+
+    /// How many keys `folder` is encrypted for, from the nearest `.gpg-id`.
+    func keyCount(of folder: String) -> Int {
+        keyCounts[listFolder(of: folder)] ?? 1
+    }
+
+    /// The folder whose `.gpg-id` decides for `folder`: itself, one above
+    /// it, or "" for the root.
+    func listFolder(of folder: String) -> String {
+        var current = folder
+        while !current.isEmpty {
+            if keyCounts[current] != nil { return current }
+            guard let slash = current.lastIndex(of: "/") else { return "" }
+            current = String(current[..<slash])
+        }
+        return ""
+    }
+
+    /// The entries whose readers the list of `folder` decides: those of the
+    /// folder and of its subfolders without a list of their own.
+    func entries(decidedBy folder: String) -> [Entry] {
+        entries.filter { entry in
+            guard entry.folder == folder || entry.folder.hasPrefix(folder + "/") else { return false }
+            let decider = listFolder(of: entry.folder)
+            return decider == folder || !decider.hasPrefix(folder + "/")
+        }
+    }
+
+    /// Who can decrypt `folder`. Asks GnuPG about each key.
+    func sharing(of folder: String) async throws -> FolderSharing {
+        let vault = try open()
+        return try await Self.background { try vault.sharing(folder: folder) }
+    }
+
+    /// The keys in an exported public key, without adding them to GnuPG.
+    func readPublicKey(_ data: Data) async throws -> [KeyInfo] {
+        let vault = try open()
+        return try await Self.background { try vault.readPublicKey(data: data) }
+    }
+
+    /// Adds a person to a folder, encrypts it again, then sends it.
+    func addPerson(to folder: String, key data: Data, fingerprint: String) async throws -> Int {
+        let vault = try open()
+        let count = try await Self.background {
+            try vault.addPerson(folder: folder, data: data, fingerprint: fingerprint)
+        }
+        await reload()
+        await synchronize()
+        return Int(count)
+    }
+
+    /// Takes a person off a folder, encrypts it again, then sends it.
+    func removePerson(_ recipient: String, from folder: String, toChange: [String]) async throws -> Int {
+        let vault = try open()
+        let count = try await Self.background {
+            try vault.removePerson(folder: folder, recipient: recipient, toChange: toChange)
+        }
+        await reload()
+        await synchronize()
+        return Int(count)
     }
 
     var folders: [String] {

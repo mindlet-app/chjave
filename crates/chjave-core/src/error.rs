@@ -34,6 +34,12 @@ pub enum Error {
     /// No `.gpg-id` says who the entry should be encrypted for.
     #[error("the store does not say who to encrypt for")]
     NoRecipients,
+    /// A file given as a public key holds none.
+    #[error("no public key was found")]
+    NoKeyFound,
+    /// Taking this key away would leave a folder nobody here can open.
+    #[error("no key of yours would be left to open this folder")]
+    LastOwnKey,
     #[error("the public key {key} cannot be used to encrypt")]
     RecipientUnusable { key: String },
     #[error("GnuPG failed: {message}")]

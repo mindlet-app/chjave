@@ -109,7 +109,9 @@ fn family(error: &Error) -> Exit {
         Error::KeyMissing { .. }
         | Error::KeyLocked { .. }
         | Error::NoRecipients
-        | Error::RecipientUnusable { .. } => Exit::Key,
+        | Error::RecipientUnusable { .. }
+        | Error::NoKeyFound
+        | Error::LastOwnKey => Exit::Key,
         Error::Offline | Error::NoRemote | Error::NotARepository => Exit::Remote,
         Error::Conflict => Exit::Conflict,
         Error::StoreMissing { .. }

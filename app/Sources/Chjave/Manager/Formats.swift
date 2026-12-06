@@ -59,6 +59,23 @@ enum Formats {
             .joined(separator: " ")
     }
 
+    /// A whole fingerprint, in groups of four, as its owner reads it aloud:
+    /// two lines of five groups.
+    static func fingerprintLines(_ fingerprint: String) -> [String] {
+        let characters = Array(fingerprint.uppercased().filter { !$0.isWhitespace })
+        let groups = stride(from: 0, to: characters.count, by: 4).map {
+            String(characters[$0..<min($0 + 4, characters.count)])
+        }
+        return stride(from: 0, to: groups.count, by: 5).map { groups[$0..<min($0 + 5, groups.count)].joined(separator: " ") }
+    }
+
+    /// The website of an address, as people say it: "github.com".
+    static func host(_ address: String) -> String {
+        let text = address.contains("://") ? address : "https://" + address
+        guard let host = URL(string: text)?.host() else { return address }
+        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+    }
+
     /// A key in one line: "ada@example.com · A828 3691 723D CDD4 · created
     /// on 14 March 2025 · no expiry".
     static func key(_ key: KeyInfo) -> String {

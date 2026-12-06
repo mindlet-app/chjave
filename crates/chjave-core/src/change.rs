@@ -20,6 +20,14 @@ pub enum Kind {
     /// Entries came from another password manager: "Import 38 entries".
     /// `path` holds the number.
     Imported,
+    /// A person can now decrypt a folder: "Share clients with Camille
+    /// Rossi". `path` is the folder, "/" for the whole store; `previous`
+    /// the person.
+    Shared,
+    /// A person can no longer decrypt what is written next in a folder:
+    /// "Unshare clients from Camille Rossi". The lines after the subject,
+    /// "Change clients/ovh", name the passwords to change.
+    Unshared,
     /// A commit Chjave did not write: only its message is known.
     Other,
 }
@@ -33,7 +41,8 @@ pub struct Change {
     /// The fields an edit touched, by name: "password", "username", "url",
     /// "otp", "notes". Never their values.
     pub fields: Vec<String>,
-    /// For `Kind::Renamed`, the name the entry had before. Empty otherwise.
+    /// For `Kind::Renamed`, the name the entry had before; for
+    /// `Kind::Shared` and `Kind::Unshared`, the person. Empty otherwise.
     pub previous: String,
 }
 
@@ -41,8 +50,29 @@ impl Change {
     /// Understands a commit message. Never fails: a message written by
     /// someone else, or by `pass` itself, is `Kind::Other`.
     pub fn read(message: &str) -> Self {
+        // The subject alone: what follows is detail.
+        let message = message.lines().next().unwrap_or_default();
         if let Some(change) = Self::read_rename(message) {
             return change;
+        }
+        for (prefix, word, kind) in [
+            ("Share ", " with ", Kind::Shared),
+            ("Unshare ", " from ", Kind::Unshared),
+        ] {
+            if let Some((folder, person)) = message
+                .strip_prefix(prefix)
+                .and_then(|rest| rest.split_once(word))
+                && !folder.is_empty()
+                && !folder.contains(char::is_whitespace)
+                && !person.trim().is_empty()
+            {
+                return Self {
+                    kind,
+                    path: folder.to_string(),
+                    fields: Vec::new(),
+                    previous: person.trim().to_string(),
+                };
+            }
         }
         if let Some(rest) = message.strip_prefix("Settle ") {
             let paths: Vec<String> = rest.split(", ").map(str::to_string).collect();
@@ -149,6 +179,14 @@ mod tests {
         assert_eq!(renamed.previous, "perso/forum");
         // `pass mv` ends its message with a dot.
         assert_eq!(Change::read("Rename a to b.").path, "b");
+
+        let shared = Change::read("Share clients with Camille Rossi");
+        assert_eq!(shared.kind, Kind::Shared);
+        assert_eq!(shared.path, "clients");
+        assert_eq!(shared.previous, "Camille Rossi");
+        let unshared = Change::read("Unshare clients from Camille Rossi\n\nChange clients/ovh");
+        assert_eq!(unshared.kind, Kind::Unshared);
+        assert_eq!(unshared.previous, "Camille Rossi");
     }
 
     #[test]

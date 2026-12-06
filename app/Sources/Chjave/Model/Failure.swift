@@ -43,6 +43,10 @@ struct Failure: Equatable {
             self.init(label: .errorLabelEncryption, title: .errorNoRecipientsTitle, detail: .errorNoRecipientsDetail)
         case .RecipientUnusable(let key):
             self.init(label: .errorLabelEncryption, title: .errorRecipientUnusableTitle, detail: .errorRecipientUnusableDetail(key: key))
+        case .NoKeyFound:
+            self.init(label: .errorLabelSharing, title: .errorNoKeyFoundTitle, detail: .errorNoKeyFoundDetail)
+        case .LastOwnKey:
+            self.init(label: .errorLabelSharing, title: .errorLastOwnKeyTitle, detail: .errorLastOwnKeyDetail)
         case .Gpg(let message):
             self.init(label: .errorLabelDecryption, title: .errorGpgTitle, detail: .errorGpgDetail)
             technical = message

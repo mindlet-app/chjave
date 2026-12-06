@@ -130,6 +130,18 @@ final class HealthModel {
                     button: .healthUnsentButton, action: .sync))
         }
         if let audit {
+            // Someone taken off a folder still reads what was there: one point per person.
+            let byPerson = Dictionary(grouping: audit.toChange, by: \.person)
+            for person in byPerson.keys.sorted() {
+                let paths = (byPerson[person] ?? []).map(\.path)
+                points.append(
+                    Point(
+                        id: "unshared-\(person)", severity: .todo,
+                        title: String(localized: .healthToChangeTitle(count: paths.count)),
+                        detail: String(localized: .healthToChangeDetail(person: person, names: Self.names(paths))),
+                        button: .healthShow(count: paths.count),
+                        action: .show(title: String(localized: .healthToChangeList(person: person)), paths: paths)))
+            }
             for check in audit.keys {
                 if let point = Self.keyPoint(check) { points.append(point) }
             }

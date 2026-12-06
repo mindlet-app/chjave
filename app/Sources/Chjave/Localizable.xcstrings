@@ -2208,6 +2208,23 @@
         }
       }
     },
+    "error.label.sharing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sharing"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "partage"
+          }
+        }
+      }
+    },
     "error.label.store": {
       "extractionState": "manual",
       "localizations": {
@@ -2238,6 +2255,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "synchronisation"
+          }
+        }
+      }
+    },
+    "error.lastOwnKey.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At least one of your keys must stay among its readers."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Au moins une de tes clés doit rester parmi ses lecteurs."
+          }
+        }
+      }
+    },
+    "error.lastOwnKey.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That would lock you out of this folder."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu ne pourrais plus ouvrir ce dossier."
+          }
+        }
+      }
+    },
+    "error.noKeyFound.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask for the file their GnuPG exports with gpg --armor --export, or copy its text, from -----BEGIN PGP PUBLIC KEY BLOCK----- to the end."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demande le fichier que son GnuPG exporte avec gpg --armor --export, ou copie son texte, de -----BEGIN PGP PUBLIC KEY BLOCK----- jusqu’à la fin."
+          }
+        }
+      }
+    },
+    "error.noKeyFound.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No public key here."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune clé publique ici."
           }
         }
       }
@@ -4226,6 +4311,81 @@
         }
       }
     },
+    "health.toChange.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(person)@ no longer has access but can still read them: %(names)@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(person)@ n’a plus accès à ces entrées mais peut encore les lire : %(names)@."
+          }
+        }
+      }
+    },
+    "health.toChange.list": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Readable by %(person)@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lisibles par %(person)@"
+          }
+        }
+      }
+    },
+    "health.toChange.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld password to change"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld passwords to change"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld mot de passe à changer"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld mots de passe à changer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "health.toDo": {
       "extractionState": "manual",
       "localizations": {
@@ -5434,6 +5594,23 @@
         }
       }
     },
+    "history.shared": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "encrypted again, for %(person)@ too"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "re-chiffrée, aussi pour %(person)@"
+          }
+        }
+      }
+    },
     "history.title": {
       "extractionState": "manual",
       "localizations": {
@@ -5447,6 +5624,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Historique"
+          }
+        }
+      }
+    },
+    "history.unshared": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "encrypted again, without %(person)@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "re-chiffrée, sans %(person)@"
           }
         }
       }
@@ -7198,6 +7392,40 @@
         }
       }
     },
+    "journal.other.shared": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ shared %(folder)@ with %(person)@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ a partagé %(folder)@ avec %(person)@"
+          }
+        }
+      }
+    },
+    "journal.other.unshared": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ removed %(person)@ from %(folder)@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ a retiré %(person)@ de %(folder)@"
+          }
+        }
+      }
+    },
     "journal.pending": {
       "extractionState": "manual",
       "localizations": {
@@ -7405,6 +7633,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tu as réglé le conflit sur %(path)@"
+          }
+        }
+      }
+    },
+    "journal.you.shared": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You shared %(folder)@ with %(person)@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu as partagé %(folder)@ avec %(person)@"
+          }
+        }
+      }
+    },
+    "journal.you.unshared": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You removed %(person)@ from %(folder)@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu as retiré %(person)@ de %(folder)@"
           }
         }
       }
@@ -8106,6 +8368,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "À propos de Chjave"
+          }
+        }
+      }
+    },
+    "menuBar.addPerson": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a Person to the Folder…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter une personne au dossier…"
           }
         }
       }
@@ -12537,6 +12816,1294 @@
         }
       }
     },
+    "share.add.alreadyThere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ can already decrypt this folder."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ peut déjà déchiffrer ce dossier."
+          }
+        }
+      }
+    },
+    "share.add.callThem": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Call %(name)@, or meet, and have them read this %(count)lld character from their own computer. A message or an email proves nothing: this check, and it alone, makes sure the key is theirs."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Call %(name)@, or meet, and have them read these %(count)lld characters from their own computer. A message or an email proves nothing: this check, and it alone, makes sure the key is theirs."
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Appelle %(name)@, ou voyez-vous, et fais lire ce %(count)lld caractère depuis son ordinateur. Un message ou un e-mail ne prouve rien : c’est ce contrôle, et lui seul, qui garantit que la clé est la sienne."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Appelle %(name)@, ou voyez-vous, et fais lire ces %(count)lld caractères depuis son ordinateur. Un message ou un e-mail ne prouve rien : c’est ce contrôle, et lui seul, qui garantit que la clé est la sienne."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "share.add.chooseFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the key file"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisir le fichier de la clé"
+          }
+        }
+      }
+    },
+    "share.add.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Encrypt %(count)lld entry for %(keys)lld keys"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Encrypt %(count)lld entries for %(keys)lld keys"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Re-chiffrer %(count)lld entrée pour %(keys)lld clés"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Re-chiffrer %(count)lld entrées pour %(keys)lld clés"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "share.add.fingerprintTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Is this really %(name)@’s key?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Est-ce bien la clé de %(name)@ ?"
+          }
+        }
+      }
+    },
+    "share.add.fingerprintTitleVowel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Is this really %(name)@’s key?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Est-ce bien la clé d’%(name)@ ?"
+          }
+        }
+      }
+    },
+    "share.add.from": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "read from %(source)@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "lue depuis %(source)@"
+          }
+        }
+      }
+    },
+    "share.add.fromClipboard": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the clipboard"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "le presse-papiers"
+          }
+        }
+      }
+    },
+    "share.add.hasRead": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Read aloud: the %(count)lld character matches."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Read aloud: the %(count)lld characters match."
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Lu à voix haute : le %(count)lld caractère correspond."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Lu à voix haute : les %(count)lld caractères correspondent."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "share.add.keyDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask the person for their public key: the file their GnuPG exports, or its text copied. It holds nothing secret."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demande à la personne sa clé publique : le fichier que son GnuPG exporte, ou son texte copié. Elle ne contient rien de secret."
+          }
+        }
+      }
+    },
+    "share.add.keyTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who joins %(folder)@?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qui ajouter à %(folder)@ ?"
+          }
+        }
+      }
+    },
+    "share.add.kicker": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(folder)@ · add a person"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(folder)@ · ajouter une personne"
+          }
+        }
+      }
+    },
+    "share.add.panelMessage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the file of their public key (.asc)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisis le fichier de sa clé publique (.asc)."
+          }
+        }
+      }
+    },
+    "share.add.paste": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste from the clipboard"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coller depuis le presse-papiers"
+          }
+        }
+      }
+    },
+    "share.add.then": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld entry of %(folder)@ encrypted again for %(keys)lld keys, one commit."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld entries of %(folder)@ encrypted again for %(keys)lld keys, one commit."
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld entrée de %(folder)@ re-chiffrée pour %(keys)lld clés, un commit."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld entrées de %(folder)@ re-chiffrées pour %(keys)lld clés, un commit."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "share.add.thenSent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld entry of %(folder)@ encrypted again for %(keys)lld keys, one commit, sent to %(names)@."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld entries of %(folder)@ encrypted again for %(keys)lld keys, one commit, sent to %(names)@."
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld entrée de %(folder)@ re-chiffrée pour %(keys)lld clés, un commit, envoyé à %(names)@."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld entrées de %(folder)@ re-chiffrées pour %(keys)lld clés, un commit, envoyé à %(names)@."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "share.add.workingTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Encrypting %(count)lld entry again…"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Encrypting %(count)lld entries again…"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Re-chiffrement de %(count)lld entrée…"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Re-chiffrement de %(count)lld entrées…"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "share.addPerson": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a person"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter une personne"
+          }
+        }
+      }
+    },
+    "share.backToFolder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "folder"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dossier"
+          }
+        }
+      }
+    },
+    "share.canDecrypt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "can decrypt its %(count)lld entry"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "can decrypt its %(count)lld entries"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "peuvent déchiffrer son entrée"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "peuvent déchiffrer les %(count)lld entrées"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "share.checkedOn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "checked on %(day)@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "vérifiée le %(day)@"
+          }
+        }
+      }
+    },
+    "share.copyFingerprint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "copy the fingerprint"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "copier l’empreinte"
+          }
+        }
+      }
+    },
+    "share.fingerprintLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "fingerprint of their key · %(count)lld character"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "fingerprint of their key · %(count)lld characters"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "empreinte de sa clé · %(count)lld caractère"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "empreinte de sa clé · %(count)lld caractères"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "share.folderEntries": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "entries of the folder"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "entrées du dossier"
+          }
+        }
+      }
+    },
+    "share.inherited": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This folder follows the list of %(folder)@. Adding a person gives it a list of its own."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce dossier suit la liste de %(folder)@. Ajouter une personne lui donne la sienne."
+          }
+        }
+      }
+    },
+    "share.inheritedRoot": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This folder follows the list of the whole store. Adding a person gives it a list of its own."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce dossier suit la liste de tout le coffre. Ajouter une personne lui donne la sienne."
+          }
+        }
+      }
+    },
+    "share.keyShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "key"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "clé"
+          }
+        }
+      }
+    },
+    "share.kicker.folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "folder"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dossier"
+          }
+        }
+      }
+    },
+    "share.meaning": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "what it means"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ce que ça veut dire"
+          }
+        }
+      }
+    },
+    "share.meaning.accessDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decrypting is not enough: one also needs the repository. Its access is managed where it is hosted, not here."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déchiffrer ne suffit pas, il faut aussi avoir le dépôt. Ses accès se gèrent là où il est hébergé, pas ici."
+          }
+        }
+      }
+    },
+    "share.meaning.accessTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receiving the files is settled elsewhere"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recevoir les fichiers se règle ailleurs"
+          }
+        }
+      }
+    },
+    "share.meaning.keysDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld entry is encrypted for these keys. The list is in the file %(file)@."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Each of the %(count)lld entries is encrypted for these keys. The list is in the file %(file)@."
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld entrée est chiffrée pour ces clés. La liste est dans le fichier %(file)@."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Chacune des %(count)lld entrées est chiffrée pour ces clés. La liste est dans le fichier %(file)@."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "share.meaning.keysTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Encrypted for %(count)lld key, and for it alone"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Encrypted for %(count)lld keys, and for them alone"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Chiffré pour %(count)lld clé, et pour elle seule"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Chiffré pour %(count)lld clés, et pour elles seules"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "share.meaning.namesDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anyone with access to the Git repository reads the names of the entries, even without a key."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toute personne qui a accès au dépôt Git lit les noms des entrées, même sans clé."
+          }
+        }
+      }
+    },
+    "share.meaning.namesTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The names stay visible"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les noms restent visibles"
+          }
+        }
+      }
+    },
+    "share.notChecked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fingerprint not checked"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "empreinte non vérifiée"
+          }
+        }
+      }
+    },
+    "share.notInGpg": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "not in GnuPG"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "absente de GnuPG"
+          }
+        }
+      }
+    },
+    "share.people": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld person"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld people"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld personne"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld personnes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "share.remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "remove"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "retirer"
+          }
+        }
+      }
+    },
+    "share.remove.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Remove and list the %(count)lld change"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Remove and list the %(count)lld changes"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Retirer et lister le changement"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Retirer et lister les %(count)lld changements"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "share.remove.confirmPlain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer"
+          }
+        }
+      }
+    },
+    "share.remove.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Their copy of the repository holds the entry, and their key still opens it. Removing them protects what is written next, not what exists already. The only real revocation is changing the password."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Their copy of the repository holds the %(count)lld entries, and their key still opens them. Removing them protects what is written next, not what exists already. The only real revocation is changing the passwords."
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Sa copie du dépôt contient l’entrée, et sa clé l’ouvre toujours. La retirer protège ce qui sera écrit ensuite, pas ce qui existe déjà. La seule vraie révocation, c’est de changer le mot de passe."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Sa copie du dépôt contient les %(count)lld entrées, et sa clé les ouvre toujours. La retirer protège ce qui sera écrit ensuite, pas ce qui existe déjà. La seule vraie révocation, c’est de changer les mots de passe."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "share.remove.enterNever": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "↵ never removes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "↵ ne retire jamais."
+          }
+        }
+      }
+    },
+    "share.remove.health": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chjave lists them in Health as “to change” and ticks them off as you renew them."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chjave les inscrit dans Santé comme « à changer » et les coche à mesure que tu les renouvelles."
+          }
+        }
+      }
+    },
+    "share.remove.keeps": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What %(name)@ could already read stays readable."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce que %(name)@ a déjà pu lire reste lisible."
+          }
+        }
+      }
+    },
+    "share.remove.kicker": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(folder)@ · remove a person"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(folder)@ · retirer une personne"
+          }
+        }
+      }
+    },
+    "share.remove.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %(name)@ from %(folder)@?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer %(name)@ de %(folder)@ ?"
+          }
+        }
+      }
+    },
+    "share.remove.toChange": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "to change on the websites · %(count)lld password"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "to change on the websites · %(count)lld passwords"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "à changer sur les sites · %(count)lld mot de passe"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "à changer sur les sites · %(count)lld mots de passe"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "share.shared": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "shared"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "partagé"
+          }
+        }
+      }
+    },
+    "share.step.encrypt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "encrypt again"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "re-chiffrement"
+          }
+        }
+      }
+    },
+    "share.step.fingerprint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fingerprint"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "empreinte"
+          }
+        }
+      }
+    },
+    "share.step.key": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "public key"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "clé publique"
+          }
+        }
+      }
+    },
+    "share.then": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "then"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ensuite"
+          }
+        }
+      }
+    },
+    "share.unknownKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "unknown to GnuPG"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "inconnue de GnuPG"
+          }
+        }
+      }
+    },
+    "share.you": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "you"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "toi"
+          }
+        }
+      }
+    },
+    "share.yourKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "your key"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ta clé"
+          }
+        }
+      }
+    },
     "sidebar.all": {
       "extractionState": "manual",
       "localizations": {
@@ -12710,6 +14277,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "Récents"
+          }
+        }
+      }
+    },
+    "sidebar.sharedWith": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Readable by %(count)lld person"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Readable by %(count)lld people"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Lisible par %(count)lld personne"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Lisible par %(count)lld personnes"
+                }
+              }
+            }
           }
         }
       }

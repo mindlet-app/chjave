@@ -205,6 +205,32 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
                     "failure": importing.failure.map { String(localized: $0.title) } ?? "",
                 ]
             }
+            // ⌘⇧A and ⌘⌫ on a person: the driver's keys do not reach the menu.
+            DebugDriver.commands["share-add"] = { _ in model.openAddPerson() }
+            DebugDriver.commands["share-remove"] = { _ in model.askRemovePerson() }
+            // A public key for the sheet that adds a person.
+            DebugDriver.commands["person-key"] = { path in
+                if case .addPerson(let add) = model.sheet { add.readFile(URL(fileURLWithPath: path)) }
+            }
+            DebugDriver.facts["share"] = {
+                var facts: [String: Any] = [:]
+                if let folder = model.folderDetail {
+                    facts["folder"] = folder.folder
+                    facts["people"] = folder.people.map { "\($0.name) mine=\($0.isMine) checked=\($0.certified != nil)" }
+                    facts["selection"] = folder.selection
+                    facts["failure"] = folder.failure.map { String(localized: $0.title) } ?? ""
+                }
+                if case .addPerson(let add) = model.sheet {
+                    facts["add"] = [
+                        "step": "\(add.step)", "key": add.key?.fingerprint ?? "", "read": add.hasRead,
+                        "failure": add.failure.map { String(localized: $0.title) } ?? "",
+                    ]
+                }
+                if case .removePerson(let remove) = model.sheet {
+                    facts["remove"] = ["person": remove.person.name, "checked": remove.checked.sorted()]
+                }
+                return facts
+            }
             DebugDriver.commands["screen"] = { name in
                 let screens: [String: ManagerModel.Screen] = ["locked": .locked, "setup": .setup, "main": .main]
                 model.forcedScreen = screens[name]

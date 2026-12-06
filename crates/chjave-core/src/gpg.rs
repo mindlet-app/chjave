@@ -53,6 +53,25 @@ pub struct Key {
     /// Unix time.
     pub created: Option<u64>,
     pub expires: Option<u64>,
+    /// "ed25519", "rsa4096"… Empty when GnuPG did not say.
+    pub algorithm: String,
+}
+
+impl Key {
+    /// The name part of the user id: "Ada Example" for
+    /// "Ada Example <ada@example.com>".
+    pub fn name(&self) -> &str {
+        let name = self.user_id.split(" <").next().unwrap_or_default().trim();
+        if name.is_empty() { self.email() } else { name }
+    }
+
+    /// The address part of the user id, or "".
+    pub fn email(&self) -> &str {
+        self.user_id
+            .split_once('<')
+            .and_then(|(_, rest)| rest.split_once('>'))
+            .map_or("", |(email, _)| email.trim())
+    }
 }
 
 impl Gpg {
@@ -189,6 +208,75 @@ impl Gpg {
         parse_keys(&String::from_utf8_lossy(&output.stdout))
             .into_iter()
             .next()
+    }
+
+    /// The keys in an exported public key (`.asc` text or binary), read
+    /// without adding them to GnuPG.
+    pub fn read_keys(&self, data: &[u8]) -> Result<Vec<Key>> {
+        let mut command = self.command();
+        command.args([
+            "--batch",
+            "--with-colons",
+            "--import-options",
+            "show-only",
+            "--import",
+        ]);
+        let output = run_with_input(&mut command, data)?;
+        let keys = parse_keys(&String::from_utf8_lossy(&output.stdout));
+        if keys.is_empty() {
+            return Err(Error::NoKeyFound);
+        }
+        Ok(keys)
+    }
+
+    /// Adds the public keys of `data` to GnuPG. Returns their fingerprints.
+    pub fn import_public(&self, data: &[u8]) -> Result<Vec<String>> {
+        let mut command = self.command();
+        command.args(["--batch", "--status-fd", "2", "--import"]);
+        let output = run_with_input(&mut command, data)?;
+        let status = Status::read(&output.stderr);
+        let mut imported: Vec<String> = status
+            .find_all("IMPORT_OK")
+            .filter_map(|arguments| arguments.split(' ').nth(1))
+            .map(str::to_string)
+            .collect();
+        imported.dedup();
+        if imported.is_empty() {
+            return Err(Error::NoKeyFound);
+        }
+        Ok(imported)
+    }
+
+    /// Says, for this Mac only, that the key `fingerprint` was checked with
+    /// its owner: a local signature, which GnuPG needs before encrypting
+    /// for it. GnuPG may ask for the passphrase of your own key.
+    pub fn certify(&self, fingerprint: &str) -> Result<()> {
+        let output = self
+            .command()
+            .args(["--batch", "--yes", "--status-fd", "2", "--quick-lsign-key"])
+            .arg(fingerprint)
+            .output()?;
+        if !output.status.success() {
+            return Err(Status::read(&output.stderr).into_error());
+        }
+        Ok(())
+    }
+
+    /// When the key `key` was certified by one of your keys, Unix time:
+    /// the most recent signature made with a key whose private half is here.
+    pub fn certified(&self, key: &str) -> Option<u64> {
+        let mine: Vec<String> = self
+            .secret_keys()
+            .ok()?
+            .into_iter()
+            .map(|key| key.fingerprint)
+            .collect();
+        let output = self
+            .command()
+            .args(["--batch", "--with-colons", "--list-sigs", key])
+            .output()
+            .ok()?;
+        parse_certified(&String::from_utf8_lossy(&output.stdout), &mine)
     }
 
     /// Creates a key pair for "name <email>": an Ed25519 key to sign and a
@@ -430,6 +518,7 @@ fn parse_keys(listing: &str) -> Vec<Key> {
                     user_id: String::new(),
                     created: fields.get(5).and_then(|field| field.parse().ok()),
                     expires: fields.get(6).and_then(|field| field.parse().ok()),
+                    algorithm: algorithm(&fields),
                 });
                 expects_fingerprint = true;
             }
@@ -450,6 +539,47 @@ fn parse_keys(listing: &str) -> Vec<Key> {
         }
     }
     keys
+}
+
+/// The algorithm of a `pub` record: its curve, or RSA and its length.
+fn algorithm(fields: &[&str]) -> String {
+    if let Some(curve) = fields.get(16).filter(|curve| !curve.is_empty()) {
+        return curve.to_string();
+    }
+    let length = fields.get(2).copied().unwrap_or_default();
+    match fields.get(3).copied() {
+        Some("1" | "2" | "3") => format!("rsa{length}"),
+        Some("17") => format!("dsa{length}"),
+        _ => String::new(),
+    }
+}
+
+/// The date of the newest signature on the first key of `listing` made by
+/// one of `mine` (fingerprints), its own signatures left out.
+fn parse_certified(listing: &str, mine: &[String]) -> Option<u64> {
+    let mut own = String::new();
+    let mut newest: Option<u64> = None;
+    for line in listing.lines() {
+        let fields: Vec<&str> = line.split(':').collect();
+        match fields.first().copied() {
+            Some("pub") if !own.is_empty() => break,
+            Some("fpr") if own.is_empty() => {
+                own = fields.get(9).copied().unwrap_or_default().to_string()
+            }
+            Some("sig") => {
+                let signer = fields.get(4).copied().unwrap_or_default();
+                let date = fields.get(5).and_then(|field| field.parse::<u64>().ok());
+                let by_me = !signer.is_empty()
+                    && !own.ends_with(signer)
+                    && mine.iter().any(|fingerprint| fingerprint.ends_with(signer));
+                if by_me && let Some(date) = date {
+                    newest = Some(newest.map_or(date, |newest| newest.max(date)));
+                }
+            }
+            _ => {}
+        }
+    }
+    newest
 }
 
 /// GnuPG writes a colon inside a name as `\x3a`.
@@ -494,6 +624,23 @@ fpr:::::::::FFFFFFFFFFFFFFFFFFFFFFFF1111111111111111:
         assert_eq!(keys[0].user_id, "Ada Example <ada@example.com>");
         assert_eq!(keys[0].created, Some(1764806400));
         assert_eq!(keys[0].expires, Some(1827878400));
+        assert_eq!(keys[0].algorithm, "ed25519");
+        assert_eq!(keys[0].name(), "Ada Example");
+        assert_eq!(keys[0].email(), "ada@example.com");
+    }
+
+    #[test]
+    fn finds_when_a_key_was_certified() {
+        let listing = "\
+pub:f:255:22:51C077E29B4F1A6D:1764806400:::-:::scESC::::::ed25519:::0:
+fpr:::::::::00000000000000000000000051C077E29B4F1A6D:
+uid:f::::1764806400::HASH::Anthony <a@example.com>::::::::::0:
+sig:::22:51C077E29B4F1A6D:1764806400::::Anthony <a@example.com>:13x::::::8:
+sig:::22:A8283691723DCDD4:1773446400::::Ada Example <ada@example.com>:10l::::::8:
+";
+        let mine = ["0123456789ABCDEF0123A8283691723DCDD4".to_string()];
+        assert_eq!(parse_certified(listing, &mine), Some(1773446400));
+        assert_eq!(parse_certified(listing, &[]), None);
     }
 
     #[test]

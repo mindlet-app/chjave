@@ -52,6 +52,8 @@ struct MainView: View {
                         EntryListView(model: model)
                         if let form = model.form {
                             EditView(model: model, form: form)
+                        } else if let folder = model.folderDetail {
+                            FolderView(model: model, folder: folder)
                         } else {
                             DetailView(model: model)
                         }
@@ -73,6 +75,8 @@ struct MainView: View {
                     case .restore(let history): RestoreSheet(model: model, history: history).padding(.top, 110)
                     case .conflict(let conflict): ConflictSheet(model: model, conflict: conflict).padding(.top, 62)
                     case .imported(let done): ImportDoneSheet(model: model, done: done).padding(.top, 90)
+                    case .addPerson(let add): AddPersonSheet(model: model, add: add).padding(.top, 62)
+                    case .removePerson(let remove): RemovePersonSheet(model: model, remove: remove).padding(.top, 90)
                     }
                 }
             }
@@ -149,6 +153,15 @@ struct FooterView: View {
                     model.synchronize()
                 }
             }
+        } else if let folder = model.folderDetail {
+            KeyHint(key: "↑↓", action: .footerBrowse)
+            KeyHintButton(key: "⌘⇧A", label: .shareAddPerson) { model.openAddPerson() }
+            if let person = folder.selectedPerson, !person.isMine {
+                KeyHintButton(key: "⌘⌫", label: .shareRemove) { model.askRemovePerson() }
+            }
+            if !model.entryRows.isEmpty {
+                KeyHintButton(key: "⇥", label: .shareFolderEntries) { model.moveSelection(by: 1) }
+            }
         } else if let entry = model.selectedEntry {
             KeyHint(key: "↑↓", action: .footerBrowse)
             if model.section == .otp {
@@ -167,11 +180,14 @@ struct FooterView: View {
         }
     }
 
-    /// A list the health asked for goes back to it.
+    /// A list the health asked for goes back to it; an entry of a folder,
+    /// to the folder.
     @ViewBuilder
     private var backToHealth: some View {
         if case .found = model.section {
             KeyHintButton(key: "ESC", label: .footerBack) { model.section = .health }
+        } else if case .folder = model.section {
+            KeyHintButton(key: "ESC", label: .shareBackToFolder) { model.showFolder() }
         }
     }
 

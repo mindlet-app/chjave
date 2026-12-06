@@ -58,7 +58,8 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
 - [x] Import from another password manager (`⌘⇧I`): the CSV of Apple Passwords,
       Bitwarden, 1Password, Chrome or Firefox, each account filed by its address, one
       commit; then the file in clear is erased, not put in the Trash
-- [ ] Sharing a folder
+- [x] Sharing a folder: who can decrypt it, a person added once their fingerprint is
+      read aloud, a person taken off with the passwords to change, followed in Health
 - [x] Resolve a sync conflict in the app
 
 ## Command line

@@ -72,6 +72,8 @@ extension ManagerModel {
             case .restore: handleRestore(stroke)
             case .conflict(let conflict): handleConflict(stroke, conflict)
             case .imported(let done): handleImported(stroke, done)
+            case .addPerson(let add): handleAddPerson(stroke, add)
+            case .removePerson(let remove): handleRemovePerson(stroke, remove)
             case nil:
                 if let importing { handleImport(stroke, importing) } else if form != nil { handleForm(stroke) } else { handleMain(stroke) }
             }
@@ -173,7 +175,58 @@ extension ManagerModel {
         return true
     }
 
+    /// The three steps to add someone. The fingerprint is confirmed with
+    /// `⌘↵` only once the box is ticked: `↵` alone does nothing.
+    private func handleAddPerson(_ stroke: KeyStroke, _ add: AddPersonModel) -> Bool {
+        switch stroke {
+        case KeyStroke(key: .escape): if add.step != .working { closeSheet() }
+        case KeyStroke(key: .enter): break
+        case .command("o") where add.step == .key: chooseKeyFile()
+        case .command("v") where add.step == .key: add.readClipboard()
+        case KeyStroke(key: .character(" ")) where add.step == .fingerprint: add.hasRead.toggle()
+        case .command("c") where add.step == .fingerprint:
+            if let key = add.key {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(key.fingerprint, forType: .string)
+            }
+        case KeyStroke(key: .enter, command: true): confirmAddPerson()
+        default: return false
+        }
+        return true
+    }
+
+    /// Same rule as deleting: `⌘⌫` confirms, `↵` does nothing.
+    private func handleRemovePerson(_ stroke: KeyStroke, _ remove: RemovePersonModel) -> Bool {
+        switch stroke {
+        case KeyStroke(key: .escape): if !remove.isWorking { closeSheet() }
+        case KeyStroke(key: .enter): break
+        case KeyStroke(key: .delete, command: true): confirmRemovePerson()
+        // Two columns: ↑↓ change row, ←→ change column.
+        case KeyStroke(key: .up): remove.moveFocus(by: -2)
+        case KeyStroke(key: .down): remove.moveFocus(by: 2)
+        case KeyStroke(key: .left): remove.moveFocus(by: -1)
+        case KeyStroke(key: .right): remove.moveFocus(by: 1)
+        case KeyStroke(key: .character(" ")): remove.toggleFocused()
+        default: return false
+        }
+        return true
+    }
+
+    /// A folder shown for itself: its people.
+    private func handleFolder(_ stroke: KeyStroke, _ folder: FolderModel) -> Bool {
+        switch stroke {
+        case KeyStroke(key: .up): folder.moveSelection(by: -1)
+        case KeyStroke(key: .down): folder.moveSelection(by: 1)
+        // To the entries of the folder.
+        case KeyStroke(key: .tab): moveSelection(by: 1)
+        case KeyStroke(key: .delete, command: true): askRemovePerson()
+        default: return false
+        }
+        return true
+    }
+
     private func handleBrowse(_ stroke: KeyStroke) -> Bool {
+        if let folderDetail, !isFiltering, filter.isEmpty, handleFolder(stroke, folderDetail) { return true }
         switch stroke {
         case KeyStroke(key: .up): moveSelection(by: -1)
         case KeyStroke(key: .down): moveSelection(by: 1)
@@ -182,6 +235,11 @@ extension ManagerModel {
             // A list the health asked for: back to the health.
             if case .found = section, !isFiltering, filter.isEmpty {
                 section = .health
+                return true
+            }
+            // An entry of a folder: back to the folder itself.
+            if case .folder = section, !isFiltering, filter.isEmpty {
+                showFolder()
                 return true
             }
             guard isFiltering || !filter.isEmpty else { return false }
@@ -255,6 +313,7 @@ enum ManagerCommand: CaseIterable {
     // The sections of the sidebar.
     case showAll, showDev, showOtp, showRecents, showHealth, showSync
     // The list, and the selected entry.
+    case addPerson
     case filter, edit, reveal, history, restoreVersion, copyPassword, copyUsername, copyCode, copyExport, copyReference, openAddress, delete
 
     /// False for what only makes sense with the main window in front.
@@ -301,6 +360,7 @@ extension ManagerModel {
         // Locked, or still reading the store: the sheet opens once the entries are on screen.
         case .newEntry: return screen != .setup
         case .importFile: return screen == .main
+        case .addPerson: return isBrowsing && canShare
         case .synchronize: return vault.syncBadge != .localOnly && vault.syncBadge != .syncing
         case .lock: return services.lock.canLock
         case .clearClipboard: return services.clipboard.holdsSecret
@@ -328,6 +388,7 @@ extension ManagerModel {
         switch command {
         case .newEntry: newEntryWhenReady(named: "")
         case .importFile: chooseImportFile()
+        case .addPerson: openAddPerson()
         case .synchronize: synchronize()
         case .lock: lock()
         case .clearClipboard: clearClipboard()

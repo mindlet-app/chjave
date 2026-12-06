@@ -512,6 +512,8 @@ impl Messages {
             Kind::Restored => self.pick("restored", "restauré"),
             Kind::Settled => self.pick("conflict settled", "conflit réglé"),
             Kind::Imported => self.pick("imported", "importé"),
+            Kind::Shared => self.pick("shared", "partagé"),
+            Kind::Unshared => self.pick("someone taken off", "accès retiré"),
             Kind::Other => "",
         }
     }
@@ -1007,6 +1009,22 @@ impl Messages {
             "To see what GnuPG says about it: ",
             "Pour voir ce qu'en dit GnuPG : ",
         )
+    }
+
+    pub fn no_key_found(&self) -> String {
+        self.pick(
+            "This file holds no public key.",
+            "Ce fichier ne contient aucune clé publique.",
+        )
+        .to_string()
+    }
+
+    pub fn last_own_key(&self) -> String {
+        self.pick(
+            "That would leave no key of yours to open this folder.",
+            "Il ne resterait plus aucune de tes clés pour ouvrir ce dossier.",
+        )
+        .to_string()
     }
 
     pub fn gpg_failed(&self) -> String {

@@ -104,6 +104,7 @@ mod tests {
             user_id: "Ada Example <ada@example.com>".to_string(),
             created: None,
             expires: None,
+            algorithm: String::new(),
         }
     }
 

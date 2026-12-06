@@ -15,6 +15,19 @@ use crate::gpg::Gpg;
 use crate::secret::Secret;
 use zeroize::Zeroizing;
 
+/// The keys a `.gpg-id` lists, without comments. None when there is no
+/// such file, or it lists nothing.
+fn read_ids(file: &Path) -> Option<Vec<String>> {
+    let text = fs::read_to_string(file).ok()?;
+    let keys: Vec<String> = text
+        .lines()
+        .map(|line| line.split('#').next().unwrap_or_default().trim())
+        .filter(|line| !line.is_empty())
+        .map(str::to_string)
+        .collect();
+    (!keys.is_empty()).then_some(keys)
+}
+
 /// An entry this Mac and the remote both changed: a person chooses what
 /// stays, field by field.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -459,25 +472,147 @@ impl Store {
     /// nearest `.gpg-id`, looking from the entry's folder up to the root.
     pub fn recipients(&self, path: &str) -> Result<Vec<String>> {
         let file = self.file(path)?;
-        let mut folder = file.parent();
-        while let Some(current) = folder {
-            if let Ok(text) = fs::read_to_string(current.join(".gpg-id")) {
-                let keys: Vec<String> = text
-                    .lines()
-                    .map(|line| line.split('#').next().unwrap_or_default().trim())
-                    .filter(|line| !line.is_empty())
-                    .map(str::to_string)
-                    .collect();
-                if !keys.is_empty() {
-                    return Ok(keys);
+        let folder = file.parent().unwrap_or(&self.root);
+        self.nearest_ids(folder)
+            .map(|(_, keys)| keys)
+            .ok_or(Error::NoRecipients)
+    }
+
+    /// Who the entries of `folder` are encrypted for, and the folder whose
+    /// `.gpg-id` says so: `folder` itself, one above it, or "" for the root.
+    pub fn folder_recipients(&self, folder: &str) -> Result<(String, Vec<String>)> {
+        let directory = self.folder_path(folder)?;
+        let (decided_by, keys) = self.nearest_ids(&directory).ok_or(Error::NoRecipients)?;
+        Ok((self.relative(&decided_by), keys))
+    }
+
+    /// Every folder with its own `.gpg-id`, and how many keys it lists.
+    /// The root is "".
+    pub fn id_files(&self) -> Result<Vec<(String, usize)>> {
+        let mut found = Vec::new();
+        let mut folders = vec![self.root.clone()];
+        while let Some(folder) = folders.pop() {
+            if let Some(keys) = read_ids(&folder.join(".gpg-id")) {
+                found.push((self.relative(&folder), keys.len()));
+            }
+            for item in fs::read_dir(&folder)?.flatten() {
+                let name = item.file_name();
+                if !name.to_string_lossy().starts_with('.') && item.path().is_dir() {
+                    folders.push(item.path());
                 }
             }
-            if current == self.root {
+        }
+        found.sort();
+        Ok(found)
+    }
+
+    /// Writes who `folder` is encrypted for, then encrypts again every
+    /// entry this list decides: those of the folder and of its subfolders
+    /// without a `.gpg-id` of their own. One commit, `message`. Returns how
+    /// many entries were encrypted again.
+    ///
+    /// Everything is decrypted in memory first: if one entry cannot be,
+    /// nothing changes. If writing fails halfway, the previous files come
+    /// back.
+    pub fn reencrypt(&self, folder: &str, recipients: &[String], message: &str) -> Result<usize> {
+        if recipients.is_empty() {
+            return Err(Error::NoRecipients);
+        }
+        let directory = self.folder_path(folder)?;
+        if !directory.is_dir() {
+            return Err(Error::EntryNotFound {
+                path: folder.to_string(),
+            });
+        }
+        let gpg = Gpg::find()?;
+        let mut affected = Vec::new();
+        for entry in self.entries()? {
+            let file = self.file(&entry.path)?;
+            let Some(parent) = file.parent() else {
+                continue;
+            };
+            if !parent.starts_with(&directory) {
+                continue;
+            }
+            // A subfolder with its own list keeps it.
+            let decided_by = self.nearest_ids(parent).map(|(decided_by, _)| decided_by);
+            if decided_by.is_some_and(|decided_by| {
+                decided_by != directory && decided_by.starts_with(&directory)
+            }) {
+                continue;
+            }
+            let plaintext = gpg.decrypt(&file)?;
+            let before = fs::read(&file)?;
+            affected.push((file, plaintext, before));
+        }
+
+        let id_file = directory.join(".gpg-id");
+        let previous_ids = fs::read(&id_file).ok();
+        let restore = |written: usize| {
+            for (file, _, before) in &affected[..written] {
+                let _ = fs::write(file, before);
+            }
+            match &previous_ids {
+                Some(text) => {
+                    let _ = fs::write(&id_file, text);
+                }
+                None => {
+                    let _ = fs::remove_file(&id_file);
+                }
+            }
+        };
+        fs::write(&id_file, recipients.join("\n") + "\n")?;
+        for (index, (file, plaintext, _)) in affected.iter().enumerate() {
+            if let Err(error) = gpg.encrypt(plaintext, recipients, file) {
+                restore(index);
+                return Err(error);
+            }
+        }
+        let mut paths: Vec<&Path> = vec![id_file.as_path()];
+        paths.extend(affected.iter().map(|(file, _, _)| file.as_path()));
+        let committed = match self.repository() {
+            Ok(repository) => repository.commit(&paths, message),
+            Err(Error::GitMissing) => Ok(()),
+            Err(error) => Err(error),
+        };
+        if let Err(error) = committed {
+            restore(affected.len());
+            return Err(error);
+        }
+        Ok(affected.len())
+    }
+
+    /// The nearest `.gpg-id` that lists keys, from `folder` up to the root:
+    /// the folder that holds it, and the keys.
+    fn nearest_ids(&self, folder: &Path) -> Option<(PathBuf, Vec<String>)> {
+        let mut current = Some(folder);
+        while let Some(folder) = current {
+            if let Some(keys) = read_ids(&folder.join(".gpg-id")) {
+                return Some((folder.to_path_buf(), keys));
+            }
+            if folder == self.root {
                 break;
             }
-            folder = current.parent();
+            current = folder.parent();
         }
-        Err(Error::NoRecipients)
+        None
+    }
+
+    /// The folder `folder` ("" for the root), checked like an entry name.
+    fn folder_path(&self, folder: &str) -> Result<PathBuf> {
+        let folder = folder.trim_matches('/');
+        if folder.is_empty() {
+            return Ok(self.root.clone());
+        }
+        let file = self.file(folder)?;
+        Ok(file.with_extension(""))
+    }
+
+    fn relative(&self, folder: &Path) -> String {
+        folder
+            .strip_prefix(&self.root)
+            .map(|relative| relative.to_string_lossy().into_owned())
+            .unwrap_or_default()
     }
 
     /// The Git side of the store.

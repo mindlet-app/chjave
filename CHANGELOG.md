@@ -37,6 +37,12 @@ follow [Semantic Versioning](https://semver.org).
   (`⌘1…4`), then import in one commit. Accounts already in the store, notes and
   unreadable lines are shown and left out. Afterwards Chjave offers to erase the file in
   clear, without going through the Trash.
+- **Sharing a folder.** Select a folder to see who can decrypt its entries, whether each
+  key was checked, and what sharing means with `pass`. **Add a person** (`⌘⇧A`): their
+  public key, then its fingerprint read aloud by them, then every entry encrypted again
+  in one commit. **Take someone off** (`⌘⌫`): Chjave says plainly that what they read
+  stays readable, lists the passwords to change on their websites, and Health follows
+  them until they are changed. The sidebar shows how many people share a folder.
 
 ## [0.2.0] - 2026-12-05
 
