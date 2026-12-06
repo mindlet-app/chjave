@@ -6,7 +6,7 @@
 
 use data_encoding::BASE32_NOPAD;
 use hmac::{Hmac, KeyInit, Mac};
-use percent_encoding::percent_decode_str;
+use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
 use sha1::Sha1;
 use sha2::{Sha256, Sha512};
 use zeroize::{Zeroize, ZeroizeOnDrop};
@@ -145,6 +145,49 @@ impl Totp {
     }
 }
 
+/// What a name may keep as it is in an address: letters, digits, `-._~`.
+const ENCODED: &AsciiSet = &NON_ALPHANUMERIC
+    .remove(b'-')
+    .remove(b'.')
+    .remove(b'_')
+    .remove(b'~');
+
+/// What a person pastes when a site turns on two-factor codes: the
+/// `otpauth://` address hidden in the QR code, or the secret printed under
+/// it ("Can't scan the code? Enter this key"). Gives back an address that
+/// works, built from `issuer`, the name of the entry, when only the secret
+/// came.
+pub fn address(text: &str, issuer: &str) -> Result<String> {
+    let text = text.trim();
+    if text.starts_with("otpauth-migration://") {
+        // The export of Google Authenticator: several accounts, encoded.
+        return Err(Error::InvalidOtp {
+            reason: "an export of Google Authenticator, not the address of one account".to_string(),
+        });
+    }
+    if text.starts_with("otpauth://") {
+        Totp::from_uri(text)?;
+        return Ok(text.to_string());
+    }
+    let secret = clean_secret(text);
+    // 16 letters of base 32 are 80 bits, the least any site gives. A code
+    // of 6 digits typed by mistake is never taken for a secret.
+    if secret.len() < 16 {
+        return Err(Error::InvalidOtp {
+            reason: "too short to be a secret".to_string(),
+        });
+    }
+    decode_secret(&secret)?;
+    let issuer = issuer.trim();
+    if issuer.is_empty() {
+        return Ok(format!("otpauth://totp/?secret={secret}"));
+    }
+    let name = utf8_percent_encode(issuer, ENCODED);
+    Ok(format!(
+        "otpauth://totp/{name}?secret={secret}&issuer={name}"
+    ))
+}
+
 fn sign<M: Mac + KeyInit>(key: &[u8], message: &[u8]) -> Vec<u8> {
     // An HMAC accepts a key of any length, so this cannot fail.
     let mut mac = <M as KeyInit>::new_from_slice(key).expect("HMAC accepts any key length");
@@ -154,16 +197,19 @@ fn sign<M: Mac + KeyInit>(key: &[u8], message: &[u8]) -> Vec<u8> {
 
 /// Sites print the secret in base 32, often in lower case, with spaces.
 fn decode_secret(text: &str) -> Result<Vec<u8>> {
-    let cleaned: String = text
-        .chars()
-        .filter(|c| !c.is_whitespace() && *c != '-' && *c != '=')
-        .map(|c| c.to_ascii_uppercase())
-        .collect();
+    let cleaned = clean_secret(text);
     BASE32_NOPAD
         .decode(cleaned.as_bytes())
         .map_err(|_| Error::InvalidOtp {
             reason: "the secret is not valid base 32".to_string(),
         })
+}
+
+fn clean_secret(text: &str) -> String {
+    text.chars()
+        .filter(|c| !c.is_whitespace() && *c != '-' && *c != '=')
+        .map(|c| c.to_ascii_uppercase())
+        .collect()
 }
 
 fn decode(text: &str) -> String {
@@ -219,5 +265,53 @@ mod tests {
         assert!(Totp::from_uri("otpauth://hotp/x?secret=JBSWY3DPEHPK3PXP").is_err());
         assert!(Totp::from_uri("otpauth://totp/x").is_err());
         assert!(Totp::from_uri("otpauth://totp/x?secret=not base 32 !").is_err());
+    }
+
+    #[test]
+    fn takes_the_secret_alone() {
+        let uri = address("jbsw y3dp ehpk 3pxp", "Digital Ocean").unwrap();
+        assert_eq!(
+            uri,
+            "otpauth://totp/Digital%20Ocean?secret=JBSWY3DPEHPK3PXP&issuer=Digital%20Ocean"
+        );
+        let totp = Totp::from_uri(&uri).unwrap();
+        assert_eq!(totp.issuer.as_deref(), Some("Digital Ocean"));
+        let alone = Totp::from_uri("otpauth://totp/x?secret=JBSWY3DPEHPK3PXP").unwrap();
+        assert_eq!(totp.code_at(59), alone.code_at(59));
+        assert_eq!(
+            address("JBSWY3DPEHPK3PXP", "digitalocean.com").unwrap(),
+            "otpauth://totp/digitalocean.com?secret=JBSWY3DPEHPK3PXP&issuer=digitalocean.com"
+        );
+        assert_eq!(
+            address("JBSWY3DPEHPK3PXP", " ").unwrap(),
+            "otpauth://totp/?secret=JBSWY3DPEHPK3PXP"
+        );
+    }
+
+    #[test]
+    fn keeps_an_address_as_it_came() {
+        let uri = "otpauth://totp/GitHub:me?secret=JBSWY3DPEHPK3PXP&issuer=GitHub";
+        assert_eq!(address(&format!("  {uri}\n"), "ignored").unwrap(), uri);
+    }
+
+    #[test]
+    fn refuses_what_is_not_a_secret() {
+        assert!(address("482913", "x").is_err());
+        assert!(address("mot de passe 0189 !", "x").is_err());
+        assert!(address("otpauth-migration://offline?data=abc", "x").is_err());
+        assert!(address("otpauth://totp/x", "x").is_err());
+        assert!(address("", "x").is_err());
+    }
+
+    #[test]
+    fn reads_the_address_a_qr_code_holds() {
+        // The shape DigitalOcean gives, every parameter spelled out.
+        let uri = "otpauth://totp/Exemple%20Cloud:camille%40exemple.fr?algorithm=SHA1&digits=6&issuer=Exemple%20Cloud&period=30&secret=JBSWY3DPEHPK3PXP";
+        assert_eq!(address(uri, "ignored").unwrap(), uri);
+        let totp = Totp::from_uri(uri).unwrap();
+        assert_eq!(totp.issuer.as_deref(), Some("Exemple Cloud"));
+        assert_eq!(totp.account.as_deref(), Some("camille@exemple.fr"));
+        let short = Totp::from_uri("otpauth://totp/x?secret=JBSWY3DPEHPK3PXP").unwrap();
+        assert_eq!(totp.code_at(1_000_000), short.code_at(1_000_000));
     }
 }

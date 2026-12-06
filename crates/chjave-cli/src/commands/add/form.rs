@@ -6,7 +6,7 @@
 //! a key or writes a character, so everything is tested.
 
 use chjave_core::generate::{Generated, Recipe, estimate_entropy, generate};
-use chjave_core::otp::Totp;
+use chjave_core::otp::{self, Totp};
 use chjave_core::secret::Secret;
 use unicode_width::UnicodeWidthStr;
 
@@ -81,7 +81,8 @@ pub struct Form {
     typed: Option<String>,
     /// True while the person is typing a password, after `s`.
     typing: bool,
-    /// The `otpauth://` address pasted. Never shown again.
+    /// The `otpauth://` address pasted, or the secret alone, made into an
+    /// address. Never shown again.
     otp_uri: String,
     /// Why the last answer was refused. Shown under the question.
     problem: Option<String>,
@@ -192,10 +193,17 @@ impl Form {
             }
             Step::Otp => {
                 self.otp_uri = self.otp_uri.trim().to_string();
-                if !self.otp_uri.is_empty() && Totp::from_uri(&self.otp_uri).is_err() {
-                    self.otp_uri.clear();
-                    self.problem = Some(m.add_otp_invalid());
-                    return Progress::Continue;
+                if !self.otp_uri.is_empty() {
+                    // The secret alone is named after the entry.
+                    let name = self.path.rsplit('/').next().unwrap_or_default();
+                    match otp::address(&self.otp_uri, name) {
+                        Ok(address) => self.otp_uri = address,
+                        Err(_) => {
+                            self.otp_uri.clear();
+                            self.problem = Some(m.add_otp_invalid());
+                            return Progress::Continue;
+                        }
+                    }
                 }
                 return Progress::Done;
             }
@@ -618,5 +626,25 @@ mod tests {
         let mut form = form();
         assert_eq!(form.press(Key::Enter, &m(), &mut Fake), Progress::Continue);
         assert_eq!(form.step(), Step::Path);
+    }
+
+    #[test]
+    fn the_secret_alone_becomes_an_address() {
+        let mut form = form();
+        type_text(&mut form, "digitalocean");
+        for _ in 0..4 {
+            form.press(Key::Enter, &m(), &mut Fake);
+        }
+        form.press(
+            Key::Text("jbsw y3dp ehpk 3pxp".to_string()),
+            &m(),
+            &mut Fake,
+        );
+        assert_eq!(form.press(Key::Enter, &m(), &mut Fake), Progress::Done);
+        assert!(plain(&form, true)[6].contains("digitalocean · 6 chiffres"));
+        assert_eq!(
+            form.secret().otp_uri.as_deref(),
+            Some("otpauth://totp/digitalocean?secret=JBSWY3DPEHPK3PXP&issuer=digitalocean")
+        );
     }
 }

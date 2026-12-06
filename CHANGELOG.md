@@ -8,6 +8,12 @@ follow [Semantic Versioning](https://semver.org).
 
 ### Added
 
+- **A 2FA code from its QR code or its key alone.** In a new or edited entry, capture the
+  QR code a site shows (`⌃⇧⌘4`) and paste it with `⌘V`, or drop the picture on the field:
+  it is read on the Mac by Vision, without any permission to record the screen. The secret
+  key printed under the QR code works too, in the app and in `chjave add`: Chjave builds
+  the `otpauth://` address, named after the entry. The field then shows the code of the
+  moment, the one the site asks for to finish turning 2FA on.
 - **`chjave mcp`**: an assistant that speaks the Model Context Protocol (Claude Code,
   Claude Desktop) can find, create, change, move and delete entries, copy a password or a
   2FA code to the clipboard, and sync. Passwords and 2FA secrets are used on the Mac and

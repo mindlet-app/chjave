@@ -10,6 +10,7 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
 - [x] Floating panel, opened from anywhere with `⌥Space`
 - [x] Copy the password with `↵`: decrypt with GnuPG, concealed clipboard, cleared after 45 s
 - [x] Copy the 2FA code with `⌘↵`
+- [x] Add a 2FA code from its QR code (capture, paste or drop) or its secret key alone
 - [x] Most used entries first
 - [x] Banner after a copy, with the countdown until the clipboard is cleared
 - [x] Menu bar item: sync state, recent entries

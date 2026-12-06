@@ -1,5 +1,6 @@
 import ChjaveAssistant
 import ChjaveCore
+import CoreGraphics
 import Foundation
 import Observation
 
@@ -24,8 +25,13 @@ final class NewEntryModel {
     var path: String
     var username = ""
     var url = ""
-    /// The `otpauth://` address the site gives, if any.
-    var otpUri = ""
+    /// What the site gives for two-factor codes, if anything: the
+    /// `otpauth://` address, or the secret alone.
+    var otpUri = "" {
+        didSet { qrProblem = nil }
+    }
+    /// Why the last QR code gave nothing.
+    var qrProblem: LocalizedStringResource?
     /// Free text: recovery codes, a security question, why the account exists.
     var notes = ""
     /// The variable programs read a secret for developers from.
@@ -126,9 +132,19 @@ final class NewEntryModel {
         path = folder + "/" + name
     }
 
-    var otpIsInvalid: Bool {
-        guard let uri = otpUri.nonBlank else { return false }
-        return (try? otpCode(uri: uri, unixSeconds: 0)) == nil
+    /// The address the codes come from: as pasted, or built from the
+    /// secret alone, named after the entry.
+    var otpAddress: String? { TwoFactor.address(otpUri, entryPath: trimmedPath) }
+
+    var otpIsInvalid: Bool { otpUri.nonBlank != nil && otpAddress == nil }
+
+    /// Fills the code from a picture of its QR code.
+    func readQr(_ image: CGImage?) async {
+        guard let image else { return qrProblem = .otpQrNoImage }
+        switch await TwoFactor.read(image) {
+        case .address(let address): otpUri = address
+        case .problem(let problem): qrProblem = problem
+        }
     }
 
     var envIsInvalid: Bool { env.nonBlank.map { !isVariableName(name: $0) } ?? false }
@@ -151,7 +167,7 @@ final class NewEntryModel {
         case .account:
             SecretData(
                 password: generator.password, username: username.nonBlank, url: url.nonBlank,
-                otpUri: otpUri.nonBlank, env: nil, expires: nil, notes: notes)
+                otpUri: otpAddress, env: nil, expires: nil, notes: notes)
         case .dev:
             SecretData(
                 password: generator.password, username: nil, url: nil, otpUri: nil, env: variable,

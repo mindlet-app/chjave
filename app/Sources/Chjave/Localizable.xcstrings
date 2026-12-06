@@ -1500,13 +1500,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Paste the otpauth:// address the site gives when you turn on two-factor sign-in."
+            "value": "Paste the QR code the site shows (⌃⇧⌘4, then ⌘V), its otpauth:// address or the secret key."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Colle l’adresse otpauth:// que le site donne quand tu actives la double authentification."
+            "value": "Colle le QR code du site (⌃⇧⌘4, puis ⌘V), son adresse otpauth:// ou la clé secrète."
           }
         }
       }
@@ -1517,13 +1517,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is not a complete otpauth:// address."
+            "value": "This is neither an otpauth:// address nor a secret key."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce n’est pas une adresse otpauth:// complète."
+            "value": "Ce n’est ni une adresse otpauth:// ni une clé secrète."
           }
         }
       }
@@ -9711,6 +9711,159 @@
           "stringUnit": {
             "state": "translated",
             "value": "identifiant copié"
+          }
+        }
+      }
+    },
+    "otp.pasteQr": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste a QR"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coller un QR"
+          }
+        }
+      }
+    },
+    "otp.pasteQrHelp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture the QR code with ⌃⇧⌘4, then paste it here. It is read on this Mac."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture le QR code avec ⌃⇧⌘4, puis colle-le ici. Il est lu sur ce Mac."
+          }
+        }
+      }
+    },
+    "otp.preview": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code now"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code actuel"
+          }
+        }
+      }
+    },
+    "otp.previewIssuer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(issuer)@ · code now"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(issuer)@ · code actuel"
+          }
+        }
+      }
+    },
+    "otp.prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "otpauth://… or the secret key"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "otpauth://… ou la clé secrète"
+          }
+        }
+      }
+    },
+    "otp.qr.migration": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is an export of Google Authenticator, with several accounts in it. Add each account from its own site instead."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "C’est un export de Google Authenticator, avec plusieurs comptes dedans. Ajoute plutôt chaque compte depuis son site."
+          }
+        }
+      }
+    },
+    "otp.qr.noImage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No picture on the clipboard. Press ⌃⇧⌘4, frame the QR code, then paste again."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas d’image dans le presse-papiers. Fais ⌃⇧⌘4, cadre le QR code, puis colle à nouveau."
+          }
+        }
+      }
+    },
+    "otp.qr.none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No QR code could be read in this picture. Capture it a little wider, the whole square."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun QR code lisible dans cette image. Capture-le un peu plus large, tout le carré."
+          }
+        }
+      }
+    },
+    "otp.qr.other": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This QR code holds no two-factor code."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce QR code ne contient pas de code à deux facteurs."
           }
         }
       }

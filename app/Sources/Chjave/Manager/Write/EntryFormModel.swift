@@ -1,4 +1,5 @@
 import ChjaveCore
+import CoreGraphics
 import Foundation
 import Observation
 
@@ -12,8 +13,13 @@ final class EntryFormModel {
     var username: String
     var url: String
     var password: String
-    /// The `otpauth://` address the site gives. Empty: no two-factor code.
-    var otpUri: String
+    /// The `otpauth://` address the site gives, or the secret alone.
+    /// Empty: no two-factor code.
+    var otpUri: String {
+        didSet { qrProblem = nil }
+    }
+    /// Why the last QR code gave nothing.
+    var qrProblem: LocalizedStringResource?
     var notes: String
     /// The variable of a secret for developers. Empty: none.
     var env: String
@@ -56,7 +62,7 @@ final class EntryFormModel {
     /// What will be written if the form is saved.
     var secret: SecretData {
         SecretData(
-            password: password, username: username.nonBlank, url: url.nonBlank, otpUri: otpUri.nonBlank,
+            password: password, username: username.nonBlank, url: url.nonBlank, otpUri: otpAddress,
             env: env.nonBlank, expires: expires.nonBlank, notes: notes)
     }
 
@@ -80,11 +86,26 @@ final class EntryFormModel {
     /// The two-factor setup, read from the address. Nil while it is empty
     /// or not valid.
     var otp: OtpCode? {
-        guard let uri = otpUri.nonBlank else { return nil }
-        return try? otpCode(uri: uri, unixSeconds: UInt64(Date.now.timeIntervalSince1970))
+        guard let otpAddress else { return nil }
+        return try? otpCode(uri: otpAddress, unixSeconds: UInt64(Date.now.timeIntervalSince1970))
     }
 
-    var otpIsInvalid: Bool { otpUri.nonBlank != nil && otp == nil }
+    /// The address the codes come from: as pasted, or built from the
+    /// secret alone, named after the entry.
+    var otpAddress: String? { TwoFactor.address(otpUri, entryPath: trimmedPath) }
+
+    var otpIsInvalid: Bool { otpUri.nonBlank != nil && otpAddress == nil }
+
+    /// Fills the code from a picture of its QR code, then sums it up.
+    func readQr(_ image: CGImage?) async {
+        guard let image else { return qrProblem = .otpQrNoImage }
+        switch await TwoFactor.read(image) {
+        case .address(let address):
+            otpUri = address
+            isEditingOtp = false
+        case .problem(let problem): qrProblem = problem
+        }
+    }
 
     var canSave: Bool { !password.isEmpty && !otpIsInvalid && pathIsValid && !envIsInvalid && !expiresIsInvalid }
 

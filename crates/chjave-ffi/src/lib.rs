@@ -1182,6 +1182,13 @@ pub fn otp_code(uri: String, unix_seconds: u64) -> Result<OtpCode> {
     })
 }
 
+/// The `otpauth://` address for what was pasted: an address, kept as it
+/// is, or the secret alone, named after `issuer`.
+#[uniffi::export]
+pub fn otp_address(text: String, issuer: String) -> Result<String> {
+    Ok(chjave_core::otp::address(&text, &issuer)?)
+}
+
 #[uniffi::export]
 pub fn generate_password(recipe: PasswordRecipe) -> GeneratedPassword {
     let recipe = match recipe {

@@ -124,6 +124,41 @@ extension ManagerModel {
         }
     }
 
+    // MARK: Two-factor codes
+
+    /// Reads the QR code on the clipboard into the entry being edited or
+    /// created. Says so when the clipboard holds no picture.
+    func pasteQr() {
+        let image = TwoFactor.clipboardImage()
+        if let form {
+            Task { await form.readQr(image) }
+        } else if case .new(let new) = sheet, new.kind == .account {
+            new.focus = .otp
+            Task { await new.readQr(image) }
+        }
+    }
+
+    /// `⌘V` with a picture on the clipboard, in a form that has a
+    /// two-factor field: nothing else there takes a picture. A copied text
+    /// is left to the field that has the keyboard.
+    func pasteQrKey(_ event: NSEvent) -> Bool {
+        guard event.type == .keyDown,
+            event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+            event.charactersIgnoringModifiers?.lowercased() == "v"
+        else { return false }
+        let hasField: Bool =
+            if form != nil {
+                true
+            } else if case .new(let new) = sheet {
+                new.kind == .account
+            } else {
+                false
+            }
+        guard hasField, TwoFactor.clipboardImage() != nil else { return false }
+        pasteQr()
+        return true
+    }
+
     // MARK: Creating
 
     /// Opens the sheet for a new entry, placed in the folder being looked at.

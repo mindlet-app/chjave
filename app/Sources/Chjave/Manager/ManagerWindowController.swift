@@ -1,5 +1,6 @@
 import AppKit
 import ChjaveAssistant
+import ChjaveCore
 import SwiftUI
 
 /// The main window of Chjave: the place to manage entries.
@@ -83,6 +84,8 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.onKey = { [model] stroke in model.handle(stroke) }
+        // A picture of a QR code, pasted into a form.
+        window.onRawKey = { [model] event in model.pasteQrKey(event) }
         window.contentView = NSHostingView(rootView: ManagerView(model: model))
         window.setContentSize(NSSize(width: 1180, height: 721))
         window.center()
@@ -170,11 +173,37 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
                 case "path": new.path = value
                 case "env": new.env = value
                 case "expires": new.expires = value
+                case "otp": new.otpUri = value
                 case "kind": new.kind = value == "dev" ? .dev : .account
                 default: break
                 }
             }
             DebugDriver.commands["create"] = { _ in model.create() }
+            // A picture of a QR code, as if dropped: the driver does not touch the clipboard.
+            DebugDriver.commands["qr"] = { path in
+                let image = TwoFactor.image(at: URL(fileURLWithPath: path))
+                if let form = model.form {
+                    Task { await form.readQr(image) }
+                } else if case .new(let new) = model.sheet {
+                    Task { await new.readQr(image) }
+                }
+            }
+            DebugDriver.commands["form-otp"] = { model.form?.otpUri = $0 }
+            // Whether a code is set up, and its issuer: never the secret.
+            DebugDriver.facts["otp"] = {
+                func facts(_ address: String?, _ problem: LocalizedStringResource?) -> [String: Any] {
+                    let code = address.flatMap { try? otpCode(uri: $0, unixSeconds: 0) }
+                    return [
+                        "valid": code != nil, "issuer": code?.issuer ?? "",
+                        "problem": problem.map { String(localized: $0) } ?? "",
+                    ]
+                }
+                if let form = model.form {
+                    return facts(form.otpAddress, form.qrProblem).merging(["editing": form.isEditingOtp]) { $1 }
+                }
+                if case .new(let new) = model.sheet { return facts(new.otpAddress, new.qrProblem) }
+                return [:]
+            }
             DebugDriver.facts["dev"] = {
                 [
                     "due": model.dueCount,

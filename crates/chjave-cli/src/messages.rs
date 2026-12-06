@@ -713,16 +713,16 @@ impl Messages {
 
     pub fn add_paste_otp(&self) -> String {
         self.pick(
-            "paste the otpauth:// address from the site, or ↵ to skip",
-            "colle l'adresse otpauth:// du site, ou ↵ pour passer",
+            "paste the otpauth:// address or the secret from the site, or ↵ to skip",
+            "colle l'adresse otpauth:// ou la clé secrète du site, ou ↵ pour passer",
         )
         .to_string()
     }
 
     pub fn add_otp_invalid(&self) -> String {
         self.pick(
-            "This is not a valid otpauth:// address.",
-            "Ce n'est pas une adresse otpauth:// valide.",
+            "This is neither an otpauth:// address nor a secret.",
+            "Ce n'est ni une adresse otpauth:// ni une clé secrète.",
         )
         .to_string()
     }

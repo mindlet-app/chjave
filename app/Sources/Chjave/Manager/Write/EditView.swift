@@ -103,6 +103,15 @@ struct EditView: View {
                         .foregroundStyle(Color.ink)
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    // The code of now: what a site asks for to finish turning codes on.
+                    if let address = form.otpAddress {
+                        TimelineView(.periodic(from: .now, by: 1)) { timeline in
+                            Text(verbatim: liveCode(address, at: timeline.date))
+                                .font(Theme.mono(14, weight: .semibold))
+                                .foregroundStyle(Color.ink)
+                                .textSelection(.enabled)
+                        }
+                    }
                     ActionButton(title: .editOtpReplace, kind: .ghost, size: .small) {
                         form.isEditingOtp = true
                         focus = .otp
@@ -119,11 +128,15 @@ struct EditView: View {
                 .border(Color.hairline, width: 1)
             }
         } else {
-            Field(
-                .detailOtp, text: $form.otpUri, prompt: "otpauth://totp/…", mono: true,
-                error: form.otpIsInvalid ? .editOtpInvalid : nil, help: form.otpIsInvalid ? nil : .editOtpHelp,
-                id: Input.otp, focus: $focus)
+            TwoFactorField(
+                label: .detailOtp, text: $form.otpUri, address: form.otpAddress, problem: form.qrProblem,
+                id: Input.otp, focus: $focus, paste: { model.pasteQr() },
+                drop: { image in Task { await form.readQr(image) } })
         }
+    }
+
+    private func liveCode(_ address: String, at date: Date) -> String {
+        (try? otpCode(uri: address, unixSeconds: UInt64(date.timeIntervalSince1970))).map { Formats.code($0.code) } ?? ""
     }
 
     private func summary(_ code: OtpCode) -> LocalizedStringResource {

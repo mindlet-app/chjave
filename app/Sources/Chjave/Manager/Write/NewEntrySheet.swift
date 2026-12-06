@@ -80,9 +80,10 @@ struct NewEntrySheet: View {
             case .account:
                 Field(.detailUsername, text: $new.username, id: Input.username, focus: $focus)
                 Field(.detailUrl, text: $new.url, prompt: "https://…", id: Input.url, focus: $focus)
-                Field(
-                    .newOtp, text: $new.otpUri, prompt: "otpauth://totp/…", mono: true,
-                    error: new.otpIsInvalid ? .editOtpInvalid : nil, id: Input.otp, focus: $focus)
+                TwoFactorField(
+                    label: .newOtp, text: $new.otpUri, address: new.otpAddress, problem: new.qrProblem,
+                    id: Input.otp, focus: $focus, paste: { model.pasteQr() },
+                    drop: { image in Task { await new.readQr(image) } })
             case .dev:
                 HStack(alignment: .top, spacing: 12) {
                     Field(
