@@ -47,8 +47,9 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
 - [x] The assistant: describe a new account in a sentence, a model suggests where to file
       it and fills in the fields. Anthropic first, behind an interface any provider can
       take; the key in the keychain; the person chooses what leaves the Mac
-- [ ] The assistant, next: more providers (OpenAI…), and "tidy my store", a plan of moves
-      to accept one by one
+- [x] "Tidy my store" (`⌘⇧T`): the assistant reads the names only, proposes a plan of
+      moves, each accepted or skipped one by one, each its own commit
+- [ ] The assistant, next: more providers (OpenAI…)
 - [x] History and restore: the versions of an entry (`⌘Y`), each compared with today field
       by field, the old password copied or revealed on demand; restoring chosen fields
       makes a new version

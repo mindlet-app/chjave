@@ -212,6 +212,18 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
             DebugDriver.commands["person-key"] = { path in
                 if case .addPerson(let add) = model.sheet { add.readFile(URL(fileURLWithPath: path)) }
             }
+            // ⌘⇧T: the driver's keys do not reach the menu.
+            DebugDriver.commands["tidy"] = { _ in model.openTidy() }
+            DebugDriver.facts["tidy"] = {
+                guard case .tidy(let tidy) = model.sheet else { return ["open": false] }
+                return [
+                    "open": true, "step": "\(tidy.step)", "focus": tidy.focus, "summary": tidy.summary,
+                    "lines": tidy.lines.map {
+                        "\($0.state) \($0.move.from) -> \($0.move.to) new=\($0.newReaders) lost=\($0.lostReaders)"
+                    },
+                    "failure": tidy.failure.map { String(localized: $0.title) } ?? "",
+                ]
+            }
             DebugDriver.facts["share"] = {
                 var facts: [String: Any] = [:]
                 if let folder = model.folderDetail {

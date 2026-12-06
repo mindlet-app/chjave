@@ -74,6 +74,7 @@ final class ManagerModel {
         case imported(ImportDone)
         case addPerson(AddPersonModel)
         case removePerson(RemovePersonModel)
+        case tidy(TidyModel)
     }
 
     let services: Services

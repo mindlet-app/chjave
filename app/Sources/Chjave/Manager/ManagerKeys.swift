@@ -74,6 +74,7 @@ extension ManagerModel {
             case .imported(let done): handleImported(stroke, done)
             case .addPerson(let add): handleAddPerson(stroke, add)
             case .removePerson(let remove): handleRemovePerson(stroke, remove)
+            case .tidy(let tidy): handleTidy(stroke, tidy)
             case nil:
                 if let importing { handleImport(stroke, importing) } else if form != nil { handleForm(stroke) } else { handleMain(stroke) }
             }
@@ -196,6 +197,24 @@ extension ManagerModel {
     }
 
     /// Same rule as deleting: `⌘⌫` confirms, `↵` does nothing.
+    /// `↵` asks, then moves; `⌫` skips; `↑↓` go from move to move.
+    private func handleTidy(_ stroke: KeyStroke, _ tidy: TidyModel) -> Bool {
+        switch stroke {
+        case KeyStroke(key: .escape): closeTidy()
+        case KeyStroke(key: .enter):
+            switch tidy.step {
+            case .consent, .failed: askTidyPlan()
+            case .asking: break
+            case .plan: if tidy.isFinished { closeTidy() } else { acceptMove() }
+            }
+        case KeyStroke(key: .delete): skipMove()
+        case KeyStroke(key: .up): tidy.moveFocus(by: -1)
+        case KeyStroke(key: .down): tidy.moveFocus(by: 1)
+        default: return false
+        }
+        return true
+    }
+
     private func handleRemovePerson(_ stroke: KeyStroke, _ remove: RemovePersonModel) -> Bool {
         switch stroke {
         case KeyStroke(key: .escape): if !remove.isWorking { closeSheet() }
@@ -313,7 +332,7 @@ enum ManagerCommand: CaseIterable {
     // The sections of the sidebar.
     case showAll, showDev, showOtp, showRecents, showHealth, showSync
     // The list, and the selected entry.
-    case addPerson
+    case addPerson, tidy
     case filter, edit, reveal, history, restoreVersion, copyPassword, copyUsername, copyCode, copyExport, copyReference, openAddress, delete
 
     /// False for what only makes sense with the main window in front.
@@ -361,6 +380,7 @@ extension ManagerModel {
         case .newEntry: return screen != .setup
         case .importFile: return screen == .main
         case .addPerson: return isBrowsing && canShare
+        case .tidy: return canTidy
         case .synchronize: return vault.syncBadge != .localOnly && vault.syncBadge != .syncing
         case .lock: return services.lock.canLock
         case .clearClipboard: return services.clipboard.holdsSecret
@@ -389,6 +409,7 @@ extension ManagerModel {
         case .newEntry: newEntryWhenReady(named: "")
         case .importFile: chooseImportFile()
         case .addPerson: openAddPerson()
+        case .tidy: openTidy()
         case .synchronize: synchronize()
         case .lock: lock()
         case .clearClipboard: clearClipboard()

@@ -43,6 +43,11 @@ follow [Semantic Versioning](https://semver.org).
   in one commit. **Take someone off** (`⌘⌫`): Chjave says plainly that what they read
   stays readable, lists the passwords to change on their websites, and Health follows
   them until they are changed. The sidebar shows how many people share a folder.
+- **Tidy the store** (Store › Tidy the Store…, `⌘⇧T`): the assistant reads the names of
+  the entries, and which folders are shared, then proposes a plan of moves, each with its
+  reason. You accept (`↵`) or skip (`⌫`) each one; each move is a commit, sent at once.
+  Passwords, usernames and notes never leave the Mac. A move that would change who can
+  read an entry says so first.
 
 ## [0.2.0] - 2026-12-05
 

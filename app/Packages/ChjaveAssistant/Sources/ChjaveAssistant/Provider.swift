@@ -50,14 +50,26 @@ public struct CompletionRequest: Sendable, Equatable {
     public var schema: JSONValue
     /// Room for the answer, thinking included.
     public var maxTokens: Int
+    /// How much the model thinks before answering. Thinking is paid for.
+    public var effort: Effort
 
-    public init(model: String, instructions: String, prompt: String, schema: JSONValue, maxTokens: Int = 4096) {
+    public init(
+        model: String, instructions: String, prompt: String, schema: JSONValue, maxTokens: Int = 4096,
+        effort: Effort = .low
+    ) {
         self.model = model
         self.instructions = instructions
         self.prompt = prompt
         self.schema = schema
         self.maxTokens = maxTokens
+        self.effort = effort
     }
+}
+
+/// How much a model thinks: filing one entry needs little, a plan for a
+/// whole store more.
+public enum Effort: String, Sendable {
+    case low, medium, high
 }
 
 /// Why the assistant gave no answer, whichever the provider.

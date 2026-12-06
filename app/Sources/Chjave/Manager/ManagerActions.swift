@@ -212,6 +212,8 @@ extension ManagerModel {
     }
 
     func closeSheet() {
+        // A plan being asked for, or a move being made, decides itself.
+        if case .tidy = sheet { return closeTidy() }
         sheet = nil
     }
 

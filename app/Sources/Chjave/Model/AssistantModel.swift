@@ -73,17 +73,32 @@ final class AssistantModel {
     /// Asks where the account described goes. `entries` are read here and
     /// sent only as far as the person chose.
     func suggest(_ description: String, entries: [String]) async throws -> FilingSuggestion {
-        // macOS may ask whether Chjave can read its own item (a new build
-        // of the app): the question must not freeze the window.
+        let key = try await apiKey()
+        let request = FilingRequest(
+            description: description, entries: entries, sharing: sharing, language: language)
+        return try await Filer.suggest(request, provider: provider, model: model.id, apiKey: key)
+    }
+
+    /// Asks for a tidier order. The names of `entries` and `sharedFolders`
+    /// are sent: the person saw it said before asking.
+    func tidy(entries: [String], sharedFolders: [String]) async throws -> TidyPlan {
+        let key = try await apiKey()
+        let request = TidyRequest(entries: entries, sharedFolders: sharedFolders, language: language)
+        return try await Tidier.plan(request, provider: provider, model: model.id, apiKey: key)
+    }
+
+    private var language: String { Bundle.main.preferredLocalizations.first ?? "en" }
+
+    /// The key of the provider chosen. macOS may ask whether Chjave can read
+    /// its own item (a new build of the app): the question must not freeze
+    /// the window.
+    private func apiKey() async throws -> String {
         let account = provider.id
         guard let key = await Task.detached(operation: { Keychain.read(account) }).value else {
             hasKey = false
             throw AssistantError.noKey
         }
-        let request = FilingRequest(
-            description: description, entries: entries, sharing: sharing,
-            language: Bundle.main.preferredLocalizations.first ?? "en")
-        return try await Filer.suggest(request, provider: provider, model: model.id, apiKey: key)
+        return key
     }
 }
 
@@ -96,7 +111,19 @@ final class AssistantModel {
             // A sentence about Stripe asks for a secret for developers.
             let sentence = String(decoding: request.httpBody ?? Data(), as: UTF8.self).lowercased()
             let answer: JSONValue =
-                sentence.contains("stripe")
+                sentence.contains("you tidy a password store")
+                ? [
+                    "summary": "Les comptes portent le domaine de leur site, et la banque de la société rejoint mindlet.",
+                    "moves": [
+                        ["from": "perso/netflix", "to": "perso/netflix.com", "reason": "Le nom d’un compte est le domaine du site."],
+                        ["from": "perso/spotify", "to": "perso/spotify.com", "reason": "Le nom d’un compte est le domaine du site."],
+                        ["from": "banque/qonto", "to": "mindlet/qonto.com", "reason": "Le compte bancaire de la société va avec ses autres comptes."],
+                        ["from": "perso/amazon-ben.morel", "to": "perso/amazon.com/ben.morel", "reason": "Deux comptes sur le même site : le domaine devient un dossier."],
+                        ["from": "mindlet/github", "to": "travail/github.com", "reason": "Exemple d’un déplacement vers un dossier partagé."],
+                        ["from": "perso/inexistant", "to": "perso/inexistant.com", "reason": "N’existe pas : écarté sur le Mac."],
+                    ],
+                ]
+                : sentence.contains("stripe")
                 ? [
                     "path": "mindlet/dev/stripe-test", "username": "", "url": "", "notes": "Mode test de la boutique.",
                     "env": "STRIPE_SECRET_KEY", "reason": "Une clé d'API de la société va dans mindlet/dev.",

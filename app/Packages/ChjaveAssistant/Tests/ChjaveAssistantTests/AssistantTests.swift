@@ -221,3 +221,64 @@ func request(_ sharing: Sharing) -> FilingRequest {
         #expect(await failure(body: try message("Sure! Here it is")) == .unreadable("no JSON object in the answer"))
     }
 }
+
+@Suite struct Tidying {
+    let request = TidyRequest(
+        entries: ["perso/netflix", "perso/amazon", "travail/notion", "banque/qonto"], sharedFolders: ["travail"],
+        language: "fr")
+
+    func plan(_ answer: String) async throws -> TidyPlan {
+        let provider = AnthropicProvider(transport: FakeTransport(body: try message(answer)))
+        return try await Tidier.plan(request, provider: provider, model: "m", apiKey: "k")
+    }
+
+    @Test func onlyNamesAndSharedFoldersAreSent() {
+        let prompt = Tidier.prompt(for: request)
+        #expect(prompt.contains("<entries>\nbanque/qonto\nperso/amazon\nperso/netflix\ntravail/notion\n</entries>"))
+        #expect(prompt.contains("<shared>\ntravail\n</shared>"))
+        #expect(prompt.contains("in French."))
+    }
+
+    @Test func asksForMoreThinking() async throws {
+        let transport = FakeTransport(body: try message(#"{"summary":"","moves":[]}"#))
+        _ = try await Tidier.plan(request, provider: AnthropicProvider(transport: transport), model: "m", apiKey: "k")
+        let body = try JSONValue.decode(try #require(transport.requests.first?.httpBody))
+        #expect(body["output_config"]?["effort"] == "medium")
+        #expect(body["output_config"]?["format"]?["schema"] == Tidier.schema)
+    }
+
+    @Test func keepsOnlyMovesThatCanBeMade() async throws {
+        let plan = try await plan(
+            #"""
+            {"summary":"Les sites portent leur domaine.","moves":[
+              {"from":"perso/netflix","to":" /perso/netflix.com/ ","reason":"Le domaine du site."},
+              {"from":"perso/invented","to":"perso/invented.com","reason":""},
+              {"from":"perso/netflix","to":"perso/netflix.fr","reason":"Deux fois la même."},
+              {"from":"perso/amazon","to":"perso/netflix.com","reason":"Destination prise."},
+              {"from":"banque/qonto","to":"travail/notion","reason":"Une entrée existe."},
+              {"from":"banque/qonto","to":"travail/notion/qonto","reason":"Sous une entrée."},
+              {"from":"perso/amazon","to":"perso/amazon","reason":"Ne bouge pas."},
+              {"from":"banque/qonto","to":"banque/qonto.com","reason":"Le domaine."}
+            ]}
+            """#)
+        #expect(plan.summary == "Les sites portent leur domaine.")
+        #expect(
+            plan.moves == [
+                Move(from: "perso/netflix", to: "perso/netflix.com", reason: "Le domaine du site."),
+                Move(from: "banque/qonto", to: "banque/qonto.com", reason: "Le domaine."),
+            ])
+    }
+
+    @Test func noMovesIsNoAnswer() async {
+        await #expect(throws: AssistantError.unreadable("no moves")) { try await plan(#"{"summary":"x"}"#) }
+    }
+
+    @Test func aPlanHasALimit() async throws {
+        let entries = (1...40).map { "perso/site\($0)" }
+        let moves = entries.map { #"{"from":"\#($0)","to":"\#($0).com","reason":""}"# }.joined(separator: ",")
+        let provider = AnthropicProvider(transport: FakeTransport(body: try message(#"{"summary":"","moves":[\#(moves)]}"#)))
+        let plan = try await Tidier.plan(
+            TidyRequest(entries: entries, sharedFolders: [], language: "en"), provider: provider, model: "m", apiKey: "k")
+        #expect(plan.moves.count == Tidier.maxMoves)
+    }
+}

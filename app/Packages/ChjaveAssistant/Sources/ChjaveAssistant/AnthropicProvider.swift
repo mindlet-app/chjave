@@ -4,8 +4,8 @@ import Foundation
 /// no official Anthropic SDK for Swift.
 ///
 /// The answer is held to the schema by the API itself (structured outputs,
-/// `output_config.format`), so it always parses. Effort is low: filing an
-/// entry needs little thinking, and thinking is paid for.
+/// `output_config.format`), so it always parses. Effort is what the task
+/// asks for: low to file an entry, more for a plan.
 public struct AnthropicProvider: AssistantProvider {
     public static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
     public static let apiVersion = "2026-10-21"
@@ -38,11 +38,12 @@ public struct AnthropicProvider: AssistantProvider {
             "system": .string(request.instructions),
             "messages": [["role": "user", "content": .string(request.prompt)]],
             "output_config": [
-                "effort": "low",
+                "effort": .string(request.effort.rawValue),
                 "format": ["type": "json_schema", "schema": request.schema],
             ],
         ]
-        var urlRequest = URLRequest(url: Self.endpoint, timeoutInterval: 60)
+        // Thinking longer takes longer.
+        var urlRequest = URLRequest(url: Self.endpoint, timeoutInterval: request.effort == .low ? 60 : 180)
         urlRequest.httpMethod = "POST"
         urlRequest.setValue("application/json", forHTTPHeaderField: "content-type")
         urlRequest.setValue(apiKey, forHTTPHeaderField: "x-api-key")

@@ -131,6 +131,11 @@ final class VaultModel {
         return Int(count)
     }
 
+    /// The folders whose own list has more than one key.
+    var sharedFolders: [String] {
+        keyCounts.filter { !$0.key.isEmpty && $0.value > 1 }.map(\.key).sorted()
+    }
+
     var folders: [String] {
         Array(Set(entries.map(\.folder).filter { !$0.isEmpty })).sorted()
     }
@@ -184,6 +189,14 @@ final class VaultModel {
             await changed()
             throw error
         }
+        await changed()
+    }
+
+    /// Gives an entry another name or folder, as `pass mv`: one commit,
+    /// then sent. Encrypted again when the new folder has other keys.
+    func move(_ path: String, to newPath: String) async throws {
+        let vault = try open()
+        try await Self.background { try vault.rename(from: path, to: newPath) }
         await changed()
     }
 

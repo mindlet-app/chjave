@@ -77,6 +77,7 @@ struct MainView: View {
                     case .imported(let done): ImportDoneSheet(model: model, done: done).padding(.top, 90)
                     case .addPerson(let add): AddPersonSheet(model: model, add: add).padding(.top, 62)
                     case .removePerson(let remove): RemovePersonSheet(model: model, remove: remove).padding(.top, 90)
+                    case .tidy(let tidy): TidySheet(model: model, tidy: tidy).padding(.top, 62)
                     }
                 }
             }
