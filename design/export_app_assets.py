@@ -57,6 +57,9 @@ def main():
     for name, role in COLOURS.items():
         colourset(os.path.join(ASSETS, name + ".colorset"), getattr(LIGHT, role), getattr(DARK, role))
 
+    # On the orange of a reminder, ink stays dark in both modes: 6.9:1.
+    colourset(os.path.join(ASSETS, "OnWarning.colorset"), NUIT, NUIT)
+
     # The accent follows the background that carries it: deep on light, pastel on dark.
     accents = os.path.join(ASSETS, "Accents")
     shutil.rmtree(accents, ignore_errors=True)

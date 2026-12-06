@@ -7,6 +7,9 @@ struct SidebarRow: View {
     let title: Text
     var key: String?
     var count: Int?
+    /// Something to act on, in orange beside the shortcut: an icon that
+    /// says what, and how many.
+    var reminder: Reminder?
     /// The colour of the count: grey, or a colour when it asks for action.
     var countColor: Color = .secondaryInk
     /// How many people can decrypt it, for a shared folder.
@@ -22,8 +25,14 @@ struct SidebarRow: View {
                     .font(Theme.sans(13, weight: isOn ? .semibold : .regular))
                     .foregroundStyle(Color.ink)
                     .lineLimit(1)
-                Spacer(minLength: 4)
-                if let key { KeyCap(key: key, color: .secondaryInk) }
+                    // The name is read first: the badge and the key make room.
+                    .layoutPriority(1)
+                Spacer(minLength: 2)
+                HStack(spacing: 5) {
+                    if let reminder { ReminderBadge(reminder: reminder) }
+                    if let key { KeyCap(key: key, color: .secondaryInk) }
+                }
+                .fixedSize()
                 if let people {
                     HStack(spacing: 2) {
                         Icon(.Icons.user, size: 12)
@@ -48,5 +57,34 @@ struct SidebarRow: View {
         }
         .buttonStyle(PressedStyle())
         .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// What a line of the sidebar asks for: secrets to renew, points of the
+/// health still open.
+struct Reminder {
+    let icon: ImageResource
+    let count: Int
+    /// Said in full on hover and to VoiceOver: "2 secrets à renouveler".
+    let label: LocalizedStringResource
+}
+
+/// A reminder: ink on orange, square like the rest of the kit. Orange
+/// alone on the sidebar would be too pale to read (2.3:1).
+private struct ReminderBadge: View {
+    let reminder: Reminder
+
+    var body: some View {
+        HStack(spacing: 2) {
+            Icon(reminder.icon, size: 10)
+            Text(verbatim: "\(reminder.count)").font(Theme.mono(11, weight: .semibold))
+        }
+        .foregroundStyle(Color.onWarning)
+        .padding(.horizontal, 4)
+        .frame(height: 18)
+        .background(Color.warning)
+        .help(Text(reminder.label))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(reminder.label))
     }
 }

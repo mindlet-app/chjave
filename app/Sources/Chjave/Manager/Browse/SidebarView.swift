@@ -5,7 +5,7 @@ import SwiftUI
 struct SidebarView: View {
     let model: ManagerModel
 
-    static let width: CGFloat = 216
+    static let width: CGFloat = 228
 
     var body: some View {
         VStack(spacing: 0) {
@@ -64,21 +64,21 @@ struct SidebarView: View {
         .overlay(alignment: .trailing) { Rectangle().fill(Color.hairline).frame(width: 1) }
     }
 
-    /// The secrets for developers. Those to renew are counted in orange:
-    /// the reminder, in sight whatever the section.
+    /// The secrets for developers. Those to renew are a reminder beside the
+    /// shortcut, in sight whatever the section.
     private var devRow: some View {
         let due = model.dueCount
         return SidebarRow(
-            icon: .Icons.terminal, title: Text(.sidebarDev), key: due > 0 ? nil : "⌘2", count: due > 0 ? due : nil,
-            countColor: .warning, isOn: model.section == .dev
+            icon: .Icons.terminal, title: Text(.sidebarDev), key: "⌘2",
+            reminder: due > 0 ? Reminder(icon: .Icons.clock, count: due, label: .sidebarDevDue(count: due)) : nil,
+            isOn: model.section == .dev
         ) {
             model.section = .dev
         }
-        .help(due > 0 ? Text(.sidebarDevDue(count: due)) : Text(verbatim: ""))
     }
 
-    /// The points of the health still open, counted in orange, as for the
-    /// secrets to renew.
+    /// The points of the health still open, a reminder like the secrets to
+    /// renew.
     private var healthRow: some View {
         let open = model.health.openCount
         let isOn: Bool
@@ -87,8 +87,9 @@ struct SidebarView: View {
         default: isOn = false
         }
         return SidebarRow(
-            icon: .Icons.shield, title: Text(.sidebarHealth), key: open > 0 ? nil : "⌘5", count: open > 0 ? open : nil,
-            countColor: .warning, isOn: isOn
+            icon: .Icons.shield, title: Text(.sidebarHealth), key: "⌘5",
+            reminder: open > 0 ? Reminder(icon: .Icons.warn, count: open, label: .sidebarHealthOpen(count: open)) : nil,
+            isOn: isOn
         ) {
             model.section = .health
         }

@@ -6,6 +6,13 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Changed
+
+- **Reminders in the sidebar say what they count.** Secrets to renew and points of the
+  health show as a small badge, ink on orange with a clock or a warning sign, beside the
+  shortcut, which stays. Orange digits alone were too pale to read (2.3:1); the badge
+  reaches 6.9:1. Hover says it in full: "2 secrets à renouveler".
+
 ### Added
 
 - **A 2FA code from its QR code or its key alone.** In a new or edited entry, capture the
