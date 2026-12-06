@@ -35,6 +35,8 @@ struct MainView: View {
             VStack(spacing: 0) {
                 if model.section == .sync {
                     SyncView(model: model)
+                } else if model.section == .health {
+                    HealthView(model: model)
                 } else if let history = model.history {
                     HStack(spacing: 0) {
                         HistoryListView(model: model, history: history)
@@ -127,6 +129,12 @@ struct FooterView: View {
                 KeyHintButton(key: "⌘⇧R", label: .footerRestore) { model.askRestore() }
             }
             KeyHintButton(key: "ESC", label: .footerBack) { model.closeHistory() }
+        } else if model.section == .health {
+            KeyHint(key: "↑↓", action: .footerBrowse)
+            if let point = model.health.selectedPoint, point.action != nil {
+                KeyHintButton(key: "↵", label: .footerHealthAct) { model.act(on: point) }
+            }
+            KeyHintButton(key: "⌘R", label: .footerHealthAnalyze) { Task { await model.health.analyze() } }
         } else if model.section == .sync {
             KeyHint(key: "↑↓", action: .footerBrowse)
             KeyHintButton(key: "↵", label: .footerOpenEntry) { model.openJournalSelection() }
@@ -146,8 +154,18 @@ struct FooterView: View {
             }
             KeyHintButton(key: "⌘E", label: .footerEdit) { model.beginEdit() }
             KeyHintButton(key: "⌘⌫", label: .footerDelete) { model.askDelete() }
+            backToHealth
         } else {
             KeyHintButton(key: "⌘N", label: .menuNew) { model.newEntry() }
+            backToHealth
+        }
+    }
+
+    /// A list the health asked for goes back to it.
+    @ViewBuilder
+    private var backToHealth: some View {
+        if case .found = model.section {
+            KeyHintButton(key: "ESC", label: .footerBack) { model.section = .health }
         }
     }
 

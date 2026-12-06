@@ -53,6 +53,16 @@ final class ManagerModel {
         case folder(String)
         /// The sync state and its journal, in place of list and detail.
         case sync
+        /// The health of the store, in place of list and detail.
+        case health
+        /// Entries a point of the health named: "3 entries share a password".
+        case found(Found)
+    }
+
+    /// A list the health screen asked for.
+    struct Found: Hashable {
+        let title: String
+        let paths: [String]
     }
 
     /// A decision that blocks the window until it is taken.
@@ -67,6 +77,9 @@ final class ManagerModel {
     let detail: DetailModel
     let journal: JournalModel
     let setup: SetupModel
+    let health: HealthModel
+    /// Opens the settings on one section: the key backup lives there.
+    var openSettings: (SettingsWindowModel.Section) -> Void = { _ in }
 
     var section: Section = .all {
         didSet {
@@ -111,6 +124,9 @@ final class ManagerModel {
         self.services = services
         setup = SetupModel(services: services)
         journal = JournalModel(vault: services.vault)
+        health = HealthModel(vault: services.vault, setup: setup) { [services] in
+            await services.lock.ensureUnlocked()
+        }
         detail = DetailModel(vault: services.vault, settings: services.settings)
         // The detail decrypts through `read`, so what it learns is shared.
         detail.read = { [weak self] path in
@@ -181,6 +197,7 @@ final class ManagerModel {
     /// The vault read the store again: the list follows.
     func entriesChanged() {
         rebuild()
+        health.markStale()
     }
 
     /// The window went from one face to another: locked, unlocked, set up.
@@ -220,6 +237,8 @@ final class ManagerModel {
         form = nil
         history = nil
         sheet = nil
+        health.forget()
+        if case .found = section { section = .health }
     }
 
     // MARK: The list
@@ -238,8 +257,8 @@ final class ManagerModel {
     var rowsShowFolder: Bool {
         switch section {
         case .all: !filter.isEmpty
-        case .otp, .dev, .recents: true
-        case .folder, .sync: false
+        case .otp, .dev, .recents, .found: true
+        case .folder, .sync, .health: false
         }
     }
 
@@ -277,6 +296,10 @@ final class ManagerModel {
         switch section {
         case .otp: loadCodes()
         case .sync: Task { await journal.refresh(fromTheTop: true) }
+        // Opened for the first time: the analysis is what the screen is for.
+        // Opened for the first time, or the entries changed since: the
+        // analysis is what the screen is for.
+        case .health: if health.audit == nil || health.isStale { Task { await health.analyze() } }
         default: break
         }
     }
@@ -290,7 +313,8 @@ final class ManagerModel {
         }
         let scoped: [Entry] =
             switch section {
-            case .all, .sync: entries
+            case .all, .sync, .health: entries
+            case .found(let found): found.paths.compactMap { path in entries.first { $0.path == path } }
             case .otp: entries.filter { $0.hasOtp == true }
             case .dev: entries.filter(\.isDevSecret)
             case .recents: vault.recents(limit: 20)

@@ -163,6 +163,7 @@ final class MainMenuController: NSObject, NSMenuItemValidation {
         view.addItem(item(.sidebarDev, .showDev, key: "2"))
         view.addItem(item(.sidebarOtp, .showOtp, key: "3"))
         view.addItem(item(.sidebarRecents, .showRecents, key: "4"))
+        view.addItem(item(.sidebarHealth, .showHealth, key: "5"))
         view.addItem(.separator())
         view.addItem(item(.menuBarSync, .showSync, key: "j"))
 

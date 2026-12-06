@@ -20,6 +20,12 @@ follow [Semantic Versioning](https://semver.org).
   conflict, a failed sync, changes waiting while offline, the lock: each takes the island
   for a moment, and a click opens the sync when there is something to settle. A click on
   the island while it counts down clears the clipboard now.
+- **Health** (`⌘5`): one screen answers "is everything fine?". Each line is a point to
+  look at, the most serious first, with the button that settles it: a key without a
+  backup, changes not sent, passwords shared by several entries, weak or more than two
+  years old, websites without a 2FA code, secrets and keys that expire. The entries are
+  decrypted in memory for the analysis; nothing is written or sent. The sidebar counts
+  what is left to do.
 - **Settle a sync conflict in the app.** When this Mac and another one changed the same
   entry, Chjave shows both versions side by side and you choose, field by field, which
   one is true (`↑↓` a field, `←→` a version, `⌘R` shows the secrets). A field only one

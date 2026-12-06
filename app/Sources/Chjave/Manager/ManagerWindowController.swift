@@ -28,6 +28,12 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
         if newEntry { model.newEntryWhenReady(named: name) }
     }
 
+    /// Opens the settings on one section, from a button of the window.
+    var openSettings: (SettingsWindowModel.Section) -> Void {
+        get { model.openSettings }
+        set { model.openSettings = newValue }
+    }
+
     /// Shows the window on one section of the sidebar.
     func show(section: ManagerModel.Section) {
         show()
@@ -177,6 +183,7 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
                 case "dev": model.section = .dev
                 case "recents": model.section = .recents
                 case "sync": model.section = .sync
+                case "health": model.section = .health
                 default: model.section = .folder(name)
                 }
             }

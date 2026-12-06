@@ -52,7 +52,10 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
 - [x] History and restore: the versions of an entry (`⌘Y`), each compared with today field
       by field, the old password copied or revealed on demand; restoring chosen fields
       makes a new version
-- [ ] Sharing, health, import
+- [x] Health (`⌘5`): one list of points to look at, the most serious first, each with
+      the button that settles it: the key backup, unsent changes, reused, weak and old
+      passwords, websites without 2FA, keys that expire. Decrypted in memory, never written
+- [ ] Sharing, import
 - [x] Resolve a sync conflict in the app
 
 ## Command line

@@ -1,0 +1,344 @@
+//! The health of the entries themselves: reused, weak or old passwords,
+//! accounts without a second factor, keys that no longer open anything.
+//!
+//! Everything is decrypted in memory, compared, then dropped. The result
+//! names entries and reasons, never a value: an interface can show it, a
+//! log can keep it, an assistant can read it.
+
+use std::collections::{BTreeMap, HashMap};
+use std::hash::{BuildHasher, RandomState};
+
+use crate::Result;
+use crate::change::{Change, Kind};
+use crate::generate::estimate_entropy;
+use crate::gpg::{Gpg, Key};
+use crate::store::Store;
+
+/// Two years: past that, a password is "old". Only a tip: changing a good
+/// password for no reason brings nothing.
+pub const OLD_AFTER: u64 = 2 * 365 * 24 * 60 * 60;
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Audit {
+    /// How many entries were read.
+    pub checked: usize,
+    /// Entries this Mac cannot decrypt.
+    pub unreadable: Vec<String>,
+    /// Groups of entries sharing one password, the largest first.
+    pub reused: Vec<Vec<String>>,
+    pub weak: Vec<Weak>,
+    /// Accounts on a website with no two-factor code.
+    pub without_otp: Vec<String>,
+    /// Passwords unchanged for more than two years, the oldest first.
+    pub old: Vec<Aged>,
+    /// Every key the store is encrypted for, and the folders that use it.
+    pub keys: Vec<KeyCheck>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Weak {
+    pub path: String,
+    pub weakness: Weakness,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Weakness {
+    /// One of the passwords tried first by anyone guessing.
+    Common,
+    /// Fewer than ten characters: the number.
+    Short(u32),
+    /// Long enough, but from too few kinds of characters, or repeated.
+    Simple,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Aged {
+    pub path: String,
+    /// Unix time of the last change of the password.
+    pub since: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeyCheck {
+    /// As written in `.gpg-id`.
+    pub recipient: String,
+    /// What GnuPG knows of it. None when it does not know the key at all.
+    pub key: Option<Key>,
+    /// The folders encrypted for it; "" is the root of the store.
+    pub folders: Vec<String>,
+}
+
+/// Reads every entry and says what deserves a look. `now` is Unix time.
+pub fn audit(store: &Store, now: u64) -> Result<Audit> {
+    let entries = store.entries()?;
+    let mut audit = Audit::default();
+    // Passwords are grouped by a keyed hash, not kept: the key is random
+    // for each run.
+    let hasher = RandomState::new();
+    let mut by_password: HashMap<u64, Vec<String>> = HashMap::new();
+    let mut dated: Vec<String> = Vec::new();
+    let mut recipients: BTreeMap<String, Vec<String>> = BTreeMap::new();
+
+    for entry in &entries {
+        if let Ok(keys) = store.recipients(&entry.path) {
+            for key in keys {
+                let folders = recipients.entry(key).or_default();
+                if !folders.contains(&entry.folder) {
+                    folders.push(entry.folder.clone());
+                }
+            }
+        }
+        let Ok(secret) = store.read(&entry.path) else {
+            audit.unreadable.push(entry.path.clone());
+            continue;
+        };
+        audit.checked += 1;
+        let password = secret.password.trim();
+        let is_dev = secret.env().is_some();
+        if !password.is_empty() {
+            by_password
+                .entry(hasher.hash_one(password))
+                .or_default()
+                .push(entry.path.clone());
+            if let Some(weakness) = weakness(password) {
+                audit.weak.push(Weak {
+                    path: entry.path.clone(),
+                    weakness,
+                });
+            }
+            // A secret for developers says when it expires: its age is
+            // not a question.
+            if !(is_dev && secret.expires().is_some()) {
+                dated.push(entry.path.clone());
+            }
+        }
+        let is_website = secret
+            .url
+            .as_deref()
+            .is_some_and(|url| !url.trim().is_empty());
+        if is_website && !is_dev && !secret.has_otp() {
+            audit.without_otp.push(entry.path.clone());
+        }
+    }
+
+    audit.reused = by_password
+        .into_values()
+        .filter(|paths| paths.len() > 1)
+        .collect();
+    audit
+        .reused
+        .sort_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
+
+    if let Ok(touched) = store
+        .repository()
+        .and_then(|repository| repository.touched())
+    {
+        for path in dated {
+            if let Some(since) = password_changed(&touched, &path)
+                && now.saturating_sub(since) > OLD_AFTER
+            {
+                audit.old.push(Aged { path, since });
+            }
+        }
+        audit.old.sort_by_key(|aged| aged.since);
+    }
+
+    let gpg = Gpg::find().ok();
+    audit.keys = recipients
+        .into_iter()
+        .map(|(recipient, folders)| KeyCheck {
+            key: gpg.as_ref().and_then(|gpg| gpg.public_key(&recipient)),
+            recipient,
+            folders,
+        })
+        .collect();
+    Ok(audit)
+}
+
+/// When the password of `path` last changed, from the commit messages.
+/// None when the history does not say: an entry written by `pass`, or
+/// renamed since.
+fn password_changed(touched: &[(crate::git::Commit, Vec<String>)], path: &str) -> Option<u64> {
+    let file = format!("{path}.gpg");
+    touched
+        .iter()
+        .filter(|(_, files)| files.contains(&file))
+        .find_map(|(commit, _)| {
+            let change = Change::read(&commit.message);
+            let password = match change.kind {
+                Kind::Added | Kind::Settled => true,
+                Kind::Edited | Kind::Restored => {
+                    change.fields.iter().any(|field| field == "password")
+                }
+                Kind::Renamed | Kind::Removed | Kind::Other => false,
+            };
+            password.then_some(commit.date)
+        })
+}
+
+/// Why a password is weak, if it is. A short code made only of digits is
+/// a PIN, not a password: it is left alone.
+pub fn weakness(password: &str) -> Option<Weakness> {
+    let length = password.chars().count();
+    if length <= 8 && password.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let lower = password.to_lowercase();
+    let stem = lower.trim_end_matches(|c: char| c.is_ascii_digit() || "!?.*#@$".contains(c));
+    if COMMON.contains(&lower.as_str()) || (stem.len() >= 4 && COMMON.contains(&stem)) {
+        return Some(Weakness::Common);
+    }
+    if length < 10 {
+        return Some(Weakness::Short(length as u32));
+    }
+    let mut distinct: Vec<char> = password.chars().collect();
+    distinct.sort_unstable();
+    distinct.dedup();
+    // One kind of character only (all lower case, all digits): fine for
+    // a long passphrase, guessable below sixteen.
+    let families = [
+        password.chars().any(|c| c.is_ascii_lowercase()),
+        password.chars().any(|c| c.is_ascii_uppercase()),
+        password.chars().any(|c| c.is_ascii_digit()),
+        password.chars().any(|c| !c.is_ascii_alphanumeric()),
+    ];
+    let one_kind = families.iter().filter(|&&used| used).count() == 1;
+    if estimate_entropy(password) < 50.0 || distinct.len() * 3 < length || (one_kind && length < 16)
+    {
+        return Some(Weakness::Simple);
+    }
+    None
+}
+
+/// The passwords tried first, in English and in French, lower case.
+const COMMON: &[&str] = &[
+    "123456",
+    "password",
+    "12345678",
+    "qwerty",
+    "123456789",
+    "12345",
+    "1234",
+    "111111",
+    "1234567",
+    "dragon",
+    "123123",
+    "baseball",
+    "abc123",
+    "football",
+    "monkey",
+    "letmein",
+    "shadow",
+    "master",
+    "666666",
+    "qwertyuiop",
+    "123321",
+    "mustang",
+    "1234567890",
+    "michael",
+    "654321",
+    "superman",
+    "1qaz2wsx",
+    "7777777",
+    "121212",
+    "000000",
+    "qazwsx",
+    "123qwe",
+    "killer",
+    "trustno1",
+    "jordan",
+    "jennifer",
+    "zxcvbnm",
+    "asdfgh",
+    "hunter",
+    "buster",
+    "soccer",
+    "harley",
+    "batman",
+    "andrew",
+    "tigger",
+    "sunshine",
+    "iloveyou",
+    "charlie",
+    "robert",
+    "thomas",
+    "hockey",
+    "ranger",
+    "daniel",
+    "starwars",
+    "klaster",
+    "112233",
+    "george",
+    "computer",
+    "michelle",
+    "jessica",
+    "pepper",
+    "admin",
+    "welcome",
+    "login",
+    "passw0rd",
+    "password1",
+    "azerty",
+    "azertyuiop",
+    "motdepasse",
+    "soleil",
+    "bonjour",
+    "doudou",
+    "loulou",
+    "chouchou",
+    "marseille",
+    "chocolat",
+    "nicolas",
+    "camille",
+    "julien",
+    "coucou",
+    "jetaime",
+    "princesse",
+    "football",
+    "liverpool",
+    "arsenal",
+    "changeme",
+    "secret",
+    "qwerty123",
+    "azerty123",
+    "admin123",
+    "root",
+    "toor",
+    "test",
+    "guest",
+];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn says_why_a_password_is_weak() {
+        assert_eq!(weakness("azerty"), Some(Weakness::Common));
+        assert_eq!(weakness("Soleil2024!"), Some(Weakness::Common));
+        assert_eq!(weakness("x7Gq-p2"), Some(Weakness::Short(7)));
+        assert_eq!(weakness("aaaaaaaaaaaaaaaa"), Some(Weakness::Simple));
+        assert_eq!(weakness("lowercaseonly"), Some(Weakness::Simple));
+        assert_eq!(weakness("Kq7-pont-ruisseau-92"), None);
+        // A PIN is not a password.
+        assert_eq!(weakness("4821"), None);
+    }
+
+    #[test]
+    fn dates_a_password_by_its_last_change() {
+        let commit = |date, message: &str| crate::git::Commit {
+            id: String::new(),
+            author: String::new(),
+            date,
+            message: message.to_string(),
+        };
+        let file = vec!["a/b.gpg".to_string()];
+        let touched = vec![
+            (commit(30, "Edit a/b: notes"), file.clone()),
+            (commit(20, "Edit a/b: password, url"), file.clone()),
+            (commit(10, "Add a/b"), file.clone()),
+        ];
+        assert_eq!(password_changed(&touched, "a/b"), Some(20));
+        assert_eq!(password_changed(&touched, "a/c"), None);
+    }
+}

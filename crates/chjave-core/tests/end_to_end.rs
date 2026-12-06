@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use chjave_core::Error;
+use chjave_core::audit;
 use chjave_core::git::Repository;
 use chjave_core::gpg::{Gpg, Protection};
 use chjave_core::health;
@@ -511,6 +512,43 @@ fn a_store_from_creation_to_sync() {
     assert!(copy.read("mindlet/github").unwrap().has_otp());
     // The imported key is trusted: encrypting for it works.
     copy.add("mindlet/new", &Secret::parse("pw")).unwrap();
+
+    // --- the health of the entries: reused, weak, old, no second factor
+    let shared = "Soleil2024!\nurl: https://a.example";
+    copy.add("web/a", &Secret::parse(shared)).unwrap();
+    copy.add("web/b", &Secret::parse(shared)).unwrap();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let report = audit::audit(&copy, now).unwrap();
+    assert!(report.unreadable.is_empty());
+    assert_eq!(report.checked, copy.entries().unwrap().len());
+    assert!(
+        report
+            .reused
+            .contains(&vec!["web/a".to_string(), "web/b".to_string()])
+    );
+    assert!(report.weak.contains(&audit::Weak {
+        path: "mindlet/new".to_string(),
+        weakness: audit::Weakness::Short(2),
+    }));
+    assert!(
+        report
+            .weak
+            .iter()
+            .any(|weak| weak.path == "web/a" && weak.weakness == audit::Weakness::Common)
+    );
+    assert!(report.without_otp.contains(&"web/a".to_string()));
+    assert!(report.old.is_empty());
+    assert_eq!(report.keys.len(), 1);
+    assert_eq!(
+        report.keys[0].key.as_ref().unwrap().fingerprint,
+        fingerprint
+    );
+    // Three years later, every password dated by the history is old.
+    let later = audit::audit(&copy, now + 3 * 365 * 24 * 60 * 60).unwrap();
+    assert!(later.old.iter().any(|aged| aged.path == "web/a"));
 
     // --- a key made by Chjave
     let key = gpg

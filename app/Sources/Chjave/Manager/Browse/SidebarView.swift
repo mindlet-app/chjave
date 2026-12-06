@@ -40,6 +40,13 @@ struct SidebarView: View {
                                 count: model.count(in: folder))
                         }
                     }
+
+                    SystemLabel(.sidebarCare)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.leading, 16)
+                        .padding(.top, 18)
+                        .padding(.bottom, 6)
+                    healthRow
                 }
                 .padding(.top, 8)
             }
@@ -64,6 +71,23 @@ struct SidebarView: View {
             model.section = .dev
         }
         .help(due > 0 ? Text(.sidebarDevDue(count: due)) : Text(verbatim: ""))
+    }
+
+    /// The points of the health still open, counted in orange, as for the
+    /// secrets to renew.
+    private var healthRow: some View {
+        let open = model.health.openCount
+        let isOn: Bool
+        switch model.section {
+        case .health, .found: isOn = true
+        default: isOn = false
+        }
+        return SidebarRow(
+            icon: .Icons.shield, title: Text(.sidebarHealth), key: open > 0 ? nil : "⌘5", count: open > 0 ? open : nil,
+            countColor: .warning, isOn: isOn
+        ) {
+            model.section = .health
+        }
     }
 
     private func row(

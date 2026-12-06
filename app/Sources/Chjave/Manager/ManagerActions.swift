@@ -282,6 +282,20 @@ extension ManagerModel {
             String(version.commit.id.prefix(7)), kind: .commit, entryPath: history.entry.path)
     }
 
+    // MARK: Health
+
+    /// Does what a point of the health says.
+    func act(on point: HealthModel.Point) {
+        switch point.action {
+        case .backupKey: openSettings(.keys)
+        case .sync: synchronize()
+        case .settleConflict: openConflict()
+        case .show(let title, let paths): section = .found(Found(title: title, paths: paths))
+        case .showDev: section = .dev
+        case nil: break
+        }
+    }
+
     // MARK: Conflict
 
     /// Opens the choice between the two versions of what both sides

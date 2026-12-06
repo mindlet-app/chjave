@@ -188,6 +188,12 @@ final class VaultModel {
         return restored
     }
 
+    /// Decrypts every entry in memory and says what deserves a look.
+    func audit() async throws -> Audit {
+        let vault = try open()
+        return try await Self.background { try vault.audit() }
+    }
+
     /// After a sync stopped on a conflict: the entries both sides changed.
     func conflicts() async throws -> [Conflict] {
         let vault = try open()

@@ -19,7 +19,7 @@ use chjave_core::otp::Totp;
 use chjave_core::secret::Secret;
 use chjave_core::store::{self, Store};
 use chjave_core::usage::{self, Usage};
-use chjave_core::{change, dev, health, search};
+use chjave_core::{audit, change, dev, health, search};
 
 uniffi::setup_scaffolding!();
 
@@ -379,6 +379,91 @@ pub struct SyncReport {
     pub sent: Vec<Commit>,
 }
 
+/// The health of the entries. See `chjave_core::audit`: entries and
+/// reasons, never a value.
+#[derive(uniffi::Record)]
+pub struct Audit {
+    pub checked: u32,
+    pub unreadable: Vec<String>,
+    /// Groups of entries sharing one password, the largest first.
+    pub reused: Vec<Vec<String>>,
+    pub weak: Vec<WeakPassword>,
+    pub without_otp: Vec<String>,
+    /// Unchanged for more than two years, the oldest first.
+    pub old: Vec<OldPassword>,
+    pub keys: Vec<KeyCheck>,
+}
+
+#[derive(uniffi::Record)]
+pub struct WeakPassword {
+    pub path: String,
+    pub weakness: Weakness,
+}
+
+#[derive(uniffi::Enum)]
+pub enum Weakness {
+    Common,
+    Short { length: u32 },
+    Simple,
+}
+
+#[derive(uniffi::Record)]
+pub struct OldPassword {
+    pub path: String,
+    /// Unix time of the last change of the password.
+    pub since: u64,
+}
+
+/// A key the store is encrypted for.
+#[derive(uniffi::Record)]
+pub struct KeyCheck {
+    pub recipient: String,
+    /// None when GnuPG does not know the key.
+    pub key: Option<KeyInfo>,
+    /// "" is the root of the store.
+    pub folders: Vec<String>,
+}
+
+impl From<audit::Audit> for Audit {
+    fn from(report: audit::Audit) -> Self {
+        Self {
+            checked: report.checked as u32,
+            unreadable: report.unreadable,
+            reused: report.reused,
+            weak: report
+                .weak
+                .into_iter()
+                .map(|weak| WeakPassword {
+                    path: weak.path,
+                    weakness: match weak.weakness {
+                        audit::Weakness::Common => Weakness::Common,
+                        audit::Weakness::Short(length) => Weakness::Short { length },
+                        audit::Weakness::Simple => Weakness::Simple,
+                    },
+                })
+                .collect(),
+            without_otp: report.without_otp,
+            old: report
+                .old
+                .into_iter()
+                .map(|aged| OldPassword {
+                    path: aged.path,
+                    since: aged.since,
+                })
+                .collect(),
+            keys: report
+                .keys
+                .into_iter()
+                .map(|check| KeyCheck {
+                    recipient: check.recipient,
+                    key: check.key.map(KeyInfo::from),
+                    folders: check.folders,
+                })
+                .collect(),
+        }
+    }
+}
+
 /// A key pair known to GnuPG.
 #[derive(uniffi::Record)]
 pub struct KeyInfo {
@@ -554,6 +639,16 @@ impl Vault {
     /// Who an entry is, or would be, encrypted for.
     pub fn recipients(&self, path: String) -> Result<Vec<String>> {
         Ok(self.store.recipients(&path)?)
+    }
+
+    /// Decrypts every entry in memory and says what deserves a look:
+    /// reused, weak or old passwords, websites without a second factor,
+    /// the keys. Slow on a large store: call it off the main thread.
+    pub fn audit(&self) -> Result<Audit> {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |since| since.as_secs());
+        Ok(audit::audit(&self.store, now)?.into())
     }
 
     /// The people an entry is, or would be, encrypted for. A key GnuPG does

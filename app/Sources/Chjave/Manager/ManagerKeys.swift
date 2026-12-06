@@ -85,7 +85,22 @@ extension ManagerModel {
     /// The keys of the three columns, and of the sync view.
     private func handleMain(_ stroke: KeyStroke) -> Bool {
         if history != nil { return handleHistory(stroke) }
-        return section == .sync ? handleJournal(stroke) : handleBrowse(stroke)
+        switch section {
+        case .sync: return handleJournal(stroke)
+        case .health: return handleHealth(stroke)
+        default: return handleBrowse(stroke)
+        }
+    }
+
+    private func handleHealth(_ stroke: KeyStroke) -> Bool {
+        switch stroke {
+        case KeyStroke(key: .up): health.moveSelection(by: -1)
+        case KeyStroke(key: .down): health.moveSelection(by: 1)
+        case KeyStroke(key: .enter): health.selectedPoint.map(act(on:))
+        case .command("r"): Task { await health.analyze() }
+        default: return false
+        }
+        return true
     }
 
     private func handleHistory(_ stroke: KeyStroke) -> Bool {
@@ -133,6 +148,11 @@ extension ManagerModel {
         case KeyStroke(key: .down): moveSelection(by: 1)
         case KeyStroke(key: .enter): copyPassword()
         case KeyStroke(key: .escape):
+            // A list the health asked for: back to the health.
+            if case .found = section, !isFiltering, filter.isEmpty {
+                section = .health
+                return true
+            }
             guard isFiltering || !filter.isEmpty else { return false }
             filter = ""
             isFiltering = false
@@ -202,7 +222,7 @@ enum ManagerCommand: CaseIterable {
     // These work from any window, and with none open.
     case newEntry, synchronize, lock, clearClipboard
     // The sections of the sidebar.
-    case showAll, showDev, showOtp, showRecents, showSync
+    case showAll, showDev, showOtp, showRecents, showHealth, showSync
     // The list, and the selected entry.
     case filter, edit, reveal, history, restoreVersion, copyPassword, copyUsername, copyCode, copyExport, copyReference, openAddress, delete
 
@@ -220,6 +240,7 @@ enum ManagerCommand: CaseIterable {
         case .showDev: .dev
         case .showOtp: .otp
         case .showRecents: .recents
+        case .showHealth: .health
         case .showSync: .sync
         default: nil
         }
@@ -232,13 +253,13 @@ extension ManagerModel {
     func canRun(_ command: ManagerCommand) -> Bool {
         // A form or a sheet in front keeps the keyboard for itself.
         guard sheet == nil, form == nil else { return false }
-        let isBrowsing = screen == .main && section != .sync && history == nil
+        let isBrowsing = screen == .main && section != .sync && section != .health && history == nil
         // The versions of an entry: only what makes sense for an old version.
         if let history, screen == .main {
             switch command {
             case .reveal, .copyPassword: return history.selectedSecret != nil
             case .restoreVersion: return !history.isCurrent && history.selectedSecret != nil && !history.differences.isEmpty
-            case .newEntry, .synchronize, .lock, .clearClipboard, .showAll, .showDev, .showOtp, .showRecents, .showSync:
+            case .newEntry, .synchronize, .lock, .clearClipboard, .showAll, .showDev, .showOtp, .showRecents, .showHealth, .showSync:
                 break
             default: return false
             }
@@ -249,7 +270,7 @@ extension ManagerModel {
         case .synchronize: return vault.syncBadge != .localOnly && vault.syncBadge != .syncing
         case .lock: return services.lock.canLock
         case .clearClipboard: return services.clipboard.holdsSecret
-        case .showAll, .showDev, .showOtp, .showRecents, .showSync: return screen == .main
+        case .showAll, .showDev, .showOtp, .showRecents, .showHealth, .showSync: return screen == .main
         case .filter: return isBrowsing
         case .edit, .reveal: return isBrowsing && detail.secret != nil
         case .history: return isBrowsing && canOpenHistory
@@ -275,7 +296,7 @@ extension ManagerModel {
         case .synchronize: synchronize()
         case .lock: lock()
         case .clearClipboard: clearClipboard()
-        case .showAll, .showDev, .showOtp, .showRecents, .showSync: command.section.map { section = $0 }
+        case .showAll, .showDev, .showOtp, .showRecents, .showHealth, .showSync: command.section.map { section = $0 }
         case .filter: isFiltering = true
         case .edit: beginEdit()
         case .reveal: if let history { history.toggleReveal() } else { detail.toggleReveal() }

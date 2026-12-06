@@ -290,6 +290,23 @@ impl Repository {
         Ok(parse_versions(&String::from_utf8_lossy(&output.stdout)))
     }
 
+    /// Every commit, newest first, with the files it touched: what the
+    /// health check reads to date each password. Merges are left out.
+    pub fn touched(&self) -> Result<Vec<(Commit, Vec<String>)>> {
+        let output = self
+            .command()
+            .args(["log", "--no-merges", "--name-only", VERSION_FORMAT])
+            .output()?;
+        Ok(String::from_utf8_lossy(&output.stdout)
+            .split('\u{1e}')
+            .filter_map(|record| {
+                let mut lines = record.lines().filter(|line| !line.is_empty());
+                let commit = parse_log(lines.next()?).pop()?;
+                Some((commit, lines.map(str::to_string).collect()))
+            })
+            .collect())
+    }
+
     /// The files this Mac and the remote both changed since they parted,
     /// and differently. Reads what the last sync fetched: no network.
     pub fn conflicts(&self) -> Result<Vec<Conflict>> {

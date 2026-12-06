@@ -68,7 +68,8 @@ struct EntryListView: View {
 
     private var title: Text {
         switch model.section {
-        case .all, .sync: Text(.sidebarAll)
+        case .all, .sync, .health: Text(.sidebarAll)
+        case .found(let found): Text(verbatim: found.title)
         case .otp: Text(.sidebarOtp)
         case .dev: Text(.sidebarDev)
         case .recents: Text(.sidebarRecents)
@@ -135,6 +136,8 @@ struct EntryListView: View {
             note(.sidebarDev, .listNoDevTitle)
         } else if model.section == .recents {
             note(.menuRecents, .listNoRecentsTitle)
+        } else if case .found = model.section {
+            note(.healthKicker, .healthFoundEmptyTitle)
         } else {
             note(.emptyStoreLabel, .emptyStoreTitle)
         }
