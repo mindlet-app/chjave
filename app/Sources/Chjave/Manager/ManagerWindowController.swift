@@ -57,7 +57,15 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
 
     func run(_ command: ManagerCommand) {
         // A new entry is created in the main window: it comes first.
-        if command == .newEntry, model.canRun(command) { show(newEntry: true) } else { model.run(command) }
+        if command == .newEntry, model.canRun(command) {
+            show(newEntry: true)
+        } else if command == .importFile, model.canRun(command) {
+            // The file is chosen over the window, which comes first.
+            show()
+            model.run(command)
+        } else {
+            model.run(command)
+        }
     }
 
     /// The section of the sidebar in front, for its check mark in the menu.
@@ -186,6 +194,16 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
                 case "health": model.section = .health
                 default: model.section = .folder(name)
                 }
+            }
+            // An export to import: the driver cannot use the open panel.
+            DebugDriver.commands["import"] = { model.openImport(URL(fileURLWithPath: $0)) }
+            DebugDriver.facts["import"] = {
+                guard let importing = model.importing else { return ["open": false] }
+                return [
+                    "open": true, "format": "\(importing.preview.format)", "selection": importing.selection,
+                    "lines": importing.lines.map { "\($0.isOn ? "x" : "-") \($0.path) \($0.state)" },
+                    "failure": importing.failure.map { String(localized: $0.title) } ?? "",
+                ]
             }
             DebugDriver.commands["screen"] = { name in
                 let screens: [String: ManagerModel.Screen] = ["locked": .locked, "setup": .setup, "main": .main]

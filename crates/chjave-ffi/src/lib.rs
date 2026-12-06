@@ -19,7 +19,7 @@ use chjave_core::otp::Totp;
 use chjave_core::secret::Secret;
 use chjave_core::store::{self, Store};
 use chjave_core::usage::{self, Usage};
-use chjave_core::{audit, change, dev, health, search};
+use chjave_core::{audit, change, dev, health, import, search};
 
 uniffi::setup_scaffolding!();
 
@@ -464,6 +464,70 @@ impl From<audit::Audit> for Audit {
     }
 }
 
+/// What an export from another password manager holds. See
+/// `chjave_core::import`.
+#[derive(uniffi::Record)]
+pub struct ImportPreview {
+    pub format: ImportFormat,
+    /// The columns understood: header, then what it becomes.
+    pub columns: Vec<ImportColumn>,
+    pub rows: Vec<ImportRow>,
+}
+
+#[derive(uniffi::Enum)]
+pub enum ImportFormat {
+    Apple,
+    Bitwarden,
+    OnePassword,
+    Chrome,
+    Firefox,
+    Other,
+    Unknown,
+}
+
+#[derive(uniffi::Enum)]
+pub enum ImportField {
+    Title,
+    Url,
+    Username,
+    Password,
+    Notes,
+    Otp,
+    Folder,
+    Kind,
+}
+
+#[derive(uniffi::Record)]
+pub struct ImportColumn {
+    pub header: String,
+    pub field: ImportField,
+}
+
+#[derive(uniffi::Record)]
+pub struct ImportRow {
+    pub line: u32,
+    pub title: String,
+    pub secret: SecretData,
+    /// The name Chjave proposes: "amazon".
+    pub name: String,
+    /// The folder Chjave proposes: "perso".
+    pub folder: String,
+    pub problem: Option<ImportProblem>,
+}
+
+#[derive(uniffi::Enum)]
+pub enum ImportProblem {
+    NotALogin,
+    Empty,
+}
+
+/// One entry to write.
+#[derive(uniffi::Record)]
+pub struct ImportEntry {
+    pub path: String,
+    pub secret: SecretData,
+}
+
 /// A key pair known to GnuPG.
 #[derive(uniffi::Record)]
 pub struct KeyInfo {
@@ -497,6 +561,8 @@ pub enum ChangeKind {
     Restored,
     /// A conflict was settled. `path` lists the entries, joined by ", ".
     Settled,
+    /// Entries came from another password manager. `path` holds the number.
+    Imported,
     /// A commit Chjave did not write: only its message is known.
     Other,
 }
@@ -639,6 +705,71 @@ impl Vault {
     /// Who an entry is, or would be, encrypted for.
     pub fn recipients(&self, path: String) -> Result<Vec<String>> {
         Ok(self.store.recipients(&path)?)
+    }
+
+    /// Reads an export of another password manager, and proposes a name
+    /// and a folder for each account. Writes nothing.
+    pub fn preview_import(&self, text: String) -> Result<ImportPreview> {
+        let folders = self.store.folders()?;
+        let file = import::read(&text);
+        Ok(ImportPreview {
+            format: match file.format {
+                import::Format::Apple => ImportFormat::Apple,
+                import::Format::Bitwarden => ImportFormat::Bitwarden,
+                import::Format::OnePassword => ImportFormat::OnePassword,
+                import::Format::Chrome => ImportFormat::Chrome,
+                import::Format::Firefox => ImportFormat::Firefox,
+                import::Format::Other => ImportFormat::Other,
+                import::Format::Unknown => ImportFormat::Unknown,
+            },
+            columns: file
+                .columns
+                .into_iter()
+                .map(|(header, field)| ImportColumn {
+                    header,
+                    field: match field {
+                        import::Field::Title => ImportField::Title,
+                        import::Field::Url => ImportField::Url,
+                        import::Field::Username => ImportField::Username,
+                        import::Field::Password => ImportField::Password,
+                        import::Field::Notes => ImportField::Notes,
+                        import::Field::Otp => ImportField::Otp,
+                        import::Field::Folder => ImportField::Folder,
+                        import::Field::Kind => ImportField::Kind,
+                    },
+                })
+                .collect(),
+            rows: file
+                .rows
+                .iter()
+                .map(|row| ImportRow {
+                    line: row.line as u32,
+                    title: row.title.clone(),
+                    secret: SecretData::from(&row.secret),
+                    name: import::propose_name(row),
+                    folder: import::propose_folder(row, &folders),
+                    problem: row.problem.map(|problem| match problem {
+                        import::Problem::NotALogin => ImportProblem::NotALogin,
+                        import::Problem::Empty => ImportProblem::Empty,
+                    }),
+                })
+                .collect(),
+        })
+    }
+
+    /// Writes the chosen entries in one change. Send it with `sync`.
+    pub fn import(&self, entries: Vec<ImportEntry>) -> Result<()> {
+        let entries: Vec<(String, Secret)> = entries
+            .into_iter()
+            .map(|entry| (entry.path, Secret::from(entry.secret)))
+            .collect();
+        self.store.import(&entries)?;
+        self.remember(|usage| {
+            for (path, secret) in &entries {
+                usage.learn(path, secret);
+            }
+        });
+        Ok(())
     }
 
     /// Decrypts every entry in memory and says what deserves a look:
@@ -869,6 +1000,7 @@ pub fn describe_change(message: String) -> Change {
             change::Kind::Renamed => ChangeKind::Renamed,
             change::Kind::Restored => ChangeKind::Restored,
             change::Kind::Settled => ChangeKind::Settled,
+            change::Kind::Imported => ChangeKind::Imported,
             change::Kind::Other => ChangeKind::Other,
         },
         path: change.path,

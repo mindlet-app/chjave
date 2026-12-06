@@ -31,6 +31,12 @@ follow [Semantic Versioning](https://semver.org).
   one is true (`↑↓` a field, `←→` a version, `⌘R` shows the secrets). A field only one
   side changed is already chosen. The choice is saved as one change that joins both
   histories, then sent: nothing is lost, both versions stay in the history.
+- **Import** (File › Import…, `⌘⇧I`): the CSV export of Apple Passwords, Bitwarden,
+  1Password, Chrome or Firefox. Chjave recognises the columns, names each account after
+  its website and proposes a folder from its username; you tick, change a folder
+  (`⌘1…4`), then import in one commit. Accounts already in the store, notes and
+  unreadable lines are shown and left out. Afterwards Chjave offers to erase the file in
+  clear, without going through the Trash.
 
 ## [0.2.0] - 2026-12-05
 

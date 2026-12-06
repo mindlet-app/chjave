@@ -71,6 +71,7 @@ final class ManagerModel {
         case delete(Entry)
         case restore(HistoryModel)
         case conflict(ConflictModel)
+        case imported(ImportDone)
     }
 
     let services: Services
@@ -107,6 +108,9 @@ final class ManagerModel {
     var form: EntryFormModel?
     /// The versions of an entry, in place of the list and the detail.
     var history: HistoryModel?
+    /// An export of another password manager, in place of the whole
+    /// window until it is written or dropped.
+    var importing: ImportModel?
     var sheet: Sheet?
 
     private(set) var facts: [String: EntryFacts] = [:]
@@ -236,6 +240,7 @@ final class ManagerModel {
         detail.show(nil)
         form = nil
         history = nil
+        importing = nil
         sheet = nil
         health.forget()
         if case .found = section { section = .health }

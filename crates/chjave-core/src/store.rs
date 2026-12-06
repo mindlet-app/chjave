@@ -193,6 +193,51 @@ impl Store {
         self.write(path, secret, &format!("Add {path}"))
     }
 
+    /// Adds many entries in one change: what an import from another
+    /// password manager writes. Fails before writing anything if a name is
+    /// invalid or taken; if encrypting one fails, the files already
+    /// written are removed.
+    pub fn import(&self, entries: &[(String, Secret)]) -> Result<()> {
+        let mut files = Vec::new();
+        for (path, _) in entries {
+            if self.contains(path) {
+                return Err(Error::EntryExists { path: path.clone() });
+            }
+            let file = self.file(path)?;
+            if files.contains(&file) {
+                return Err(Error::EntryExists { path: path.clone() });
+            }
+            files.push(file);
+        }
+        let gpg = Gpg::find()?;
+        for ((path, secret), file) in entries.iter().zip(&files) {
+            let written = (|| {
+                let recipients = self.recipients(path)?;
+                if let Some(folder) = file.parent() {
+                    fs::create_dir_all(folder)?;
+                }
+                gpg.encrypt(secret.to_text().as_bytes(), &recipients, file)
+            })();
+            if let Err(error) = written {
+                for file in &files {
+                    let _ = fs::remove_file(file);
+                    self.prune(file);
+                }
+                return Err(error);
+            }
+        }
+        let paths: Vec<&Path> = files.iter().map(PathBuf::as_path).collect();
+        let message = match entries.len() {
+            1 => format!("Add {}", entries[0].0),
+            count => format!("Import {count} entries"),
+        };
+        match self.repository() {
+            Ok(repository) => repository.commit(&paths, &message),
+            Err(Error::GitMissing) => Ok(()),
+            Err(error) => Err(error),
+        }
+    }
+
     /// Adds a new entry whose text is kept exactly as given: a key file, a
     /// JSON credential, as `pass insert -m` would. Fails if the name is taken.
     pub fn add_text(&self, path: &str, text: &str) -> Result<()> {

@@ -264,6 +264,9 @@ private struct JournalRow: View {
         case (.restored, false): resource = .journalOtherRestored(name: name, fields: fields, path: change.path)
         case (.settled, true): resource = .journalYouSettled(path: change.path)
         case (.settled, false): resource = .journalOtherSettled(name: name, path: change.path)
+        // The path of an import is how many entries it brought.
+        case (.imported, true): resource = .journalYouImported(count: Int(change.path) ?? 0)
+        case (.imported, false): resource = .journalOtherImported(name: name, count: Int(change.path) ?? 0)
         case (.other, _): return line.commit.message
         }
         return String(localized: resource)

@@ -348,10 +348,12 @@ extension ManagerModel {
 
     /// Shows the entry a line of the journal talks about, if it still exists.
     func openJournalSelection() {
-        guard let path = journal.selectedLine?.change.path, vault.entries.contains(where: { $0.path == path }) else {
+        guard let change = journal.selectedLine?.change, change.kind != .imported,
+            vault.entries.contains(where: { $0.path == change.path })
+        else {
             return
         }
         section = .all
-        select(path)
+        select(change.path)
     }
 }

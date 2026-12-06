@@ -10,6 +10,7 @@ pub mod generate;
 pub mod git;
 pub mod gpg;
 pub mod health;
+pub mod import;
 pub mod otp;
 pub mod search;
 pub mod secret;

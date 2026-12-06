@@ -188,6 +188,20 @@ final class VaultModel {
         return restored
     }
 
+    /// What an export of another password manager holds. Writes nothing.
+    func previewImport(_ text: String) async throws -> ImportPreview {
+        let vault = try open()
+        return try await Self.background { try vault.previewImport(text: text) }
+    }
+
+    /// Writes imported entries in one change, then sends it.
+    func importEntries(_ entries: [ImportEntry]) async throws {
+        let vault = try open()
+        try await Self.background { try vault.import(entries: entries) }
+        await reload()
+        await synchronize()
+    }
+
     /// Decrypts every entry in memory and says what deserves a look.
     func audit() async throws -> Audit {
         let vault = try open()

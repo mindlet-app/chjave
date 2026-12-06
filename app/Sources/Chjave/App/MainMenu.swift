@@ -129,6 +129,7 @@ final class MainMenuController: NSObject, NSMenuItemValidation {
 
         let file = add(title: String(localized: .menuBarFile))
         file.addItem(item(.menuNew, .newEntry, key: "n"))
+        file.addItem(item(.menuBarImport, .importFile, key: "i", [.command, .shift]))
         file.addItem(.separator())
         file.addItem(standard(.menuBarClose, #selector(NSWindow.performClose(_:)), key: "w"))
 

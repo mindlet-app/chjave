@@ -71,7 +71,9 @@ extension ManagerModel {
             case .delete: handleDelete(stroke)
             case .restore: handleRestore(stroke)
             case .conflict(let conflict): handleConflict(stroke, conflict)
-            case nil: form != nil ? handleForm(stroke) : handleMain(stroke)
+            case .imported(let done): handleImported(stroke, done)
+            case nil:
+                if let importing { handleImport(stroke, importing) } else if form != nil { handleForm(stroke) } else { handleMain(stroke) }
             }
         }
     }
@@ -137,6 +139,35 @@ extension ManagerModel {
         case KeyStroke(key: .left): conflict.chooseOnFocus(.mine)
         case KeyStroke(key: .right): conflict.chooseOnFocus(.theirs)
         case .command("r"): conflict.toggleReveal()
+        default: return false
+        }
+        return true
+    }
+
+    /// The lines of an export: tick, file, write.
+    private func handleImport(_ stroke: KeyStroke, _ importing: ImportModel) -> Bool {
+        switch stroke {
+        case KeyStroke(key: .up): importing.moveSelection(by: -1)
+        case KeyStroke(key: .down): importing.moveSelection(by: 1)
+        case KeyStroke(key: .character(" ")): importing.toggle()
+        case KeyStroke(key: .escape): cancelImport()
+        case KeyStroke(key: .enter, command: true): confirmImport()
+        case KeyStroke(key: .enter): break
+        case .command("o"): chooseImportFile()
+        case .command("1"), .command("2"), .command("3"), .command("4"):
+            guard case .character(let digit) = stroke.key, let number = Int(digit) else { return false }
+            importing.fileSelected(inFolderNumber: number)
+        default: return false
+        }
+        return true
+    }
+
+    /// `↵` erases the file in clear: the one thing left to do.
+    private func handleImported(_ stroke: KeyStroke, _ done: ImportDone) -> Bool {
+        switch stroke {
+        case KeyStroke(key: .escape): closeSheet()
+        case KeyStroke(key: .enter): if done.isDeleted { closeSheet() } else { done.deleteFile() }
+        case KeyStroke(key: .character("f"), command: true, shift: true): done.showFile()
         default: return false
         }
         return true
@@ -220,7 +251,7 @@ extension ManagerModel {
 /// menu, with its shortcut: see `MainMenu`.
 enum ManagerCommand: CaseIterable {
     // These work from any window, and with none open.
-    case newEntry, synchronize, lock, clearClipboard
+    case newEntry, importFile, synchronize, lock, clearClipboard
     // The sections of the sidebar.
     case showAll, showDev, showOtp, showRecents, showHealth, showSync
     // The list, and the selected entry.
@@ -229,7 +260,7 @@ enum ManagerCommand: CaseIterable {
     /// False for what only makes sense with the main window in front.
     var worksFromAnywhere: Bool {
         switch self {
-        case .newEntry, .synchronize, .lock, .clearClipboard: true
+        case .newEntry, .importFile, .synchronize, .lock, .clearClipboard: true
         default: false
         }
     }
@@ -253,13 +284,15 @@ extension ManagerModel {
     func canRun(_ command: ManagerCommand) -> Bool {
         // A form or a sheet in front keeps the keyboard for itself.
         guard sheet == nil, form == nil else { return false }
+        // An export on screen: its keys first. Only the lock still works, and it drops it.
+        if importing != nil, screen == .main { return command == .lock && services.lock.canLock }
         let isBrowsing = screen == .main && section != .sync && section != .health && history == nil
         // The versions of an entry: only what makes sense for an old version.
         if let history, screen == .main {
             switch command {
             case .reveal, .copyPassword: return history.selectedSecret != nil
             case .restoreVersion: return !history.isCurrent && history.selectedSecret != nil && !history.differences.isEmpty
-            case .newEntry, .synchronize, .lock, .clearClipboard, .showAll, .showDev, .showOtp, .showRecents, .showHealth, .showSync:
+            case .newEntry, .importFile, .synchronize, .lock, .clearClipboard, .showAll, .showDev, .showOtp, .showRecents, .showHealth, .showSync:
                 break
             default: return false
             }
@@ -267,6 +300,7 @@ extension ManagerModel {
         switch command {
         // Locked, or still reading the store: the sheet opens once the entries are on screen.
         case .newEntry: return screen != .setup
+        case .importFile: return screen == .main
         case .synchronize: return vault.syncBadge != .localOnly && vault.syncBadge != .syncing
         case .lock: return services.lock.canLock
         case .clearClipboard: return services.clipboard.holdsSecret
@@ -293,6 +327,7 @@ extension ManagerModel {
         guard canRun(command) else { return }
         switch command {
         case .newEntry: newEntryWhenReady(named: "")
+        case .importFile: chooseImportFile()
         case .synchronize: synchronize()
         case .lock: lock()
         case .clearClipboard: clearClipboard()

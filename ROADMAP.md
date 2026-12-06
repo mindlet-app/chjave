@@ -55,7 +55,10 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
 - [x] Health (`⌘5`): one list of points to look at, the most serious first, each with
       the button that settles it: the key backup, unsent changes, reused, weak and old
       passwords, websites without 2FA, keys that expire. Decrypted in memory, never written
-- [ ] Sharing, import
+- [x] Import from another password manager (`⌘⇧I`): the CSV of Apple Passwords,
+      Bitwarden, 1Password, Chrome or Firefox, each account filed by its address, one
+      commit; then the file in clear is erased, not put in the Trash
+- [ ] Sharing a folder
 - [x] Resolve a sync conflict in the app
 
 ## Command line

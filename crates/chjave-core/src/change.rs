@@ -17,6 +17,9 @@ pub enum Kind {
     Restored,
     /// A conflict between two sides was settled: "Settle a/b, c/d".
     Settled,
+    /// Entries came from another password manager: "Import 38 entries".
+    /// `path` holds the number.
+    Imported,
     /// A commit Chjave did not write: only its message is known.
     Other,
 }
@@ -54,6 +57,18 @@ impl Change {
                     previous: String::new(),
                 };
             }
+        }
+        if let Some(count) = message
+            .strip_prefix("Import ")
+            .and_then(|rest| rest.strip_suffix(" entries"))
+            .filter(|count| count.parse::<u32>().is_ok())
+        {
+            return Self {
+                kind: Kind::Imported,
+                path: count.to_string(),
+                fields: Vec::new(),
+                previous: String::new(),
+            };
         }
         let known = [
             ("Add ", Kind::Added),

@@ -13,7 +13,12 @@ struct ManagerView: View {
             case .loading: Color.paper
             case .setup: SetupView(model: model.setup)
             case .locked: LockedView(model: model)
-            case .main: MainView(model: model)
+            case .main:
+                if let importing = model.importing {
+                    ImportView(model: model, importing: importing)
+                } else {
+                    MainView(model: model)
+                }
             }
         }
         .frame(minWidth: 1040, minHeight: 640)
@@ -67,6 +72,7 @@ struct MainView: View {
                     case .delete(let entry): DeleteSheet(model: model, entry: entry).padding(.top, 150)
                     case .restore(let history): RestoreSheet(model: model, history: history).padding(.top, 110)
                     case .conflict(let conflict): ConflictSheet(model: model, conflict: conflict).padding(.top, 62)
+                    case .imported(let done): ImportDoneSheet(model: model, done: done).padding(.top, 90)
                     }
                 }
             }

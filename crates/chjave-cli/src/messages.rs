@@ -511,6 +511,7 @@ impl Messages {
             Kind::Renamed => self.pick("renamed", "renommé"),
             Kind::Restored => self.pick("restored", "restauré"),
             Kind::Settled => self.pick("conflict settled", "conflit réglé"),
+            Kind::Imported => self.pick("imported", "importé"),
             Kind::Other => "",
         }
     }

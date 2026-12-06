@@ -15,6 +15,7 @@ use chjave_core::audit;
 use chjave_core::git::Repository;
 use chjave_core::gpg::{Gpg, Protection};
 use chjave_core::health;
+use chjave_core::import;
 use chjave_core::otp::Totp;
 use chjave_core::secret::Secret;
 use chjave_core::store::Store;
@@ -549,6 +550,33 @@ fn a_store_from_creation_to_sync() {
     // Three years later, every password dated by the history is old.
     let later = audit::audit(&copy, now + 3 * 365 * 24 * 60 * 60).unwrap();
     assert!(later.old.iter().any(|aged| aged.path == "web/a"));
+
+    // --- an import: many entries, one change; a taken name stops it all
+    let file = import::read(
+        "Title,URL,Username,Password\nOne,https://one.example,ada@one.example,p1\nTwo,,,p2\n",
+    );
+    let entries: Vec<(String, Secret)> = file
+        .rows
+        .iter()
+        .map(|row| {
+            (
+                format!("imported/{}", import::propose_name(row)),
+                row.secret.clone(),
+            )
+        })
+        .collect();
+    copy.import(&entries).unwrap();
+    assert_eq!(copy.read("imported/one").unwrap().password, "p1");
+    assert_eq!(copy.read("imported/two").unwrap().password, "p2");
+    let copy_repository = copy.repository().unwrap();
+    assert_eq!(
+        copy_repository.log(1, None).unwrap()[0].message,
+        "Import 2 entries"
+    );
+    assert!(matches!(
+        copy.import(&entries),
+        Err(Error::EntryExists { .. })
+    ));
 
     // --- a key made by Chjave
     let key = gpg

@@ -166,7 +166,7 @@ fn password_changed(touched: &[(crate::git::Commit, Vec<String>)], path: &str) -
         .find_map(|(commit, _)| {
             let change = Change::read(&commit.message);
             let password = match change.kind {
-                Kind::Added | Kind::Settled => true,
+                Kind::Added | Kind::Settled | Kind::Imported => true,
                 Kind::Edited | Kind::Restored => {
                     change.fields.iter().any(|field| field == "password")
                 }
