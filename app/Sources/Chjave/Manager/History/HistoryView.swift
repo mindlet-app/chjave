@@ -130,6 +130,7 @@ enum VersionWords {
         case .edited: return fields.isEmpty ? String(localized: .historyEdited) : fields
         case .renamed: return String(localized: .historyRenamed(previous: change.previous))
         case .restored: return String(localized: .historyRestored(fields: fields))
+        case .settled: return String(localized: .historySettled)
         case .removed, .other: return version.commit.message
         }
     }
@@ -352,7 +353,7 @@ private struct CompareRow: View {
             Text(verbatim: "—").font(Theme.sans(14)).foregroundStyle(Color.tertiaryInk)
         } else if field == "otp" {
             // The secret of the code is never shown: only whose code it is.
-            Text(verbatim: !isThen && !isDifferent ? String(localized: .historySameKey) : Self.otpName(text))
+            Text(verbatim: !isThen && !isDifferent ? String(localized: .historySameKey) : HistoryModel.otpName(text))
                 .font(Theme.sans(14)).foregroundStyle(Color.ink)
         } else {
             Text(verbatim: text)
@@ -362,15 +363,6 @@ private struct CompareRow: View {
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
         }
-    }
-
-    /// "GitHub, 6 digits", from an `otpauth://` address.
-    static func otpName(_ uri: String) -> String {
-        let items = URLComponents(string: uri)?.queryItems ?? []
-        let issuer = items.first { $0.name == "issuer" }?.value?.nonBlank
-        let digits = items.first { $0.name == "digits" }?.value.flatMap(Int.init) ?? 6
-        return issuer.map { String(localized: .historyOtpNamed(issuer: $0, digits: digits)) }
-            ?? String(localized: .historyOtpDigits(digits: digits))
     }
 }
 

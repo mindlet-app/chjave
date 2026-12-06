@@ -20,6 +20,11 @@ follow [Semantic Versioning](https://semver.org).
   conflict, a failed sync, changes waiting while offline, the lock: each takes the island
   for a moment, and a click opens the sync when there is something to settle. A click on
   the island while it counts down clears the clipboard now.
+- **Settle a sync conflict in the app.** When this Mac and another one changed the same
+  entry, Chjave shows both versions side by side and you choose, field by field, which
+  one is true (`↑↓` a field, `←→` a version, `⌘R` shows the secrets). A field only one
+  side changed is already chosen. The choice is saved as one change that joins both
+  histories, then sent: nothing is lost, both versions stay in the history.
 
 ## [0.2.0] - 2026-12-05
 

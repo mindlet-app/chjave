@@ -510,6 +510,7 @@ impl Messages {
             Kind::Removed => self.pick("removed", "supprimé"),
             Kind::Renamed => self.pick("renamed", "renommé"),
             Kind::Restored => self.pick("restored", "restauré"),
+            Kind::Settled => self.pick("conflict settled", "conflit réglé"),
             Kind::Other => "",
         }
     }
@@ -1128,8 +1129,8 @@ impl Messages {
 
     pub fn conflict_by_hand(&self) -> String {
         self.pick(
-            "Chjave cannot settle a conflict yet. By hand, with Git:",
-            "Chjave ne sait pas encore régler un conflit. À la main, avec Git :",
+            "The Chjave app settles it field by field: Sync, then Settle the conflict. Or by hand, with Git:",
+            "L'app Chjave le règle champ par champ : Synchro, puis Régler le conflit. Ou à la main, avec Git :",
         )
         .to_string()
     }

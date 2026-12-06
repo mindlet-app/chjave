@@ -64,6 +64,7 @@ struct MainView: View {
                     case .new(let new): NewEntrySheet(model: model, new: new).padding(.top, 62)
                     case .delete(let entry): DeleteSheet(model: model, entry: entry).padding(.top, 150)
                     case .restore(let history): RestoreSheet(model: model, history: history).padding(.top, 110)
+                    case .conflict(let conflict): ConflictSheet(model: model, conflict: conflict).padding(.top, 62)
                     }
                 }
             }
@@ -130,7 +131,9 @@ struct FooterView: View {
             KeyHint(key: "↑↓", action: .footerBrowse)
             KeyHintButton(key: "↵", label: .footerOpenEntry) { model.openJournalSelection() }
             if model.vault.syncBadge != .localOnly {
-                KeyHintButton(key: "⌘S", label: isOffline ? .footerRetry : .footerSync) { model.synchronize() }
+                KeyHintButton(key: "⌘S", label: model.vault.syncBadge == .conflict ? .footerSettle : isOffline ? .footerRetry : .footerSync) {
+                    model.synchronize()
+                }
             }
         } else if let entry = model.selectedEntry {
             KeyHint(key: "↑↓", action: .footerBrowse)

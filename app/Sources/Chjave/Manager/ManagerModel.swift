@@ -60,6 +60,7 @@ final class ManagerModel {
         case new(NewEntryModel)
         case delete(Entry)
         case restore(HistoryModel)
+        case conflict(ConflictModel)
     }
 
     let services: Services
@@ -202,6 +203,7 @@ final class ManagerModel {
     func resignedKey() {
         detail.hide()
         history?.hide()
+        if case .conflict(let conflict) = sheet { conflict.hide() }
         form?.isRevealed = false
     }
 

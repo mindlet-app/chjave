@@ -58,6 +58,30 @@ pub struct Version {
     pub file: String,
 }
 
+/// A file both sides changed since they last agreed: this Mac, and the
+/// remote. Git cannot merge two encrypted files: a person has to choose.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Conflict {
+    /// Relative to the store: "mindlet/ovh.gpg".
+    pub file: String,
+    /// This Mac's side. None when it deleted the file.
+    pub mine: Option<Side>,
+    /// The remote's side. None when it deleted the file.
+    pub theirs: Option<Side>,
+    /// The file where both sides last agreed. None when it did not exist
+    /// yet: what each side changed is measured against it.
+    pub base: Option<Side>,
+}
+
+/// One side of a conflict.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Side {
+    /// The commit at the tip of this side: where to read the file.
+    pub tip: String,
+    /// The last change of the file on this side: who, when, what.
+    pub last: Commit,
+}
+
 /// One change in the history of the store.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Commit {
@@ -251,10 +275,139 @@ impl Repository {
         }
         let output = self
             .command()
-            .args(["log", "--follow", "--name-status", VERSION_FORMAT, "--"])
+            // A merge that settled a conflict is a version too: its file is
+            // compared with this Mac's side.
+            .args([
+                "log",
+                "--follow",
+                "--diff-merges=first-parent",
+                "--name-status",
+                VERSION_FORMAT,
+                "--",
+            ])
             .arg(file)
             .output()?;
         Ok(parse_versions(&String::from_utf8_lossy(&output.stdout)))
+    }
+
+    /// The files this Mac and the remote both changed since they parted,
+    /// and differently. Reads what the last sync fetched: no network.
+    pub fn conflicts(&self) -> Result<Vec<Conflict>> {
+        let Some(upstream) = self.status()?.upstream else {
+            return Err(Error::NoRemote);
+        };
+        let tip = |name: &str| -> Result<String> {
+            let output = check(self.run(&["rev-parse", "--verify", "--quiet", name])?)?;
+            Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
+        };
+        let mine = tip("HEAD")?;
+        let theirs = tip(&upstream)?;
+        let base = check(self.run(&["merge-base", &mine, &theirs])?)?;
+        let base = String::from_utf8_lossy(&base.stdout).trim().to_string();
+        let changed = |tip: &str| -> Result<Vec<String>> {
+            let output = check(self.run(&["diff", "--name-only", "--no-renames", &base, tip])?)?;
+            Ok(String::from_utf8_lossy(&output.stdout)
+                .lines()
+                .map(str::to_string)
+                .collect())
+        };
+        let theirs_changed = changed(&theirs)?;
+        let mut conflicts = Vec::new();
+        for file in changed(&mine)? {
+            if !theirs_changed.contains(&file) {
+                continue;
+            }
+            let blob = |tip: &str| self.blob(tip, &file);
+            if blob(&mine) == blob(&theirs) {
+                continue;
+            }
+            // The last change of the file up to `tip`; since `base` for
+            // the two sides.
+            let side = |tip: &str, since_base: bool| -> Result<Option<Side>> {
+                if blob(tip).is_none() {
+                    return Ok(None);
+                }
+                let range = if since_base {
+                    format!("{base}..{tip}")
+                } else {
+                    tip.to_string()
+                };
+                let last = self
+                    .command()
+                    .args(["log", LOG_FORMAT, "--max-count=1", &range, "--"])
+                    .arg(&file)
+                    .output()?;
+                Ok(parse_log(&String::from_utf8_lossy(&last.stdout))
+                    .pop()
+                    .map(|last| Side {
+                        tip: tip.to_string(),
+                        last,
+                    }))
+            };
+            conflicts.push(Conflict {
+                mine: side(&mine, true)?,
+                theirs: side(&theirs, true)?,
+                base: side(&base, false)?,
+                file,
+            });
+        }
+        Ok(conflicts)
+    }
+
+    /// Starts merging the remote into this Mac's history, without
+    /// committing: the files both sides changed are left to `settle`.
+    pub fn begin_merge(&self) -> Result<()> {
+        let Some(upstream) = self.status()?.upstream else {
+            return Err(Error::NoRemote);
+        };
+        // Fails when files conflict: that is expected, they are settled next.
+        let output = self.run(&["merge", "--no-ff", "--no-commit", "--quiet", &upstream])?;
+        let merging = self.root.join(".git/MERGE_HEAD").exists();
+        if !output.status.success() && !merging {
+            return Err(Error::Git {
+                message: String::from_utf8_lossy(&output.stderr).trim().to_string(),
+            });
+        }
+        Ok(())
+    }
+
+    /// Stages a file as settled: written again, or removed.
+    pub fn stage(&self, file: &Path, exists: bool) -> Result<()> {
+        let mut command = self.command();
+        if exists {
+            command.args(["add", "--"]);
+        } else {
+            command.args(["rm", "--quiet", "--force", "--ignore-unmatch", "--"]);
+        }
+        check(command.arg(file).output()?)?;
+        Ok(())
+    }
+
+    /// Ends the merge with `message`, if nothing is left unsettled.
+    /// Otherwise gives up the merge, leaving the store as it was.
+    pub fn finish_merge(&self, message: &str) -> Result<()> {
+        let unmerged = check(self.run(&["diff", "--name-only", "--diff-filter=U"])?)?;
+        if !unmerged.stdout.iter().all(u8::is_ascii_whitespace) {
+            self.abort_merge();
+            return Err(Error::Conflict);
+        }
+        check(self.run(&["commit", "--quiet", "--no-gpg-sign", "--message", message])?)?;
+        Ok(())
+    }
+
+    pub fn abort_merge(&self) {
+        let _ = self.run(&["merge", "--abort"]);
+    }
+
+    /// The id of a file in a commit, if it is there.
+    fn blob(&self, tip: &str, file: &str) -> Option<String> {
+        let output = self
+            .run(&["rev-parse", "--verify", "--quiet", &format!("{tip}:{file}")])
+            .ok()?;
+        output
+            .status
+            .success()
+            .then(|| String::from_utf8_lossy(&output.stdout).trim().to_string())
     }
 
     /// A file as it was in a commit.

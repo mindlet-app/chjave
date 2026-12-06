@@ -282,9 +282,46 @@ extension ManagerModel {
             String(version.commit.id.prefix(7)), kind: .commit, entryPath: history.entry.path)
     }
 
+    // MARK: Conflict
+
+    /// Opens the choice between the two versions of what both sides
+    /// changed.
+    func openConflict() {
+        guard screen == .main, form == nil else { return }
+        if case .conflict = sheet { return }
+        let conflict = ConflictModel(
+            vault: vault, settings: services.settings,
+            readVersion: { [weak self] version in
+                guard let self, await services.lock.ensureUnlocked() else { throw Locked() }
+                return try await vault.read(version)
+            })
+        sheet = .conflict(conflict)
+        Task {
+            await conflict.load()
+            // Locked while reading: nothing to choose on.
+            if conflict.items.isEmpty, conflict.failure == nil, services.lock.isLocked { closeSheet() }
+        }
+    }
+
+    func confirmSettle() {
+        guard case .conflict(let conflict) = sheet else { return }
+        Task {
+            if await conflict.save() {
+                if case .conflict = sheet { sheet = nil }
+                detail.reload()
+                await journal.refresh()
+            }
+        }
+    }
+
     // MARK: Sync and lock
 
     func synchronize() {
+        // Stopped on a conflict: syncing again would stop the same way.
+        if vault.syncBadge == .conflict {
+            openConflict()
+            return
+        }
         Task {
             await vault.synchronize()
             await journal.refresh()

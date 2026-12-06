@@ -10,10 +10,23 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::error::{Error, Result};
-use crate::git::{Commit, Repository};
+use crate::git::{Commit, Repository, Side};
 use crate::gpg::Gpg;
 use crate::secret::Secret;
 use zeroize::Zeroizing;
+
+/// An entry this Mac and the remote both changed: a person chooses what
+/// stays, field by field.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Conflict {
+    pub path: String,
+    /// This Mac's side; None when it deleted the entry.
+    pub mine: Option<Side>,
+    /// The remote's side; None when it deleted the entry.
+    pub theirs: Option<Side>,
+    /// Where both sides last agreed; None when the entry did not exist.
+    pub base: Option<Side>,
+}
 
 /// One state of an entry, as the history keeps it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -271,6 +284,59 @@ impl Store {
             )?;
         }
         Ok(changed)
+    }
+
+    /// The entries this Mac and the remote both changed since the last
+    /// sync, after a sync stopped on a conflict.
+    pub fn conflicts(&self) -> Result<Vec<Conflict>> {
+        Ok(self
+            .repository()?
+            .conflicts()?
+            .into_iter()
+            .filter_map(|conflict| {
+                let path = conflict.file.strip_suffix(".gpg")?.to_string();
+                Some(Conflict {
+                    path,
+                    mine: conflict.mine,
+                    theirs: conflict.theirs,
+                    base: conflict.base,
+                })
+            })
+            .collect())
+    }
+
+    /// Settles a conflict: merges the remote's history with this Mac's,
+    /// each conflicting entry written as chosen (None removes it), in one
+    /// commit. The sync can then send it. Nothing is lost: both sides stay
+    /// in the history. If anything is left unsettled, nothing changes.
+    pub fn settle(&self, choices: &[(String, Option<Secret>)]) -> Result<()> {
+        let repository = self.repository()?;
+        repository.begin_merge()?;
+        let settled = (|| {
+            for (path, secret) in choices {
+                let file = self.file(path)?;
+                match secret {
+                    Some(secret) => {
+                        let recipients = self.recipients(path)?;
+                        if let Some(folder) = file.parent() {
+                            fs::create_dir_all(folder)?;
+                        }
+                        Gpg::find()?.encrypt(secret.to_text().as_bytes(), &recipients, &file)?;
+                        repository.stage(&file, true)?;
+                    }
+                    None => {
+                        repository.stage(&file, false)?;
+                        self.prune(&file);
+                    }
+                }
+            }
+            let names: Vec<&str> = choices.iter().map(|(path, _)| path.as_str()).collect();
+            repository.finish_merge(&format!("Settle {}", names.join(", ")))
+        })();
+        if settled.is_err() {
+            repository.abort_merge();
+        }
+        settled
     }
 
     /// Deletes an entry, and the folders left empty by it.

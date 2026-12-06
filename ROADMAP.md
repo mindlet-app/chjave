@@ -53,7 +53,7 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
       by field, the old password copied or revealed on demand; restoring chosen fields
       makes a new version
 - [ ] Sharing, health, import
-- [ ] Resolve a sync conflict in the app
+- [x] Resolve a sync conflict in the app
 
 ## Command line
 

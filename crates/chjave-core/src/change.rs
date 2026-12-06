@@ -15,6 +15,8 @@ pub enum Kind {
     Renamed,
     /// Fields of an old version came back.
     Restored,
+    /// A conflict between two sides was settled: "Settle a/b, c/d".
+    Settled,
     /// A commit Chjave did not write: only its message is known.
     Other,
 }
@@ -38,6 +40,20 @@ impl Change {
     pub fn read(message: &str) -> Self {
         if let Some(change) = Self::read_rename(message) {
             return change;
+        }
+        if let Some(rest) = message.strip_prefix("Settle ") {
+            let paths: Vec<String> = rest.split(", ").map(str::to_string).collect();
+            if paths
+                .iter()
+                .all(|path| !path.is_empty() && !path.contains(char::is_whitespace))
+            {
+                return Self {
+                    kind: Kind::Settled,
+                    path: paths.join(", "),
+                    fields: Vec::new(),
+                    previous: String::new(),
+                };
+            }
         }
         let known = [
             ("Add ", Kind::Added),

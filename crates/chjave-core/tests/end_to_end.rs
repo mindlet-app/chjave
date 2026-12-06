@@ -264,6 +264,63 @@ fn a_store_from_creation_to_sync() {
     assert_eq!(report.received[0].message, "A change from elsewhere");
     assert!(root.join("note.txt").exists());
 
+    // --- a conflict: both sides change the same entry
+    git(&other, &["pull", "--quiet"]);
+    let theirs_store = Store::open(&other).unwrap();
+    let mut theirs = theirs_store.read("mindlet/github").unwrap();
+    theirs.username = Some("ada@other.example".to_string());
+    theirs_store
+        .update("mindlet/github", &theirs, &["username"])
+        .unwrap();
+    git(&other, &["push", "--quiet"]);
+    let mut mine = store.read("mindlet/github").unwrap();
+    mine.password = "mine only".to_string();
+    store
+        .update("mindlet/github", &mine, &["password"])
+        .unwrap();
+    assert!(matches!(repository.sync(), Err(Error::Conflict)));
+    let conflicts = store.conflicts().unwrap();
+    assert_eq!(conflicts.len(), 1);
+    assert_eq!(conflicts[0].path, "mindlet/github");
+    let mine_side = conflicts[0].mine.clone().unwrap();
+    let theirs_side = conflicts[0].theirs.clone().unwrap();
+    assert_eq!(theirs_side.last.message, "Edit mindlet/github: username");
+    let base_side = conflicts[0].base.clone().unwrap();
+    assert_eq!(
+        store
+            .read_version("mindlet/github", &base_side.tip)
+            .unwrap(),
+        changed
+    );
+    let read_theirs = store
+        .read_version("mindlet/github", &theirs_side.tip)
+        .unwrap();
+    let read_mine = store
+        .read_version("mindlet/github", &mine_side.tip)
+        .unwrap();
+    assert_eq!(read_theirs.username.as_deref(), Some("ada@other.example"));
+    assert_eq!(read_mine.password, "mine only");
+    // My password, their username.
+    let mut merged = read_mine.clone();
+    merged.username = read_theirs.username.clone();
+    store
+        .settle(&[("mindlet/github".to_string(), Some(merged.clone()))])
+        .unwrap();
+    assert_eq!(store.read("mindlet/github").unwrap(), merged);
+    assert!(store.conflicts().unwrap().is_empty());
+    assert_eq!(
+        repository.log(1, None).unwrap()[0].message,
+        "Settle mindlet/github"
+    );
+    let report = repository.sync().unwrap();
+    assert!(report.received.is_empty());
+    assert!(!report.sent.is_empty());
+    assert_eq!(repository.status().unwrap().ahead, 0);
+    // Back to what the rest of the test expects.
+    store
+        .update("mindlet/github", &changed, &["password", "username"])
+        .unwrap();
+
     // --- remove
     store.remove("banque/qonto").unwrap();
     assert!(!store.contains("banque/qonto"));
@@ -327,11 +384,17 @@ fn a_store_from_creation_to_sync() {
         names,
         [
             ("Rename mindlet/github to perso/github", "perso/github"),
+            ("Edit mindlet/github: password, username", "mindlet/github"),
+            // The merge that settled the conflict is a version; the two
+            // sides it joined are versions too.
+            ("Settle mindlet/github", "mindlet/github"),
+            ("Edit mindlet/github: password", "mindlet/github"),
+            ("Edit mindlet/github: username", "mindlet/github"),
             ("Edit mindlet/github: password", "mindlet/github"),
             ("Add mindlet/github", "mindlet/github"),
         ]
     );
-    let first = &versions[2];
+    let first = versions.last().unwrap();
     assert_eq!(
         store
             .read_version(&first.path, &first.commit.id)
@@ -354,7 +417,7 @@ fn a_store_from_creation_to_sync() {
         repository.log(1, None).unwrap()[0].message,
         "Restore perso/github: password"
     );
-    assert_eq!(store.versions("perso/github").unwrap().len(), 4);
+    assert_eq!(store.versions("perso/github").unwrap().len(), 8);
     // Nothing differs any more: no new version.
     assert!(
         store
@@ -362,7 +425,7 @@ fn a_store_from_creation_to_sync() {
             .unwrap()
             .is_empty()
     );
-    assert_eq!(store.versions("perso/github").unwrap().len(), 4);
+    assert_eq!(store.versions("perso/github").unwrap().len(), 8);
     let content = store.read("perso/github").unwrap();
 
     // A folder encrypted for two people: the entry is encrypted again for them.

@@ -32,6 +32,8 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
     func show(section: ManagerModel.Section) {
         show()
         model.section = section
+        // The island announced a conflict: what to do about it comes first.
+        if section == .sync, model.vault.syncBadge == .conflict { model.openConflict() }
     }
 
     /// What the first launch knows about the keys and their backup. The

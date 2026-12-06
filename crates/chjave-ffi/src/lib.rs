@@ -351,6 +351,27 @@ impl From<&Version> for store::Version {
     }
 }
 
+/// An entry this Mac and the remote both changed. Each side is read as a
+/// version: `Vault::read_version` decrypts it.
+#[derive(uniffi::Record)]
+pub struct Conflict {
+    pub path: String,
+    /// This Mac's side. None when it deleted the entry.
+    pub mine: Option<Version>,
+    /// The remote's side. None when it deleted the entry.
+    pub theirs: Option<Version>,
+    /// The entry where both sides last agreed: a field only one side
+    /// changed takes that side. None when the entry did not exist.
+    pub base: Option<Version>,
+}
+
+/// What stays of a conflicting entry. None for `secret` removes it.
+#[derive(uniffi::Record)]
+pub struct Settlement {
+    pub path: String,
+    pub secret: Option<SecretData>,
+}
+
 /// What a sync did.
 #[derive(uniffi::Record)]
 pub struct SyncReport {
@@ -389,6 +410,8 @@ pub enum ChangeKind {
     Renamed,
     /// Fields of an old version came back.
     Restored,
+    /// A conflict was settled. `path` lists the entries, joined by ", ".
+    Settled,
     /// A commit Chjave did not write: only its message is known.
     Other,
 }
@@ -617,6 +640,48 @@ impl Vault {
         Ok(changed.into_iter().map(str::to_string).collect())
     }
 
+    /// After a sync stopped on a conflict: the entries both sides changed.
+    pub fn conflicts(&self) -> Result<Vec<Conflict>> {
+        let side = |path: &str, side: Option<git::Side>| {
+            side.map(|side| Version {
+                commit: Commit {
+                    id: side.tip,
+                    author: side.last.author,
+                    date: side.last.date,
+                    message: side.last.message,
+                },
+                path: path.to_string(),
+            })
+        };
+        Ok(self
+            .store
+            .conflicts()?
+            .into_iter()
+            .map(|conflict| Conflict {
+                mine: side(&conflict.path, conflict.mine),
+                theirs: side(&conflict.path, conflict.theirs),
+                base: side(&conflict.path, conflict.base),
+                path: conflict.path,
+            })
+            .collect())
+    }
+
+    /// Settles a conflict as chosen, in one commit. Send it with `sync`.
+    pub fn settle(&self, settlements: Vec<Settlement>) -> Result<()> {
+        let choices: Vec<(String, Option<Secret>)> = settlements
+            .into_iter()
+            .map(|settlement| (settlement.path, settlement.secret.map(Secret::from)))
+            .collect();
+        self.store.settle(&choices)?;
+        for (path, secret) in &choices {
+            match secret {
+                Some(secret) => self.remember(|usage| usage.learn(path, secret)),
+                None => self.remember(|usage| usage.forget(path)),
+            }
+        }
+        Ok(())
+    }
+
     /// The changes waiting to be sent, newest first.
     pub fn unsent(&self) -> Result<Vec<Commit>> {
         let commits = self.store.repository()?.unsent()?;
@@ -708,6 +773,7 @@ pub fn describe_change(message: String) -> Change {
             change::Kind::Removed => ChangeKind::Removed,
             change::Kind::Renamed => ChangeKind::Renamed,
             change::Kind::Restored => ChangeKind::Restored,
+            change::Kind::Settled => ChangeKind::Settled,
             change::Kind::Other => ChangeKind::Other,
         },
         path: change.path,

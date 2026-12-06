@@ -125,7 +125,7 @@ final class HistoryModel {
     // MARK: Comparing
 
     /// A field of an entry, by the name the history gives it.
-    static func value(of field: String, in secret: SecretData) -> String {
+    nonisolated static func value(of field: String, in secret: SecretData) -> String {
         switch field {
         case "password": secret.password
         case "username": secret.username ?? ""
@@ -138,7 +138,16 @@ final class HistoryModel {
         }
     }
 
-    static let fields = ["password", "username", "url", "otp", "env", "expires", "notes"]
+    /// "GitHub, 6 digits", from an `otpauth://` address.
+    static func otpName(_ uri: String) -> String {
+        let items = URLComponents(string: uri)?.queryItems ?? []
+        let issuer = items.first { $0.name == "issuer" }?.value?.nonBlank
+        let digits = items.first { $0.name == "digits" }?.value.flatMap(Int.init) ?? 6
+        return issuer.map { String(localized: .historyOtpNamed(issuer: $0, digits: digits)) }
+            ?? String(localized: .historyOtpDigits(digits: digits))
+    }
+
+    nonisolated static let fields = ["password", "username", "url", "otp", "env", "expires", "notes"]
 
     /// The fields where the version looked at differs from today.
     var differences: [String] {

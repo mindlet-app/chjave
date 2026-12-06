@@ -15,7 +15,7 @@ struct SyncView: View {
         VStack(spacing: 0) {
             DetailHead(kicker: Text(.errorLabelSync), title: String(localized: title), detail: detail) {
                 if vault.syncBadge != .localOnly {
-                    ActionButton(title: isOffline ? .syncViewRetry : .menuSync, kind: .secondary, size: .small, key: "⌘S") {
+                    ActionButton(title: buttonTitle, kind: vault.syncBadge == .conflict ? .primary : .secondary, size: .small, key: "⌘S") {
                         model.synchronize()
                     }
                     .disabled(vault.syncBadge == .syncing)
@@ -38,6 +38,11 @@ struct SyncView: View {
     }
 
     // MARK: The head
+
+    private var buttonTitle: LocalizedStringResource {
+        if vault.syncBadge == .conflict { return .syncViewSettle }
+        return isOffline ? .syncViewRetry : .menuSync
+    }
 
     private var isOffline: Bool {
         if case .offline = vault.syncBadge { true } else { false }
@@ -257,6 +262,8 @@ private struct JournalRow: View {
                 : .journalOtherEdited(name: name, fields: fields, path: change.path)
         case (.restored, true): resource = .journalYouRestored(fields: fields, path: change.path)
         case (.restored, false): resource = .journalOtherRestored(name: name, fields: fields, path: change.path)
+        case (.settled, true): resource = .journalYouSettled(path: change.path)
+        case (.settled, false): resource = .journalOtherSettled(name: name, path: change.path)
         case (.other, _): return line.commit.message
         }
         return String(localized: resource)

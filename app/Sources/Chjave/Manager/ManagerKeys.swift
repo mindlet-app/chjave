@@ -70,6 +70,7 @@ extension ManagerModel {
             case .new(let new): handleNew(stroke, new)
             case .delete: handleDelete(stroke)
             case .restore: handleRestore(stroke)
+            case .conflict(let conflict): handleConflict(stroke, conflict)
             case nil: form != nil ? handleForm(stroke) : handleMain(stroke)
             }
         }
@@ -104,6 +105,23 @@ extension ManagerModel {
         case KeyStroke(key: .escape): closeSheet()
         case KeyStroke(key: .enter, command: true): confirmRestore()
         case KeyStroke(key: .enter): break
+        default: return false
+        }
+        return true
+    }
+
+    /// `↵` alone is swallowed: the choice is sent with `⌘↵`.
+    private func handleConflict(_ stroke: KeyStroke, _ conflict: ConflictModel) -> Bool {
+        switch stroke {
+        case KeyStroke(key: .escape): closeSheet()
+        case KeyStroke(key: .enter, command: true): confirmSettle()
+        case KeyStroke(key: .enter): break
+        case KeyStroke(key: .up): conflict.moveFocus(by: -1)
+        case KeyStroke(key: .down), KeyStroke(key: .tab): conflict.moveFocus(by: 1)
+        case KeyStroke(key: .tab, shift: true): conflict.moveFocus(by: -1)
+        case KeyStroke(key: .left): conflict.chooseOnFocus(.mine)
+        case KeyStroke(key: .right): conflict.chooseOnFocus(.theirs)
+        case .command("r"): conflict.toggleReveal()
         default: return false
         }
         return true

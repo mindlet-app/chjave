@@ -239,6 +239,404 @@
         }
       }
     },
+    "conflict.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save this choice and send it"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer ce choix et l’envoyer"
+          }
+        }
+      }
+    },
+    "conflict.deleted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleted"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimée"
+          }
+        }
+      }
+    },
+    "conflict.field.entry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "entry"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "entrée"
+          }
+        }
+      }
+    },
+    "conflict.kept": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kept, with its changes"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gardée, avec ses changements"
+          }
+        }
+      }
+    },
+    "conflict.key.field": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "field"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "champ"
+          }
+        }
+      }
+    },
+    "conflict.key.version": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "version"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "version"
+          }
+        }
+      }
+    },
+    "conflict.kicker": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "conflict · %(path)@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "conflit · %(path)@"
+          }
+        }
+      }
+    },
+    "conflict.kicker.many": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "conflict · %(count)lld entry"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "conflict · %(count)lld entries"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "conflit · %(count)lld entrée"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "conflit · %(count)lld entrées"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "conflict.later": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Later"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus tard"
+          }
+        }
+      }
+    },
+    "conflict.lead": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ and you each changed this entry on your own side. An encrypted file does not merge by itself: say, field by field, what is true on the site. What you set aside stays in the history."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ et toi avez modifié cette entrée chacun de votre côté. Un fichier chiffré ne se fusionne pas tout seul : dis, champ par champ, ce qui est vrai sur le site. Ce que tu écartes reste dans l’historique."
+          }
+        }
+      }
+    },
+    "conflict.lead.otherMac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac and another one each changed this entry on their own side. An encrypted file does not merge by itself: say, field by field, what is true on the site. What you set aside stays in the history."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce Mac et un autre ont modifié cette entrée chacun de leur côté. Un fichier chiffré ne se fusionne pas tout seul : dis, champ par champ, ce qui est vrai sur le site. Ce que tu écartes reste dans l’historique."
+          }
+        }
+      }
+    },
+    "conflict.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading both versions…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecture des deux versions…"
+          }
+        }
+      }
+    },
+    "conflict.mine": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "yours"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "la tienne"
+          }
+        }
+      }
+    },
+    "conflict.none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun"
+          }
+        }
+      }
+    },
+    "conflict.nothing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing left to settle: the two sides agree again. Sync to send what waits."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus rien à régler : les deux côtés sont de nouveau d’accord. Synchronise pour envoyer ce qui attend."
+          }
+        }
+      }
+    },
+    "conflict.theirs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@’s"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "celle de %(name)@"
+          }
+        }
+      }
+    },
+    "conflict.theirs.otherMac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the other Mac’s"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "celle de l’autre Mac"
+          }
+        }
+      }
+    },
+    "conflict.theirs.vowel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@’s"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "celle d’%(name)@"
+          }
+        }
+      }
+    },
+    "conflict.them": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the other side"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "l’autre côté"
+          }
+        }
+      }
+    },
+    "conflict.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Two versions of the same entry."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deux versions de la même entrée."
+          }
+        }
+      }
+    },
+    "conflict.title.many": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Two versions of the same entries."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deux versions des mêmes entrées."
+          }
+        }
+      }
+    },
+    "conflict.you": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "you"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "toi"
+          }
+        }
+      }
+    },
     "delete.confirm": {
       "extractionState": "manual",
       "localizations": {
@@ -1340,13 +1738,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nothing was lost and nothing was sent. Chjave cannot choose for you yet: resolve it with Git in the store folder, then sync again."
+            "value": "Nothing was lost and nothing was sent. Choose, field by field, the version that is true, then Chjave sends it."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rien n’est perdu et rien n’est parti. Chjave ne sait pas encore choisir à ta place : règle-le avec Git dans le dossier du coffre, puis relance la synchro."
+            "value": "Rien n’est perdu et rien n’est parti. Choisis, champ par champ, la version qui est vraie, puis Chjave l’envoie."
           }
         }
       }
@@ -2565,6 +2963,23 @@
         }
       }
     },
+    "footer.settle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "settle"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "régler"
+          }
+        }
+      }
+    },
     "footer.sync": {
       "extractionState": "manual",
       "localizations": {
@@ -3626,6 +4041,23 @@
         }
       }
     },
+    "history.settled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the choice after a conflict"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "le choix après un conflit"
+          }
+        }
+      }
+    },
     "history.title": {
       "extractionState": "manual",
       "localizations": {
@@ -4167,6 +4599,23 @@
         }
       }
     },
+    "journal.other.settled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ settled the conflict on %(path)@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ a réglé le conflit sur %(path)@"
+          }
+        }
+      }
+    },
     "journal.pending": {
       "extractionState": "manual",
       "localizations": {
@@ -4316,6 +4765,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tu as restauré %(fields)@ de %(path)@"
+          }
+        }
+      }
+    },
+    "journal.you.settled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You settled the conflict on %(path)@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu as réglé le conflit sur %(path)@"
           }
         }
       }
@@ -10223,6 +10689,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Réessayer"
+          }
+        }
+      }
+    },
+    "syncView.settle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settle the conflict"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Régler le conflit"
           }
         }
       }

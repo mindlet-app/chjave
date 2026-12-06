@@ -188,6 +188,22 @@ final class VaultModel {
         return restored
     }
 
+    /// After a sync stopped on a conflict: the entries both sides changed.
+    func conflicts() async throws -> [Conflict] {
+        let vault = try open()
+        return try await Self.background { try vault.conflicts() }
+    }
+
+    /// Writes the entries as chosen, in one change that joins both
+    /// histories, then sends it.
+    func settle(_ settlements: [Settlement]) async throws {
+        let vault = try open()
+        try await Self.background { try vault.settle(settlements: settlements) }
+        syncActivity = .idle
+        await reload()
+        await synchronize()
+    }
+
     /// The changes waiting to be sent, newest first.
     func unsent() async -> [Commit] {
         guard let vault else { return [] }
