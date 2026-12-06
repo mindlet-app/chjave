@@ -35,6 +35,11 @@ struct MainView: View {
             VStack(spacing: 0) {
                 if model.section == .sync {
                     SyncView(model: model)
+                } else if let history = model.history {
+                    HStack(spacing: 0) {
+                        HistoryListView(model: model, history: history)
+                        VersionDetailView(model: model, history: history)
+                    }
                 } else {
                     HStack(spacing: 0) {
                         EntryListView(model: model)
@@ -58,6 +63,7 @@ struct MainView: View {
                     switch sheet {
                     case .new(let new): NewEntrySheet(model: model, new: new).padding(.top, 62)
                     case .delete(let entry): DeleteSheet(model: model, entry: entry).padding(.top, 150)
+                    case .restore(let history): RestoreSheet(model: model, history: history).padding(.top, 110)
                     }
                 }
             }
@@ -83,7 +89,9 @@ struct FooterView: View {
             HStack(spacing: 16) {
                 hints
                 Spacer(minLength: 16)
-                if model.detail.state == .loading || model.isLoadingCodes {
+                if model.detail.state == .loading || model.isLoadingCodes || model.history?.state == .loading
+                    || model.history?.isLoading == true
+                {
                     SystemLabel(.panelWorking, color: .ink)
                 } else if model.form == nil, model.services.hotKey.isFree {
                     // The global shortcut, as chosen in the settings. Not shown when macOS did not grant it.
@@ -108,6 +116,16 @@ struct FooterView: View {
             }
             KeyHintButton(key: "⌘↵", label: .footerSave) { model.save() }
             KeyHintButton(key: "ESC", label: .footerCancel) { model.cancelEdit() }
+        } else if let history = model.history {
+            KeyHint(key: "↑↓", action: .footerBrowseVersions)
+            if history.selectedSecret != nil {
+                KeyHintButton(key: "↵", label: .footerCopyVersionPassword) { model.copyVersionPassword() }
+                KeyHintButton(key: "⌘R", label: history.isRevealed ? .detailHide : .footerReveal) { history.toggleReveal() }
+            }
+            if !history.isCurrent, history.selectedSecret != nil {
+                KeyHintButton(key: "⌘⇧R", label: .footerRestore) { model.askRestore() }
+            }
+            KeyHintButton(key: "ESC", label: .footerBack) { model.closeHistory() }
         } else if model.section == .sync {
             KeyHint(key: "↑↓", action: .footerBrowse)
             KeyHintButton(key: "↵", label: .footerOpenEntry) { model.openJournalSelection() }

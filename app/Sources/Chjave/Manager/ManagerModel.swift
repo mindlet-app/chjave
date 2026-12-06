@@ -59,6 +59,7 @@ final class ManagerModel {
     enum Sheet {
         case new(NewEntryModel)
         case delete(Entry)
+        case restore(HistoryModel)
     }
 
     let services: Services
@@ -90,6 +91,8 @@ final class ManagerModel {
 
     /// The form that replaces the detail while an entry is edited.
     var form: EntryFormModel?
+    /// The versions of an entry, in place of the list and the detail.
+    var history: HistoryModel?
     var sheet: Sheet?
 
     private(set) var facts: [String: EntryFacts] = [:]
@@ -198,6 +201,7 @@ final class ManagerModel {
     /// The window is no longer in front: nothing stays in clear behind it.
     func resignedKey() {
         detail.hide()
+        history?.hide()
         form?.isRevealed = false
     }
 
@@ -212,6 +216,7 @@ final class ManagerModel {
         codesFailure = nil
         detail.show(nil)
         form = nil
+        history = nil
         sheet = nil
     }
 
@@ -265,6 +270,7 @@ final class ManagerModel {
         filter = ""
         isFiltering = false
         form = nil
+        history = nil
         rebuild()
         switch section {
         case .otp: loadCodes()

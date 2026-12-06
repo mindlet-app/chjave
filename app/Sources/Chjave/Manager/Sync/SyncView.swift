@@ -255,6 +255,8 @@ private struct JournalRow: View {
                 fields.isEmpty
                 ? .journalOtherEditedPlain(name: name, path: change.path)
                 : .journalOtherEdited(name: name, fields: fields, path: change.path)
+        case (.restored, true): resource = .journalYouRestored(fields: fields, path: change.path)
+        case (.restored, false): resource = .journalOtherRestored(name: name, fields: fields, path: change.path)
         case (.other, _): return line.commit.message
         }
         return String(localized: resource)

@@ -12,6 +12,10 @@ follow [Semantic Versioning](https://semver.org).
   Claude Desktop) can find, create, change, move and delete entries, copy a password or a
   2FA code to the clipboard, and sync. Passwords and 2FA secrets are used on the Mac and
   never sent to the assistant.
+- **History of an entry** (`⌘Y`, or the version count under an entry): every version, who
+  made it and what it changed, compared with today field by field. An old password
+  stays masked until revealed or copied. **Restore** brings back the fields you tick as a
+  new version: history is never rewritten.
 - **The island speaks for the sync and the lock.** Changes received from another Mac, a
   conflict, a failed sync, changes waiting while offline, the lock: each takes the island
   for a moment, and a click opens the sync when there is something to settle. A click on

@@ -13,6 +13,8 @@ pub enum Kind {
     Removed,
     /// The entry got another name, or moved to another folder.
     Renamed,
+    /// Fields of an old version came back.
+    Restored,
     /// A commit Chjave did not write: only its message is known.
     Other,
 }
@@ -41,6 +43,7 @@ impl Change {
             ("Add ", Kind::Added),
             ("Edit ", Kind::Edited),
             ("Remove ", Kind::Removed),
+            ("Restore ", Kind::Restored),
         ];
         for (prefix, kind) in known {
             let Some(rest) = message.strip_prefix(prefix) else {
@@ -105,6 +108,9 @@ mod tests {
 
         assert_eq!(Change::read("Edit qonto").fields, Vec::<String>::new());
         assert_eq!(Change::read("Remove perso/forum").kind, Kind::Removed);
+        let restored = Change::read("Restore mindlet/github: password");
+        assert_eq!(restored.kind, Kind::Restored);
+        assert_eq!(restored.fields, ["password"]);
 
         let renamed = Change::read("Rename perso/forum to archive/forum");
         assert_eq!(renamed.kind, Kind::Renamed);

@@ -17,6 +17,8 @@ final class ClipboardModel {
         case export
         /// `NAME=chjave://path`: a name, not a secret.
         case reference
+        /// The id of a change in the history.
+        case commit
     }
 
     /// What the island, or the footer of the main window, says.

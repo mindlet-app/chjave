@@ -49,7 +49,10 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
       take; the key in the keychain; the person chooses what leaves the Mac
 - [ ] The assistant, next: more providers (OpenAI…), and "tidy my store", a plan of moves
       to accept one by one
-- [ ] History and restore, sharing, health, import
+- [x] History and restore: the versions of an entry (`⌘Y`), each compared with today field
+      by field, the old password copied or revealed on demand; restoring chosen fields
+      makes a new version
+- [ ] Sharing, health, import
 - [ ] Resolve a sync conflict in the app
 
 ## Command line

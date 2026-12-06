@@ -15,6 +15,7 @@ extension ClipboardModel.Banner {
         case .username: .noticeUsernameTitle
         case .export: .noticeExportTitle
         case .reference: .noticeReferenceTitle
+        case .commit: .noticeCommitTitle
         case nil: .noticeClearedTitle
         }
     }
@@ -24,7 +25,7 @@ extension ClipboardModel.Banner {
         guard let copy else { return String(localized: .noticeClearedDetail) }
         return switch copy.kind {
         case .password, .otp, .export: copy.entryPath
-        case .username, .reference: String(localized: .noticePlainDetail(path: copy.entryPath, value: copy.visibleValue ?? ""))
+        case .username, .reference, .commit: String(localized: .noticePlainDetail(path: copy.entryPath, value: copy.visibleValue ?? ""))
         }
     }
 
@@ -37,7 +38,7 @@ extension ClipboardModel.Banner {
         case .password: .noticePasswordDetail(path: copy.entryPath, seconds: seconds)
         case .otp: .noticeOtpDetail(path: copy.entryPath, seconds: seconds)
         case .export: .noticeExportDetail(path: copy.entryPath, seconds: seconds)
-        case .username, .reference: .noticePlainDetail(path: copy.entryPath, value: copy.visibleValue ?? "")
+        case .username, .reference, .commit: .noticePlainDetail(path: copy.entryPath, value: copy.visibleValue ?? "")
         }
     }
 

@@ -49,6 +49,15 @@ pub struct SyncReport {
     pub sent: Vec<Commit>,
 }
 
+/// One state of an entry in the history: the change that made it, and the
+/// name of its file at that moment, which a rename may have changed since.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Version {
+    pub commit: Commit,
+    /// Relative to the store: "mindlet/github.gpg".
+    pub file: String,
+}
+
 /// One change in the history of the store.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Commit {
@@ -234,6 +243,33 @@ impl Repository {
         Ok(parse_log(&String::from_utf8_lossy(&output.stdout)))
     }
 
+    /// The versions of one file, newest first, across its renames. The
+    /// change that deleted it is not a version: there is nothing to read.
+    pub fn versions(&self, file: &Path) -> Result<Vec<Version>> {
+        if !self.exists() {
+            return Ok(Vec::new());
+        }
+        let output = self
+            .command()
+            .args(["log", "--follow", "--name-status", VERSION_FORMAT, "--"])
+            .arg(file)
+            .output()?;
+        Ok(parse_versions(&String::from_utf8_lossy(&output.stdout)))
+    }
+
+    /// A file as it was in a commit.
+    pub fn file_at(&self, commit: &str, file: &str) -> Result<Vec<u8>> {
+        // The id goes on a command line: only a commit id, nothing Git
+        // could take for an option.
+        if commit.is_empty() || !commit.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Err(Error::Git {
+                message: format!("not a commit: {commit}"),
+            });
+        }
+        let output = check(self.run(&["cat-file", "blob", &format!("{commit}:{file}")])?)?;
+        Ok(output.stdout)
+    }
+
     /// The name Git signs this person's changes with (`user.name`), if one
     /// is set. This is how a history tells "you" from the others.
     pub fn author(&self) -> Option<String> {
@@ -303,6 +339,27 @@ impl Repository {
 /// One commit per line: id, author, date, subject, split by a character
 /// that never appears in them (the "unit separator").
 const LOG_FORMAT: &str = "--pretty=format:%H%x1f%an%x1f%at%x1f%s";
+/// The same, each commit opened by a "record separator": the names of the
+/// files it touched follow it, one per line.
+const VERSION_FORMAT: &str = "--pretty=format:%x1e%H%x1f%an%x1f%at%x1f%s";
+
+/// The output of `git log --name-status` in `VERSION_FORMAT`. A line such
+/// as "M\tmindlet/github.gpg" says what happened to the file; for a rename,
+/// "R100\told.gpg\tnew.gpg", the name it took is the last.
+fn parse_versions(text: &str) -> Vec<Version> {
+    text.split('\u{1e}')
+        .filter_map(|record| {
+            let mut lines = record.lines().filter(|line| !line.is_empty());
+            let commit = parse_log(lines.next()?).pop()?;
+            let status = lines.next()?;
+            if status.starts_with('D') {
+                return None;
+            }
+            let file = status.rsplit('\t').next()?.to_string();
+            Some(Version { commit, file })
+        })
+        .collect()
+}
 
 /// The number in "git version 2.39.5 (Apple Git-154)": Apple adds its own
 /// build after it.

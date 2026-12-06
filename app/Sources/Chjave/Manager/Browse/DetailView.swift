@@ -21,7 +21,9 @@ struct DetailView: View {
                     ScrollView { fields(secret, entry: entry) }
                         .scrollIndicators(.never)
                         .scrollBounceBehavior(.basedOnSize)
-                    MetaBlock(entry: entry, detail: detail, ownKeys: model.setup.health?.secretKeys ?? [])
+                    MetaBlock(entry: entry, detail: detail, ownKeys: model.setup.health?.secretKeys ?? []) {
+                        model.openHistory()
+                    }
                 case .failed(let failure):
                     Message(failure)
                     Spacer(minLength: 0)
@@ -355,6 +357,8 @@ private struct MetaBlock: View {
     let detail: DetailModel
     /// The keys whose private half is here: those are "you".
     let ownKeys: [KeyInfo]
+    /// Opens the versions of the entry.
+    let openHistory: () -> Void
 
     var body: some View {
         HStack(alignment: .top, spacing: 32) {
@@ -383,7 +387,15 @@ private struct MetaBlock: View {
                 if detail.versions.isEmpty {
                     SystemLabel(verbatim: " ")
                 } else {
-                    SystemLabel(.detailVersions(count: detail.versions.count))
+                    Button(action: openHistory) {
+                        HStack(spacing: 6) {
+                            SystemLabel(.detailVersions(count: detail.versions.count), color: .ink)
+                            KeyCap(key: "⌘Y")
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressedStyle())
+                    .help(Text(.menuBarHistory))
                 }
                 Text(verbatim: entry.path + ".gpg")
                     .font(Theme.mono(12, weight: .regular))

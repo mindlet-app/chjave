@@ -166,6 +166,28 @@ final class VaultModel {
         return (try? await Self.background { try vault.history(limit: UInt32(limit), path: path) }) ?? []
     }
 
+    /// The versions of an entry, newest first, across its renames.
+    func versions(of path: String) async throws -> [Version] {
+        let vault = try open()
+        return try await Self.background { try vault.versions(path: path) }
+    }
+
+    /// Decrypts an entry as it was in `version`. GnuPG may ask for the
+    /// passphrase.
+    func read(_ version: Version) async throws -> SecretData {
+        let vault = try open()
+        return try await Self.background { try vault.readVersion(version: version) }
+    }
+
+    /// Brings back `fields` of an old version, as a new change, then sends
+    /// it. Gives the fields that really changed.
+    func restore(_ path: String, from version: Version, fields: [String]) async throws -> [String] {
+        let vault = try open()
+        let restored = try await Self.background { try vault.restore(path: path, version: version, fields: fields) }
+        if !restored.isEmpty { await changed() }
+        return restored
+    }
+
     /// The changes waiting to be sent, newest first.
     func unsent() async -> [Commit] {
         guard let vault else { return [] }

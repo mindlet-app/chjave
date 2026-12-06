@@ -145,6 +145,8 @@ final class MainMenuController: NSObject, NSMenuItemValidation {
         edit.addItem(.separator())
         edit.addItem(item(.menuBarEditEntry, .edit, key: "e"))
         edit.addItem(item(.menuBarReveal, .reveal, key: "r"))
+        edit.addItem(item(.menuBarHistory, .history, key: "y"))
+        edit.addItem(item(.menuBarRestoreVersion, .restoreVersion, key: "r", [.command, .shift]))
         // ↵ is printed, not matched: without ⌘ a key goes to the window,
         // where it also has to stay a line break in the notes.
         edit.addItem(item(.menuBarCopyPassword, .copyPassword, key: "\r", []))

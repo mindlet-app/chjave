@@ -215,6 +215,73 @@ extension ManagerModel {
         sheet = nil
     }
 
+    // MARK: History
+
+    /// Whether the selected entry has a history to open: the store must be
+    /// a Git repository.
+    var canOpenHistory: Bool {
+        selectedEntry != nil && history == nil && form == nil && sheet == nil
+            && vault.syncStatus?.isRepository == true
+    }
+
+    /// Opens the versions of the selected entry.
+    func openHistory() {
+        guard canOpenHistory, let entry = selectedEntry else { return }
+        let history = HistoryModel(
+            entry: entry, current: detail.entry?.path == entry.path ? detail.secret : nil, vault: vault,
+            settings: services.settings,
+            readCurrent: { [weak self] path in
+                guard let self else { throw Locked() }
+                return try await read(path)
+            },
+            readVersion: { [weak self] version in
+                guard let self, await services.lock.ensureUnlocked() else { throw Locked() }
+                return try await vault.read(version)
+            })
+        detail.hide()
+        self.history = history
+        Task { await history.load() }
+    }
+
+    func closeHistory() {
+        history?.hide()
+        history = nil
+    }
+
+    func askRestore() {
+        guard let history, sheet == nil, !history.isCurrent, history.selectedSecret != nil,
+            !history.differences.isEmpty
+        else { return }
+        history.prepareRestore()
+        sheet = .restore(history)
+    }
+
+    func confirmRestore() {
+        guard case .restore(let history) = sheet else { return }
+        Task {
+            if await history.restore() {
+                sheet = nil
+                detail.reload()
+            }
+        }
+    }
+
+    /// Copies the password of the version looked at. It leaves the
+    /// clipboard like any password.
+    func copyVersionPassword() {
+        guard let history, let secret = history.selectedSecret, !secret.password.isEmpty else { return }
+        services.clipboard.copySecret(
+            secret.password, kind: .password, entryPath: history.entry.path,
+            lifetime: services.settings.clipboardLifetime)
+    }
+
+    /// The id of a commit is not a secret: copied in clear.
+    func copyCommitId() {
+        guard let history, let version = history.selected else { return }
+        services.clipboard.copyPlain(
+            String(version.commit.id.prefix(7)), kind: .commit, entryPath: history.entry.path)
+    }
+
     // MARK: Sync and lock
 
     func synchronize() {

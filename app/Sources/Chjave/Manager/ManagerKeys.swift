@@ -69,6 +69,7 @@ extension ManagerModel {
             switch sheet {
             case .new(let new): handleNew(stroke, new)
             case .delete: handleDelete(stroke)
+            case .restore: handleRestore(stroke)
             case nil: form != nil ? handleForm(stroke) : handleMain(stroke)
             }
         }
@@ -82,7 +83,30 @@ extension ManagerModel {
 
     /// The keys of the three columns, and of the sync view.
     private func handleMain(_ stroke: KeyStroke) -> Bool {
-        section == .sync ? handleJournal(stroke) : handleBrowse(stroke)
+        if history != nil { return handleHistory(stroke) }
+        return section == .sync ? handleJournal(stroke) : handleBrowse(stroke)
+    }
+
+    private func handleHistory(_ stroke: KeyStroke) -> Bool {
+        switch stroke {
+        case KeyStroke(key: .up): history?.moveSelection(by: -1)
+        case KeyStroke(key: .down): history?.moveSelection(by: 1)
+        case KeyStroke(key: .escape): closeHistory()
+        case KeyStroke(key: .character("c"), command: true, shift: true): copyCommitId()
+        default: return false
+        }
+        return true
+    }
+
+    /// `↵` alone is swallowed: what comes back is chosen, not typed by reflex.
+    private func handleRestore(_ stroke: KeyStroke) -> Bool {
+        switch stroke {
+        case KeyStroke(key: .escape): closeSheet()
+        case KeyStroke(key: .enter, command: true): confirmRestore()
+        case KeyStroke(key: .enter): break
+        default: return false
+        }
+        return true
     }
 
     private func handleBrowse(_ stroke: KeyStroke) -> Bool {
@@ -162,7 +186,7 @@ enum ManagerCommand: CaseIterable {
     // The sections of the sidebar.
     case showAll, showDev, showOtp, showRecents, showSync
     // The list, and the selected entry.
-    case filter, edit, reveal, copyPassword, copyUsername, copyCode, copyExport, copyReference, openAddress, delete
+    case filter, edit, reveal, history, restoreVersion, copyPassword, copyUsername, copyCode, copyExport, copyReference, openAddress, delete
 
     /// False for what only makes sense with the main window in front.
     var worksFromAnywhere: Bool {
@@ -190,7 +214,17 @@ extension ManagerModel {
     func canRun(_ command: ManagerCommand) -> Bool {
         // A form or a sheet in front keeps the keyboard for itself.
         guard sheet == nil, form == nil else { return false }
-        let isBrowsing = screen == .main && section != .sync
+        let isBrowsing = screen == .main && section != .sync && history == nil
+        // The versions of an entry: only what makes sense for an old version.
+        if let history, screen == .main {
+            switch command {
+            case .reveal, .copyPassword: return history.selectedSecret != nil
+            case .restoreVersion: return !history.isCurrent && history.selectedSecret != nil && !history.differences.isEmpty
+            case .newEntry, .synchronize, .lock, .clearClipboard, .showAll, .showDev, .showOtp, .showRecents, .showSync:
+                break
+            default: return false
+            }
+        }
         switch command {
         // Locked, or still reading the store: the sheet opens once the entries are on screen.
         case .newEntry: return screen != .setup
@@ -200,6 +234,8 @@ extension ManagerModel {
         case .showAll, .showDev, .showOtp, .showRecents, .showSync: return screen == .main
         case .filter: return isBrowsing
         case .edit, .reveal: return isBrowsing && detail.secret != nil
+        case .history: return isBrowsing && canOpenHistory
+        case .restoreVersion: return false
         case .copyPassword: return isBrowsing && selectedEntry != nil
         case .copyUsername:
             // Unknown until the entry is decrypted: then it is tried.
@@ -224,8 +260,10 @@ extension ManagerModel {
         case .showAll, .showDev, .showOtp, .showRecents, .showSync: command.section.map { section = $0 }
         case .filter: isFiltering = true
         case .edit: beginEdit()
-        case .reveal: detail.toggleReveal()
-        case .copyPassword: copyPassword()
+        case .reveal: if let history { history.toggleReveal() } else { detail.toggleReveal() }
+        case .history: openHistory()
+        case .restoreVersion: askRestore()
+        case .copyPassword: if history != nil { copyVersionPassword() } else { copyPassword() }
         case .copyUsername: copyUsername()
         case .copyCode: copyCode()
         case .copyExport: copyExport()

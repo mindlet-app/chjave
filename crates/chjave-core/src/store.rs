@@ -10,10 +10,18 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::error::{Error, Result};
-use crate::git::Repository;
+use crate::git::{Commit, Repository};
 use crate::gpg::Gpg;
 use crate::secret::Secret;
 use zeroize::Zeroizing;
+
+/// One state of an entry, as the history keeps it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Version {
+    pub commit: Commit,
+    /// The name the entry had then: a rename since does not lose its past.
+    pub path: String,
+}
 
 /// One entry of the store, such as "mindlet/github".
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -198,6 +206,71 @@ impl Store {
             format!("Edit {path}: {}", changed.join(", "))
         };
         self.write(path, secret, &message)
+    }
+
+    /// The versions of an entry, newest first: one per change, across its
+    /// renames. Empty when the store has no history.
+    pub fn versions(&self, path: &str) -> Result<Vec<Version>> {
+        let file = self.file(path)?;
+        let relative = file.strip_prefix(&self.root).unwrap_or(&file);
+        Ok(self
+            .repository()?
+            .versions(relative)?
+            .into_iter()
+            .map(|version| Version {
+                path: version
+                    .file
+                    .strip_suffix(".gpg")
+                    .unwrap_or(&version.file)
+                    .to_string(),
+                commit: version.commit,
+            })
+            .collect())
+    }
+
+    /// Decrypts an entry as it was in a version. `path` is its name then.
+    pub fn read_version(&self, path: &str, commit: &str) -> Result<Secret> {
+        // Checks the name as for any entry: no way out of the store.
+        self.file(path)?;
+        let encrypted = self.repository()?.file_at(commit, &format!("{path}.gpg"))?;
+        let plaintext = Gpg::find()?.decrypt_data(&encrypted)?;
+        Ok(Secret::parse(&String::from_utf8_lossy(&plaintext)))
+    }
+
+    /// Brings back some fields of an old version. History is not rewritten:
+    /// this is a new change, "Restore mindlet/github: password". `fields`
+    /// are names as in [`Secret::changed_fields`]. Gives back those that
+    /// really changed: none when the entry already had those values.
+    pub fn restore(
+        &self,
+        path: &str,
+        version: &Version,
+        fields: &[&str],
+    ) -> Result<Vec<&'static str>> {
+        let current = self.read(path)?;
+        let old = self.read_version(&version.path, &version.commit.id)?;
+        let mut restored = current.clone();
+        for field in fields {
+            match *field {
+                "password" => restored.password.clone_from(&old.password),
+                "username" => restored.username.clone_from(&old.username),
+                "url" => restored.url.clone_from(&old.url),
+                "otp" => restored.otp_uri.clone_from(&old.otp_uri),
+                "env" => restored.env.clone_from(&old.env),
+                "expires" => restored.expires.clone_from(&old.expires),
+                "notes" => restored.notes.clone_from(&old.notes),
+                _ => {}
+            }
+        }
+        let changed = restored.changed_fields(&current);
+        if !changed.is_empty() {
+            self.write(
+                path,
+                &restored,
+                &format!("Restore {path}: {}", changed.join(", ")),
+            )?;
+        }
+        Ok(changed)
     }
 
     /// Deletes an entry, and the folders left empty by it.

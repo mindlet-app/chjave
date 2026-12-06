@@ -317,6 +317,54 @@ fn a_store_from_creation_to_sync() {
         Err(Error::InvalidName { .. })
     ));
 
+    // --- versions: the old ones can be read, and brought back
+    let versions = store.versions("perso/github").unwrap();
+    let names: Vec<(&str, &str)> = versions
+        .iter()
+        .map(|version| (version.commit.message.as_str(), version.path.as_str()))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("Rename mindlet/github to perso/github", "perso/github"),
+            ("Edit mindlet/github: password", "mindlet/github"),
+            ("Add mindlet/github", "mindlet/github"),
+        ]
+    );
+    let first = &versions[2];
+    assert_eq!(
+        store
+            .read_version(&first.path, &first.commit.id)
+            .unwrap()
+            .password,
+        "correct horse"
+    );
+    assert!(store.read_version("../x", &first.commit.id).is_err());
+    assert!(store.read_version(&first.path, "--help").is_err());
+    let restored = store
+        .restore("perso/github", first, &["password", "notes"])
+        .unwrap();
+    // The notes were the same: only the password comes back.
+    assert_eq!(restored, ["password"]);
+    assert_eq!(
+        store.read("perso/github").unwrap().password,
+        "correct horse"
+    );
+    assert_eq!(
+        repository.log(1, None).unwrap()[0].message,
+        "Restore perso/github: password"
+    );
+    assert_eq!(store.versions("perso/github").unwrap().len(), 4);
+    // Nothing differs any more: no new version.
+    assert!(
+        store
+            .restore("perso/github", first, &["password"])
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(store.versions("perso/github").unwrap().len(), 4);
+    let content = store.read("perso/github").unwrap();
+
     // A folder encrypted for two people: the entry is encrypted again for them.
     run(Command::new("gpg").args([
         "--batch",

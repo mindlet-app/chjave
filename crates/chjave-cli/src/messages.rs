@@ -509,6 +509,7 @@ impl Messages {
             Kind::Edited => self.pick("edited", "modifié"),
             Kind::Removed => self.pick("removed", "supprimé"),
             Kind::Renamed => self.pick("renamed", "renommé"),
+            Kind::Restored => self.pick("restored", "restauré"),
             Kind::Other => "",
         }
     }

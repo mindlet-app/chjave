@@ -103,6 +103,28 @@ impl Gpg {
         }
     }
 
+    /// Decrypts an encrypted entry given as bytes: an old version, read from
+    /// the history. Wiped from memory when dropped.
+    pub fn decrypt_data(&self, ciphertext: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
+        let mut command = self.command();
+        command.args([
+            "--quiet",
+            "--batch",
+            "--yes",
+            "--status-fd",
+            "2",
+            "--decrypt",
+        ]);
+        let output = run_with_input(&mut command, ciphertext)?;
+        let plaintext = Zeroizing::new(output.stdout);
+        let status = Status::read(&output.stderr);
+        if output.status.success() && status.has("DECRYPTION_OKAY") {
+            Ok(plaintext)
+        } else {
+            Err(status.into_error())
+        }
+    }
+
     /// Encrypts `plaintext` for `recipients` and writes it to `file`.
     ///
     /// The file appears in one step: the content goes to a temporary file

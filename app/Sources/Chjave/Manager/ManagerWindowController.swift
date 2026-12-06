@@ -55,7 +55,7 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
     /// The section of the sidebar in front, for its check mark in the menu.
     var section: ManagerModel.Section { model.section }
     /// True while the password of the selected entry shows in clear.
-    var isRevealed: Bool { model.detail.isRevealed }
+    var isRevealed: Bool { model.history?.isRevealed ?? model.detail.isRevealed }
 
     private func makeWindow() -> KeyedWindow {
         let window = KeyedWindow(

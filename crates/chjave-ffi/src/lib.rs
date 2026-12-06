@@ -320,6 +320,37 @@ impl From<git::Commit> for Commit {
     }
 }
 
+/// One state of an entry, as the history keeps it.
+#[derive(uniffi::Record)]
+pub struct Version {
+    pub commit: Commit,
+    /// The name the entry had then.
+    pub path: String,
+}
+
+impl From<store::Version> for Version {
+    fn from(version: store::Version) -> Self {
+        Self {
+            commit: version.commit.into(),
+            path: version.path,
+        }
+    }
+}
+
+impl From<&Version> for store::Version {
+    fn from(version: &Version) -> Self {
+        Self {
+            commit: git::Commit {
+                id: version.commit.id.clone(),
+                author: version.commit.author.clone(),
+                date: version.commit.date,
+                message: version.commit.message.clone(),
+            },
+            path: version.path.clone(),
+        }
+    }
+}
+
 /// What a sync did.
 #[derive(uniffi::Record)]
 pub struct SyncReport {
@@ -356,6 +387,8 @@ pub enum ChangeKind {
     Removed,
     /// The entry got another name, or moved to another folder.
     Renamed,
+    /// Fields of an old version came back.
+    Restored,
     /// A commit Chjave did not write: only its message is known.
     Other,
 }
@@ -549,6 +582,41 @@ impl Vault {
         Ok(commits.into_iter().map(Commit::from).collect())
     }
 
+    /// The versions of an entry, newest first, across its renames.
+    pub fn versions(&self, path: String) -> Result<Vec<Version>> {
+        Ok(self
+            .store
+            .versions(&path)?
+            .into_iter()
+            .map(Version::from)
+            .collect())
+    }
+
+    /// Decrypts an entry as it was in a version. GnuPG may ask for the
+    /// passphrase.
+    pub fn read_version(&self, version: Version) -> Result<SecretData> {
+        Ok(SecretData::from(
+            &self.store.read_version(&version.path, &version.commit.id)?,
+        ))
+    }
+
+    /// Brings back `fields` of an old version, as a new change. Gives the
+    /// fields that really changed.
+    pub fn restore(
+        &self,
+        path: String,
+        version: Version,
+        fields: Vec<String>,
+    ) -> Result<Vec<String>> {
+        let fields: Vec<&str> = fields.iter().map(String::as_str).collect();
+        let changed = self.store.restore(&path, &(&version).into(), &fields)?;
+        if !changed.is_empty() {
+            let secret = self.store.read(&path)?;
+            self.remember(|usage| usage.learn(&path, &secret));
+        }
+        Ok(changed.into_iter().map(str::to_string).collect())
+    }
+
     /// The changes waiting to be sent, newest first.
     pub fn unsent(&self) -> Result<Vec<Commit>> {
         let commits = self.store.repository()?.unsent()?;
@@ -639,6 +707,7 @@ pub fn describe_change(message: String) -> Change {
             change::Kind::Edited => ChangeKind::Edited,
             change::Kind::Removed => ChangeKind::Removed,
             change::Kind::Renamed => ChangeKind::Renamed,
+            change::Kind::Restored => ChangeKind::Restored,
             change::Kind::Other => ChangeKind::Other,
         },
         path: change.path,

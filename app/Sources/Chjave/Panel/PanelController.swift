@@ -92,7 +92,7 @@ final class PanelController {
                     let code = try otpCode(uri: uri, unixSeconds: UInt64(Date.now.timeIntervalSince1970))
                     services.clipboard.copySecret(
                         code.code, kind: .otp, entryPath: entry.path, lifetime: TimeInterval(code.remaining))
-                case .password, .username, .export, .reference:
+                case .password, .username, .export, .reference, .commit:
                     services.clipboard.copySecret(
                         secret.password, kind: .password, entryPath: entry.path,
                         lifetime: services.settings.clipboardLifetime)
