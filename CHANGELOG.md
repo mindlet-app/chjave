@@ -48,6 +48,9 @@ follow [Semantic Versioning](https://semver.org).
   reason. You accept (`↵`) or skip (`⌫`) each one; each move is a commit, sent at once.
   Passwords, usernames and notes never leave the Mac. A move that would change who can
   read an entry says so first.
+- **A choice of colours** (Settings › General › Colour): violet, blue, green or graphite
+  for the selection and the actions, in light and dark. Each keeps the contrast of the
+  violet (at least 8.6:1). Every window follows at once.
 
 ## [0.2.0] - 2026-12-05
 

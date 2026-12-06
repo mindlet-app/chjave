@@ -34,10 +34,9 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
 - [x] The island, next: a click on it clears the clipboard now; sync and lock can
       speak there too
 - [ ] Check with real input: mouse, focus, Touch ID, GnuPG passphrase dialog
-- [ ] A choice of colours in the settings. Every colour is a role written once in
-      `design/kit.py` (`accent`, `on_accent`, `accent_inv`…) and the code only names
-      roles, so a theme is one more set of values: the kit exports each set, the app
-      reads the chosen one instead of the single set compiled in today.
+- [x] A choice of colours in the settings (General › Colour): violet, blue, green,
+      graphite. Every colour is a role written once in `design/kit.py`; an accent is one
+      more set of its three roles, exported to `Assets.xcassets/Accents`, read live
 - [x] Settings window (`⌘,`): open at login, appearance, global shortcut, lock delay,
       lock on sleep, clipboard and reveal delays, sync, keys and their backup, about
 - [x] A full menu bar while a window is open, one path per shortcut: what a menu lists,

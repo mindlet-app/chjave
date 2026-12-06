@@ -42,6 +42,16 @@ class Theme:
 MYRTE = "#452B8A"    # violet profond  oklch(38 % 0,15 290)  texte Lait dessus 9,6:1
 LAVANDE = "#B6AEEE"  # violet pastel   oklch(78 % 0,09 290)  texte Nuit dessus 9,6:1
 NUIT, LAIT = "#0B0C0F", "#F5F3EC"
+# Les accents qu'on peut choisir dans les réglages : la même clarté que Myrte et Lavande
+# (38 % et 78 % en OKLCH), une autre teinte. La chroma baisse là où le sRGB ne la porte pas.
+# Chaque accent garde au moins 8,6:1 avec Lait et 9,5:1 avec Nuit (brand-math matrix).
+# Le premier est celui de Chjave ; l'app lit les autres dans Assets.xcassets/Accents.
+ACCENTS = {
+    "violet": (MYRTE, LAVANDE),         # oklch(38 % 0,15 290)  / oklch(78 % 0,09 290)
+    "blue": ("#014182", "#90BAF1"),     # oklch(38 % 0,124 255) / oklch(78 % 0,09 255)
+    "green": ("#005032", "#83CAA4"),    # oklch(38 % 0,086 160) / oklch(78 % 0,09 160)
+    "graphite": ("#3F4349", "#B3B8BF"), # oklch(38 % 0,012 260) / oklch(78 % 0,012 260)
+}
 LIGHT = Theme(
     "clair",
     bg="#F5F3EC",        # Lait   : le papier

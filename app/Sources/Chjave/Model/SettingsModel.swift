@@ -28,6 +28,14 @@ final class SettingsModel {
         }
     }
 
+    /// The colour of selection and of the action about to happen.
+    var accent: Accent {
+        didSet {
+            defaults.set(accent.rawValue, forKey: Key.accent)
+            AccentChoice.shared.accent = accent
+        }
+    }
+
     /// The shortcut that opens the search panel from any app. Changed
     /// through `HotKeyModel`, which asks macOS first.
     var hotKey: HotKey {
@@ -77,6 +85,7 @@ final class SettingsModel {
 
     private enum Key {
         static let appearance = "appearance"
+        static let accent = "accent"
         static let hotKeyCode = "hotKey.keyCode"
         static let hotKeyModifiers = "hotKey.modifiers"
         static let idleLimit = "lock.idleLimit"
@@ -106,6 +115,9 @@ final class SettingsModel {
             return choices.contains(stored) ? stored : standard
         }
         appearance = defaults.string(forKey: Key.appearance).flatMap(Appearance.init) ?? .system
+        let accent = defaults.string(forKey: Key.accent).flatMap(Accent.init) ?? .standard
+        self.accent = accent
+        AccentChoice.shared.accent = accent
         if defaults.object(forKey: Key.hotKeyCode) != nil, defaults.object(forKey: Key.hotKeyModifiers) != nil {
             hotKey = HotKey(
                 keyCode: defaults.integer(forKey: Key.hotKeyCode), modifiers: defaults.integer(forKey: Key.hotKeyModifiers))

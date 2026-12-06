@@ -3,7 +3,9 @@
     python3 export_app_assets.py
 
 Écrit dans app/Sources/Chjave/Assets.xcassets :
-  - une couleur par rôle (Paper, Ink, Highlight…), en clair et en sombre ;
+  - une couleur par rôle (Paper, Ink…), en clair et en sombre ;
+  - Accents/<accent>/ : les trois rôles de l'accent (Highlight, OnHighlight,
+    HighlightOnInverse) pour chaque accent des réglages ; l'app lit le choisi ;
   - Icons/ : une icône SVG par nom du kit, teintable (« template »).
 Xcode en tire des symboles Swift : Color.paper, Image(.Icons.search).
 À relancer quand une couleur ou une icône change dans kit.py.
@@ -12,7 +14,7 @@ import json
 import os
 import shutil
 
-from kit import DARK, HERE, ICONS, LIGHT
+from kit import ACCENTS, DARK, HERE, ICONS, LAIT, LIGHT, NUIT
 
 ASSETS = os.path.join(HERE, "..", "app", "Sources", "Chjave", "Assets.xcassets")
 INFO = {"author": "xcode", "version": 1}
@@ -21,7 +23,6 @@ INFO = {"author": "xcode", "version": 1}
 COLOURS = {
     "Paper": "bg", "Surface": "surface", "Hairline": "line",
     "Ink": "ink", "SecondaryInk": "text2", "TertiaryInk": "text3",
-    "Highlight": "accent", "OnHighlight": "on_accent", "HighlightOnInverse": "accent_inv",
     "Danger": "danger", "Warning": "warn",
     "Inverse": "inv", "OnInverse": "on_inv", "OnInverseSecondary": "on_inv2",
     "Scrim": "scrim", "Island": "island",
@@ -42,16 +43,32 @@ def colour(hexa):
     return {"color-space": "srgb", "components": {"red": "0x" + r, "green": "0x" + g, "blue": "0x" + b, "alpha": "1.000"}}
 
 
+def colourset(folder, light, dark):
+    write(os.path.join(folder, "Contents.json"), {
+        "colors": [
+            {"idiom": "universal", "color": colour(light)},
+            {"idiom": "universal", "appearances": [{"appearance": "luminosity", "value": "dark"}], "color": colour(dark)},
+        ],
+        "info": INFO,
+    })
+
+
 def main():
     for name, role in COLOURS.items():
-        light, dark = getattr(LIGHT, role), getattr(DARK, role)
-        write(os.path.join(ASSETS, name + ".colorset", "Contents.json"), {
-            "colors": [
-                {"idiom": "universal", "color": colour(light)},
-                {"idiom": "universal", "appearances": [{"appearance": "luminosity", "value": "dark"}], "color": colour(dark)},
-            ],
-            "info": INFO,
-        })
+        colourset(os.path.join(ASSETS, name + ".colorset"), getattr(LIGHT, role), getattr(DARK, role))
+
+    # The accent follows the background that carries it: deep on light, pastel on dark.
+    accents = os.path.join(ASSETS, "Accents")
+    shutil.rmtree(accents, ignore_errors=True)
+    for old in ("Highlight", "OnHighlight", "HighlightOnInverse"):
+        shutil.rmtree(os.path.join(ASSETS, old + ".colorset"), ignore_errors=True)
+    write(os.path.join(accents, "Contents.json"), {"info": INFO})
+    for accent, (deep, pastel) in ACCENTS.items():
+        folder = os.path.join(accents, accent)
+        write(os.path.join(folder, "Contents.json"), {"info": INFO, "properties": {"provides-namespace": True}})
+        colourset(os.path.join(folder, "Highlight.colorset"), deep, pastel)
+        colourset(os.path.join(folder, "OnHighlight.colorset"), LAIT, NUIT)
+        colourset(os.path.join(folder, "HighlightOnInverse.colorset"), pastel, deep)
 
     icons = os.path.join(ASSETS, "Icons")
     shutil.rmtree(icons, ignore_errors=True)
@@ -68,7 +85,7 @@ def main():
             f.write('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">'
                     f'<path d="{path}" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"/>'
                     "</svg>\n")
-    print(len(COLOURS), "couleurs,", len(ICONS), "icônes ->", os.path.normpath(ASSETS))
+    print(len(COLOURS), "couleurs,", len(ACCENTS), "accents,", len(ICONS), "icônes ->", os.path.normpath(ASSETS))
 
 
 if __name__ == "__main__":

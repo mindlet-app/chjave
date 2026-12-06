@@ -80,6 +80,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
                 if let section = sections[name] { model.section = section }
             }
             DebugDriver.actions["settings-record"] = { model.toggleRecording() }
+            DebugDriver.commands["accent"] = { name in Accent(rawValue: name).map { model.settings.accent = $0 } }
             // Writes the backup without the save panel, which a script cannot answer.
             DebugDriver.commands["settings-export"] = { path in
                 Task { await model.writeBackup(to: URL(fileURLWithPath: path)) }
@@ -94,6 +95,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
                 ]
                 facts["refusal"] = model.refusal.map { "\($0)" } ?? ""
                 facts["appearance"] = settings.appearance.rawValue
+                facts["accent"] = settings.accent.rawValue
                 facts["hotKey"] = hotKey.current.label
                 facts["hotKeyFree"] = hotKey.isFree
                 facts["idleLimit"] = settings.idleLimit

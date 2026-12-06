@@ -216,6 +216,9 @@ private struct GeneralSection: View {
             )
             .fixedSize()
         }
+        SettingRow(title: .settingsAccentTitle, detail: Text(.settingsAccentDetail)) {
+            AccentPicker(selection: $settings.accent)
+        }
         SettingRow(title: .settingsShortcutTitle, detail: shortcutDetail, isLast: true) {
             ShortcutRecorder(model: model)
         }
@@ -602,5 +605,58 @@ private struct AboutSection: View {
         let gpg = health?.gpgVersion.map { "GnuPG " + $0 } ?? String(localized: .settingsAboutMissing(tool: "GnuPG"))
         let git = health?.gitVersion.map { "Git " + $0 } ?? String(localized: .settingsAboutMissing(tool: "Git"))
         return gpg + " · " + git
+    }
+}
+
+/// The accents, each a square of its colour, the chosen one framed. `←→`
+/// move the choice when it has the focus.
+private struct AccentPicker: View {
+    @Binding var selection: Accent
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(Accent.allCases, id: \.self) { accent in
+                Button { selection = accent } label: {
+                    VStack(spacing: 6) {
+                        ZStack {
+                            Rectangle().fill(accent.color("Highlight"))
+                            Text(verbatim: "Aa")
+                                .font(Theme.sans(12, weight: .semibold))
+                                .foregroundStyle(accent.color("OnHighlight"))
+                        }
+                        .frame(width: 34, height: 26)
+                        .padding(3)
+                        .overlay { Rectangle().strokeBorder(selection == accent ? Color.ink : Color.hairline, lineWidth: 1) }
+                        Text(name(of: accent))
+                            .font(Theme.sans(11.5, weight: selection == accent ? .semibold : .regular))
+                            .foregroundStyle(selection == accent ? Color.ink : Color.secondaryInk)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressedStyle())
+                .accessibilityLabel(Text(name(of: accent)))
+                .accessibilityAddTraits(selection == accent ? .isSelected : [])
+            }
+        }
+        .focusable()
+        .focusEffectDisabled()
+        .onKeyPress(.leftArrow) { step(-1) }
+        .onKeyPress(.rightArrow) { step(1) }
+    }
+
+    private func step(_ offset: Int) -> KeyPress.Result {
+        let all = Accent.allCases
+        guard let index = all.firstIndex(of: selection) else { return .ignored }
+        selection = all[min(max(index + offset, 0), all.count - 1)]
+        return .handled
+    }
+
+    private func name(of accent: Accent) -> LocalizedStringResource {
+        switch accent {
+        case .violet: .settingsAccentViolet
+        case .blue: .settingsAccentBlue
+        case .green: .settingsAccentGreen
+        case .graphite: .settingsAccentGraphite
+        }
     }
 }
