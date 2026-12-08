@@ -150,10 +150,15 @@ impl Gpg {
     /// first, which then takes the final name. A crash never leaves half an
     /// entry behind.
     pub fn encrypt(&self, plaintext: &[u8], recipients: &[String], file: &Path) -> Result<()> {
+        let ciphertext = self.encrypt_data(plaintext, recipients)?;
+        crate::files::write_atomically(file, &ciphertext)
+    }
+
+    /// `plaintext` encrypted for `recipients`, as bytes.
+    pub fn encrypt_data(&self, plaintext: &[u8], recipients: &[String]) -> Result<Vec<u8>> {
         if recipients.is_empty() {
             return Err(Error::NoRecipients);
         }
-        let temporary = file.with_extension("gpg.tmp");
         let mut command = self.command();
         // The same options as `pass`.
         command.args([
@@ -166,19 +171,17 @@ impl Gpg {
             "--no-encrypt-to",
             "--encrypt",
             "--output",
+            "-",
         ]);
-        command.arg(&temporary);
         for recipient in recipients {
             command.arg("--recipient").arg(recipient);
         }
 
         let output = run_with_input(&mut command, plaintext)?;
-        if !output.status.success() {
-            let _ = fs::remove_file(&temporary);
+        if !output.status.success() || output.stdout.is_empty() {
             return Err(Status::read(&output.stderr).into_error());
         }
-        fs::rename(&temporary, file)?;
-        Ok(())
+        Ok(output.stdout)
     }
 
     /// The key pairs whose private half is here.

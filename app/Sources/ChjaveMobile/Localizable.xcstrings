@@ -1,0 +1,1418 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ answered with another identity than the one known. Someone may be in between: nothing was sent." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a répondu avec une autre identité que celle connue. Quelqu’un s’est peut-être glissé entre les deux : rien n’a été envoyé."
+          }
+        }
+      }
+    },
+    "%@ · cleared in %lld s" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · cleared in %2$lld s"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · effacé dans %lld s"
+          }
+        }
+      }
+    },
+    "%lld entries" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld entrées"
+          }
+        }
+      }
+    },
+    "%lld entries, %lld folders." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld entries, %2$lld folders."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld entrées, %lld dossiers."
+          }
+        }
+      }
+    },
+    "%lld folders" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dossiers"
+          }
+        }
+      }
+    },
+    "%lld min" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld min"
+          }
+        }
+      }
+    },
+    "%lld results" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld résultats"
+          }
+        }
+      }
+    },
+    "%lld seconds" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld secondes"
+          }
+        }
+      }
+    },
+    "%u to send" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%u à envoyer"
+          }
+        }
+      }
+    },
+    "2FA" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2FA"
+          }
+        }
+      }
+    },
+    "2FA code" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code 2FA"
+          }
+        }
+      }
+    },
+    "2FA code copied" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code 2FA copié"
+          }
+        }
+      }
+    },
+    "A folder is a directory of your repository. Its name is visible in Git; its content is encrypted." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un dossier est un répertoire de ton dépôt. Son nom se voit dans Git ; son contenu est chiffré."
+          }
+        }
+      }
+    },
+    "A key exported as .asc, received by AirDrop or in Files." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une clé exportée en .asc, reçue par AirDrop ou dans Fichiers."
+          }
+        }
+      }
+    },
+    "A token with read and write access" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un jeton en lecture et écriture"
+          }
+        }
+      }
+    },
+    "Address" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresse"
+          }
+        }
+      }
+    },
+    "Address copied" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresse copiée"
+          }
+        }
+      }
+    },
+    "Address of the repository" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresse du dépôt"
+          }
+        }
+      }
+    },
+    "All" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout"
+          }
+        }
+      }
+    },
+    "An entry named %@ already exists." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une entrée nommée %@ existe déjà."
+          }
+        }
+      }
+    },
+    "Branch" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Branche"
+          }
+        }
+      }
+    },
+    "Bring your private key." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apporte ta clé privée."
+          }
+        }
+      }
+    },
+    "Cannot open this entry" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’ouvrir cette entrée"
+          }
+        }
+      }
+    },
+    "Chjave reads the same Git repository as your Mac. Nothing else to install, no account to create." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chjave lit le même dépôt Git que ton Mac. Rien d’autre à installer, aucun compte à créer."
+          }
+        }
+      }
+    },
+    "Clear" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Effacer"
+          }
+        }
+      }
+    },
+    "Clear the clipboard after" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vider le presse-papiers après"
+          }
+        }
+      }
+    },
+    "Clipboard" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presse-papiers"
+          }
+        }
+      }
+    },
+    "Code" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code"
+          }
+        }
+      }
+    },
+    "Conflict" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conflit"
+          }
+        }
+      }
+    },
+    "Copy the 2FA code" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier le code 2FA"
+          }
+        }
+      }
+    },
+    "Copy the address" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier l’adresse"
+          }
+        }
+      }
+    },
+    "Copy the password" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier le mot de passe"
+          }
+        }
+      }
+    },
+    "Copy the public key" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier la clé publique"
+          }
+        }
+      }
+    },
+    "Copy the username" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier l’identifiant"
+          }
+        }
+      }
+    },
+    "Core" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cœur"
+          }
+        }
+      }
+    },
+    "Enter the passphrase" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisir la phrase de passe"
+          }
+        }
+      }
+    },
+    "Entries added on the Mac arrive at the next sync." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les entrées ajoutées sur le Mac arrivent à la prochaine synchro."
+          }
+        }
+      }
+    },
+    "Erase" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Effacer"
+          }
+        }
+      }
+    },
+    "Erase the vault from this iPhone" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Effacer le coffre de cet iPhone"
+          }
+        }
+      }
+    },
+    "Erase the vault from this iPhone?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Effacer le coffre de cet iPhone ?"
+          }
+        }
+      }
+    },
+    "Everything is here." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout est là."
+          }
+        }
+      }
+    },
+    "Expires in %llu s" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expire dans %llu s"
+          }
+        }
+      }
+    },
+    "Face ID" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID"
+          }
+        }
+      }
+    },
+    "Face ID changed on this iPhone: enter the passphrase once to turn it on again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID a changé sur cet iPhone : saisis une fois la phrase de passe pour le réactiver."
+          }
+        }
+      }
+    },
+    "Face ID did not recognise you." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID ne t’a pas reconnu."
+          }
+        }
+      }
+    },
+    "Face ID is locked after too many tries. Use the passphrase." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID est bloqué après trop d’essais. Utilise la phrase de passe."
+          }
+        }
+      }
+    },
+    "Face ID is not set up on this iPhone. Use the passphrase." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID n’est pas configuré sur cet iPhone. Utilise la phrase de passe."
+          }
+        }
+      }
+    },
+    "Face ID was cancelled." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID a été annulé."
+          }
+        }
+      }
+    },
+    "Fetch the vault" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Récupérer le coffre"
+          }
+        }
+      }
+    },
+    "Folders" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dossiers"
+          }
+        }
+      }
+    },
+    "Git failed: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Git a échoué : %@"
+          }
+        }
+      }
+    },
+    "Hide the password" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer le mot de passe"
+          }
+        }
+      }
+    },
+    "Immediately" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immédiatement"
+          }
+        }
+      }
+    },
+    "Import a file" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importer un fichier"
+          }
+        }
+      }
+    },
+    "Imported, protected by its passphrase." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importée, protégée par sa phrase de passe."
+          }
+        }
+      }
+    },
+    "In this folder" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans ce dossier"
+          }
+        }
+      }
+    },
+    "Key" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clé"
+          }
+        }
+      }
+    },
+    "Key %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clé %@"
+          }
+        }
+      }
+    },
+    "Keys" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clés"
+          }
+        }
+      }
+    },
+    "Lock" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verrouillage"
+          }
+        }
+      }
+    },
+    "Lock after" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verrouiller après"
+          }
+        }
+      }
+    },
+    "Lock now" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verrouiller maintenant"
+          }
+        }
+      }
+    },
+    "Locked" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verrouillé"
+          }
+        }
+      }
+    },
+    "Login" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identifiant"
+          }
+        }
+      }
+    },
+    "Made here, its private half never leaves this iPhone. Add the public half to your repository as a deploy key, with write access: on GitHub, Settings › Deploy keys." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créée ici, sa moitié privée ne quitte jamais cet iPhone. Ajoute la moitié publique à ton dépôt comme clé de déploiement, avec l’accès en écriture : sur GitHub, Settings › Deploy keys."
+          }
+        }
+      }
+    },
+    "Most used first" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les plus utilisées d’abord"
+          }
+        }
+      }
+    },
+    "No entries yet" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune entrée pour l’instant"
+          }
+        }
+      }
+    },
+    "No entry is named %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune entrée ne s’appelle %@."
+          }
+        }
+      }
+    },
+    "No key of yours would be left to open this folder." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il ne resterait aucune de tes clés pour ouvrir ce dossier."
+          }
+        }
+      }
+    },
+    "Not copied" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non copié"
+          }
+        }
+      }
+    },
+    "Not synced" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non synchronisé"
+          }
+        }
+      }
+    },
+    "Notes" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notes"
+          }
+        }
+      }
+    },
+    "OK" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
+    },
+    "Off: the passphrase opens the vault." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désactivé : la phrase de passe ouvre le coffre."
+          }
+        }
+      }
+    },
+    "Offline" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hors ligne"
+          }
+        }
+      }
+    },
+    "On the Mac: gpg --armor --export-secret-keys YOUR-KEY > key.asc, then AirDrop it. The passphrase is in neither the file nor the clipboard: without it, the key is useless. Chjave sends it nowhere: no server, no iCloud." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur le Mac : gpg --armor --export-secret-keys TA-CLÉ > key.asc, puis envoie-la par AirDrop. La phrase de passe n’est ni dans le fichier ni dans le presse-papiers : sans elle, la clé ne sert à rien. Chjave ne l’envoie nulle part : ni serveur, ni iCloud."
+          }
+        }
+      }
+    },
+    "Open the key" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir la clé"
+          }
+        }
+      }
+    },
+    "Open the site" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir le site"
+          }
+        }
+      }
+    },
+    "Open the vault" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir le coffre"
+          }
+        }
+      }
+    },
+    "Open with Face ID." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre avec Face ID."
+          }
+        }
+      }
+    },
+    "Open your vault" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir ton coffre"
+          }
+        }
+      }
+    },
+    "Opens the vault." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre le coffre."
+          }
+        }
+      }
+    },
+    "Or paste the text of the export, copied on the Mac." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ou colle le texte de l’export, copié sur le Mac."
+          }
+        }
+      }
+    },
+    "Otherwise, the passphrase each time." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sinon, la phrase de passe à chaque fois."
+          }
+        }
+      }
+    },
+    "Owner" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Propriétaire"
+          }
+        }
+      }
+    },
+    "Passphrase" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phrase de passe"
+          }
+        }
+      }
+    },
+    "Passphrase of the key" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phrase de passe de la clé"
+          }
+        }
+      }
+    },
+    "Password" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mot de passe"
+          }
+        }
+      }
+    },
+    "Password copied" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mot de passe copié"
+          }
+        }
+      }
+    },
+    "Ready" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prêt"
+          }
+        }
+      }
+    },
+    "Remote" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distant"
+          }
+        }
+      }
+    },
+    "Removes the store, the key and the SSH key from this iPhone. Your Mac and the repository keep everything." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retire de cet iPhone le magasin, la clé et la clé SSH. Ton Mac et le dépôt gardent tout."
+          }
+        }
+      }
+    },
+    "Repository" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dépôt"
+          }
+        }
+      }
+    },
+    "Repository fetched" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dépôt récupéré"
+          }
+        }
+      }
+    },
+    "Reveal the password" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Révéler le mot de passe"
+          }
+        }
+      }
+    },
+    "SSH key of this iPhone" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clé SSH de cet iPhone"
+          }
+        }
+      }
+    },
+    "Search an entry" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chercher une entrée"
+          }
+        }
+      }
+    },
+    "Settings" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réglages"
+          }
+        }
+      }
+    },
+    "Share its public key" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partager sa clé publique"
+          }
+        }
+      }
+    },
+    "Share the public key" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partager la clé publique"
+          }
+        }
+      }
+    },
+    "Step %lld of 3" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Étape %lld sur 3"
+          }
+        }
+      }
+    },
+    "Sync now" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchroniser maintenant"
+          }
+        }
+      }
+    },
+    "Syncing" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronisation"
+          }
+        }
+      }
+    },
+    "The key %@ cannot encrypt: it expired or was revoked." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La clé %@ ne peut pas chiffrer : elle a expiré ou a été révoquée."
+          }
+        }
+      }
+    },
+    "The key is locked." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La clé est verrouillée."
+          }
+        }
+      }
+    },
+    "The keychain of this iPhone refused to keep the secret." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le trousseau de cet iPhone a refusé de garder le secret."
+          }
+        }
+      }
+    },
+    "The remote cannot be reached. Changes wait here until the network comes back." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dépôt distant est injoignable. Les changements attendent ici le retour du réseau."
+          }
+        }
+      }
+    },
+    "The remote refused this iPhone. Add its SSH key to the repository as a deploy key, with write access." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dépôt distant a refusé cet iPhone. Ajoute sa clé SSH au dépôt comme clé de déploiement, avec l’accès en écriture."
+          }
+        }
+      }
+    },
+    "The same entry changed here and elsewhere. Settle it from the Mac for now." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La même entrée a changé ici et ailleurs. Règle-le depuis le Mac pour l’instant."
+          }
+        }
+      }
+    },
+    "The same vault as on your Mac, up to date, readable even without network." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le même coffre que sur ton Mac, à jour, lisible même sans réseau."
+          }
+        }
+      }
+    },
+    "The store does not say who to encrypt for: its .gpg-id file is missing." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le magasin ne dit pas pour qui chiffrer : son fichier .gpg-id manque."
+          }
+        }
+      }
+    },
+    "The store on this iPhone cannot be read. Fetch it again from Settings." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le magasin de cet iPhone est illisible. Récupère-le à nouveau depuis les Réglages."
+          }
+        }
+      }
+    },
+    "The two-factor setup of this entry is not valid." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La double authentification de cette entrée n’est pas valide."
+          }
+        }
+      }
+    },
+    "This Mac and this iPhone. Keep an offline backup all the same." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce Mac et cet iPhone. Garde quand même une sauvegarde hors ligne."
+          }
+        }
+      }
+    },
+    "This entry has no two-factor code." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette entrée n’a pas de code de double authentification."
+          }
+        }
+      }
+    },
+    "This entry is not encrypted for your key. Ask whoever shares the folder to add you, from their Mac." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette entrée n’est pas chiffrée pour ta clé. Demande à qui partage le dossier de t’ajouter, depuis son Mac."
+          }
+        }
+      }
+    },
+    "This file cannot be decrypted. It may be damaged, or written in a way Chjave does not read yet." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce fichier ne peut pas être déchiffré. Il est peut-être abîmé, ou écrit d’une façon que Chjave ne lit pas encore."
+          }
+        }
+      }
+    },
+    "This file holds no private key. On the Mac, export it with gpg --armor --export-secret-keys." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce fichier ne contient pas de clé privée. Sur le Mac, exporte-la avec gpg --armor --export-secret-keys."
+          }
+        }
+      }
+    },
+    "This folder is shared with %@, whose public key is not on this iPhone yet." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce dossier est partagé avec %@, dont la clé publique n’est pas encore sur cet iPhone."
+          }
+        }
+      }
+    },
+    "This name cannot be used for an entry." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce nom ne peut pas servir pour une entrée."
+          }
+        }
+      }
+    },
+    "This passphrase does not open the key." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette phrase de passe n’ouvre pas la clé."
+          }
+        }
+      }
+    },
+    "This store has no remote to sync with." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce magasin n’a pas de dépôt distant avec lequel se synchroniser."
+          }
+        }
+      }
+    },
+    "To turn Face ID on, lock, then unlock once with the passphrase from the setup." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour activer Face ID, verrouille, puis déverrouille une fois avec la phrase de passe."
+          }
+        }
+      }
+    },
+    "Token" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeton"
+          }
+        }
+      }
+    },
+    "Type your passphrase once. The iPhone keeps it in its keychain, and only your face releases it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisis ta phrase de passe une seule fois. L’iPhone la garde dans son trousseau, et seul ton visage la libère."
+          }
+        }
+      }
+    },
+    "Unlock" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déverrouiller"
+          }
+        }
+      }
+    },
+    "Unlock with Face ID" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déverrouiller avec Face ID"
+          }
+        }
+      }
+    },
+    "Unsent changes are lost. The repository and your Mac keep everything else." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les changements non envoyés sont perdus. Le dépôt et ton Mac gardent tout le reste."
+          }
+        }
+      }
+    },
+    "Up to date" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À jour"
+          }
+        }
+      }
+    },
+    "Up to date · %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À jour · %@"
+          }
+        }
+      }
+    },
+    "Use Face ID" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser Face ID"
+          }
+        }
+      }
+    },
+    "Username" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identifiant"
+          }
+        }
+      }
+    },
+    "Username copied" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identifiant copié"
+          }
+        }
+      }
+    },
+    "Version" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version"
+          }
+        }
+      }
+    },
+    "What Chjave copies stays on this iPhone: it is never sent to your Mac by Universal Clipboard, and iOS empties it itself after the delay." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce que Chjave copie reste sur cet iPhone : jamais envoyé à ton Mac par le presse-papiers universel, et iOS le vide lui-même après le délai."
+          }
+        }
+      }
+    },
+    "Where is your vault?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Où est ton coffre ?"
+          }
+        }
+      }
+    },
+    "Without it, the entries stay unreadable. It travels as it is on your Mac: encrypted by its passphrase." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sans elle, les entrées restent illisibles. Elle voyage telle qu’elle est sur ton Mac : chiffrée par sa phrase de passe."
+          }
+        }
+      }
+    },
+    "Your key lives in two places" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta clé vit à deux endroits"
+          }
+        }
+      }
+    },
+    "Your login on the host" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ton identifiant chez l’hébergeur"
+          }
+        }
+      }
+    },
+    "git@github.com:you/password-store.git" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "git@github.com:toi/password-store.git"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

@@ -12,9 +12,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use chjave_core::backend::Backend;
+use chjave_core::crypto::Crypto;
 use chjave_core::generate::{self, Recipe};
 use chjave_core::git;
 use chjave_core::gpg::{self, Gpg};
+use chjave_core::openpgp;
 use chjave_core::otp::Totp;
 use chjave_core::secret::Secret;
 use chjave_core::store::{self, Store};
@@ -71,6 +74,14 @@ pub enum VaultError {
     Conflict,
     #[error("Git failed: {message}")]
     Git { message: String },
+    #[error("the public key {key} is not on this device")]
+    PublicKeyMissing { key: String },
+    #[error("OpenPGP: {message}")]
+    OpenPgp { message: String },
+    #[error("the remote refused this device: {detail}")]
+    AccessDenied { detail: String },
+    #[error("the identity of {host} is not the one known")]
+    HostKeyChanged { host: String },
     #[error("{message}")]
     Io { message: String },
 }
@@ -104,6 +115,10 @@ impl From<chjave_core::Error> for VaultError {
             Core::Offline => Self::Offline,
             Core::Conflict => Self::Conflict,
             Core::Git { message } => Self::Git { message },
+            Core::PublicKeyMissing { key } => Self::PublicKeyMissing { key },
+            Core::OpenPgp { message } => Self::OpenPgp { message },
+            Core::AccessDenied { detail } => Self::AccessDenied { detail },
+            Core::HostKeyChanged { host } => Self::HostKeyChanged { host },
             Core::Io(error) => Self::Io {
                 message: error.to_string(),
             },
@@ -688,6 +703,24 @@ impl Vault {
         }))
     }
 
+    /// Opens the store at `store_path` with OpenPGP and Git in this process:
+    /// what the iPhone does, since it runs no other program. `keyring`
+    /// decrypts; `access` reaches the remote.
+    #[uniffi::constructor]
+    pub fn open_native(
+        store_path: String,
+        data_dir: String,
+        keyring: Arc<Keyring>,
+        access: GitAccess,
+    ) -> Result<Arc<Self>> {
+        let crypto: Arc<dyn Crypto> = keyring.inner.clone();
+        let backend = Backend::native(crypto, Arc::new(access.into()));
+        Ok(Arc::new(Self {
+            store: Store::open_with(store_path, backend)?,
+            usage_file: PathBuf::from(data_dir).join("usage.json"),
+        }))
+    }
+
     pub fn store_path(&self) -> String {
         self.store.root().display().to_string()
     }
@@ -1066,6 +1099,161 @@ fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_secs())
+}
+
+// ------------------------------------------------------------------ the keyring
+
+/// The OpenPGP keys of this device, for a vault opened with `open_native`:
+/// the person's own private keys, and the public keys of the people they
+/// share folders with. Nothing is written to disk here: the app keeps the
+/// exports in the keychain and imports them at each launch.
+#[derive(uniffi::Object)]
+pub struct Keyring {
+    inner: Arc<openpgp::Keyring>,
+}
+
+#[uniffi::export]
+impl Keyring {
+    #[uniffi::constructor]
+    pub fn new() -> Arc<Self> {
+        Arc::new(Self {
+            inner: Arc::new(openpgp::Keyring::new()),
+        })
+    }
+
+    /// Adds the private keys of an export (`gpg --armor --export-secret-keys`).
+    /// They stay locked until `unlock`.
+    pub fn import_secret_keys(&self, data: Vec<u8>) -> Result<Vec<KeyInfo>> {
+        Ok(keys(self.inner.import_secret_keys(&data)?))
+    }
+
+    /// Adds the public keys of an export (`gpg --armor --export`).
+    pub fn import_public_keys(&self, data: Vec<u8>) -> Result<Vec<KeyInfo>> {
+        Ok(keys(self.inner.import_public_keys(&data)?))
+    }
+
+    pub fn secret_keys(&self) -> Vec<KeyInfo> {
+        keys(self.inner.secret_keys())
+    }
+
+    pub fn public_keys(&self) -> Vec<KeyInfo> {
+        keys(self.inner.public_keys())
+    }
+
+    pub fn is_locked(&self) -> bool {
+        self.inner.is_locked()
+    }
+
+    /// Opens the private keys with their passphrase, until `lock`.
+    pub fn unlock(&self, passphrase: String) -> Result<()> {
+        let passphrase = zeroize::Zeroizing::new(passphrase);
+        Ok(self.inner.unlock(&passphrase)?)
+    }
+
+    /// Forgets the opened keys: nothing decrypts until `unlock`.
+    pub fn lock(&self) {
+        self.inner.lock();
+    }
+
+    /// Forgets every key.
+    pub fn clear(&self) {
+        self.inner.clear();
+    }
+}
+
+fn keys(keys: Vec<gpg::Key>) -> Vec<KeyInfo> {
+    keys.into_iter().map(KeyInfo::from).collect()
+}
+
+/// The keys in an OpenPGP export, read without keeping them: what to show
+/// before importing it. Private keys are listed by their public half.
+#[uniffi::export]
+pub fn read_openpgp_keys(data: Vec<u8>) -> Result<Vec<KeyInfo>> {
+    Ok(keys(openpgp::read_keys(&data)?))
+}
+
+// ------------------------------------------------------------------ Git access
+
+/// How this device reaches the remote of the store, for `open_native` and
+/// `clone_store_native`. Every field may be absent.
+#[derive(uniffi::Record)]
+pub struct GitAccess {
+    /// The device's own SSH key, in the OpenSSH format, for `git@…` remotes.
+    pub ssh_private_key: Option<String>,
+    pub ssh_public_key: Option<String>,
+    /// A login and token, for `https://` remotes.
+    pub https_username: Option<String>,
+    pub https_token: Option<String>,
+    /// The file that keeps the identities of the SSH servers met.
+    pub known_hosts: Option<String>,
+    /// Who signs the changes made here: the name and email of the key.
+    pub author_name: Option<String>,
+    pub author_email: Option<String>,
+}
+
+impl From<GitAccess> for git::Access {
+    fn from(access: GitAccess) -> Self {
+        let ssh = access.ssh_private_key.map(|private| git::SshKey {
+            private: zeroize::Zeroizing::new(private),
+            public: access.ssh_public_key.unwrap_or_default(),
+        });
+        let https = access.https_token.map(|token| git::HttpsLogin {
+            username: access.https_username.unwrap_or_default(),
+            token: zeroize::Zeroizing::new(token),
+        });
+        let author = access.author_name.zip(access.author_email);
+        Self {
+            ssh,
+            https,
+            known_hosts: access.known_hosts.map(PathBuf::from),
+            author,
+        }
+    }
+}
+
+/// Copies the store at `url` to `store_path`, with Git in this process.
+/// Returns the number of entries it holds.
+#[uniffi::export]
+pub fn clone_store_native(url: String, store_path: String, access: GitAccess) -> Result<u32> {
+    let access = Arc::new(git::Access::from(access));
+    git::Repository::clone_with(&url, &store_path, access)?.settle_branch()?;
+    Ok(Store::open(store_path)?.entries()?.len() as u32)
+}
+
+/// An SSH key pair, in the OpenSSH formats.
+#[derive(uniffi::Record)]
+pub struct SshKeyPair {
+    /// To keep in the keychain. Never shown.
+    pub private_key: String,
+    /// "ssh-ed25519 AAAA… comment": what to add to the remote.
+    pub public_key: String,
+    /// "SHA256:…", as GitHub shows it.
+    pub fingerprint: String,
+}
+
+/// Makes the device's own SSH key: Ed25519, without a passphrase (the
+/// keychain protects it). `comment` names the device to whoever reads the
+/// list of keys on the remote.
+#[uniffi::export]
+pub fn generate_ssh_key(comment: String) -> Result<SshKeyPair> {
+    let pair = chjave_core::ssh::generate(&comment)?;
+    Ok(SshKeyPair {
+        private_key: pair.private.to_string(),
+        public_key: pair.public,
+        fingerprint: pair.fingerprint,
+    })
+}
+
+/// The public half and fingerprint of a private SSH key.
+#[uniffi::export]
+pub fn ssh_public_key(private_key: String) -> Result<SshKeyPair> {
+    let private_key = zeroize::Zeroizing::new(private_key);
+    let (public_key, fingerprint) = chjave_core::ssh::public_of(&private_key)?;
+    Ok(SshKeyPair {
+        private_key: String::new(),
+        public_key,
+        fingerprint,
+    })
 }
 
 // ------------------------------------------------------------------ functions

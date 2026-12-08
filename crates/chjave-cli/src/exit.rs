@@ -110,15 +110,21 @@ fn family(error: &Error) -> Exit {
         | Error::KeyLocked { .. }
         | Error::NoRecipients
         | Error::RecipientUnusable { .. }
+        | Error::PublicKeyMissing { .. }
         | Error::NoKeyFound
         | Error::LastOwnKey => Exit::Key,
-        Error::Offline | Error::NoRemote | Error::NotARepository => Exit::Remote,
+        Error::Offline
+        | Error::NoRemote
+        | Error::NotARepository
+        | Error::AccessDenied { .. }
+        | Error::HostKeyChanged { .. } => Exit::Remote,
         Error::Conflict => Exit::Conflict,
         Error::StoreMissing { .. }
         | Error::StoreUnreadable { .. }
         | Error::EntryExists { .. }
         | Error::GpgMissing
         | Error::Gpg { .. }
+        | Error::OpenPgp { .. }
         | Error::NoOtp
         | Error::InvalidOtp { .. }
         | Error::GitMissing

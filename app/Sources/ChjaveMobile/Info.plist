@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Inter and JetBrains Mono, shipped in the app. Their licence is OFL.txt. -->
+	<key>UIAppFonts</key>
+	<array>
+		<string>Inter-VariableFont_opsz,wght.ttf</string>
+		<string>JetBrainsMono[wght].ttf</string>
+	</array>
+	<!-- The app encrypts with OpenPGP, a standard algorithm: declared at the
+	     first TestFlight, with the French declaration. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<true/>
+</dict>
+</plist>

@@ -1,0 +1,129 @@
+import ChjaveCore
+import SwiftUI
+
+/// Lock, clipboard, the key, the repository, and the way out.
+struct SettingsView: View {
+    @Environment(VaultModel.self) private var vault
+    @AppStorage(Preferences.faceIDKey) private var faceID = false
+    @AppStorage(Preferences.lockDelayKey) private var lockDelay = 60
+    @AppStorage(Preferences.clipboardDelayKey) private var clipboardDelay = 60
+    @State private var sshKey: SshKeyPair?
+    @State private var isConfirmingErase = false
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Unlock with Face ID", isOn: $faceID)
+                    .disabled(!Keychain.contains(.passphrase))
+                Picker("Lock after", selection: $lockDelay) {
+                    ForEach(Preferences.lockDelays, id: \.self) { seconds in
+                        Text(Self.delay(seconds)).tag(seconds)
+                    }
+                }
+                Button("Lock now", action: vault.lock)
+            } header: {
+                SystemLabel("Lock")
+            } footer: {
+                if !Keychain.contains(.passphrase) {
+                    Text("To turn Face ID on, lock, then unlock once with the passphrase from the setup.")
+                }
+            }
+
+            Section {
+                Picker("Clear the clipboard after", selection: $clipboardDelay) {
+                    ForEach(Preferences.clipboardDelays, id: \.self) { seconds in
+                        Text(Self.delay(seconds)).tag(seconds)
+                    }
+                }
+            } header: {
+                SystemLabel("Clipboard")
+            } footer: {
+                Text("What Chjave copies stays on this iPhone: it is never sent to your Mac by Universal Clipboard, and iOS empties it itself after the delay.")
+            }
+
+            Section {
+                if let key = vault.key {
+                    LabeledContent("Key") {
+                        Text(verbatim: LockedView.short(key.fingerprint))
+                            .font(.mono(14, weight: .regular))
+                    }
+                    LabeledContent("Owner", value: key.userId)
+                }
+                if let sshKey {
+                    LabeledContent("SSH key of this iPhone") {
+                        Text(verbatim: sshKey.fingerprint)
+                            .font(.mono(12, weight: .regular))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    ShareLink("Share its public key", item: sshKey.publicKey)
+                }
+            } header: {
+                SystemLabel("Keys")
+            }
+
+            Section {
+                if let remote = vault.syncStatus?.remoteUrl {
+                    LabeledContent("Remote") {
+                        Text(verbatim: remote)
+                            .font(.mono(12, weight: .regular))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                }
+                if let branch = vault.syncStatus?.branch {
+                    LabeledContent("Branch") {
+                        Text(verbatim: branch).font(.mono(14, weight: .regular))
+                    }
+                }
+                Button("Sync now") { Task { await vault.synchronize() } }
+                    .disabled(vault.syncActivity == .syncing)
+                if case .failed(let error) = vault.syncActivity {
+                    Text(describe(error))
+                        .font(.inter(14))
+                        .foregroundStyle(.danger)
+                }
+            } header: {
+                SystemLabel("Repository")
+            }
+
+            Section {
+                Button("Erase the vault from this iPhone", role: .destructive) {
+                    isConfirmingErase = true
+                }
+            } footer: {
+                Text("Removes the store, the key and the SSH key from this iPhone. Your Mac and the repository keep everything.")
+            }
+
+            Section {
+                LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+                LabeledContent("Core", value: coreVersion())
+            } footer: {
+                Text(verbatim: "© 2026 SAS Mindlet · GPL-3.0")
+            }
+        }
+        .font(.inter(17))
+        .scrollContentBackground(.hidden)
+        .background(Color.paper)
+        .navigationTitle("Settings")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            if sshKey == nil, let key = try? Keychain.text(.sshKey) {
+                sshKey = try? sshPublicKey(privateKey: key)
+            }
+        }
+        .confirmationDialog("Erase the vault from this iPhone?", isPresented: $isConfirmingErase, titleVisibility: .visible) {
+            Button("Erase", role: .destructive, action: vault.eraseEverything)
+        } message: {
+            Text("Unsent changes are lost. The repository and your Mac keep everything else.")
+        }
+    }
+
+    static func delay(_ seconds: Int) -> LocalizedStringKey {
+        switch seconds {
+        case 0: "Immediately"
+        case ..<60: "\(seconds) seconds"
+        default: "\(seconds / 60) min"
+        }
+    }
+}

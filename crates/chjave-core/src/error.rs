@@ -44,6 +44,12 @@ pub enum Error {
     RecipientUnusable { key: String },
     #[error("GnuPG failed: {message}")]
     Gpg { message: String },
+    /// A `.gpg-id` names a key whose public half this device does not have.
+    #[error("the public key {key} is not on this device")]
+    PublicKeyMissing { key: String },
+    /// A key or a message this OpenPGP implementation cannot read.
+    #[error("OpenPGP: {message}")]
+    OpenPgp { message: String },
 
     // --- two-factor codes
     #[error("this entry has no two-factor code")]
@@ -64,6 +70,13 @@ pub enum Error {
     Conflict,
     #[error("Git failed: {message}")]
     Git { message: String },
+    /// The remote was reached, and refused the key or the token.
+    #[error("the remote refused access: {detail}")]
+    AccessDenied { detail: String },
+    /// The server answered with another identity than the one known for
+    /// it: someone may be in between.
+    #[error("the identity of {host} is not the one known")]
+    HostKeyChanged { host: String },
 
     #[error(transparent)]
     Io(#[from] io::Error),

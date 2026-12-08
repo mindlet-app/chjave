@@ -15,7 +15,18 @@ let package = Package(
     ],
     targets: [
         .binaryTarget(name: "ChjaveFFI", path: "ChjaveFFI.xcframework"),
-        .target(name: "ChjaveCore", dependencies: ["ChjaveFFI"]),
+        .target(
+            name: "ChjaveCore",
+            dependencies: ["ChjaveFFI"],
+            // What libgit2, inside the Rust library, takes from the system:
+            // zlib for its objects, iconv for file names, Security for HTTPS.
+            linkerSettings: [
+                .linkedLibrary("z"),
+                .linkedLibrary("iconv"),
+                .linkedFramework("Security"),
+                .linkedFramework("CoreFoundation"),
+            ]
+        ),
         .testTarget(name: "ChjaveCoreTests", dependencies: ["ChjaveCore"]),
     ]
 )

@@ -1,100 +1,27 @@
-//! Keeping the store in step with its remote, by asking Git.
-//!
-//! A `pass` store is a Git repository: each change is a commit. Chjave
-//! commits after every change, then pulls and pushes.
+//! Git as a program: what the Mac and the command line use, exactly the
+//! `git` a person runs in a terminal.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::time::UNIX_EPOCH;
 
+use super::{Commit, Conflict, Side, SyncReport, SyncStatus, Version, without_credentials};
 use crate::error::{Error, Result};
 use crate::gpg::find_program;
 
 const USUAL_FOLDERS: &[&str] = &["/usr/bin", "/opt/homebrew/bin", "/usr/local/bin"];
 
-/// The Git repository of a store.
+/// The `git` program, working in the repository of a store.
 #[derive(Debug, Clone)]
-pub struct Repository {
+pub struct Program {
     root: PathBuf,
     program: PathBuf,
 }
 
-/// Where the store stands against its remote. Reading it never uses the
-/// network: `behind` is what the last sync learned.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct SyncStatus {
-    pub is_repository: bool,
-    /// "origin/main", when the branch follows a remote one.
-    pub upstream: Option<String>,
-    /// The address of the remote, without any password it may contain.
-    pub remote_url: Option<String>,
-    pub branch: Option<String>,
-    /// Commits made here that the remote does not have yet.
-    pub ahead: u32,
-    /// Commits the remote has that are not here yet.
-    pub behind: u32,
-    /// Files changed in the store but not committed.
-    pub uncommitted: u32,
-    /// Unix time of the last exchange with the remote.
-    pub last_sync: Option<u64>,
-}
-
-/// What a sync did.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct SyncReport {
-    /// Changes received from the remote, newest first.
-    pub received: Vec<Commit>,
-    /// Changes sent to the remote, newest first.
-    pub sent: Vec<Commit>,
-}
-
-/// One state of an entry in the history: the change that made it, and the
-/// name of its file at that moment, which a rename may have changed since.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Version {
-    pub commit: Commit,
-    /// Relative to the store: "mindlet/github.gpg".
-    pub file: String,
-}
-
-/// A file both sides changed since they last agreed: this Mac, and the
-/// remote. Git cannot merge two encrypted files: a person has to choose.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Conflict {
-    /// Relative to the store: "mindlet/ovh.gpg".
-    pub file: String,
-    /// This Mac's side. None when it deleted the file.
-    pub mine: Option<Side>,
-    /// The remote's side. None when it deleted the file.
-    pub theirs: Option<Side>,
-    /// The file where both sides last agreed. None when it did not exist
-    /// yet: what each side changed is measured against it.
-    pub base: Option<Side>,
-}
-
-/// One side of a conflict.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Side {
-    /// The commit at the tip of this side: where to read the file.
-    pub tip: String,
-    /// The last change of the file on this side: who, when, what.
-    pub last: Commit,
-}
-
-/// One change in the history of the store.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Commit {
-    pub id: String,
-    pub author: String,
-    /// Unix time.
-    pub date: u64,
-    pub message: String,
-}
-
-impl Repository {
+impl Program {
     /// The repository at `root`. Fails if Git is not installed.
-    pub fn at(root: impl Into<PathBuf>) -> Result<Self> {
+    pub(super) fn at(root: impl Into<PathBuf>) -> Result<Self> {
         let program = find_program(&["git"], USUAL_FOLDERS).ok_or(Error::GitMissing)?;
         Ok(Self {
             root: root.into(),
@@ -104,7 +31,7 @@ impl Repository {
 
     /// Copies the repository at `url` into `destination`, which must not
     /// exist yet or be empty. This is how a store arrives on a new machine.
-    pub fn clone_from(url: &str, destination: impl Into<PathBuf>) -> Result<Self> {
+    pub(super) fn clone_from(url: &str, destination: impl Into<PathBuf>) -> Result<Self> {
         let repository = Self::at(destination)?;
         if let Some(parent) = repository.root.parent() {
             fs::create_dir_all(parent)?;
@@ -627,20 +554,6 @@ fn check_network(output: Output) -> Result<Output> {
     check(output)
 }
 
-/// "https://user:token@host/x" becomes "https://host/x".
-fn without_credentials(url: &str) -> String {
-    match url.split_once("://") {
-        Some((scheme, rest)) => {
-            let host_starts = rest.find('/').unwrap_or(rest.len());
-            match rest[..host_starts].rfind('@') {
-                Some(at) => format!("{scheme}://{}", &rest[at + 1..]),
-                None => url.to_string(),
-            }
-        }
-        None => url.to_string(),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -656,25 +569,9 @@ mod tests {
     }
 
     #[test]
-    fn hides_credentials_in_a_remote_address() {
-        assert_eq!(
-            without_credentials("https://me:token@example.com/a/b.git"),
-            "https://example.com/a/b.git"
-        );
-        assert_eq!(
-            without_credentials("https://example.com/a/b.git"),
-            "https://example.com/a/b.git"
-        );
-        assert_eq!(
-            without_credentials("git@example.com:a/b.git"),
-            "git@example.com:a/b.git"
-        );
-    }
-
-    #[test]
     fn knows_who_signs_the_changes() {
         let folder = tempfile::tempdir().unwrap();
-        let repository = Repository::at(folder.path()).unwrap();
+        let repository = Program::at(folder.path()).unwrap();
         repository.init().unwrap();
         check(
             repository
@@ -689,7 +586,7 @@ mod tests {
     fn a_clone_left_empty_takes_the_only_branch() {
         let folder = tempfile::tempdir().unwrap();
         // A remote that says "master" and only holds "main".
-        let source = Repository::at(folder.path().join("source")).unwrap();
+        let source = Program::at(folder.path().join("source")).unwrap();
         fs::create_dir_all(&source.root).unwrap();
         source.init().unwrap();
         for arguments in [
@@ -701,7 +598,7 @@ mod tests {
             check(source.run(arguments).unwrap()).unwrap();
         }
         let address = source.root.to_string_lossy().into_owned();
-        let copy = Repository::clone_from(&address, folder.path().join("copy")).unwrap();
+        let copy = Program::clone_from(&address, folder.path().join("copy")).unwrap();
         assert!(copy.settle_branch().unwrap());
         assert_eq!(copy.log(1, None).unwrap()[0].message, "First");
         assert_eq!(copy.status().unwrap().branch.as_deref(), Some("main"));
@@ -712,11 +609,11 @@ mod tests {
     #[test]
     fn an_empty_remote_stays_empty() {
         let folder = tempfile::tempdir().unwrap();
-        let source = Repository::at(folder.path().join("source")).unwrap();
+        let source = Program::at(folder.path().join("source")).unwrap();
         fs::create_dir_all(&source.root).unwrap();
         source.init().unwrap();
         let address = source.root.to_string_lossy().into_owned();
-        let copy = Repository::clone_from(&address, folder.path().join("copy")).unwrap();
+        let copy = Program::clone_from(&address, folder.path().join("copy")).unwrap();
         assert!(!copy.settle_branch().unwrap());
     }
 

@@ -6,6 +6,20 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+
+- **Chjave on the iPhone, reading.** A first iOS app (iOS 26.2 and later) on the same
+  core: clone the store from its Git address with an SSH key made on the iPhone (its
+  public half goes to the repository as a deploy key) or an HTTPS token; import the
+  private key exported from the Mac; open with Face ID. Then the entries, most used
+  first, searched by their letters, by folder; an entry's password, username, address,
+  2FA code and notes; copies kept off Universal Clipboard and emptied by iOS itself.
+  Sync on opening, on return and by pulling the list. In English and French.
+- **A core that needs neither `gpg` nor `git`.** With the `native` feature, `chjave-core`
+  decrypts and encrypts with rPGP and syncs with libgit2, in its own process: what iOS
+  requires. It reads what GnuPG writes, OCB packets included. The Mac and the command
+  line keep the programs.
+
 ## [0.3.1] - 2026-12-06
 
 Creating entries, reordered, and completion in zsh. Chjave 0.3.0 offers this version by

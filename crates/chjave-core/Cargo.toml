@@ -17,5 +17,19 @@ sha2 = "0.11.3"
 thiserror = "2.0.21"
 zeroize = { version = "1.9.2", features = ["derive"] }
 
+# In-process OpenPGP and Git, for a system that starts no other program
+# (the iPhone). On the Mac and in the command line, `gpg` and `git` stay.
+pgp = { version = "0.22", default-features = false, optional = true }
+# The RSA modulus size, to name a key "rsa4096" as GnuPG does.
+rsa = { version = "0.9", default-features = false, optional = true }
+rand = { version = "0.8", optional = true }
+ssh-key = { version = "0.7", default-features = false, features = ["std", "ed25519"], optional = true }
+# HTTPS through the system on Apple platforms (Secure Transport); OpenSSL,
+# built from source, only for libssh2.
+git2 = { version = "0.21", default-features = false, features = ["ssh", "https", "vendored-libgit2", "vendored-openssl"], optional = true }
+
+[features]
+native = ["dep:pgp", "dep:rsa", "dep:rand", "dep:ssh-key", "dep:git2"]
+
 [dev-dependencies]
 tempfile = "3.27.0"
