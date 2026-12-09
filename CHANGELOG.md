@@ -15,6 +15,14 @@ follow [Semantic Versioning](https://semver.org).
   first, searched by their letters, by folder; an entry's password, username, address,
   2FA code and notes; copies kept off Universal Clipboard and emptied by iOS itself.
   Sync on opening, on return and by pulling the list. In English and French.
+- **Chjave on the iPhone, writing.** Create an entry, edit it, move or rename it,
+  delete it; generate its password (random, or a PIN) and keep the recipe. Each change
+  is a commit, sent at once or when the network comes back, and finished when the app
+  is left; a fetch now and then in the background. A 2FA code is added by scanning the
+  site's QR code, reading it from a screenshot, or typing the key. When the same entry
+  changed on both sides, the two versions are shown field by field and you choose what
+  stays. The history of each entry, with its old versions to read and restore field by
+  field, and a journal of every change, yours and your other devices'.
 - **A core that needs neither `gpg` nor `git`.** With the `native` feature, `chjave-core`
   decrypts and encrypts with rPGP and syncs with libgit2, in its own process: what iOS
   requires. It reads what GnuPG writes, OCB packets included. The Mac and the command

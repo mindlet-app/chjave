@@ -2,6 +2,7 @@ import ChjaveCore
 import Foundation
 import LocalAuthentication
 import Observation
+import UIKit
 
 /// The password store, as the screens of the iPhone see it.
 ///
@@ -23,6 +24,8 @@ final class VaultModel {
     private(set) var stage: Stage
     /// Every entry, the most used first.
     private(set) var entries: [Entry] = []
+    /// The next update of the list sorts it by use again.
+    private var sortsByUse = true
     /// Where the store stands against its remote.
     private(set) var syncStatus: SyncStatus?
     private(set) var syncActivity: SyncActivity = .idle
@@ -37,6 +40,8 @@ final class VaultModel {
 
     private var vault: Vault?
     private var leftAt: Date?
+    /// A change was made while a sync ran: one more round sends it.
+    private var syncAgain = false
 
     init() {
         let ready = Places.hasStore && Keychain.contains(.secretKey)
@@ -102,6 +107,7 @@ final class VaultModel {
         if Date.now.timeIntervalSince(leftAt) >= Double(Preferences.lockDelay) {
             lock()
         } else {
+            sortsByUse = true
             Task { await synchronize() }
         }
     }
@@ -121,8 +127,32 @@ final class VaultModel {
 
     func reload() async {
         guard let vault else { return }
-        entries = (try? await Self.background { try vault.entries() }) ?? []
+        show((try? await Self.background { try vault.entries() }) ?? [])
         syncStatus = try? await Self.background { try vault.syncStatus() }
+    }
+
+    /// Puts the entries in the list. Sorted by use only when the vault
+    /// opens or the app comes back: in between, an entry just opened does
+    /// not jump to the top under the finger. Those the list does not show
+    /// yet (created, renamed, received) come first: they are the ones in
+    /// mind.
+    private func show(_ fresh: [Entry]) {
+        guard !sortsByUse, !entries.isEmpty else {
+            entries = fresh
+            sortsByUse = false
+            return
+        }
+        entries = Self.keepingOrder(fresh, of: entries)
+    }
+
+    nonisolated static func keepingOrder(_ fresh: [Entry], of shown: [Entry]) -> [Entry] {
+        let place = Dictionary(shown.enumerated().map { ($1.path, $0) }, uniquingKeysWith: { first, _ in first })
+        let new = fresh.filter { place[$0.path] == nil }
+        let known = fresh
+            .compactMap { entry in place[entry.path].map { (entry, $0) } }
+            .sorted { $0.1 < $1.1 }
+            .map(\.0)
+        return new + known
     }
 
     /// Decrypts an entry, and remembers that it was used.
@@ -185,22 +215,150 @@ final class VaultModel {
 
     // MARK: Syncing
 
-    /// Receives what the remote has, then sends what it lacks.
+    /// Receives what the remote has, then sends what it lacks. Started in
+    /// the app, it finishes even if the person leaves it: iOS gives the time
+    /// a push needs.
     func synchronize() async {
-        guard let vault, syncActivity != .syncing else { return }
-        syncActivity = .syncing
-        do {
-            let report = try await Self.background { try vault.sync() }
-            syncActivity = .idle
-            if !report.received.isEmpty || !report.sent.isEmpty {
-                entries = (try? await Self.background { try vault.entries() }) ?? entries
-            }
-        } catch let error as VaultError {
-            syncActivity = .failed(error)
-        } catch {
-            syncActivity = .failed(.Io(message: error.localizedDescription))
+        guard let vault else { return }
+        guard syncActivity != .syncing else {
+            syncAgain = true
+            return
         }
-        syncStatus = try? await Self.background { try vault.syncStatus() }
+        let assertion = UIApplication.shared.beginBackgroundTask(withName: "sync")
+        defer { UIApplication.shared.endBackgroundTask(assertion) }
+        repeat {
+            syncAgain = false
+            syncActivity = .syncing
+            do {
+                let report = try await Self.background { try vault.sync() }
+                syncActivity = .idle
+                if !report.received.isEmpty || !report.sent.isEmpty || sortsByUse,
+                   let fresh = try? await Self.background({ try vault.entries() }) {
+                    show(fresh)
+                }
+            } catch let error as VaultError {
+                syncActivity = .failed(error)
+            } catch {
+                syncActivity = .failed(.Io(message: error.localizedDescription))
+            }
+            syncStatus = try? await Self.background { try vault.syncStatus() }
+        } while syncAgain && syncActivity == .idle
+    }
+
+    var hasConflict: Bool {
+        if case .failed(.Conflict) = syncActivity { true } else { false }
+    }
+
+    /// While the vault is locked, in the background: receives and sends
+    /// without decrypting anything. The SSH key stays readable after the
+    /// first unlock of the iPhone.
+    func synchronizeInBackground() async {
+        if stage == .open {
+            await synchronize()
+            return
+        }
+        guard stage == .locked else { return }
+        let access = access()
+        _ = try? await Self.background { [keyring] in
+            let vault = try Vault.openNative(
+                storePath: Places.path(Places.store),
+                dataDir: Places.path(Places.data),
+                keyring: keyring,
+                access: access
+            )
+            return try vault.sync()
+        }
+    }
+
+    // MARK: Writing
+
+    /// Every change is a commit, sent at once; without network it waits
+    /// here, and the top bar says how many changes wait.
+    func add(_ path: String, _ secret: SecretData) async throws {
+        let vault = try opened()
+        try await Self.background {
+            try vault.add(path: path, secret: secret)
+            // A new entry comes first in the list: it is the one in mind.
+            vault.markUsed(path: path)
+        }
+        await didChange()
+    }
+
+    /// Writes an entry as edited: renamed or moved first when its name
+    /// changed, then its content. Returns where it now is.
+    func save(_ secret: SecretData, of path: String, as newPath: String) async throws {
+        let vault = try opened()
+        try await Self.background {
+            if newPath != path { try vault.rename(from: path, to: newPath) }
+            try vault.update(path: newPath, secret: secret)
+        }
+        await didChange()
+    }
+
+    func remove(_ path: String) async throws {
+        let vault = try opened()
+        try await Self.background { try vault.remove(path: path) }
+        await didChange()
+    }
+
+    func contains(_ path: String) -> Bool {
+        vault?.contains(path: path) ?? false
+    }
+
+    private func didChange() async {
+        await reload()
+        Task { await synchronize() }
+    }
+
+    // MARK: History
+
+    func versions(of path: String) async throws -> [Version] {
+        let vault = try opened()
+        return try await Self.background { try vault.versions(path: path) }
+    }
+
+    func read(_ version: Version) async throws -> SecretData {
+        let vault = try opened()
+        return try await Self.background { try vault.readVersion(version: version) }
+    }
+
+    /// Brings fields of an old version back, as a new change.
+    func restore(_ fields: [String], of path: String, from version: Version) async throws {
+        let vault = try opened()
+        _ = try await Self.background { try vault.restore(path: path, version: version, fields: fields) }
+        await didChange()
+    }
+
+    /// The name Git gives the changes of this iPhone.
+    /// The name this iPhone signs its changes with: the one of the key, as
+    /// `openNative` gives it to Git. Your changes made here carry it.
+    func author() async -> String? {
+        if let key { return Self.author(of: key.userId).name }
+        guard let vault else { return nil }
+        return try? await Self.background { vault.author() }
+    }
+
+    /// The last changes of the store, newest first, and those not sent yet.
+    func journal(limit: UInt32 = 200) async -> (history: [Commit], unsent: Set<String>) {
+        guard let vault else { return ([], []) }
+        let history = (try? await Self.background { try vault.history(limit: limit, path: nil) }) ?? []
+        let unsent = (try? await Self.background { try vault.unsent() }) ?? []
+        return (history, Set(unsent.map(\.id)))
+    }
+
+    // MARK: Conflicts
+
+    func conflicts() async throws -> [Conflict] {
+        let vault = try opened()
+        return try await Self.background { try vault.conflicts() }
+    }
+
+    /// Writes what was chosen, in one change, then sends it.
+    func settle(_ settlements: [Settlement]) async throws {
+        let vault = try opened()
+        try await Self.background { try vault.settle(settlements: settlements) }
+        syncActivity = .idle
+        await didChange()
     }
 
     // MARK: The setup's tools
@@ -231,6 +389,7 @@ final class VaultModel {
             access: access()
         )
         stage = .open
+        sortsByUse = true
         Task {
             await reload()
             await synchronize()

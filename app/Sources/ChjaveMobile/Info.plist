@@ -8,6 +8,16 @@
 		<string>Inter-VariableFont_opsz,wght.ttf</string>
 		<string>JetBrainsMono[wght].ttf</string>
 	</array>
+	<!-- A refresh now and then, while the app sleeps: the sync, nothing
+	     decrypted. See ChjaveMobileApp.refresh. -->
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>app.mindlet.chjave.refresh</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+	</array>
 	<!-- The app encrypts with OpenPGP, a standard algorithm: declared at the
 	     first TestFlight, with the French declaration. -->
 	<key>ITSAppUsesNonExemptEncryption</key>

@@ -7,3 +7,8 @@ struct EntryRoute: Hashable {
 struct FolderRoute: Hashable {
     let name: String
 }
+
+/// The versions of an entry.
+struct HistoryRoute: Hashable {
+    let path: String
+}

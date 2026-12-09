@@ -3,12 +3,19 @@ import SwiftUI
 /// One line of an entry: a mono label above, the value, the actions on the
 /// right, a hairline under it.
 struct FieldRow<Value: View, Trailing: View>: View {
-    let label: LocalizedStringKey
+    let label: SystemLabel
     @ViewBuilder let value: Value
     @ViewBuilder let trailing: Trailing
 
     init(label: LocalizedStringKey, @ViewBuilder value: () -> Value, @ViewBuilder trailing: () -> Trailing) {
-        self.label = label
+        self.label = SystemLabel(label)
+        self.value = value()
+        self.trailing = trailing()
+    }
+
+    /// With a title already translated.
+    init(title: String, @ViewBuilder value: () -> Value, @ViewBuilder trailing: () -> Trailing) {
+        self.label = SystemLabel(verbatim: title)
         self.value = value()
         self.trailing = trailing()
     }
@@ -17,7 +24,7 @@ struct FieldRow<Value: View, Trailing: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center, spacing: 4) {
                 VStack(alignment: .leading, spacing: 6) {
-                    SystemLabel(label)
+                    label
                     value
                 }
                 Spacer(minLength: 8)

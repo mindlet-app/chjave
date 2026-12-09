@@ -143,13 +143,15 @@ does itself; on the Mac the binaries stay, behind the same interface.
 
 ### Phase 2: write on the iPhone
 
-- [ ] Create, edit, move and rename, delete; the generator with its recipe
-- [ ] Each change a commit, pushed at once or when the network comes back
-- [ ] "Sync now" finished after leaving the app (`BGContinuedProcessingTask`, with
-      its system progress), and a fetch now and then in the background
-- [ ] Conflicts chosen field by field, the sync journal
-- [ ] History of an entry and restore, as `⌘Y` on the Mac
-- [ ] Add a 2FA code: scan the QR code with the camera, read it from a screenshot or a
+- [x] Create, edit, move and rename, delete; the generator with its recipe
+- [x] Each change a commit, pushed at once or when the network comes back
+- [x] "Sync now" finished after leaving the app, and a fetch now and then in the
+      background (`BGAppRefreshTask`). A sync is a few kilobytes: the time iOS grants
+      an app that leaves is enough, without `BGContinuedProcessingTask` and its system
+      progress, kept for a first clone of a large store
+- [x] Conflicts chosen field by field, the sync journal
+- [x] History of an entry and restore, as `⌘Y` on the Mac
+- [x] Add a 2FA code: scan the QR code with the camera, read it from a screenshot or a
       photo, or paste the secret key
 
 ### Phase 3: AutoFill

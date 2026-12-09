@@ -6,11 +6,18 @@ import SwiftUI
 /// copies sit under the thumb.
 struct EntryDetailView: View {
     @Environment(VaultModel.self) private var vault
-    let path: String
+    @Environment(\.dismiss) private var dismiss
+    /// Where the entry is: it changes when the entry is renamed or moved.
+    @State private var path: String
 
     @State private var secret: SecretData?
     @State private var failure: String?
     @State private var isRevealed = false
+    @State private var isEditing = false
+
+    init(path: String) {
+        _path = State(initialValue: path)
+    }
 
     var body: some View {
         Group {
@@ -41,18 +48,41 @@ struct EntryDetailView: View {
                         .foregroundStyle(.ink)
                 }
             }
+            if secret != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Edit") { isEditing = true }
+                }
+            }
+        }
+        .sheet(isPresented: $isEditing) {
+            if let secret {
+                EntryEditor(mode: .edit(path: path, secret: secret)) { newPath in
+                    guard !newPath.isEmpty else {
+                        dismiss()
+                        return
+                    }
+                    path = newPath
+                    Task { await load() }
+                }
+            }
+        }
+        .navigationDestination(for: HistoryRoute.self) { route in
+            HistoryView(path: route.path)
         }
         .safeAreaInset(edge: .bottom) {
             if let secret {
                 actions(secret)
             }
         }
-        .task {
-            do {
-                secret = try await vault.read(path)
-            } catch {
-                failure = describe(error)
-            }
+        .task { await load() }
+    }
+
+    private func load() async {
+        do {
+            secret = try await vault.read(path)
+            failure = nil
+        } catch {
+            failure = describe(error)
         }
     }
 
@@ -118,6 +148,22 @@ struct EntryDetailView: View {
                             .textSelection(.enabled)
                     }
                 }
+                NavigationLink(value: HistoryRoute(path: path)) {
+                    HStack(spacing: 12) {
+                        Icon(.Icons.history)
+                        Text("History")
+                            .font(.inter(17))
+                        Spacer()
+                        Icon(.Icons.right, size: 14)
+                            .foregroundStyle(.tertiaryInk)
+                    }
+                    .foregroundStyle(.ink)
+                    .padding(.horizontal, 20)
+                    .frame(minHeight: 52)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                Rule()
                 HStack {
                     SystemLabel(verbatim: "\(path).gpg", color: .tertiaryInk)
                     Spacer()

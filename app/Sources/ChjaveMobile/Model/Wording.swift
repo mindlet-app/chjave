@@ -61,7 +61,7 @@ private func describe(_ error: VaultError) -> String {
     case .Offline:
         String(localized: "The remote cannot be reached. Changes wait here until the network comes back.")
     case .Conflict:
-        String(localized: "The same entry changed here and elsewhere. Settle it from the Mac for now.")
+        String(localized: "The same entry changed here and elsewhere. Choose what stays from the list of entries.")
     case .AccessDenied:
         String(localized: "The remote refused this iPhone. Add its SSH key to the repository as a deploy key, with write access.")
     case .HostKeyChanged(let host):

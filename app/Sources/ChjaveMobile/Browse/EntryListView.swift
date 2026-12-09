@@ -5,11 +5,18 @@ import SwiftUI
 struct EntryListView: View {
     @Environment(VaultModel.self) private var vault
     @State private var query = ""
+    @State private var isCreating = false
+    @State private var isSettling = false
     /// Only the entries of this folder, when the list is opened from one.
     var folder: String?
 
     var body: some View {
         List {
+            if vault.hasConflict {
+                Section {
+                    conflictBanner
+                }
+            }
             Section {
                 ForEach(hits, id: \.entry.path) { hit in
                     NavigationLink(value: EntryRoute(path: hit.entry.path)) {
@@ -47,6 +54,24 @@ struct EntryListView: View {
                 SyncState()
                     .padding(.horizontal, 6)
             }
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    isCreating = true
+                } label: {
+                    Label {
+                        Text("New entry")
+                    } icon: {
+                        Icon(.Icons.plus)
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $isCreating) {
+            EntryEditor(mode: .new(folder: folder ?? ""))
+        }
+        .sheet(isPresented: $isSettling) {
+            ConflictView()
         }
         .navigationDestination(for: EntryRoute.self) { route in
             EntryDetailView(path: route.path)
@@ -63,6 +88,40 @@ struct EntryListView: View {
             return entries.map { SearchHit(entry: $0, namePositions: []) }
         }
         return searchEntries(entries: entries, query: query)
+    }
+
+    /// The sync stopped on a conflict: said at the top of the list, where it
+    /// cannot be missed, and settled from here.
+    private var conflictBanner: some View {
+        Button {
+            isSettling = true
+        } label: {
+            HStack(spacing: 12) {
+                Icon(.Icons.warn)
+                    .foregroundStyle(.danger)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("An entry changed here and elsewhere")
+                        .font(.inter(16, weight: .semibold))
+                        .foregroundStyle(.ink)
+                    Text("Nothing is sent until you choose what stays.")
+                        .font(.inter(14))
+                        .foregroundStyle(.secondaryInk)
+                }
+                Spacer(minLength: 8)
+                Icon(.Icons.right, size: 14)
+                    .foregroundStyle(.ink)
+            }
+            .padding(14)
+            .background(Color.surface)
+            .overlay(alignment: .leading) {
+                Rectangle().fill(Color.danger).frame(width: 3)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20))
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.paper)
     }
 
     private var header: some View {

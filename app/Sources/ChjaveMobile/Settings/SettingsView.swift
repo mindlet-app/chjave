@@ -76,6 +76,9 @@ struct SettingsView: View {
                         Text(verbatim: branch).font(.mono(14, weight: .regular))
                     }
                 }
+                NavigationLink("Journal") {
+                    JournalView()
+                }
                 Button("Sync now") { Task { await vault.synchronize() } }
                     .disabled(vault.syncActivity == .syncing)
                 if case .failed(let error) = vault.syncActivity {

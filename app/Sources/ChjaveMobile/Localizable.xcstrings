@@ -11,6 +11,32 @@
         }
       }
     },
+    "%@ taken off" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ retiré"
+          }
+        }
+      }
+    },
+    "%@ · %lld bits" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld bits"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$lld bits"
+          }
+        }
+      }
+    },
     "%@ · cleared in %lld s" : {
       "localizations" : {
         "en" : {
@@ -33,6 +59,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld entrées"
+          }
+        }
+      }
+    },
+    "%lld entries changed on both sides." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld entrées modifiées des deux côtés."
           }
         }
       }
@@ -93,6 +129,16 @@
         }
       }
     },
+    "%lld versions" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld versions"
+          }
+        }
+      }
+    },
     "%u to send" : {
       "localizations" : {
         "fr" : {
@@ -133,6 +179,16 @@
         }
       }
     },
+    "A folder is a directory of your repository, created with its first entry." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un dossier est un répertoire de ton dépôt, créé avec sa première entrée."
+          }
+        }
+      }
+    },
     "A folder is a directory of your repository. Its name is visible in Git; its content is encrypted." : {
       "localizations" : {
         "fr" : {
@@ -159,6 +215,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Un jeton en lecture et écriture"
+          }
+        }
+      }
+    },
+    "Add a 2FA code" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un code 2FA"
+          }
+        }
+      }
+    },
+    "Add to %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter à %@"
+          }
+        }
+      }
+    },
+    "Add to the entry" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter à l’entrée"
           }
         }
       }
@@ -203,12 +289,62 @@
         }
       }
     },
+    "An entry changed here and elsewhere" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une entrée a changé ici et ailleurs"
+          }
+        }
+      }
+    },
     "An entry named %@ already exists." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Une entrée nommée %@ existe déjà."
+          }
+        }
+      }
+    },
+    "An old version restored" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une ancienne version restaurée"
+          }
+        }
+      }
+    },
+    "Another password" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un autre mot de passe"
+          }
+        }
+      }
+    },
+    "Avoid look-alikes (0 O, 1 l I)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Éviter les sosies (0 O, 1 l I)"
+          }
+        }
+      }
+    },
+    "Both sides changed it before syncing. Nothing is lost: choose what stays, field by field. Both versions stay in the history." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les deux côtés l’ont modifiée avant de se synchroniser. Rien n’est perdu : choisis ce qui reste, champ par champ. Les deux versions restent dans l’historique."
           }
         }
       }
@@ -233,12 +369,72 @@
         }
       }
     },
+    "Cancel" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuler"
+          }
+        }
+      }
+    },
     "Cannot open this entry" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible d’ouvrir cette entrée"
+          }
+        }
+      }
+    },
+    "Cannot read this version" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire cette version"
+          }
+        }
+      }
+    },
+    "Changed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifiée"
+          }
+        }
+      }
+    },
+    "Changed since" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifié depuis"
+          }
+        }
+      }
+    },
+    "Changed: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifiée : %@"
+          }
+        }
+      }
+    },
+    "Check the key" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifier la clé"
           }
         }
       }
@@ -303,6 +499,16 @@
         }
       }
     },
+    "Conflict settled" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conflit réglé"
+          }
+        }
+      }
+    },
     "Copy the 2FA code" : {
       "localizations" : {
         "fr" : {
@@ -363,6 +569,96 @@
         }
       }
     },
+    "Created" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créée"
+          }
+        }
+      }
+    },
+    "Current" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actuelle"
+          }
+        }
+      }
+    },
+    "Delete %@?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer %@ ?"
+          }
+        }
+      }
+    },
+    "Delete the entry" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer l’entrée"
+          }
+        }
+      }
+    },
+    "Deleted" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimée"
+          }
+        }
+      }
+    },
+    "Digits" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiffres"
+          }
+        }
+      }
+    },
+    "Each save is a version, kept in the Git history. Open one to read it or bring its fields back." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque enregistrement est une version, gardée dans l’historique Git. Ouvres-en une pour la lire ou en reprendre des champs."
+          }
+        }
+      }
+    },
+    "Edit" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier"
+          }
+        }
+      }
+    },
+    "Email or login" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-mail ou identifiant"
+          }
+        }
+      }
+    },
     "Enter the passphrase" : {
       "localizations" : {
         "fr" : {
@@ -419,6 +715,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tout est là."
+          }
+        }
+      }
+    },
+    "Expires" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expire"
           }
         }
       }
@@ -493,12 +799,32 @@
         }
       }
     },
+    "Fair" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moyen"
+          }
+        }
+      }
+    },
     "Fetch the vault" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Récupérer le coffre"
+          }
+        }
+      }
+    },
+    "Folder" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dossier"
           }
         }
       }
@@ -513,6 +839,26 @@
         }
       }
     },
+    "Generate" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Générer"
+          }
+        }
+      }
+    },
+    "Generator" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Générateur"
+          }
+        }
+      }
+    },
     "Git failed: %@" : {
       "localizations" : {
         "fr" : {
@@ -523,12 +869,35 @@
         }
       }
     },
+    "GitHub" : {
+      "shouldTranslate" : false
+    },
     "Hide the password" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Masquer le mot de passe"
+          }
+        }
+      }
+    },
+    "Hide the passwords" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer les mots de passe"
+          }
+        }
+      }
+    },
+    "History" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Historique"
           }
         }
       }
@@ -553,6 +922,16 @@
         }
       }
     },
+    "Imported" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importée"
+          }
+        }
+      }
+    },
     "Imported, protected by its passphrase." : {
       "localizations" : {
         "fr" : {
@@ -569,6 +948,49 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dans ce dossier"
+          }
+        }
+      }
+    },
+    "It disappears from this iPhone, then from your Mac and the other devices at the next sync. Its 2FA code goes with it: check that you have the recovery codes. It stays in the Git history." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elle disparaît de cet iPhone, puis de ton Mac et des autres appareils à la prochaine synchro. Son code 2FA part avec elle : vérifie que tu as les codes de secours. Elle reste dans l’historique Git."
+          }
+        }
+      }
+    },
+    "JBSW Y3DP EHPK 3PXP" : {
+      "shouldTranslate" : false
+    },
+    "Journal" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Journal"
+          }
+        }
+      }
+    },
+    "Keep this choice" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garder ce choix"
+          }
+        }
+      }
+    },
+    "Kept" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gardée"
           }
         }
       }
@@ -599,6 +1021,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clés"
+          }
+        }
+      }
+    },
+    "Kind" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type"
+          }
+        }
+      }
+    },
+    "Later" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus tard"
+          }
+        }
+      }
+    },
+    "Length" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Longueur"
           }
         }
       }
@@ -673,6 +1125,66 @@
         }
       }
     },
+    "Name" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom"
+          }
+        }
+      }
+    },
+    "New entry" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvelle entrée"
+          }
+        }
+      }
+    },
+    "New folder" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouveau dossier"
+          }
+        }
+      }
+    },
+    "New folder…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouveau dossier…"
+          }
+        }
+      }
+    },
+    "No QR code in this picture." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun QR code dans cette image."
+          }
+        }
+      }
+    },
+    "No changes yet" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun changement pour l’instant"
+          }
+        }
+      }
+    },
     "No entries yet" : {
       "localizations" : {
         "fr" : {
@@ -689,6 +1201,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucune entrée ne s’appelle %@."
+          }
+        }
+      }
+    },
+    "No folder" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun dossier"
+          }
+        }
+      }
+    },
+    "No history" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas d’historique"
           }
         }
       }
@@ -713,6 +1245,16 @@
         }
       }
     },
+    "Not saved" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non enregistrée"
+          }
+        }
+      }
+    },
     "Not synced" : {
       "localizations" : {
         "fr" : {
@@ -729,6 +1271,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Notes"
+          }
+        }
+      }
+    },
+    "Nothing is sent until you choose what stays." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n’est envoyé tant que tu n’as pas choisi ce qui reste."
           }
         }
       }
@@ -863,6 +1415,16 @@
         }
       }
     },
+    "PIN code" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code PIN"
+          }
+        }
+      }
+    },
     "Passphrase" : {
       "localizations" : {
         "fr" : {
@@ -903,12 +1465,62 @@
         }
       }
     },
+    "Point at the QR code the site shows." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vise le QR code que montre le site."
+          }
+        }
+      }
+    },
+    "Random" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aléatoire"
+          }
+        }
+      }
+    },
+    "Read it from a screenshot" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le lire dans une capture d’écran"
+          }
+        }
+      }
+    },
     "Ready" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Prêt"
+          }
+        }
+      }
+    },
+    "Recognized" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconnu"
+          }
+        }
+      }
+    },
+    "Recovery codes, answers…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codes de secours, réponses…"
           }
         }
       }
@@ -923,12 +1535,42 @@
         }
       }
     },
+    "Remove the 2FA code" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer le code 2FA"
+          }
+        }
+      }
+    },
     "Removes the store, the key and the SSH key from this iPhone. Your Mac and the repository keep everything." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Retire de cet iPhone le magasin, la clé et la clé SSH. Ton Mac et le dépôt gardent tout."
+          }
+        }
+      }
+    },
+    "Renamed from %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renommée depuis %@"
+          }
+        }
+      }
+    },
+    "Replace" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacer"
           }
         }
       }
@@ -953,6 +1595,26 @@
         }
       }
     },
+    "Restore" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurer"
+          }
+        }
+      }
+    },
+    "Restore…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurer…"
+          }
+        }
+      }
+    },
     "Reveal the password" : {
       "localizations" : {
         "fr" : {
@@ -963,12 +1625,52 @@
         }
       }
     },
+    "Reveal the passwords" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les mots de passe"
+          }
+        }
+      }
+    },
     "SSH key of this iPhone" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clé SSH de cet iPhone"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer"
+          }
+        }
+      }
+    },
+    "Scan another code" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanner un autre code"
+          }
+        }
+      }
+    },
+    "Scan with the camera" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanner avec l’appareil photo"
           }
         }
       }
@@ -1013,12 +1715,52 @@
         }
       }
     },
+    "Shared with %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partagée avec %@"
+          }
+        }
+      }
+    },
+    "Site" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Site"
+          }
+        }
+      }
+    },
     "Step %lld of 3" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Étape %lld sur 3"
+          }
+        }
+      }
+    },
+    "Strong" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fort"
+          }
+        }
+      }
+    },
+    "Symbols" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symboles"
           }
         }
       }
@@ -1039,6 +1781,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Synchronisation"
+          }
+        }
+      }
+    },
+    "TOTP" : {
+      "shouldTranslate" : false
+    },
+    "The entry" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’entrée"
+          }
+        }
+      }
+    },
+    "The fields ticked take their old value, as a new version. The current one stays in the history." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les champs cochés reprennent leur ancienne valeur, dans une nouvelle version. L’actuelle reste dans l’historique."
           }
         }
       }
@@ -1073,6 +1838,16 @@
         }
       }
     },
+    "The name “%@” is visible in the Git repository. Everything else is encrypted." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le nom « %@ » se voit dans le dépôt Git. Tout le reste est chiffré."
+          }
+        }
+      }
+    },
     "The remote cannot be reached. Changes wait here until the network comes back." : {
       "localizations" : {
         "fr" : {
@@ -1093,12 +1868,12 @@
         }
       }
     },
-    "The same entry changed here and elsewhere. Settle it from the Mac for now." : {
+    "The same entry changed here and elsewhere. Choose what stays from the list of entries." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La même entrée a changé ici et ailleurs. Règle-le depuis le Mac pour l’instant."
+            "value" : "La même entrée a changé ici et ailleurs. Choisis ce qui reste depuis la liste des entrées."
           }
         }
       }
@@ -1109,6 +1884,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le même coffre que sur ton Mac, à jour, lisible même sans réseau."
+          }
+        }
+      }
+    },
+    "The site will ask for it" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le site va le demander"
           }
         }
       }
@@ -1139,6 +1924,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La double authentification de cette entrée n’est pas valide."
+          }
+        }
+      }
+    },
+    "Then named %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nommée alors %@"
           }
         }
       }
@@ -1203,6 +1998,36 @@
         }
       }
     },
+    "This iPhone" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet iPhone"
+          }
+        }
+      }
+    },
+    "This is an export of Google Authenticator: add each code from its own QR code, on the site." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C’est un export de Google Authenticator : ajoute chaque code depuis son propre QR code, sur le site."
+          }
+        }
+      }
+    },
+    "This is not a 2FA setup. The QR code of a site starts with otpauth://." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce n’est pas une activation 2FA. Le QR code d’un site commence par otpauth://."
+          }
+        }
+      }
+    },
     "This name cannot be used for an entry." : {
       "localizations" : {
         "fr" : {
@@ -1233,6 +2058,16 @@
         }
       }
     },
+    "To send" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À envoyer"
+          }
+        }
+      }
+    },
     "To turn Face ID on, lock, then unlock once with the passphrase from the setup." : {
       "localizations" : {
         "fr" : {
@@ -1249,6 +2084,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Jeton"
+          }
+        }
+      }
+    },
+    "Try another key" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essayer une autre clé"
+          }
+        }
+      }
+    },
+    "Two versions of %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deux versions de %@."
+          }
+        }
+      }
+    },
+    "Type the key by hand" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taper la clé à la main"
+          }
+        }
+      }
+    },
+    "Type the key the site gives under its QR code, or paste the whole otpauth:// address." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tape la clé que le site donne sous son QR code, ou colle l’adresse otpauth:// entière."
+          }
+        }
+      }
+    },
+    "Type this code on the site to finish turning 2FA on. Then save the entry." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tape ce code sur le site pour finir d’activer la 2FA. Puis enregistre l’entrée."
           }
         }
       }
@@ -1323,6 +2208,16 @@
         }
       }
     },
+    "Use this password" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser ce mot de passe"
+          }
+        }
+      }
+    },
     "Username" : {
       "localizations" : {
         "fr" : {
@@ -1343,12 +2238,62 @@
         }
       }
     },
+    "Variable" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Variable"
+          }
+        }
+      }
+    },
     "Version" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Version"
+          }
+        }
+      }
+    },
+    "Versions" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versions"
+          }
+        }
+      }
+    },
+    "Very strong" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Très fort"
+          }
+        }
+      }
+    },
+    "Waiting to be sent" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente d’envoi"
+          }
+        }
+      }
+    },
+    "Weak" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faible"
           }
         }
       }
@@ -1383,6 +2328,16 @@
         }
       }
     },
+    "You" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toi"
+          }
+        }
+      }
+    },
     "Your key lives in two places" : {
       "localizations" : {
         "fr" : {
@@ -1403,6 +2358,19 @@
         }
       }
     },
+    "Your other device" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ton autre appareil"
+          }
+        }
+      }
+    },
+    "example.com" : {
+      "shouldTranslate" : false
+    },
     "git@github.com:you/password-store.git" : {
       "localizations" : {
         "fr" : {
@@ -1412,6 +2380,9 @@
           }
         }
       }
+    },
+    "github" : {
+      "shouldTranslate" : false
     }
   },
   "version" : "1.0"
