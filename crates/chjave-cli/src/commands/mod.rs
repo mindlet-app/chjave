@@ -9,6 +9,7 @@ pub mod doctor;
 pub mod env;
 pub mod generate;
 pub mod help;
+pub mod hook;
 pub mod init;
 pub mod ls;
 pub mod mcp;

@@ -565,6 +565,7 @@ fn action(m: &Messages, command: &str, id: &str) -> String {
         ("show", "field") => " _chjave_fields".to_string(),
         ("help", "topic") => " _chjave_topics".to_string(),
         ("completion", "shell") => "(zsh)".to_string(),
+        ("hook", "tool") => "(direnv)".to_string(),
         ("init", "clone") => "_urls".to_string(),
         (_, "with") => " _chjave_ask with".to_string(),
         (_, "env_file" | "from_file" | "import_key") => "_files".to_string(),
@@ -592,7 +593,7 @@ fn names_of(arg: &Arg) -> Vec<String> {
 /// "Voir une entrée. Le mot de passe…" → "Voir une entrée".
 fn first_sentence(text: &str) -> String {
     let text = text.trim();
-    let end = text.find(". ").map_or(text.len(), |end| end);
+    let end = text.find(". ").unwrap_or(text.len());
     text[..end].trim_end_matches('.').to_string()
 }
 
@@ -636,8 +637,8 @@ mod tests {
     fn every_command_is_offered_with_its_description() {
         let text = script(Lang::Fr);
         for name in [
-            "show", "otp", "ls", "add", "gen", "run", "env", "sync", "status", "init", "doctor",
-            "mcp",
+            "show", "otp", "ls", "add", "gen", "run", "env", "hook", "sync", "status", "init",
+            "doctor", "mcp",
         ] {
             assert!(text.contains(&format!("    '{name}:")), "{name} missing");
         }

@@ -248,6 +248,13 @@ pub fn resolve(ctx: &Ctx, source: &SourceArgs) -> Result<Vec<Variable>, Failure>
     if let Some(twice) = variables.iter().find(|v| !seen.insert(v.name.as_str())) {
         return Err(Failure::Usage(m.variable_twice(&twice.name)));
     }
+    // A key file may hold any byte; a variable ends at the first NUL.
+    if let Some(cut) = variables
+        .iter()
+        .find(|v| v.file().is_none() && v.value.contains('\0'))
+    {
+        return Err(Failure::message(m.variable_with_nul(&cut.name)));
+    }
     Ok(variables)
 }
 

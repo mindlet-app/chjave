@@ -4,10 +4,16 @@
 //! `eval "$(chjave env)"` or a `.envrc` that does the same. On a terminal
 //! the values are masked, as `show` masks a password, unless `--reveal`.
 //!
+//! With direnv, `chjave hook direnv` does it and watches the file.
+//!
+//! A shell gives a few variables a meaning of its own: `PROMPT_COMMAND` is
+//! a command, run at each prompt. A project file could run anything with
+//! those, so they are refused here.
+//!
 //! A key file cannot be given this way: once the shell has it, nobody is
 //! left to remove it. `chjave run` gives those.
 
-use chjave_core::dev::export_line;
+use chjave_core::dev::{export_line, is_run_by_shells};
 use serde::Serialize;
 
 use super::MASK;
@@ -30,6 +36,15 @@ pub fn run(ctx: &Ctx, args: &EnvArgs) -> Outcome {
         return Err(Failure::with_detail(
             m.env_no_files(&file.name),
             m.env_no_files_hint(),
+        ));
+    }
+    if let Some(variable) = variables
+        .iter()
+        .find(|v| is_run_by_shells(&v.name, &v.value))
+    {
+        return Err(Failure::with_detail(
+            m.env_run_by_shell(&variable.name),
+            m.env_run_by_shell_hint(),
         ));
     }
 

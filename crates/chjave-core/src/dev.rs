@@ -198,6 +198,27 @@ pub fn export_line(name: &str, value: &str) -> String {
     format!("export {name}='{}'", value.replace('\'', r"'\''"))
 }
 
+/// True when a shell that receives this variable would run what it holds.
+///
+/// `eval "$(chjave env)"` never runs a value, but a shell gives some names
+/// a meaning: a command for each prompt, a file read by every script. The
+/// prompts and the numbers of bash are expanded, `$(…)` included: those are
+/// only refused when there is something to expand.
+///
+/// Programs have such variables too (`PATH`, `EDITOR`), and those are
+/// useful: a `.env.chjave` is to be read like the code beside it.
+pub fn is_run_by_shells(name: &str, value: &str) -> bool {
+    match name {
+        "PROMPT_COMMAND" | "BASH_ENV" | "ZDOTDIR" => true,
+        // Often just `ENV=production`. For `sh`, the file to read first.
+        "ENV" => value.contains(['$', '`', '/']),
+        "PS0" | "PS1" | "PS2" | "PS3" | "PS4" | "PROMPT" | "PROMPT2" | "PROMPT3" | "PROMPT4"
+        | "RPROMPT" | "RPROMPT2" | "RPS1" | "RPS2" | "SPROMPT" | "HISTCMD" | "LINENO"
+        | "OPTIND" | "RANDOM" | "SECONDS" | "SRANDOM" => value.contains(['$', '`']),
+        _ => false,
+    }
+}
+
 // ------------------------------------------------------------ references
 
 /// What a reference gives of an entry.
@@ -593,6 +614,18 @@ mod tests {
     fn quotes_for_the_shell() {
         assert_eq!(export_line("A", "it's"), r"export A='it'\''s'");
         assert_eq!(export_line("B", "$HOME `x`"), "export B='$HOME `x`'");
+    }
+
+    #[test]
+    fn knows_what_a_shell_would_run() {
+        assert!(is_run_by_shells("PROMPT_COMMAND", "ls"));
+        assert!(is_run_by_shells("BASH_ENV", "./setup.sh"));
+        assert!(is_run_by_shells("ENV", "./setup.sh"));
+        assert!(is_run_by_shells("PS1", "$(ls) "));
+        assert!(is_run_by_shells("OPTIND", "a[$(ls)]"));
+        assert!(!is_run_by_shells("ENV", "production"));
+        assert!(!is_run_by_shells("PROMPT", "You are a helpful assistant."));
+        assert!(!is_run_by_shells("STRIPE_KEY", "$(ls) `ls`"));
     }
 
     #[test]

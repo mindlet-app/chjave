@@ -52,6 +52,7 @@ pub enum Command {
     Gen(GenArgs),
     Run(RunArgs),
     Env(EnvArgs),
+    Hook(HookArgs),
     Sync,
     Status,
     Init(InitArgs),
@@ -73,6 +74,7 @@ impl Command {
             Command::Gen(_) => "gen",
             Command::Run(_) => "run",
             Command::Env(_) => "env",
+            Command::Hook(_) => "hook",
             Command::Sync => "sync",
             Command::Status => "status",
             Command::Init(_) => "init",
@@ -261,6 +263,18 @@ pub struct EnvArgs {
 
     #[arg(long)]
     pub reveal: bool,
+}
+
+#[derive(Args, Debug)]
+pub struct HookArgs {
+    #[arg(value_enum, value_name = "TOOL")]
+    pub tool: HookTool,
+}
+
+/// The tools `hook` writes for.
+#[derive(ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HookTool {
+    Direnv,
 }
 
 #[derive(Args, Debug)]

@@ -1308,6 +1308,135 @@ fn a_value_can_be_made_of_others() {
     );
 }
 
+/// Every file under `folder` that holds `text`.
+fn files_with(folder: &Path, text: &str) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    for item in fs::read_dir(folder).unwrap().flatten() {
+        let path = item.path();
+        if path.is_dir() {
+            found.extend(files_with(&path, text));
+        } else if fs::read(&path).is_ok_and(|bytes| {
+            bytes
+                .windows(text.len())
+                .any(|window| window == text.as_bytes())
+        }) {
+            found.push(path);
+        }
+    }
+    found
+}
+
+/// direnv is not needed: two functions stand in for those of its library,
+/// as it calls them, and the hook is read by bash as direnv reads it. zsh
+/// is there for `eval "$(chjave env)"`, which prints the same lines.
+#[test]
+fn a_shell_gets_hostile_values_whole_and_runs_none() {
+    let Some(sandbox) = Sandbox::with_store() else {
+        return;
+    };
+    let line = "'; touch pwned; '\"$(touch pwned)`touch pwned`${HOME}\\";
+    let text = format!("{line}\n-n * ~ !! é\t\r\n)\nEOF\n{line}\n\n");
+    fs::write(sandbox.path("hostile"), &text).unwrap();
+    let file = sandbox.path("hostile");
+    let added = sandbox.run(&[
+        "add",
+        "aurore/dev/text",
+        "--from-file",
+        file.to_str().unwrap(),
+    ]);
+    assert_eq!(added.code, 0, "{}", added.err);
+    fs::remove_file(file).unwrap();
+    sandbox.add_dev("aurore/dev/line", line, &[]);
+    let project = sandbox.project(
+        "TEXT=chjave://aurore/dev/text#all\n\
+         LINE=chjave://aurore/dev/line\n\
+         BOTH=<${LINE}|${TEXT}>\n\
+         ENV=production\n",
+    );
+    fs::write(project.join(".envrc"), "use chjave\n").unwrap();
+    fs::create_dir(sandbox.path("tmp")).unwrap();
+
+    let program = Path::new(env!("CARGO_BIN_EXE_chjave")).parent().unwrap();
+    let path = std::env::join_paths(std::iter::once(program.to_path_buf()).chain(
+        std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
+    ))
+    .unwrap();
+    // The end of `use` in direnv: what it returns is what the .envrc says.
+    let direnv = "watch_file() { printf 'watched %s\\n' \"$@\"; }\n\
+                  use() { local cmd=$1; shift; \"use_$cmd\" \"$@\"; }\n\
+                  eval \"$(chjave hook direnv)\"\n\
+                  . ./.envrc || exit 9\n";
+    let plain = "eval \"$(chjave env)\" || exit 9\n";
+    let print = "printf '%s' \"$BOTH\"; [ \"$ENV\" = production ]";
+    for (shell, options, start) in [
+        ("bash", "--norc", direnv),
+        ("bash", "--norc", plain),
+        ("zsh", "-f", plain),
+    ] {
+        if !installed(shell) {
+            continue;
+        }
+        let run = |then: &str| {
+            finish(
+                sandbox
+                    .isolated(shell)
+                    .current_dir(&project)
+                    .env("PATH", &path)
+                    .env("TMPDIR", sandbox.path("tmp"))
+                    .args([options, "-c", &format!("{start}{then}")]),
+                None,
+            )
+        };
+        let loaded = run(print);
+        assert_eq!(loaded.code, 0, "{shell}: {}", loaded.err);
+        let watched = if start == direnv {
+            "watched .env.chjave\n"
+        } else {
+            ""
+        };
+        assert_eq!(loaded.out, format!("{watched}<{line}|{text}>"), "{shell}");
+        assert!(!project.join("pwned").exists(), "{shell} ran a value");
+        assert_eq!(loaded.err, "", "{shell}");
+    }
+    // Nothing in clear was left on the disk, temporary folder included.
+    let clear = files_with(sandbox.folder.path(), "touch pwned");
+    assert!(clear.is_empty(), "{clear:?}");
+
+    // A problem: the .envrc fails, and nothing is loaded.
+    fs::write(project.join(".env.chjave"), "A=1\nB=chjave://aurore/nope\n").unwrap();
+    let failed = finish(
+        sandbox
+            .isolated("bash")
+            .current_dir(&project)
+            .env("PATH", &path)
+            .args(["--norc", "-c", &format!("{direnv}echo loaded")]),
+        None,
+    );
+    assert_eq!(failed.code, 9, "{}", failed.err);
+    assert!(!failed.out.contains("loaded"), "{}", failed.out);
+    assert!(failed.err.contains("aurore/nope"), "{}", failed.err);
+}
+
+#[test]
+fn a_project_file_never_gives_a_shell_a_command() {
+    let Some(sandbox) = Sandbox::with_store() else {
+        return;
+    };
+    for line in [
+        "PROMPT_COMMAND=touch pwned",
+        "BASH_ENV=./setup.sh",
+        "PS1='$(touch pwned) '",
+        "OPTIND='a[$(touch pwned)]'",
+    ] {
+        let project = sandbox.project(&format!("{line}\n"));
+        let refused = sandbox.run_in(&project, &["env"]);
+        assert_eq!((refused.code, refused.out.as_str()), (1, ""), "{line}");
+        assert!(!refused.err.contains("pwned"), "{}", refused.err);
+        // One program can still have it.
+        assert_eq!(sandbox.run_in(&project, &["run", "--", "true"]).code, 0);
+    }
+}
+
 #[test]
 fn run_explains_what_is_wrong() {
     let Some(sandbox) = Sandbox::with_store() else {

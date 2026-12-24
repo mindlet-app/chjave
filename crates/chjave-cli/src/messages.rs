@@ -1383,6 +1383,10 @@ impl Messages {
                 "Print the variables of chjave run as export lines, for a shell or direnv.",
                 "Écrire les variables de chjave run en lignes export, pour un shell ou direnv.",
             ),
+            "hook" => self.pick(
+                "Print what connects Chjave to direnv: a project then loads its secrets with use chjave.",
+                "Écrire ce qui relie Chjave à direnv : un projet charge alors ses secrets avec use chjave.",
+            ),
             "sync" => self.pick(
                 "Receive then send the changes of the store.",
                 "Recevoir puis envoyer les changements du coffre.",
@@ -1517,9 +1521,18 @@ impl Messages {
                     "eval \"$(chjave env)\"",
                     self.pick("load them in this shell", "les charger dans ce shell"),
                 ),
+            ],
+            "hook" => vec![
                 (
-                    "echo 'eval \"$(chjave env)\"' > .envrc",
-                    self.pick("with direnv", "avec direnv"),
+                    "eval \"$(chjave hook direnv)\"",
+                    self.pick(
+                        "in ~/.config/direnv/direnvrc, once",
+                        "dans ~/.config/direnv/direnvrc, une fois",
+                    ),
+                ),
+                (
+                    "echo 'use chjave' > .envrc && direnv allow",
+                    self.pick("in a project", "dans un projet"),
                 ),
             ],
             "init" => vec![
@@ -1682,6 +1695,7 @@ impl Messages {
                 "une commande, ou codes pour les codes de sortie",
             ),
             ("completion", "shell") => self.pick("the shell: zsh", "le shell : zsh"),
+            ("hook", "tool") => self.pick("the tool: direnv", "l'outil : direnv"),
             _ => "",
         }
     }
@@ -2006,6 +2020,32 @@ impl Messages {
             "Personne ne supprimerait le fichier ensuite. Utilise chjave run -- <programme>.",
         )
         .to_string()
+    }
+
+    pub fn env_run_by_shell(&self, name: &str) -> String {
+        match self.lang {
+            Lang::En => format!("{name} is refused: a shell runs what this variable holds."),
+            Lang::Fr => {
+                format!("{name} est refusée : un shell exécute ce que contient cette variable.")
+            }
+        }
+    }
+
+    pub fn env_run_by_shell_hint(&self) -> String {
+        self.pick(
+            "A project file never runs a command here. chjave run gives it to one program.",
+            "Un fichier de projet ne lance jamais de commande ici. chjave run la donne à un seul programme.",
+        )
+        .to_string()
+    }
+
+    pub fn variable_with_nul(&self, name: &str) -> String {
+        match self.lang {
+            Lang::En => format!("{name} holds a NUL character: no program can receive it."),
+            Lang::Fr => {
+                format!("{name} contient un caractère nul : aucun programme ne peut le recevoir.")
+            }
+        }
     }
 
     pub fn file_kept_as_is(&self) -> &'static str {
