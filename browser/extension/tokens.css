@@ -1,0 +1,27 @@
+/* Written by design/export_browser_assets.py from design/kit.py. Do not edit. */
+:root {
+  color-scheme: light dark;
+  --paper: #F5F3EC;
+  --surface: #ECE8DE;
+  --hairline: #DAD5C8;
+  --ink: #0B0C0F;
+  --ink-2: #5A5E66;
+  --ink-3: #8E949E;
+  --highlight: #452B8A;
+  --on-highlight: #F5F3EC;
+  --danger: #B8442C;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0B0C0F;
+    --surface: #16181D;
+    --hairline: #2A2D35;
+    --ink: #F5F3EC;
+    --ink-2: #A3A8B1;
+    --ink-3: #6B7079;
+    --highlight: #B6AEEE;
+    --on-highlight: #0B0C0F;
+    --danger: #FF8A6B;
+  }
+}

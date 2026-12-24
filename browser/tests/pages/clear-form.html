@@ -1,0 +1,10 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>A form sent without HTTPS</title>
+<h1>Sign in</h1>
+<form action="http://github.com/session" method="post">
+  <!-- A field that hides the method a careless reader would call. -->
+  <input name="getAttribute" type="hidden" />
+  <p><label>Username <input name="username" /></label></p>
+  <p><label>Password <input name="password" type="password" /></label></p>
+</form>

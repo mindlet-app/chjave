@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Sign in, the usual way</title>
+<!-- Before the form: fields that must stay empty. -->
+<form action="/search"><input name="q" type="search" placeholder="Search" /></form>
+<form action="/news"><input name="newsletter_email" type="email" placeholder="Newsletter" /></form>
+<h1>Sign in</h1>
+<form action="/session" method="post">
+  <!-- Traps for robots: out of sight, one way or another. -->
+  <input name="username_trap" style="display: none" />
+  <input name="email_trap" type="email" style="position: absolute; left: -9999px" />
+  <input name="password_trap" type="password" style="opacity: 0" />
+  <p><label>Username or email <input name="login" /></label></p>
+  <p><label>Password <input name="password" type="password" /></label></p>
+  <button>Sign in</button>
+</form>
+<script>
+  // A page that watches everything it can.
+  globalThis.events = [];
+  for (const kind of ["input", "change", "submit", "keydown"]) {
+    addEventListener(kind, (event) => events.push(`${kind}:${event.target.name}`), true);
+  }
+</script>

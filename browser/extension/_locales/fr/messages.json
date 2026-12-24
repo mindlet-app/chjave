@@ -1,0 +1,244 @@
+{
+  "name": {
+    "message": "Chjave"
+  },
+  "description": {
+    "message": "Remplit les mots de passe et codes 2FA de ton coffre pass, sur ton Mac. Seulement sur le bon site, seulement quand tu le demandes."
+  },
+  "search": {
+    "message": "Chercher dans tout le coffre"
+  },
+  "entry": {
+    "message": "$COUNT$ entrée",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "entries": {
+    "message": "$COUNT$ entrées",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "tag_code": {
+    "message": "2FA"
+  },
+  "working": {
+    "message": "Déchiffrement"
+  },
+  "label_check": {
+    "message": "À vérifier"
+  },
+  "label_note": {
+    "message": "Chjave"
+  },
+  "key_fill": {
+    "message": "remplir"
+  },
+  "key_code": {
+    "message": "code 2FA"
+  },
+  "key_anyway": {
+    "message": "remplir quand même"
+  },
+  "key_back": {
+    "message": "retour"
+  },
+  "key_close": {
+    "message": "fermer"
+  },
+  "unsupported_title": {
+    "message": "Chjave ne peut pas remplir cette page."
+  },
+  "unsupported_detail": {
+    "message": "Il ne remplit que les pages web, pas celles du navigateur lui-même."
+  },
+  "insecure_title": {
+    "message": "$HOST$ n'est pas une page sûre.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "insecure_detail": {
+    "message": "Sans HTTPS, quelqu'un sur le réseau pourrait lire ton mot de passe. Chjave ne remplit rien ici."
+  },
+  "no_host_title": {
+    "message": "Chjave ne répond pas."
+  },
+  "no_host_detail": {
+    "message": "Le navigateur ne sait pas où le trouver. Lance cette commande dans le terminal, puis rouvre cette fenêtre."
+  },
+  "version_title": {
+    "message": "Chjave et cette extension sont trop éloignés."
+  },
+  "version_detail": {
+    "message": "L'un des deux est dans une version plus ancienne. Mets les deux à jour, puis recommence."
+  },
+  "no_store_title": {
+    "message": "Ton coffre est introuvable."
+  },
+  "no_store_detail": {
+    "message": "Ouvre Chjave une fois, ou lance cette commande pour voir ce qui manque."
+  },
+  "gpg_missing_title": {
+    "message": "GnuPG n'est pas installé."
+  },
+  "gpg_missing_detail": {
+    "message": "Chjave en a besoin pour déchiffrer tes entrées."
+  },
+  "key_missing_title": {
+    "message": "Ta clé n'est pas sur ce Mac."
+  },
+  "key_missing_detail": {
+    "message": "$NAME$ est chiffré pour une clé qui n'est pas ici. Rien n'a été écrit.",
+    "placeholders": {
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "locked_title": {
+    "message": "Ta clé est restée verrouillée."
+  },
+  "locked_detail": {
+    "message": "Rien n'a été déchiffré. Recommence, et tape la phrase de passe dans la fenêtre de GnuPG."
+  },
+  "no_entry_title": {
+    "message": "$NAME$ n'existe plus.",
+    "placeholders": {
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "no_entry_detail": {
+    "message": "L'entrée a été renommée ou supprimée. Cherche-la de nouveau."
+  },
+  "other_site_title": {
+    "message": "$NAME$ est pour $ADDRESS$.",
+    "placeholders": {
+      "name": {
+        "content": "$2"
+      },
+      "address": {
+        "content": "$3"
+      }
+    }
+  },
+  "other_site_detail": {
+    "message": "Cette page est $HOST$. Chjave ne remplit jamais le mot de passe d'un autre site. Si l'adresse a changé, corrige-la dans Chjave.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "no_address_title": {
+    "message": "$NAME$ n'a pas d'adresse.",
+    "placeholders": {
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "no_address_detail": {
+    "message": "Chjave ne peut pas vérifier que c'est pour $HOST$. Relis le nom du site avant de continuer. Avec une adresse écrite dans l'entrée, cette question disparaît.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "no_otp_title": {
+    "message": "$NAME$ n'a pas de code 2FA.",
+    "placeholders": {
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "no_otp_detail": {
+    "message": "Ajoute-le dans Chjave, à partir du QR code que montre le site."
+  },
+  "empty_entry_title": {
+    "message": "$NAME$ n'a rien pour cette page.",
+    "placeholders": {
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "empty_entry_detail": {
+    "message": "L'entrée n'a pas ce que demandent les champs. Rien n'a été écrit."
+  },
+  "page_changed_title": {
+    "message": "La page a changé entre-temps."
+  },
+  "page_changed_detail": {
+    "message": "Rien n'a été écrit. Ferme cette fenêtre, puis rouvre-la."
+  },
+  "clear_form_title": {
+    "message": "Ce formulaire n'est pas sûr."
+  },
+  "clear_form_detail": {
+    "message": "Il enverrait ton mot de passe sans HTTPS. Rien n'a été écrit."
+  },
+  "no_field_title": {
+    "message": "Il n'y a pas de champ de connexion ici."
+  },
+  "no_field_detail": {
+    "message": "S'il y en a un, clique d'abord dedans, puis rouvre cette fenêtre."
+  },
+  "no_field_frames_title": {
+    "message": "Il n'y a pas de champ de connexion ici."
+  },
+  "no_field_frames_detail": {
+    "message": "Le formulaire est peut-être dans un cadre, une page dans la page. Chjave n'y écrit jamais : ouvre cette page seule."
+  },
+  "no_code_field_title": {
+    "message": "Il n'y a pas de champ pour un code 2FA ici."
+  },
+  "no_code_field_detail": {
+    "message": "Va jusqu'à l'étape qui le demande, puis rouvre cette fenêtre."
+  },
+  "new_password_form_title": {
+    "message": "Cette page demande un nouveau mot de passe."
+  },
+  "new_password_form_detail": {
+    "message": "Chjave n'écrit que ceux que tu as déjà. Pour en faire un, crée l'entrée dans Chjave."
+  },
+  "nothing_here_title": {
+    "message": "Rien pour $HOST$ pour l'instant.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "nothing_here_detail": {
+    "message": "Cherche par nom. La prochaine fois, une entrée dont l'adresse est ce site viendra toute seule."
+  },
+  "nothing_found_title": {
+    "message": "Rien pour « $WORDS$ ».",
+    "placeholders": {
+      "words": {
+        "content": "$4"
+      }
+    }
+  },
+  "nothing_found_detail": {
+    "message": "Essaie avec moins de lettres."
+  },
+  "failed_title": {
+    "message": "Quelque chose n'a pas marché."
+  },
+  "failed_detail": {
+    "message": "Rien n'a été écrit. Cette commande vérifie tout ce dont Chjave a besoin."
+  }
+}
