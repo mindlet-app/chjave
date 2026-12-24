@@ -16,6 +16,8 @@ final class Services {
     let generator: GeneratorSettings
     /// New versions of the app. Started here, as early as Sparkle asks.
     let updates = UpdateModel()
+    /// The command and the browser extension the app carries.
+    let tools = ToolsModel()
     /// What Chjave says through macOS, when a subject was turned on.
     let notices: Notices
     /// The secrets to renew, for the menu bar and the reminders.
