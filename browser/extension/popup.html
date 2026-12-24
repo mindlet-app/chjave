@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Chjave</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="popup.css" />
+    <script type="module" src="popup.js"></script>
+  </head>
+  <body>
+    <header>
+      <span class="prompt" aria-hidden="true">›</span>
+      <input
+        id="query"
+        type="text"
+        role="combobox"
+        aria-controls="list"
+        aria-expanded="true"
+        aria-autocomplete="list"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        maxlength="100"
+        autofocus
+      />
+      <!-- The sign of Chjave, on its grid of 8 (design/brand/README.md). -->
+      <svg class="mark" viewBox="0 0 8 8" width="16" height="16" aria-hidden="true">
+        <path class="c" d="M0 0h8v3h-2v-1h-4v4h4v-1h2v3h-8z" />
+        <path class="heart" d="M3 3h2v2h-2z" />
+      </svg>
+    </header>
+    <div id="site" class="site">
+      <span id="host" class="host"></span>
+      <span id="count" class="label"></span>
+    </div>
+    <main>
+      <ul id="list" role="listbox"></ul>
+      <section id="message" hidden>
+        <p id="message-label" class="label"></p>
+        <h1 id="message-title"></h1>
+        <p id="message-detail"></p>
+        <code id="message-command" hidden></code>
+      </section>
+    </main>
+    <footer>
+      <button type="button" id="main-key"><kbd>↵</kbd><span class="label"></span></button>
+      <button type="button" id="code-key"><kbd>⌘↵</kbd><span class="label"></span></button>
+      <button type="button" id="back-key"><kbd>esc</kbd><span class="label"></span></button>
+      <span id="working" class="label" role="status"></span>
+    </footer>
+  </body>
+</html>

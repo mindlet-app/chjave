@@ -47,3 +47,5 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Tests
         run: cargo test --workspace
+      - name: Browser extension
+        run: node --test browser/tests/logic.test.mjs browser/tests/page.test.mjs

@@ -1,0 +1,42 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Sign in, fields kept by the page</title>
+<!--
+  What React does with a controlled field, without React: the page replaces
+  `value` on the field to know what it wrote itself, ignores an `input` event
+  that brings nothing new, and writes its own state back in the field.
+-->
+<h1>Sign in</h1>
+<form>
+  <p><label>Email <input id="email" type="text" /></label></p>
+  <p><label>Password <input id="password" type="password" /></label></p>
+  <button disabled>Sign in</button>
+</form>
+<script>
+  globalThis.state = { email: "", password: "" };
+  const native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+  for (const field of document.querySelectorAll("input")) {
+    let known = field.value;
+    Object.defineProperty(field, "value", {
+      configurable: true,
+      get() {
+        return native.get.call(this);
+      },
+      set(value) {
+        known = String(value);
+        native.set.call(this, value);
+      },
+    });
+    field.addEventListener("input", () => {
+      const now = native.get.call(field);
+      if (now !== known) {
+        known = now;
+        state[field.id] = now;
+      }
+      setTimeout(() => {
+        for (const other of document.querySelectorAll("input")) other.value = state[other.id];
+        document.querySelector("button").disabled = !(state.email && state.password);
+      });
+    });
+  }
+</script>

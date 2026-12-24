@@ -23,6 +23,7 @@ pub mod search;
 pub mod secret;
 pub mod share;
 pub mod space;
+pub mod site;
 #[cfg(feature = "native")]
 pub mod ssh;
 pub mod store;

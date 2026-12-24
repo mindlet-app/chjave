@@ -11,6 +11,7 @@
 use clap::error::{ContextKind, ContextValue, ErrorKind};
 use clap::{Arg, ArgAction, Args, CommandFactory, Parser, Subcommand, ValueEnum};
 
+use crate::browser::install::Browser;
 use crate::messages::Messages;
 use crate::style::Line;
 
@@ -58,6 +59,7 @@ pub enum Command {
     Init(InitArgs),
     Doctor,
     Mcp,
+    Browser(BrowserArgs),
     Completion(CompletionArgs),
     Help(HelpArgs),
 }
@@ -80,6 +82,7 @@ impl Command {
             Command::Init(_) => "init",
             Command::Doctor => "doctor",
             Command::Mcp => "mcp",
+            Command::Browser(_) => "browser",
             Command::Completion(_) => "completion",
             Command::Help(_) => "help",
         }
@@ -292,6 +295,30 @@ pub struct InitArgs {
     /// Import a key from a backup file before anything else.
     #[arg(long, value_name = "FILE")]
     pub import_key: Option<std::path::PathBuf>,
+}
+
+#[derive(Args, Debug)]
+pub struct BrowserArgs {
+    // Like the fields of `show`, the values are in the translated help.
+    #[arg(
+        value_enum,
+        value_name = "ACTION",
+        default_value = "status",
+        hide_possible_values = true,
+        hide_default_value = true
+    )]
+    pub action: BrowserAction,
+
+    /// Those of this Mac when none is named.
+    #[arg(value_enum, value_name = "BROWSER", hide_possible_values = true)]
+    pub browsers: Vec<Browser>,
+}
+
+#[derive(ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BrowserAction {
+    Status,
+    Install,
+    Uninstall,
 }
 
 #[derive(Args, Debug)]

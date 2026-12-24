@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>2FA code, one box for each digit</title>
+<h1>Enter the 6 digits</h1>
+<form>
+  <input maxlength="1" inputmode="numeric" aria-label="Digit 1" />
+  <input maxlength="1" inputmode="numeric" aria-label="Digit 2" />
+  <input maxlength="1" inputmode="numeric" aria-label="Digit 3" />
+  <input maxlength="1" inputmode="numeric" aria-label="Digit 4" />
+  <input maxlength="1" inputmode="numeric" aria-label="Digit 5" />
+  <input maxlength="1" inputmode="numeric" aria-label="Digit 6" />
+</form>
+<script>
+  // Goes to the next box by itself, as these pages do.
+  addEventListener("input", (event) => event.target.nextElementSibling?.focus());
+</script>

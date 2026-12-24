@@ -1,0 +1,244 @@
+{
+  "name": {
+    "message": "Chjave"
+  },
+  "description": {
+    "message": "Fills the passwords and 2FA codes of your pass store, on your Mac. Only on the right site, only when you ask."
+  },
+  "search": {
+    "message": "Search the whole store"
+  },
+  "entry": {
+    "message": "$COUNT$ entry",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "entries": {
+    "message": "$COUNT$ entries",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "tag_code": {
+    "message": "2FA"
+  },
+  "working": {
+    "message": "Decrypting"
+  },
+  "label_check": {
+    "message": "To check"
+  },
+  "label_note": {
+    "message": "Chjave"
+  },
+  "key_fill": {
+    "message": "fill"
+  },
+  "key_code": {
+    "message": "2FA code"
+  },
+  "key_anyway": {
+    "message": "fill anyway"
+  },
+  "key_back": {
+    "message": "back"
+  },
+  "key_close": {
+    "message": "close"
+  },
+  "unsupported_title": {
+    "message": "Chjave cannot fill this page."
+  },
+  "unsupported_detail": {
+    "message": "It only fills web pages, not those of the browser itself."
+  },
+  "insecure_title": {
+    "message": "$HOST$ is not a secure page.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "insecure_detail": {
+    "message": "Without HTTPS, someone on the network could read your password. Chjave fills nothing here."
+  },
+  "no_host_title": {
+    "message": "Chjave does not answer."
+  },
+  "no_host_detail": {
+    "message": "The browser does not know where to find it. Run this in the terminal, then open this window again."
+  },
+  "version_title": {
+    "message": "Chjave and this extension are too far apart."
+  },
+  "version_detail": {
+    "message": "One of the two is an older version. Update both, then try again."
+  },
+  "no_store_title": {
+    "message": "Your store was not found."
+  },
+  "no_store_detail": {
+    "message": "Open Chjave once, or run this command to see what is missing."
+  },
+  "gpg_missing_title": {
+    "message": "GnuPG is not installed."
+  },
+  "gpg_missing_detail": {
+    "message": "Chjave needs it to decrypt your entries."
+  },
+  "key_missing_title": {
+    "message": "Your key is not on this Mac."
+  },
+  "key_missing_detail": {
+    "message": "$NAME$ was encrypted for a key that is not here. Nothing was written.",
+    "placeholders": {
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "locked_title": {
+    "message": "Your key stayed locked."
+  },
+  "locked_detail": {
+    "message": "Nothing was decrypted. Try again, and type the passphrase in the window of GnuPG."
+  },
+  "no_entry_title": {
+    "message": "$NAME$ no longer exists.",
+    "placeholders": {
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "no_entry_detail": {
+    "message": "It was renamed or deleted. Search for it again."
+  },
+  "other_site_title": {
+    "message": "$NAME$ is for $ADDRESS$.",
+    "placeholders": {
+      "name": {
+        "content": "$2"
+      },
+      "address": {
+        "content": "$3"
+      }
+    }
+  },
+  "other_site_detail": {
+    "message": "This page is $HOST$. Chjave never fills the password of another site. If the address changed, correct it in Chjave.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "no_address_title": {
+    "message": "$NAME$ has no address.",
+    "placeholders": {
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "no_address_detail": {
+    "message": "Chjave cannot check that it is for $HOST$. Read the name of the site again before you go on. With an address written in the entry, this question goes away.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "no_otp_title": {
+    "message": "$NAME$ has no 2FA code.",
+    "placeholders": {
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "no_otp_detail": {
+    "message": "Add it in Chjave, from the QR code the site shows."
+  },
+  "empty_entry_title": {
+    "message": "$NAME$ has nothing for this page.",
+    "placeholders": {
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "empty_entry_detail": {
+    "message": "The entry does not have what the fields ask for. Nothing was written."
+  },
+  "page_changed_title": {
+    "message": "The page changed in the meantime."
+  },
+  "page_changed_detail": {
+    "message": "Nothing was written. Close this window, then open it again."
+  },
+  "clear_form_title": {
+    "message": "This form is not secure."
+  },
+  "clear_form_detail": {
+    "message": "It would send your password without HTTPS. Nothing was written."
+  },
+  "no_field_title": {
+    "message": "There is no sign-in field here."
+  },
+  "no_field_detail": {
+    "message": "If there is one, click in it first, then open this window again."
+  },
+  "no_field_frames_title": {
+    "message": "There is no sign-in field here."
+  },
+  "no_field_frames_detail": {
+    "message": "The form may be in a frame, a page inside the page. Chjave never writes there: open that page on its own."
+  },
+  "no_code_field_title": {
+    "message": "There is no field for a 2FA code here."
+  },
+  "no_code_field_detail": {
+    "message": "Go to the step that asks for it, then open this window again."
+  },
+  "new_password_form_title": {
+    "message": "This page asks for a new password."
+  },
+  "new_password_form_detail": {
+    "message": "Chjave only writes the ones you already have. To make one, create the entry in Chjave."
+  },
+  "nothing_here_title": {
+    "message": "Nothing for $HOST$ yet.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "nothing_here_detail": {
+    "message": "Search by name. Next time, an entry whose address is this site comes by itself."
+  },
+  "nothing_found_title": {
+    "message": "Nothing for “$WORDS$”.",
+    "placeholders": {
+      "words": {
+        "content": "$4"
+      }
+    }
+  },
+  "nothing_found_detail": {
+    "message": "Try fewer letters."
+  },
+  "failed_title": {
+    "message": "Something went wrong."
+  },
+  "failed_detail": {
+    "message": "Nothing was written. This command checks all that Chjave needs."
+  }
+}

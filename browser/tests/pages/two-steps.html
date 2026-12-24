@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Sign in, the name first</title>
+<h1>Sign in</h1>
+<form>
+  <p id="step"><label>Email <input name="identifier" autocomplete="username" /></label></p>
+  <button>Next</button>
+</form>
+<script>
+  document.querySelector("form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    document.querySelector("#step").innerHTML =
+      '<label>Password <input name="password" type="password" autocomplete="current-password" /></label>';
+  });
+</script>
