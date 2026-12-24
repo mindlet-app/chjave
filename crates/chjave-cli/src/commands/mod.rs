@@ -6,6 +6,7 @@
 pub mod add;
 pub mod completion;
 pub mod doctor;
+pub mod edit;
 pub mod env;
 pub mod generate;
 pub mod help;
@@ -14,6 +15,7 @@ pub mod ls;
 pub mod mcp;
 pub mod otp;
 pub mod pick;
+mod question;
 pub mod run;
 pub mod show;
 pub mod status;

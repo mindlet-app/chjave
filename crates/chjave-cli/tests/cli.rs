@@ -11,6 +11,11 @@
 //! What is not tested here, because it needs a terminal: the selector and
 //! the questions of `chjave add`. Their logic and their drawing are tested
 //! next to their code (`picker/`, `commands/add/form.rs`).
+//!
+//! The newer commands have their tests in `cli/`, one file per command.
+
+#[path = "cli/edit.rs"]
+mod edit;
 
 use std::fs;
 use std::io::Write;

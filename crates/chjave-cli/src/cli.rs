@@ -11,6 +11,7 @@
 use clap::error::{ContextKind, ContextValue, ErrorKind};
 use clap::{Arg, ArgAction, Args, CommandFactory, Parser, Subcommand, ValueEnum};
 
+use crate::commands::edit::EditArgs;
 use crate::messages::Messages;
 use crate::style::Line;
 
@@ -49,6 +50,7 @@ pub enum Command {
     Otp(OtpArgs),
     Ls(LsArgs),
     Add(AddArgs),
+    Edit(EditArgs),
     Gen(GenArgs),
     Run(RunArgs),
     Env(EnvArgs),
@@ -70,6 +72,7 @@ impl Command {
             Command::Otp(_) => "otp",
             Command::Ls(_) => "ls",
             Command::Add(_) => "add",
+            Command::Edit(_) => "edit",
             Command::Gen(_) => "gen",
             Command::Run(_) => "run",
             Command::Env(_) => "env",

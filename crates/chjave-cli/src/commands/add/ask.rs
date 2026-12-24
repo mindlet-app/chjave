@@ -1,9 +1,10 @@
-//! The terminal side of the questions of `chjave add`.
+//! The terminal side of the questions of `chjave add`, and of the card of
+//! `chjave edit`.
 //!
 //! The form is drawn in place, in the flow of the shell (not on the
 //! alternate screen): when it is over, the answers stay in the history
 //! like any other output. At each key the lines are erased and written
-//! again; the form in `form.rs` decides what they say.
+//! again; the [`Screen`] decides what they say.
 //!
 //! Everything is written to the standard error: these are questions, not
 //! data.
@@ -18,31 +19,34 @@ use crossterm::event::{
 use crossterm::terminal::{self, Clear, ClearType, disable_raw_mode, enable_raw_mode};
 use crossterm::{execute, queue};
 
-use super::form::{Form, Key, Knowledge, Progress};
-use crate::messages::Messages;
-use crate::style::Paint;
+use super::form::{Key, Progress};
+use crate::style::{Line, Paint};
 
-/// Asks the questions until the form is done, cancelled or interrupted.
-pub fn fill(
-    form: &mut Form,
-    knowledge: &mut dyn Knowledge,
-    m: &Messages,
-    paint: Paint,
-) -> io::Result<Progress> {
+/// What is drawn and what the keys do, without the terminal.
+pub trait Screen {
+    /// Applies a key.
+    fn press(&mut self, key: Key) -> Progress;
+    /// The lines to show, and where the text cursor goes (row, column).
+    /// `done` is the last drawing, the one that stays on screen.
+    fn lines(&mut self, done: bool) -> (Vec<Line>, Option<(usize, usize)>);
+}
+
+/// Shows `screen` until it is done, cancelled or interrupted.
+pub fn fill(screen: &mut dyn Screen, paint: Paint) -> io::Result<Progress> {
     let mut area = Area::open()?;
     loop {
-        area.draw(form, knowledge, m, paint, false)?;
+        area.draw(screen, paint, false)?;
         let key = match event::read()? {
             Event::Key(key) if key.kind != KeyEventKind::Release => read_key(&key),
             Event::Paste(text) => Some(Key::Text(text)),
             _ => None,
         };
         let Some(key) = key else { continue };
-        let progress = form.press(key, m, knowledge);
+        let progress = screen.press(key);
         if progress != Progress::Continue {
             if progress == Progress::Done {
                 // The answers stay on screen, all ticked.
-                area.draw(form, knowledge, m, paint, true)?;
+                area.draw(screen, paint, true)?;
                 area.close()?;
             } else {
                 // Abandoned: nothing was written, nothing stays.
@@ -59,10 +63,12 @@ fn read_key(key: &KeyEvent) -> Option<Key> {
         KeyCode::Enter => Some(Key::Enter),
         KeyCode::Tab => Some(Key::Tab),
         KeyCode::Up => Some(Key::Up),
+        KeyCode::Down => Some(Key::Down),
         KeyCode::Esc => Some(Key::Esc),
-        KeyCode::Backspace => Some(Key::Backspace),
+        KeyCode::Backspace | KeyCode::Delete => Some(Key::Backspace),
         KeyCode::Char('c') if ctrl => Some(Key::Interrupt),
         KeyCode::Char('u') if ctrl => Some(Key::Clear),
+        KeyCode::Char('s') if ctrl => Some(Key::Save),
         KeyCode::Char(_) if ctrl => None,
         KeyCode::Char(c) => Some(Key::Text(c.to_string())),
         _ => None,
@@ -91,18 +97,11 @@ impl Area {
         })
     }
 
-    fn draw(
-        &mut self,
-        form: &Form,
-        knowledge: &mut dyn Knowledge,
-        m: &Messages,
-        paint: Paint,
-        done: bool,
-    ) -> io::Result<()> {
+    fn draw(&mut self, screen: &mut dyn Screen, paint: Paint, done: bool) -> io::Result<()> {
         // One column is kept free: a line that fills the width would wrap
         // on some terminals and the next drawing would start one row off.
         let width = terminal::size().map_or(80, |(columns, _)| usize::from(columns));
-        let (lines, cursor) = form.lines(m, knowledge, done);
+        let (lines, cursor) = screen.lines(done);
 
         // Back to the first line of the form, then erase all of it.
         if self.cursor_row > 0 {
@@ -114,7 +113,11 @@ impl Area {
                 // In raw mode a line break must be spelled out in full.
                 write!(self.err, "\r\n")?;
             }
-            let line = line.clone().fit(width.saturating_sub(1));
+            let mut line = line.clone().fit(width.saturating_sub(1));
+            if line.selected {
+                // The row under the cursor is coloured from edge to edge.
+                line = line.fill(width.saturating_sub(1));
+            }
             write!(self.err, "{}", paint.render(&line))?;
         }
         self.last_row = lines.len().saturating_sub(1) as u16;

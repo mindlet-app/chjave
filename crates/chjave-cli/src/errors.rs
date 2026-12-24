@@ -44,9 +44,12 @@ pub fn explain(ctx: &Ctx, verb: &str, failure: &Failure) -> Vec<Line> {
             }
             lines
         }
-        // The mockup adds how to give the entry a code. That command
-        // (`chjave edit`) does not exist yet, so nothing is promised.
-        Failure::NoOtp { path } => vec![Line::fail().strong(m.no_otp(path))],
+        Failure::NoOtp { path } => vec![
+            Line::fail().strong(m.no_otp(path)),
+            Line::more()
+                .dim(m.to_give_it_one())
+                .text(format!("chjave edit {path}")),
+        ],
         Failure::Core(error) => core(ctx, verb, error),
     }
 }

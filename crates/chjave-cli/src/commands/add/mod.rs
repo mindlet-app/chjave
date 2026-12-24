@@ -14,7 +14,7 @@
 //! Once the entry is encrypted and committed, Chjave tries to sync. One
 //! line then says what happened: added, for whom, sent.
 
-mod ask;
+pub mod ask;
 pub mod form;
 
 use std::io::{self, BufRead, IsTerminal};
@@ -25,7 +25,8 @@ use chjave_core::otp::Totp;
 use chjave_core::secret::Secret;
 use chjave_core::store::Store;
 
-use self::form::{Form, Knowledge, Progress};
+use self::ask::Screen;
+use self::form::{Form, Key, Knowledge, Progress};
 use super::sync::send_after_change;
 use super::{DOT, copy, recipe};
 use crate::cli::AddArgs;
@@ -225,7 +226,12 @@ fn from_questions(
         store,
         readers: Readers::new(),
     };
-    let progress = ask::fill(&mut form, &mut knowledge, m, ctx.err.paint())
+    let mut questions = Questions {
+        form: &mut form,
+        knowledge: &mut knowledge,
+        m,
+    };
+    let progress = ask::fill(&mut questions, ctx.err.paint())
         .map_err(|error| Failure::with_detail(m.unexpected(), error.to_string()))?;
     match progress {
         Progress::Done => Ok(Some((form.path.clone(), form.secret()))),
@@ -234,6 +240,23 @@ fn from_questions(
             ctx.err.line(Line::new().dim(m.add_cancelled()));
             Ok(None)
         }
+    }
+}
+
+/// The form with what it needs at each key, for the terminal.
+struct Questions<'a> {
+    form: &'a mut Form,
+    knowledge: &'a mut dyn Knowledge,
+    m: &'a Messages,
+}
+
+impl Screen for Questions<'_> {
+    fn press(&mut self, key: Key) -> Progress {
+        self.form.press(key, self.m, self.knowledge)
+    }
+
+    fn lines(&mut self, done: bool) -> (Vec<Line>, Option<(usize, usize)>) {
+        self.form.lines(self.m, self.knowledge, done)
     }
 }
 

@@ -558,7 +558,7 @@ fn positional_spec(m: &Messages, name: &str, arg: &Arg) -> Option<String> {
 fn action(m: &Messages, command: &str, id: &str) -> String {
     let say = |what: &str| format!(" _message -r {}", shell_word(m.completion_message(what)));
     match (command, id) {
-        ("show", "path") => " _chjave_ask entries".to_string(),
+        ("show" | "edit", "path") => " _chjave_ask entries".to_string(),
         ("otp", "path") => " _chjave_ask otp".to_string(),
         ("ls", "folder") => " _chjave_ask folders".to_string(),
         ("add", "path") => " _chjave_ask places".to_string(),
@@ -592,7 +592,7 @@ fn names_of(arg: &Arg) -> Vec<String> {
 /// "Voir une entrée. Le mot de passe…" → "Voir une entrée".
 fn first_sentence(text: &str) -> String {
     let text = text.trim();
-    let end = text.find(". ").map_or(text.len(), |end| end);
+    let end = text.find(". ").unwrap_or(text.len());
     text[..end].trim_end_matches('.').to_string()
 }
 

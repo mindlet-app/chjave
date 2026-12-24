@@ -43,7 +43,10 @@ pub enum Key {
     Enter,
     Tab,
     Up,
+    Down,
     Esc,
+    /// ctrl-s: save now. Only the card of `chjave edit` has it.
+    Save,
     /// ctrl-c.
     Interrupt,
     Backspace,
@@ -162,6 +165,7 @@ impl Form {
                 }
             }
             Key::Text(text) => self.insert(&text),
+            Key::Down | Key::Save => {}
         }
         Progress::Continue
     }
@@ -320,22 +324,7 @@ impl Form {
             Step::Username => or_nothing(&self.username),
             Step::Url => or_nothing(&self.url),
             Step::Password => self.password_summary(m),
-            Step::Otp => match Totp::from_uri(&self.otp_uri) {
-                // Say what was recognised, never the address itself.
-                Ok(totp) => {
-                    let code = totp.code_at(0);
-                    let mut details = String::new();
-                    if let Some(issuer) = &totp.issuer {
-                        details.push_str(&format!("{DOT}{issuer}"));
-                    }
-                    details.push_str(&format!(
-                        "{DOT}{}",
-                        m.add_otp_shape(code.code.len(), code.period)
-                    ));
-                    Line::new().text(m.add_recognised()).dim(details)
-                }
-                Err(_) => Line::new().dim("—"),
-            },
+            Step::Otp => otp_summary(m, &self.otp_uri).unwrap_or_else(|| Line::new().dim("—")),
         }
     }
 
@@ -343,22 +332,8 @@ impl Form {
     /// password that was typed.
     fn password_summary(&self, m: &Messages) -> Line {
         match &self.typed {
-            Some(typed) if !self.typing => Line::new().text(m.add_typed()).dim(format!(
-                "{DOT}{}{DOT}{}",
-                m.characters(typed.chars().count()),
-                m.about_bits(estimate_entropy(typed))
-            )),
-            _ => {
-                let length = self.generated.password.chars().count();
-                let size = match self.recipe {
-                    Recipe::Pin { .. } => m.digits(length),
-                    Recipe::Random { .. } => m.characters(length),
-                };
-                Line::new().text(m.add_generated()).dim(format!(
-                    "{DOT}{size}{DOT}{}",
-                    m.bits(self.generated.entropy_bits)
-                ))
-            }
+            Some(typed) if !self.typing => typed_summary(m, typed),
+            _ => generated_summary(m, &self.generated, &self.recipe),
         }
     }
 
@@ -424,6 +399,44 @@ impl Form {
         keys.push(("esc", m.key_cancel()));
         keys
     }
+}
+
+/// "recognised · GitHub · 6 digits, every 30 s": what the address says,
+/// never the address itself. None when it is not one.
+pub fn otp_summary(m: &Messages, address: &str) -> Option<Line> {
+    let totp = Totp::from_uri(address).ok()?;
+    let code = totp.code_at(0);
+    let mut details = String::new();
+    if let Some(issuer) = &totp.issuer {
+        details.push_str(&format!("{DOT}{issuer}"));
+    }
+    details.push_str(&format!(
+        "{DOT}{}",
+        m.add_otp_shape(code.code.len(), code.period)
+    ));
+    Some(Line::new().text(m.add_recognised()).dim(details))
+}
+
+/// "generated · 20 characters · 131 bits".
+pub fn generated_summary(m: &Messages, generated: &Generated, recipe: &Recipe) -> Line {
+    let length = generated.password.chars().count();
+    let size = match recipe {
+        Recipe::Pin { .. } => m.digits(length),
+        Recipe::Random { .. } => m.characters(length),
+    };
+    Line::new().text(m.add_generated()).dim(format!(
+        "{DOT}{size}{DOT}{}",
+        m.bits(generated.entropy_bits)
+    ))
+}
+
+/// "typed · 12 characters · about 60 bits".
+pub fn typed_summary(m: &Messages, typed: &str) -> Line {
+    Line::new().text(m.add_typed()).dim(format!(
+        "{DOT}{}{DOT}{}",
+        m.characters(typed.chars().count()),
+        m.about_bits(estimate_entropy(typed))
+    ))
 }
 
 #[cfg(test)]
