@@ -8369,6 +8369,146 @@
         }
       }
     },
+    "menu.expiry.mixed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld key to renew"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld keys to renew"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld clé à renouveler"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld clés à renouveler"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "menu.expiry.past": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld key expired"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld keys expired"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld clé a expiré"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld clés ont expiré"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "menu.expiry.show": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voir"
+          }
+        }
+      }
+    },
+    "menu.expiry.soon": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld key expires soon"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld keys expire soon"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld clé expire bientôt"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld clés expirent bientôt"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "menu.lock": {
       "extractionState": "manual",
       "localizations": {
@@ -8586,6 +8726,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Voir"
+          }
+        }
+      }
+    },
+    "notice.expiry.past": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A key has expired"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une clé a expiré"
+          }
+        }
+      }
+    },
+    "notice.expiry.soon": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A key expires soon"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une clé expire bientôt"
           }
         }
       }
@@ -16476,6 +16650,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ta clé publique"
+          }
+        }
+      }
+    },
+    "settings.notice.blocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS blocks the notifications of Chjave. Allow them in System Settings, then turn this on."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS bloque les notifications de Chjave. Autorise-les dans Réglages Système, puis active cette ligne."
+          }
+        }
+      }
+    },
+    "settings.notice.expiry.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A notification once a day, during the last week. It gives the name of the entry, never its content."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une notification par jour, pendant la dernière semaine. Elle donne le nom de l’entrée, jamais son contenu."
+          }
+        }
+      }
+    },
+    "settings.notice.expiry.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remind me before a key expires"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Me prévenir avant qu’une clé expire"
           }
         }
       }

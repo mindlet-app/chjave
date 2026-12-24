@@ -47,6 +47,9 @@ pub const ENV_FILE: &str = ".env.chjave";
 /// How many days before its expiry a secret is said to expire soon.
 pub const SOON_DAYS: i64 = 30;
 
+/// How many days before its expiry a secret is worth a reminder.
+pub const REMIND_DAYS: i64 = 7;
+
 // ------------------------------------------------------------------ dates
 
 /// A day of the calendar, without time or zone: what `expires:` holds.
@@ -166,6 +169,23 @@ impl Expiry {
     /// True when it needs looking at: expired, or soon.
     pub fn is_due(self) -> bool {
         !matches!(self, Expiry::Later { .. })
+    }
+}
+
+/// Whether to remind someone, today, of a secret that expires on
+/// `expires`, the last reminder being from `last`.
+///
+/// Once a day during its last week, up to the day itself. After that it is
+/// too late to prevent anything: only one more, if the machine was off when
+/// it expired, and none for what expired long ago.
+pub fn reminds(expires: Day, last: Option<Day>, today: Day) -> bool {
+    let left = expires.days() - today.days();
+    if !(-SOON_DAYS..=REMIND_DAYS).contains(&left) {
+        false
+    } else if left >= 0 {
+        last.is_none_or(|last| last < today)
+    } else {
+        last.is_none_or(|last| last < expires)
     }
 }
 
@@ -608,6 +628,35 @@ mod tests {
             Some(Expiry::Later { days: 86 })
         );
         assert_eq!(Expiry::of("next year", today), None);
+    }
+
+    #[test]
+    fn reminds_once_a_day_during_the_last_week() {
+        let expires = day("2026-12-24");
+        let reminds = |today: &str, last: Option<&str>| reminds(expires, last.map(day), day(today));
+        assert!(!reminds("2026-12-16", None));
+        assert!(reminds("2026-12-17", None));
+        assert!(!reminds("2026-12-17", Some("2026-12-17")));
+        assert!(reminds("2026-12-18", Some("2026-12-17")));
+        assert!(reminds("2026-12-24", Some("2026-12-23")));
+        assert!(!reminds("2026-12-24", Some("2026-12-24")));
+        // Expired: once if it went unsaid, never again.
+        assert!(!reminds("2026-12-25", Some("2026-12-24")));
+        assert!(reminds("2026-12-26", Some("2026-12-22")));
+        assert!(!reminds("2026-12-27", Some("2026-12-26")));
+        assert!(reminds("2026-12-26", None));
+        assert!(!reminds("2027-02-01", None));
+        // The reminders of an older date do not count for a new one.
+        assert!(!super::reminds(
+            day("2027-12-24"),
+            Some(expires),
+            day("2026-12-25")
+        ));
+        assert!(super::reminds(
+            day("2027-12-24"),
+            Some(expires),
+            day("2027-12-20")
+        ));
     }
 
     #[test]

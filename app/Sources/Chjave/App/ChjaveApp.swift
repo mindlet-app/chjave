@@ -59,10 +59,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 newEntry: { manager.show(newEntry: true) },
                 openApp: { manager.show() },
                 copyPassword: { panel.copy(.password, of: $0) },
+                openEntry: { manager.show(entry: $0.path) },
                 sync: { [services] in Task { await services.vault.synchronize() } },
                 lock: { [services] in services.lock.lock() },
                 settings: { settings.show() },
                 quit: { NSApplication.shared.terminate(nil) }))
+
+        // A click on a notice: its target is the path of an entry.
+        services.notices.onOpen = { manager.show(entry: $0) }
+        services.expiry.start()
 
         // ⌥Space from anywhere, or the shortcut chosen in the settings.
         services.hotKey.start { panel.toggle() }

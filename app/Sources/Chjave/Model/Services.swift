@@ -1,4 +1,5 @@
 import AppKit
+import ChjaveNotices
 
 /// The long-lived objects of the app, in one place: every window gets the
 /// same vault, the same clipboard, the same lock.
@@ -15,6 +16,10 @@ final class Services {
     let generator: GeneratorSettings
     /// New versions of the app. Started here, as early as Sparkle asks.
     let updates = UpdateModel()
+    /// What Chjave says through macOS, when a subject was turned on.
+    let notices: Notices
+    /// The secrets to renew, for the menu bar and the reminders.
+    let expiry: ExpiryModel
 
     init() {
         let settings = SettingsModel()
@@ -23,6 +28,8 @@ final class Services {
         hotKey = HotKeyModel(settings: settings)
         assistant = AssistantModel(settings: settings)
         generator = GeneratorSettings(defaults: settings.defaults)
+        notices = Notices(center: Self.noticeCenter(), defaults: settings.defaults)
+        expiry = ExpiryModel(vault: vault, notices: notices)
         #if DEBUG
             // Automated checks copy into a private clipboard, not yours.
             if ProcessInfo.processInfo.environment["CHJAVE_PRIVATE_CLIPBOARD"] == "1" {
@@ -31,5 +38,17 @@ final class Services {
             }
         #endif
         clipboard = ClipboardModel()
+    }
+
+    private static func noticeCenter() -> any NoticeCenter {
+        #if DEBUG
+            // Automated checks never ask macOS for permission, nor show anything.
+            if ProcessInfo.processInfo.environment["CHJAVE_DEFAULTS_SUITE"] != nil {
+                let center = RecordingNoticeCenter()
+                DebugDriver.register(center)
+                return center
+            }
+        #endif
+        return SystemNoticeCenter()
     }
 }

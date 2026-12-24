@@ -43,6 +43,20 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
         if section == .sync, model.vault.syncBadge == .conflict { model.openConflict() }
     }
 
+    /// Shows the window on one entry, from the menu bar or a notice: among
+    /// the dev secrets if it is one, else in its folder.
+    func show(entry path: String) {
+        show()
+        Task {
+            // A notice can be what started the app: the store is not read yet.
+            if !model.vault.isLoaded { await model.vault.reload() }
+            guard let entry = model.vault.entries.first(where: { $0.path == path }) else { return }
+            model.section = entry.isDevSecret ? .dev : entry.folder.isEmpty ? .all : .folder(entry.folder)
+            model.filter = ""
+            model.select(path)
+        }
+    }
+
     /// What the first launch knows about the keys and their backup. The
     /// Settings window reads it too.
     var setup: SetupModel { model.setup }

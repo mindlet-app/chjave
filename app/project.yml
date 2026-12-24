@@ -30,6 +30,8 @@ packages:
     path: Packages/ChjaveCore
   ChjaveAssistant:
     path: Packages/ChjaveAssistant
+  ChjaveNotices:
+    path: Packages/ChjaveNotices
   # Updates of the app: checks the feed, downloads, checks the signature, installs.
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
@@ -49,6 +51,7 @@ targets:
     dependencies:
       - package: ChjaveCore
       - package: ChjaveAssistant
+      - package: ChjaveNotices
       - package: Sparkle
     settings:
       base:
