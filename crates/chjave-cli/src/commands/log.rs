@@ -16,6 +16,7 @@ use super::{DOT, places};
 use crate::context::Ctx;
 use crate::exit::{Exit, Failure, Outcome};
 use crate::history::Kind;
+use crate::messages::Messages;
 use crate::style::{Line, Role, clean, cut, pad_right};
 
 /// How many changes a folder or the store shows, unless told otherwise.
@@ -170,7 +171,7 @@ fn entry(
             Line::new()
                 .text("  ")
                 .dim(pad_right("—", NUMBER_COLUMN))
-                .join(widths.row(ctx, commit, &describe(ctx, commit, Some(path))))
+                .join(widths.row(ctx, commit, &describe(&ctx.m, commit, Some(path))))
                 .push(Role::Bad, m.log_deleted_mark()),
         );
     }
@@ -211,7 +212,7 @@ pub fn version_rows(ctx: &Ctx, versions: &[Version], is_there: bool) -> Vec<Line
         .enumerate()
         .map(|(index, version)| {
             let number = format!("v{}", versions.len() - index);
-            let what = describe(ctx, &version.commit, Some(&version.path));
+            let what = describe(&ctx.m, &version.commit, Some(&version.path));
             let row = Line::new()
                 .text("  ")
                 .strong(pad_right(&number, NUMBER_COLUMN))
@@ -246,7 +247,7 @@ impl Widths {
             widths.who = widths.who.max(clean(&commit.author).width());
             // Close enough: the name of the entry is not known here, and
             // only matters for a name with a space.
-            widths.what = widths.what.max(describe(ctx, commit, None).width());
+            widths.what = widths.what.max(describe(&ctx.m, commit, None).width());
         }
         widths.who = widths.who.min(NAME_COLUMN / 2);
         widths.what = widths.what.min(CHANGE_COLUMN);
@@ -328,7 +329,7 @@ fn changes(ctx: &Ctx, store: &Store, folder: Option<&str>, limit: Option<usize>)
                 _ => change.path,
             };
             let when = ctx.clock.moment(m, commit.date);
-            (when, subject, commit, describe(ctx, commit, name))
+            (when, subject, commit, describe(&ctx.m, commit, name))
         })
         .collect();
     let width = |widths: &mut dyn Iterator<Item = usize>| widths.max().unwrap_or(0);
@@ -421,8 +422,7 @@ pub fn read(commit: &Commit, path: Option<&str>) -> change::Change {
 }
 
 /// What a change did, in words: "edited: password, notes".
-pub fn describe(ctx: &Ctx, commit: &Commit, path: Option<&str>) -> String {
-    let m = &ctx.m;
+pub fn describe(m: &Messages, commit: &Commit, path: Option<&str>) -> String {
     let change = read(commit, path);
     match change.kind {
         Kind::Other => clean(&commit.message),

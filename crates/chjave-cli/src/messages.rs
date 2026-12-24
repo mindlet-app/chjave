@@ -1672,8 +1672,8 @@ impl Messages {
                 (
                     "eval \"$(chjave completion zsh)\"",
                     self.pick(
-                        "in ~/.zshrc, after compinit",
-                        "dans ~/.zshrc, après compinit",
+                        "zsh: in ~/.zshrc, after compinit",
+                        "zsh : dans ~/.zshrc, après compinit",
                     ),
                 ),
                 (
@@ -1681,6 +1681,20 @@ impl Messages {
                     self.pick(
                         "or as a file, in a folder of $fpath",
                         "ou en fichier, dans un dossier de $fpath",
+                    ),
+                ),
+                (
+                    "eval \"$(chjave completion bash)\"",
+                    self.pick(
+                        "bash: in ~/.bashrc, or ~/.bash_profile on a Mac",
+                        "bash : dans ~/.bashrc, ou ~/.bash_profile sur Mac",
+                    ),
+                ),
+                (
+                    "chjave completion fish | source",
+                    self.pick(
+                        "fish: in ~/.config/fish/config.fish",
+                        "fish : dans ~/.config/fish/config.fish",
                     ),
                 ),
             ],
@@ -1816,7 +1830,10 @@ impl Messages {
                 "a command, or codes for the exit codes",
                 "une commande, ou codes pour les codes de sortie",
             ),
-            ("completion", "shell") => self.pick("the shell: zsh", "le shell : zsh"),
+            ("completion", "shell") => self.pick(
+                "the shell: zsh, bash or fish",
+                "le shell : zsh, bash ou fish",
+            ),
             ("hook", "tool") => self.pick("the tool: direnv", "l'outil : direnv"),
             ("browser", "action") => self.pick(
                 "status (the default), install or uninstall",
@@ -1923,6 +1940,8 @@ impl Messages {
             "folders" | "places" => self.pick("folders", "dossiers"),
             "with" => self.pick("dev secrets and folders", "secrets de dev et dossiers"),
             "all" => self.pick("entries and folders", "entrées et dossiers"),
+            "versions" => self.pick("versions", "versions"),
+            "people" => self.pick("people", "personnes"),
             "commands" => self.pick("commands", "commandes"),
             "fields" => self.pick("fields", "champs"),
             "topics" => self.pick("topics", "sujets"),
