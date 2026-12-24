@@ -1,14 +1,26 @@
-/// Where a link of the lists leads. Two types, so that a folder and an
-/// entry of the same name never take each other's place.
-struct EntryRoute: Hashable {
-    let path: String
+import SwiftUI
+
+/// Where a link leads. One type for the whole stack: it can then be read
+/// back, to leave a folder that no longer exists.
+enum Route: Hashable {
+    /// The full path: "clients/aurore".
+    case folder(String)
+    case entry(String)
+    /// The versions of an entry.
+    case history(String)
+    case version(VersionRoute)
 }
 
-struct FolderRoute: Hashable {
-    let name: String
-}
-
-/// The versions of an entry.
-struct HistoryRoute: Hashable {
-    let path: String
+extension View {
+    /// The screen of each route: said once, at the root of a stack.
+    func routed() -> some View {
+        navigationDestination(for: Route.self) { route in
+            switch route {
+            case .folder(let folder): EntryListView(folder: folder)
+            case .entry(let path): EntryDetailView(path: path)
+            case .history(let path): HistoryView(path: path)
+            case .version(let version): VersionView(route: version)
+            }
+        }
+    }
 }

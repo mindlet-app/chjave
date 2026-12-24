@@ -2,12 +2,14 @@ import ChjaveCore
 import SwiftUI
 
 /// Every entry, the most used first, with the search on top. Pull to sync.
+/// Opened from a folder: its subfolders, then its own entries; the search
+/// looks in all of them.
 struct EntryListView: View {
     @Environment(VaultModel.self) private var vault
     @State private var query = ""
     @State private var isCreating = false
     @State private var isSettling = false
-    /// Only the entries of this folder, when the list is opened from one.
+    /// The folder the list is opened from, by its full path.
     var folder: String?
 
     var body: some View {
@@ -17,15 +19,30 @@ struct EntryListView: View {
                     conflictBanner
                 }
             }
-            Section {
-                ForEach(hits, id: \.entry.path) { hit in
-                    NavigationLink(value: EntryRoute(path: hit.entry.path)) {
-                        EntryRow(hit: hit, showsFolder: hit.entry.folder != folder)
+            if !subfolders.isEmpty {
+                Section {
+                    ForEach(subfolders) { subfolder in
+                        FolderRow(folder: subfolder)
                     }
-                    .listRowBackground(Color.paper)
+                } header: {
+                    header(SystemLabel("\(subfolders.count) folders"), count: entries.count)
                 }
-            } header: {
-                header
+            }
+            if subfolders.isEmpty || !hits.isEmpty {
+                Section {
+                    ForEach(hits, id: \.entry.path) { hit in
+                        NavigationLink(value: Route.entry(hit.entry.path)) {
+                            EntryRow(hit: hit, showsFolder: hit.entry.folder != folder)
+                        }
+                        .listRowBackground(Color.paper)
+                    }
+                } header: {
+                    if isSearching {
+                        header(SystemLabel("\(hits.count) results"), count: entries.count)
+                    } else {
+                        header(SystemLabel(folder == nil ? "Most used first" : "In this folder"), count: hits.count)
+                    }
+                }
             }
         }
         .listStyle(.plain)
@@ -34,15 +51,15 @@ struct EntryListView: View {
         .overlay {
             if vault.entries.isEmpty, vault.syncActivity != .syncing {
                 ContentUnavailableView("No entries yet", image: "Icons/folder", description: Text("Entries added on the Mac arrive at the next sync."))
-            } else if hits.isEmpty, !query.isEmpty {
+            } else if hits.isEmpty, isSearching {
                 ContentUnavailableView.search(text: query)
             }
         }
-        .searchable(text: $query, prompt: Text("Search an entry"))
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search an entry"))
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
         .refreshable { await vault.synchronize() }
-        .navigationTitle(folder.map { Text(verbatim: $0) } ?? Text(verbatim: "Chjave"))
+        .navigationTitle(folder.map { Text(verbatim: FolderTree.name(of: $0)) } ?? Text(verbatim: "Chjave"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if folder == nil {
@@ -73,19 +90,29 @@ struct EntryListView: View {
         .sheet(isPresented: $isSettling) {
             ConflictView()
         }
-        .navigationDestination(for: EntryRoute.self) { route in
-            EntryDetailView(path: route.path)
-        }
     }
 
+    private var isSearching: Bool {
+        !query.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    /// The folders right under this one. Hidden by a search, which gives the
+    /// entries they hold.
+    private var subfolders: [FolderNode] {
+        guard let folder, !isSearching else { return [] }
+        return FolderTree.folders(in: folder, of: entries)
+    }
+
+    /// Every entry of the list, those of the subfolders included.
     private var entries: [Entry] {
         folder.map { vault.entries(in: $0) } ?? vault.entries
     }
 
     private var hits: [SearchHit] {
-        let query = query.trimmingCharacters(in: .whitespaces)
-        if query.isEmpty {
-            return entries.map { SearchHit(entry: $0, namePositions: [], folderPositions: []) }
+        if !isSearching {
+            return entries
+                .filter { folder == nil || $0.folder == folder }
+                .map { SearchHit(entry: $0, namePositions: [], folderPositions: []) }
         }
         return searchEntries(entries: entries, query: query)
     }
@@ -124,16 +151,11 @@ struct EntryListView: View {
         .listRowBackground(Color.paper)
     }
 
-    private var header: some View {
+    private func header(_ title: SystemLabel, count: Int) -> some View {
         HStack {
-            if query.isEmpty {
-                SystemLabel(folder == nil ? "Most used first" : "In this folder")
-            } else {
-                SystemLabel("\(hits.count) results")
-            }
+            title
             Spacer()
-            SystemLabel("\(entries.count) entries")
+            SystemLabel("\(count) entries")
         }
-        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
     }
 }

@@ -10,12 +10,11 @@ struct MainView: View {
             Tab("All", image: "Icons/menu") {
                 NavigationStack {
                     EntryListView()
+                        .routed()
                 }
             }
             Tab("Folders", image: "Icons/folder") {
-                NavigationStack {
-                    FoldersView()
-                }
+                FoldersView()
             }
             Tab("Settings", image: "Icons/sliders") {
                 NavigationStack {

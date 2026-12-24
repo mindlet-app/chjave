@@ -66,9 +66,6 @@ struct EntryDetailView: View {
                 }
             }
         }
-        .navigationDestination(for: HistoryRoute.self) { route in
-            HistoryView(path: route.path)
-        }
         .safeAreaInset(edge: .bottom) {
             if let secret {
                 actions(secret)
@@ -148,7 +145,7 @@ struct EntryDetailView: View {
                             .textSelection(.enabled)
                     }
                 }
-                NavigationLink(value: HistoryRoute(path: path)) {
+                NavigationLink(value: Route.history(path)) {
                     HStack(spacing: 12) {
                         Icon(.Icons.history)
                         Text("History")

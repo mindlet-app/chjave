@@ -167,23 +167,15 @@ final class VaultModel {
         searchEntries(entries: entries, query: query)
     }
 
-    /// The folders that hold entries, each with how many it holds,
-    /// subfolders included.
-    var folders: [(name: String, count: Int)] {
-        var counts: [String: Int] = [:]
-        for entry in entries where !entry.folder.isEmpty {
-            var folder = entry.folder
-            while true {
-                counts[folder, default: 0] += 1
-                guard let slash = folder.lastIndex(of: "/") else { break }
-                folder = String(folder[..<slash])
-            }
-        }
-        return counts.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }.map { ($0, counts[$0] ?? 0) }
+    /// Every folder by its full path, those above others included.
+    var folders: [String] {
+        Set(entries.flatMap { FolderTree.lineage(of: $0.folder) })
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 
+    /// The entries of a folder, those of its subfolders included.
     func entries(in folder: String) -> [Entry] {
-        entries.filter { $0.folder == folder || $0.folder.hasPrefix(folder + "/") }
+        entries.filter { FolderTree.contains(folder, $0.folder) }
     }
 
     // MARK: Copying
