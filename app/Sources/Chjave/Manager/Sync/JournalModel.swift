@@ -15,6 +15,8 @@ final class JournalModel {
         let isMine: Bool
         /// True while the remote does not have it yet.
         let isPending: Bool
+        /// True when there is no remote to send it to.
+        var staysHere = false
 
         var id: String { commit.id }
         /// What the list goes by. A change just sent moves to another group:
@@ -52,6 +54,32 @@ final class JournalModel {
 
     func select(_ id: String) {
         selection = id
+        restoreFailure = nil
+    }
+
+    /// What the selected line says was deleted, when it is still not there:
+    /// it can come back.
+    var deleted: String? {
+        guard let change = selectedLine?.change, change.kind == .removed, !change.path.isEmpty else { return nil }
+        let isThere = vault.entries.contains { $0.path == change.path || $0.path.hasPrefix(change.path + "/") }
+        return isThere ? nil : change.path
+    }
+
+    /// True while something comes back.
+    private(set) var isRestoring = false
+    /// Why the last one did not.
+    private(set) var restoreFailure: Failure?
+
+    func undelete(_ path: String) async -> [String]? {
+        isRestoring = true
+        restoreFailure = nil
+        defer { isRestoring = false }
+        do {
+            return try await vault.undelete(path)
+        } catch {
+            restoreFailure = Failure(error)
+            return nil
+        }
     }
 
     func moveSelection(by offset: Int) {
@@ -72,7 +100,7 @@ final class JournalModel {
         let all = history.map { commit in
             Line(
                 commit: commit, change: describeChange(commit: commit), isMine: commit.author == author,
-                isPending: waiting.contains(commit.id))
+                isPending: waiting.contains(commit.id), staysHere: vault.badge(of: commit.space) == .localOnly)
         }
         // A space says itself that it was opened or joined: the store has
         // the same thing to say, once is enough.

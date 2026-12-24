@@ -400,6 +400,7 @@ extension ManagerModel {
 
     /// Shows the entry a line of the journal talks about, if it still exists.
     func openJournalSelection() {
+        if let path = journal.deleted { return undelete(path) }
         guard let change = journal.selectedLine?.change, ![.imported, .shared, .unshared].contains(change.kind),
             vault.entries.contains(where: { $0.path == change.path })
         else {
@@ -407,5 +408,19 @@ extension ManagerModel {
         }
         section = .all
         select(change.path)
+    }
+
+    /// Puts back what the selected line says was deleted, and shows it.
+    private func undelete(_ path: String) {
+        guard !journal.isRestoring else { return }
+        Task {
+            guard let back = await journal.undelete(path), let first = back.first else { return }
+            if first == path {
+                section = .all
+                select(path)
+            } else {
+                section = .folder(path)
+            }
+        }
     }
 }

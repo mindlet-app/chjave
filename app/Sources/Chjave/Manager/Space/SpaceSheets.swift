@@ -258,17 +258,27 @@ struct LeaveSpaceSheet: View {
 
     var body: some View {
         SheetFrame(kicker: .spaceKicker, title: Text(.spaceLeaveTitle(folder: leave.folder)), width: 560) {
-            Text(.spaceLeaveDetail(count: leave.entryCount))
-                .font(Theme.sans(14.5))
-                .foregroundStyle(Color.ink)
-                .lineSpacing(2)
-                .fixedSize(horizontal: false, vertical: true)
+            // Once the repository did not answer, nobody knows what it keeps.
+            if !leave.canLeaveAnyway {
+                Text(.spaceLeaveDetail(count: leave.entryCount))
+                    .font(Theme.sans(14.5))
+                    .foregroundStyle(Color.ink)
+                    .lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if let failure = leave.failure { Banner(failure) }
+            if leave.canLeaveAnyway {
+                Text(.spaceLeaveAnywayDetail(count: leave.entryCount))
+                    .font(Theme.sans(14.5, weight: .semibold))
+                    .foregroundStyle(Color.ink)
+                    .lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         } info: {
             EmptyView()
         } buttons: {
             ActionButton(title: .editCancel, kind: .secondary, key: "ESC") { model.closeSheet() }.disabled(leave.isWorking)
-            ActionButton(title: .spaceLeave, kind: .danger, key: "⌘⌫") { model.confirmLeaveSpace() }.disabled(leave.isWorking)
+            ActionButton(title: leave.canLeaveAnyway ? .spaceLeaveAnyway : .spaceLeave, kind: .danger, key: "⌘⌫") { model.confirmLeaveSpace() }.disabled(leave.isWorking)
         }
     }
 }

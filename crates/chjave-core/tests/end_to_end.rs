@@ -467,6 +467,22 @@ fn a_store_from_creation_to_sync() {
         Err(Error::EntryExists { .. })
     ));
     store.remove("perso/taken").unwrap();
+
+    // --- deleted by mistake: it comes back as it was, a folder too
+    assert_eq!(store.undelete("perso/taken").unwrap(), ["perso/taken"]);
+    assert!(store.contains("perso/taken"));
+    assert!(store.undelete("perso/taken").unwrap().is_empty());
+    let before = store.entries().unwrap();
+    let lost: Vec<String> = before
+        .iter()
+        .map(|entry| entry.path.clone())
+        .filter(|path| path.starts_with("perso/"))
+        .collect();
+    store.remove_folder("perso").unwrap();
+    assert!(!store.contains("perso/taken"));
+    assert_eq!(store.undelete("perso").unwrap(), lost);
+    assert_eq!(store.entries().unwrap(), before);
+    store.remove("perso/taken").unwrap();
     store.rename("perso/github", "equipe/github").unwrap();
     let packets = run(Command::new("gpg")
         .args(["--batch", "--list-packets"])

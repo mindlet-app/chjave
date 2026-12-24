@@ -17782,7 +17782,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Appelle quelqu’un qui est dans l’espace. Ta demande l’attend dans son Chjave : lis-lui cette empreinte."
+            "value": "Appelle quelqu’un qui est dans l’espace. Ta demande l’attend dans son Chjave : lis‑lui cette empreinte."
           }
         }
       }
@@ -18685,6 +18685,149 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "journal.local": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "on this Mac"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sur ce Mac"
+          }
+        }
+      }
+    },
+    "error.access.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The repository does not let this Mac in."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le dépôt n’ouvre plus à ce Mac."
+          }
+        }
+      }
+    },
+    "error.access.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It is gone, or you no longer have access to it. Here is what Git said:"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il n’existe plus, ou tu n’y as plus accès. Voici ce que Git a répondu :"
+          }
+        }
+      }
+    },
+    "space.leave.anyway": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take off anyway"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer quand même"
+          }
+        }
+      }
+    },
+    "space.leave.anywayDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Chjave could not check that the repository has everything. If nobody else has this space, its %(count)lld entry is lost."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Chjave could not check that the repository has everything. If nobody else has this space, its %(count)lld entries are lost."
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Chjave n’a pas pu vérifier que le dépôt a tout. Si personne d’autre n’a cet espace, son %(count)lld entrée est perdue."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Chjave n’a pas pu vérifier que le dépôt a tout. Si personne d’autre n’a cet espace, ses %(count)lld entrées sont perdues."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "space.takenOff": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your key no longer opens this space: someone took you off it. You still see the names. You can take it off this Mac, at the bottom of this page."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta clé n’ouvre plus cet espace : quelqu’un t’en a retiré. Tu vois encore les noms. Tu peux le retirer de ce Mac, en bas de cette page."
+          }
+        }
+      }
+    },
+    "footer.putBack": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "put back"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "remettre"
           }
         }
       }

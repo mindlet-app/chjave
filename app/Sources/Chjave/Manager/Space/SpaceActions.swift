@@ -68,7 +68,7 @@ extension ManagerModel {
     // MARK: Its people
 
     func openInvite() {
-        guard canShare, let folderDetail, let repository = folderDetail.repository else { return }
+        guard canShare, let folderDetail, folderDetail.canAddPerson, let repository = folderDetail.repository else { return }
         sheet = .invite(InviteModel(folder: folderDetail.folder, repository: repository, vault: vault))
     }
 

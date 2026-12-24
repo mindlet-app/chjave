@@ -40,6 +40,11 @@ enum Formats {
         Date(timeIntervalSince1970: TimeInterval(unixSeconds)).formatted(date: .long, time: .omitted)
     }
 
+    /// The same where there is little room: "24 Dec 2026".
+    static func shortDay(_ unixSeconds: UInt64) -> String {
+        Date(timeIntervalSince1970: TimeInterval(unixSeconds)).formatted(date: .abbreviated, time: .omitted)
+    }
+
     /// The title of a day in the journal: "today · Friday 4 December".
     static func journalDay(_ date: Date) -> String {
         let full = date.formatted(.dateTime.weekday(.wide).day().month(.wide))

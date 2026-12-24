@@ -639,7 +639,9 @@ fn check(output: Output) -> Result<Output> {
     }
 }
 
-/// Like `check`, but a failure to reach the remote becomes `Offline`.
+/// Like `check`, but a failure to reach the remote becomes `Offline`, and a
+/// remote that is not there for this person `AccessDenied`: a server says the
+/// same thing of a repository that is gone and of one it hides.
 fn check_network(output: Output) -> Result<Output> {
     const UNREACHABLE: &[&str] = &[
         "Could not resolve host",
@@ -655,6 +657,24 @@ fn check_network(output: Output) -> Result<Output> {
         let message = String::from_utf8_lossy(&output.stderr);
         if UNREACHABLE.iter().any(|sign| message.contains(sign)) {
             return Err(Error::Offline);
+        }
+        const REFUSED: &[&str] = &[
+            "Repository not found",
+            "does not appear to be a git repository",
+            "Authentication failed",
+            "Permission denied",
+            "could not read Username",
+            "The requested URL returned error: 403",
+        ];
+        if let Some(line) = message
+            .lines()
+            .find(|line| REFUSED.iter().any(|sign| line.contains(sign)))
+        {
+            let line = line.trim_start_matches("remote: ");
+            let detail = line.trim_start_matches("fatal: ").trim();
+            return Err(Error::AccessDenied {
+                detail: without_credentials(detail),
+            });
         }
     }
     check(output)

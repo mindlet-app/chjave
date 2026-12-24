@@ -68,6 +68,7 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
 - [x] Spaces: a shared folder with its own Git repository, inside each person's private
       store, as `pass` allows: the others see that folder only, not the names of the rest
 - [x] Who changed what, a notification when someone does, a clean departure
+- [x] A deletion undone from the journal
 - [x] Favorites (`⌘D`), kept on this Mac
 - [x] A folder at a glance: its dev secrets, its accounts, its last change, its people
 
@@ -125,9 +126,8 @@ does itself; on the Mac the binaries stay, behind the same interface.
       other hosts are trusted on first contact
 - [x] `scripts/build-core.sh` for macOS, iOS and the iOS simulator, one XCFramework
 - [x] The Mac slice built for macOS 15
-- [ ] The licence: GPL-3.0 and the App Store terms do not mix. Mindlet holds all the
-      code, so it can add an App Store exception or dual-licence. Decided before the
-      first TestFlight, and no GPL code from others (ripasso) copied in
+- [ ] The licence on the App Store, whose terms do not mix with GPL-3.0: settled before
+      the first TestFlight
 
 ### Phase 1: read on the iPhone
 

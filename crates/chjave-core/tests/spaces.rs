@@ -264,6 +264,15 @@ fn a_folder_shared_through_its_own_repository() {
         Err(Error::Unsent)
     ));
     fs::remove_file(theirs.root().join("work/team/draft.gpg")).unwrap();
+    // The remote is asked: it may be gone, and this the last copy.
+    let elsewhere = remote.with_extension("moved");
+    fs::rename(&remote, &elsewhere).unwrap();
+    assert!(matches!(
+        theirs.leave_space("work/team"),
+        Err(Error::AccessDenied { .. })
+    ));
+    assert!(theirs.contains("work/team/clients/ovh"));
+    fs::rename(&elsewhere, &remote).unwrap();
     theirs.leave_space("work/team").unwrap();
     assert!(!theirs.root().join("work").exists());
     assert!(theirs.contains("mine"));

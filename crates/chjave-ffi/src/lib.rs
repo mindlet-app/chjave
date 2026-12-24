@@ -1136,14 +1136,21 @@ impl Vault {
         Ok(events.into_iter().map(Commit::from).collect())
     }
 
-    /// The versions of an entry, newest first, across its renames.
+    /// The versions of an entry, newest first, across its renames and its
+    /// moves to folders with other readers.
     pub fn versions(&self, path: String) -> Result<Vec<Version>> {
         Ok(self
             .store
-            .versions(&path)?
+            .past(&path)?
             .into_iter()
             .map(Version::from)
             .collect())
+    }
+
+    /// Brings back an entry or a folder that was deleted, as it was just
+    /// before. Gives the entries that are there again.
+    pub fn undelete(&self, path: String) -> Result<Vec<String>> {
+        Ok(self.store.undelete(&path)?)
     }
 
     /// Decrypts an entry as it was in a version. GnuPG may ask for the

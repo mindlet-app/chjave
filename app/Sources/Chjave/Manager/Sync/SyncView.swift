@@ -32,8 +32,10 @@ struct SyncView: View {
                     Rule()
                 }
             }
-            if case .failed(let message) = vault.syncActivity {
-                Banner(Failure(VaultError.Git(message: message))).padding(.horizontal, 24).padding(.top, 16)
+            if case .failed(let failure) = vault.syncActivity {
+                Banner(failure).padding(.horizontal, 24).padding(.top, 16)
+            } else if let failure = journal.restoreFailure {
+                Banner(failure).padding(.horizontal, 24).padding(.top, 16)
             } else if vault.syncActivity == .conflict {
                 Banner(Failure(VaultError.Conflict)).padding(.horizontal, 24).padding(.top, 16)
             }
@@ -269,6 +271,8 @@ private struct JournalRow: View {
                 Rectangle().fill(Color.clear).frame(width: 8, height: 8).border(color, width: 1)
                 SystemLabel(.journalPending, color: color)
             }
+        } else if line.staysHere {
+            SystemLabel(.journalLocal, color: color)
         } else {
             HStack(spacing: 6) {
                 Icon(line.isMine ? .Icons.exportFile : .Icons.importFile, size: 14).foregroundStyle(color)

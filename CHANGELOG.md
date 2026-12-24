@@ -21,7 +21,11 @@ follow [Semantic Versioning](https://semver.org).
   joined. If you ask for it, a notification says it when the window is closed, and when
   someone asks to read. With a shared space, Chjave looks every ten minutes.
 - **A clean departure.** Taking a person off a space can also take their GitHub account
-  off the repository, with the passwords to change listed as before.
+  off the repository, with the passwords to change listed as before. The person sees
+  why the entries no longer open. Leaving a space asks its repository first whether it
+  has everything: the copy on this Mac may be the last one.
+- **Undo a deletion.** In the journal, `↵` on "You deleted…" puts the entry back, or the
+  folder with all it had.
 - **Favorites.** `⌘D` pins the entries of every day, in the window and in the quick
   search. They come first in *All*, in the quick search and in the menu under the icon;
   in a search, a favorite wins a tie, never a better match. They stay on this Mac, never
