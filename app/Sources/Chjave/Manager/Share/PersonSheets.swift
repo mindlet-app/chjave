@@ -242,6 +242,16 @@ struct RemovePersonSheet: View {
                     .foregroundStyle(Color.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if !remove.accounts.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    SystemLabel(.spaceRemoveAccounts)
+                    ForEach(remove.accounts, id: \.self) { login in
+                        Checkbox(
+                            isOn: Binding { remove.accountsToRemove.contains(login) } set: { _ in remove.toggleAccount(login) },
+                            label: .spaceRemoveAccount(login: login))
+                    }
+                }
+            }
             if let failure = remove.failure {
                 Banner(failure)
             }

@@ -8,6 +8,7 @@ use std::time::UNIX_EPOCH;
 
 use super::{Commit, Conflict, Side, SyncReport, SyncStatus, Version, without_credentials};
 use crate::error::{Error, Result};
+use crate::github;
 use crate::gpg::find_program;
 
 const USUAL_FOLDERS: &[&str] = &["/usr/bin", "/opt/homebrew/bin", "/usr/local/bin"];
@@ -39,7 +40,11 @@ impl Program {
         let mut command = Command::new(&repository.program);
         repository.prepare(&mut command);
         // "--" ends the options: an address can never be read as one.
-        command.args(["clone", "--quiet", "--", url]);
+        command.args(["clone", "--quiet"]);
+        if let Some((setting, value)) = github::sign_in_for(url) {
+            command.arg("--config").arg(format!("{setting}={value}"));
+        }
+        command.args(["--", url]);
         command.arg(&repository.root);
         check_network(command.output()?)?;
         Ok(repository)
@@ -158,6 +163,9 @@ impl Program {
             return Err(Error::Git {
                 message: "not an address".to_string(),
             });
+        }
+        if let Some((setting, value)) = github::sign_in_for(url) {
+            self.configure(setting, &value)?;
         }
         let listed = check_network(self.run(&["ls-remote", "--heads", "--", url])?)?;
         if !listed.stdout.iter().all(u8::is_ascii_whitespace) {
@@ -454,11 +462,13 @@ impl Program {
         Ok(output.stdout)
     }
 
-    /// The name Git signs this person's changes with (`user.name`), if one
-    /// is set. This is how a history tells "you" from the others.
+    /// The name Git signs this person's changes with: `user.name`, else the
+    /// one Git takes from the session. This is how a history tells "you"
+    /// from the others.
     pub fn author(&self) -> Option<String> {
-        let output = self.run(&["config", "user.name"]).ok()?;
-        let name = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        let output = self.run(&["var", "GIT_AUTHOR_IDENT"]).ok()?;
+        let identity = String::from_utf8_lossy(&output.stdout).to_string();
+        let name = identity.split(" <").next()?.trim().to_string();
         (output.status.success() && !name.is_empty()).then_some(name)
     }
 
@@ -476,7 +486,7 @@ impl Program {
     }
 
     fn remote_url(&self) -> Option<String> {
-        let output = self.run(&["remote", "get-url", "origin"]).ok()?;
+        let output = self.run(&["config", "--get", "remote.origin.url"]).ok()?;
         let url = String::from_utf8_lossy(&output.stdout).trim().to_string();
         (output.status.success() && !url.is_empty()).then(|| without_credentials(&url))
     }

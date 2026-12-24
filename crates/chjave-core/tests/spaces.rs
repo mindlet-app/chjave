@@ -215,7 +215,7 @@ fn a_folder_shared_through_its_own_repository() {
     let empty = here.join("empty.git");
     git(here, &["init", "-q", "--bare", empty.to_str().unwrap()]);
     assert!(theirs.join_space(empty.to_str().unwrap(), "work").is_err());
-    theirs.join_space(address, "work/team").unwrap();
+    share::join_space(theirs, &gpg, address, "work/team").unwrap();
     assert!(is_clean(theirs.root()));
     assert!(matches!(
         theirs.join_space(address, "work/team"),
@@ -230,7 +230,7 @@ fn a_folder_shared_through_its_own_repository() {
     // The names are there; reading them is Ada's decision.
     assert!(theirs.contains("work/team/clients/ovh"));
     assert!(theirs.read("work/team/clients/ovh").is_err());
-    assert!(share::leave_key(theirs, &gpg, "work/team", &nour.fingerprint).unwrap());
+    assert!(!share::leave_key(theirs, &gpg, "work/team", &nour.fingerprint).unwrap());
     sync(theirs);
 
     // --- Ada sees the request, checks the key, accepts

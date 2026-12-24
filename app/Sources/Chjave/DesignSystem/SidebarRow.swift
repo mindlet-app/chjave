@@ -76,7 +76,7 @@ struct Reminder {
 
 /// A reminder: ink on orange, square like the rest of the kit. Orange
 /// alone on the sidebar would be too pale to read (2.3:1).
-private struct ReminderBadge: View {
+struct ReminderBadge: View {
     let reminder: Reminder
 
     var body: some View {

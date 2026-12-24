@@ -118,6 +118,7 @@ fn family(error: &Error) -> Exit {
         | Error::NotARepository
         | Error::AccessDenied { .. }
         | Error::HostKeyChanged { .. } => Exit::Remote,
+        Error::RemoteNotEmpty | Error::Unsent | Error::GitHub { .. } => Exit::Remote,
         Error::Conflict => Exit::Conflict,
         Error::StoreMissing { .. }
         | Error::StoreUnreadable { .. }
@@ -129,6 +130,8 @@ fn family(error: &Error) -> Exit {
         | Error::InvalidOtp { .. }
         | Error::GitMissing
         | Error::Git { .. }
+        | Error::SpaceOverlap { .. }
+        | Error::NotAStore
         | Error::Io(_) => Exit::Error,
     }
 }

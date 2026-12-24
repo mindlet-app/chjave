@@ -26,8 +26,10 @@ extension ManagerModel {
 
     /// `⌘⇧A`: the three steps to add someone.
     func openAddPerson() {
-        guard canShare, let folder = currentFolder else { return }
+        guard canShare, let folder = currentFolder, !folder.isEmpty else { return }
         if folderDetail == nil { showFolder() }
+        // On GitHub, a person is invited: their key then comes by itself.
+        if folderDetail?.repository != nil { return openInvite() }
         let people = folderDetail?.people ?? []
         sheet = .addPerson(
             AddPersonModel(folder: folder, people: people, entryCount: vault.entries(decidedBy: folder).count, vault: vault))
@@ -68,7 +70,7 @@ extension ManagerModel {
     /// change.
     func askRemovePerson() {
         guard canShare, let folder = currentFolder, let folderDetail, let person = folderDetail.selectedPerson,
-            !person.isMine
+            folderDetail.canRemove(person)
         else { return }
         let remove = RemovePersonModel(
             folder: folder, person: person, entries: vault.entries(decidedBy: folder), vault: vault,
@@ -78,6 +80,7 @@ extension ManagerModel {
             })
         sheet = .removePerson(remove)
         Task { await remove.loadWebsites() }
+        Task { await remove.loadAccounts(of: folderDetail.repository) }
     }
 
     func confirmRemovePerson() {

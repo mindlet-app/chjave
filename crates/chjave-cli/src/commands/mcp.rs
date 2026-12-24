@@ -28,7 +28,7 @@ use chjave_core::secret::Secret;
 use chjave_core::store::Entry;
 use serde_json::{Map, Value, json};
 
-use super::sync::send_after_change;
+use super::sync::{send_after_change, sync_all};
 use crate::clipboard;
 use crate::context::{Ctx, load_usage, now};
 use crate::errors::explain;
@@ -533,7 +533,7 @@ fn status(ctx: &Ctx) -> Answer {
 
 fn sync(ctx: &Ctx) -> Answer {
     let store = ctx.store()?;
-    let report = store.repository()?.sync()?;
+    let report = sync_all(&store)?;
     Ok(json!({ "received": report.received.len(), "sent": report.sent.len() }))
 }
 

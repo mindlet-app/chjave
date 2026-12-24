@@ -22,7 +22,9 @@ use chjave_core::otp::Totp;
 use chjave_core::secret::Secret;
 use chjave_core::store::{self, Store};
 use chjave_core::usage::{self, Usage};
-use chjave_core::{audit, change, dev, health, import, search, share};
+use chjave_core::{audit, change, dev, health, import, search, share, space};
+
+mod spaces;
 
 uniffi::setup_scaffolding!();
 
@@ -82,6 +84,16 @@ pub enum VaultError {
     AccessDenied { detail: String },
     #[error("the identity of {host} is not the one known")]
     HostKeyChanged { host: String },
+    #[error("{path} overlaps a folder with its own repository")]
+    SpaceOverlap { path: String },
+    #[error("this repository is not a password store")]
+    NotAStore,
+    #[error("the remote repository is not empty")]
+    RemoteNotEmpty,
+    #[error("some changes were not sent yet")]
+    Unsent,
+    #[error("GitHub refused: {message}")]
+    GitHub { message: String },
     #[error("{message}")]
     Io { message: String },
 }
@@ -119,6 +131,11 @@ impl From<chjave_core::Error> for VaultError {
             Core::OpenPgp { message } => Self::OpenPgp { message },
             Core::AccessDenied { detail } => Self::AccessDenied { detail },
             Core::HostKeyChanged { host } => Self::HostKeyChanged { host },
+            Core::SpaceOverlap { path } => Self::SpaceOverlap { path },
+            Core::NotAStore => Self::NotAStore,
+            Core::RemoteNotEmpty => Self::RemoteNotEmpty,
+            Core::Unsent => Self::Unsent,
+            Core::GitHub { message } => Self::GitHub { message },
             Core::Io(error) => Self::Io {
                 message: error.to_string(),
             },
@@ -322,9 +339,12 @@ impl From<git::SyncStatus> for SyncStatus {
     }
 }
 
-/// One change in the history of the store.
+/// One change in the history of the store, or of one of its spaces.
 #[derive(uniffi::Record)]
 pub struct Commit {
+    /// The folder whose repository holds it, "" for the store itself. The
+    /// names in `message` start there: `describe_change` puts them back.
+    pub space: String,
     pub id: String,
     pub author: String,
     /// Unix time.
@@ -332,14 +352,21 @@ pub struct Commit {
     pub message: String,
 }
 
-impl From<git::Commit> for Commit {
-    fn from(commit: git::Commit) -> Self {
+impl Commit {
+    fn of(space: &str, commit: git::Commit) -> Self {
         Self {
+            space: space.to_string(),
             id: commit.id,
             author: commit.author,
             date: commit.date,
             message: commit.message,
         }
+    }
+}
+
+impl From<space::Event> for Commit {
+    fn from(event: space::Event) -> Self {
+        Self::of(&event.space, event.commit)
     }
 }
 
@@ -354,7 +381,7 @@ pub struct Version {
 impl From<store::Version> for Version {
     fn from(version: store::Version) -> Self {
         Self {
-            commit: version.commit.into(),
+            commit: Commit::of(&version.space, version.commit),
             path: version.path,
         }
     }
@@ -370,6 +397,7 @@ impl From<&Version> for store::Version {
                 message: version.commit.message.clone(),
             },
             path: version.path.clone(),
+            space: version.commit.space.clone(),
         }
     }
 }
@@ -986,29 +1014,11 @@ impl Vault {
         self.store.repository().ok()?.author()
     }
 
-    /// Reads the sync state. No network.
-    pub fn sync_status(&self) -> Result<SyncStatus> {
-        Ok(self.store.repository()?.status()?.into())
-    }
-
-    /// Receives what the remote has, then sends what it lacks.
-    pub fn sync(&self) -> Result<SyncReport> {
-        let report = self.store.repository()?.sync()?;
-        Ok(SyncReport {
-            received: report.received.into_iter().map(Commit::from).collect(),
-            sent: report.sent.into_iter().map(Commit::from).collect(),
-        })
-    }
-
-    /// The last changes of the store, newest first. With `path`, only the
-    /// changes of that entry.
+    /// The last changes of the store and its spaces, newest first. With
+    /// `path`, only the changes of that entry.
     pub fn history(&self, limit: u32, path: Option<String>) -> Result<Vec<Commit>> {
-        let file = path.map(|path| PathBuf::from(format!("{path}.gpg")));
-        let commits = self
-            .store
-            .repository()?
-            .log(limit as usize, file.as_deref())?;
-        Ok(commits.into_iter().map(Commit::from).collect())
+        let events = self.store.history(limit as usize, path.as_deref())?;
+        Ok(events.into_iter().map(Commit::from).collect())
     }
 
     /// The versions of an entry, newest first, across its renames.
@@ -1051,6 +1061,10 @@ impl Vault {
         let side = |path: &str, side: Option<git::Side>| {
             side.map(|side| Version {
                 commit: Commit {
+                    space: self
+                        .store
+                        .space_of(path)
+                        .map_or_else(|_| String::new(), |space| space.folder),
                     id: side.tip,
                     author: side.last.author,
                     date: side.last.date,
@@ -1090,8 +1104,8 @@ impl Vault {
 
     /// The changes waiting to be sent, newest first.
     pub fn unsent(&self) -> Result<Vec<Commit>> {
-        let commits = self.store.repository()?.unsent()?;
-        Ok(commits.into_iter().map(Commit::from).collect())
+        let events = self.store.unsent()?;
+        Ok(events.into_iter().map(Commit::from).collect())
     }
 }
 
@@ -1325,8 +1339,17 @@ pub fn default_data_dir() -> String {
 
 /// Reads a commit message of the store: what happened, to which entry.
 #[uniffi::export]
-pub fn describe_change(message: String) -> Change {
-    let change = change::Change::read(&message);
+pub fn describe_change(commit: Commit) -> Change {
+    let event = space::Event {
+        space: commit.space,
+        commit: git::Commit {
+            id: commit.id,
+            author: commit.author,
+            date: commit.date,
+            message: commit.message,
+        },
+    };
+    let change = event.change();
     Change {
         kind: match change.kind {
             change::Kind::Added => ChangeKind::Added,

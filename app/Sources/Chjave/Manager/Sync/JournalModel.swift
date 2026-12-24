@@ -69,7 +69,7 @@ final class JournalModel {
 
         let all = history.map { commit in
             Line(
-                commit: commit, change: describeChange(message: commit.message), isMine: commit.author == author,
+                commit: commit, change: describeChange(commit: commit), isMine: commit.author == author,
                 isPending: waiting.contains(commit.id))
         }
         pending = all.filter(\.isPending)

@@ -87,6 +87,22 @@ impl GitHub {
         self.address(&repository)
     }
 
+    /// Makes sure "owner/name" is there and private, creating it if needed.
+    /// One left by an attempt that stopped halfway is taken up again; a
+    /// public one is refused. Returns its address for Git.
+    pub fn prepare_private(&self, owner: &str, name: &str) -> Result<String> {
+        let repository = checked(owner, name)?;
+        let known = self.run(&["api", &format!("repos/{repository}"), "--jq", ".private"]);
+        match known {
+            Ok(private) if private.trim() == "true" => self.address(&repository),
+            Ok(_) => Err(Error::GitHub {
+                message: format!("{repository} is public"),
+            }),
+            Err(Error::Offline) => Err(Error::Offline),
+            Err(_) => self.create_private(owner, name),
+        }
+    }
+
     /// The address of "owner/name" for Git.
     pub fn address(&self, repository: &str) -> Result<String> {
         let (owner, name) = repository.split_once('/').ok_or_else(|| Error::GitHub {
@@ -220,6 +236,20 @@ impl GitHub {
             .output()?;
         read(&output)
     }
+}
+
+/// How Git signs in to `url`, when it is on GitHub over HTTPS and `gh` is
+/// here: the setting to keep in the repository, and its value. Without it
+/// a Mac where Git was never set up could not reach a private repository.
+pub(crate) fn sign_in_for(url: &str) -> Option<(&'static str, String)> {
+    if !url.starts_with("https://github.com/") {
+        return None;
+    }
+    let github = GitHub::find()?;
+    Some((
+        "credential.https://github.com.helper",
+        github.credential_helper(),
+    ))
 }
 
 /// "owner/name" when `url` is the address of a repository on GitHub.

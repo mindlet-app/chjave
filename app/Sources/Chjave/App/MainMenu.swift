@@ -172,6 +172,7 @@ final class MainMenuController: NSObject, NSMenuItemValidation {
         store.addItem(item(.menuSync, .synchronize, key: "s"))
         store.addItem(item(.menuLock, .lock, key: "l"))
         store.addItem(.separator())
+        store.addItem(item(.menuBarAddSpace, .addSpace, key: "e", [.command, .shift]))
         store.addItem(item(.menuBarAddPerson, .addPerson, key: "a", [.command, .shift]))
         store.addItem(item(.menuBarTidy, .tidy, key: "t", [.command, .shift]))
         store.addItem(.separator())

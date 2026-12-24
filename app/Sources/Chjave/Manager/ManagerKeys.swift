@@ -83,6 +83,9 @@ extension ManagerModel {
             case .removePerson(let remove): handleRemovePerson(stroke, remove)
             case .moveFolder: handleMoveFolder(stroke)
             case .tidy(let tidy): handleTidy(stroke, tidy)
+            case .addSpace(let add): handleAddSpace(stroke, add)
+            case .invite(let invite): handleInvite(stroke, invite)
+            case .leaveSpace(let leave): handleLeaveSpace(stroke, leave)
             case nil:
                 if let importing { handleImport(stroke, importing) } else if form != nil { handleForm(stroke) } else { handleMain(stroke) }
             }
@@ -251,6 +254,36 @@ extension ManagerModel {
         return true
     }
 
+    private func handleAddSpace(_ stroke: KeyStroke, _ add: AddSpaceModel) -> Bool {
+        switch stroke {
+        case KeyStroke(key: .escape): if !add.isWorking { closeSheet() }
+        // A space is made on purpose: `↵` alone does nothing.
+        case KeyStroke(key: .enter): break
+        case KeyStroke(key: .enter, command: true): confirmAddSpace()
+        default: return false
+        }
+        return true
+    }
+
+    private func handleInvite(_ stroke: KeyStroke, _ invite: InviteModel) -> Bool {
+        switch stroke {
+        case KeyStroke(key: .escape): if !invite.isWorking { closeSheet() }
+        case KeyStroke(key: .enter), KeyStroke(key: .enter, command: true): confirmInvite()
+        default: return false
+        }
+        return true
+    }
+
+    private func handleLeaveSpace(_ stroke: KeyStroke, _ leave: LeaveSpaceModel) -> Bool {
+        switch stroke {
+        case KeyStroke(key: .escape): if !leave.isWorking { closeSheet() }
+        case KeyStroke(key: .enter): break
+        case KeyStroke(key: .delete, command: true): confirmLeaveSpace()
+        default: return false
+        }
+        return true
+    }
+
     /// A folder shown for itself: its people.
     private func handleFolder(_ stroke: KeyStroke, _ folder: FolderModel) -> Bool {
         switch stroke {
@@ -367,7 +400,7 @@ enum ManagerCommand: CaseIterable {
     // The sections of the sidebar.
     case showAll, showDev, showOtp, showRecents, showHealth, showSync
     // The list, and the selected entry.
-    case addPerson, tidy
+    case addPerson, tidy, addSpace
     case filter, edit, reveal, history, restoreVersion, copyPassword, copyUsername, copyCode, copyExport, copyReference, openAddress, delete
 
     /// False for what only makes sense with the main window in front.
@@ -415,6 +448,7 @@ extension ManagerModel {
         case .newEntry: return screen != .setup
         case .importFile: return screen == .main
         case .addPerson: return isBrowsing && canShare
+        case .addSpace: return screen == .main
         case .tidy: return canTidy
         case .synchronize: return vault.syncBadge != .localOnly && vault.syncBadge != .syncing
         case .lock: return services.lock.canLock
@@ -444,6 +478,7 @@ extension ManagerModel {
         case .newEntry: newEntryWhenReady(named: "")
         case .importFile: chooseImportFile()
         case .addPerson: openAddPerson()
+        case .addSpace: openAddSpace(.share)
         case .tidy: openTidy()
         case .synchronize: synchronize()
         case .lock: lock()

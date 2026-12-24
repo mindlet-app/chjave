@@ -26,6 +26,7 @@ struct ManagerView: View {
         .background(Color.paper)
         // The model keeps its own list: it follows the vault's.
         .onChange(of: model.vault.entries, initial: true) { model.entriesChanged() }
+        .onChange(of: model.vault.revision) { Task { await model.folderDetail?.refresh() } }
         .onChange(of: model.screen) { model.screenChanged() }
     }
 }
@@ -98,6 +99,9 @@ struct MainView: View {
         case .removePerson(let remove): RemovePersonSheet(model: model, remove: remove)
         case .moveFolder(let move): MoveFolderSheet(model: model, move: move)
         case .tidy(let tidy): TidySheet(model: model, tidy: tidy)
+        case .addSpace(let add): AddSpaceSheet(model: model, add: add)
+        case .invite(let invite): InviteSheet(model: model, invite: invite)
+        case .leaveSpace(let leave): LeaveSpaceSheet(model: model, leave: leave)
         }
     }
 
@@ -106,10 +110,10 @@ struct MainView: View {
     private func top(of sheet: ManagerModel.Sheet, in height: CGFloat) -> CGFloat {
         guard height >= 760 else { return 24 }
         return switch sheet {
-        case .new, .conflict, .addPerson, .tidy: 62
+        case .new, .conflict, .addPerson, .tidy, .addSpace: 62
         case .imported, .removePerson: 90
         case .restore: 110
-        case .delete, .moveFolder: 150
+        case .delete, .moveFolder, .invite, .leaveSpace: 150
         }
     }
 
@@ -186,9 +190,14 @@ struct FooterView: View {
             }
         } else if let folder = model.folderDetail {
             KeyHint(key: "↑↓", action: .footerBrowse)
-            KeyHintButton(key: "⌘⇧A", label: .shareAddPerson) { model.openAddPerson() }
-            KeyHintButton(key: "⌘E", label: .folderMove) { model.openMoveFolder() }
-            if let person = folder.selectedPerson, !person.isMine {
+            if folder.canBecomeSpace {
+                KeyHintButton(key: "⌘⇧E", label: .spaceMake) { model.openAddSpace(.share) }
+            }
+            if !folder.folder.isEmpty {
+                KeyHintButton(key: "⌘⇧A", label: folder.repository == nil ? .shareAddPerson : .spaceInvite) { model.openAddPerson() }
+                KeyHintButton(key: "⌘E", label: .folderMove) { model.openMoveFolder() }
+            }
+            if let person = folder.selectedPerson, folder.canRemove(person) {
                 KeyHintButton(key: "⌘⌫", label: .shareRemove) { model.askRemovePerson() }
             }
             if !model.entryRows.isEmpty {

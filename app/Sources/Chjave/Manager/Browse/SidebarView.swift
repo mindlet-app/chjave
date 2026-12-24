@@ -27,8 +27,19 @@ struct SidebarView: View {
                     row(.otp, icon: .Icons.clock, title: Text(.sidebarOtp), key: "⌘3")
                     row(.recents, icon: .Icons.history, title: Text(.sidebarRecents), key: "⌘4")
 
-                    let folders = model.folderLines
-                    if !folders.isEmpty {
+                    let blocks = model.spaceBlocks
+                    if blocks.count > 1 {
+                        ForEach(blocks) { block in
+                            SpaceTitle(
+                                name: ManagerModel.title(of: block.folder),
+                                badge: model.vault.badge(of: block.folder),
+                                people: block.folder.isEmpty ? nil : model.vault.keyCount(of: block.folder),
+                                waiting: model.vault.waitingKeys(in: block.folder),
+                                isOn: model.section == .folder(block.folder)
+                            ) { model.section = .folder(block.folder) }
+                            ForEach(block.lines) { folder in folderRow(folder) }
+                        }
+                    } else if let folders = blocks.first?.lines, !folders.isEmpty {
                         SystemLabel(.sidebarFolders)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.leading, 16)
@@ -36,6 +47,7 @@ struct SidebarView: View {
                             .padding(.bottom, 6)
                         ForEach(folders) { folder in folderRow(folder) }
                     }
+                    addSpaceRow
 
                     SystemLabel(.sidebarCare)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -54,6 +66,26 @@ struct SidebarView: View {
         .frame(width: Self.width)
         .background(Color.surface)
         .overlay(alignment: .trailing) { Rectangle().fill(Color.hairline).frame(width: 1) }
+    }
+
+    /// The way to the spaces, always at the end of the folders.
+    private var addSpaceRow: some View {
+        Button {
+            model.openAddSpace(.join)
+        } label: {
+            HStack(spacing: 10) {
+                Icon(.Icons.plus)
+                Text(.sidebarAddSpace).font(Theme.sans(13)).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(Color.secondaryInk)
+            .padding(.leading, 16)
+            .padding(.trailing, 12)
+            .frame(height: 30)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressedStyle())
+        .padding(.top, 4)
     }
 
     /// The secrets for developers. Those to renew are a reminder beside the
@@ -129,6 +161,49 @@ struct SidebarView: View {
         SidebarRow(icon: icon, title: title, key: key, count: count, isOn: model.section == section) {
             model.section = section
         }
+    }
+}
+
+/// The title of a block: a space, where it stands, and how many people read
+/// it. A click shows all it holds.
+private struct SpaceTitle: View {
+    let name: String
+    let badge: SyncBadge
+    let people: Int?
+    /// Keys that wait for you to check them.
+    let waiting: Int
+    let isOn: Bool
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 8) {
+                SyncDot(badge: badge)
+                SystemLabel(verbatim: name, color: .ink).truncationMode(.middle)
+                Spacer(minLength: 2)
+                if waiting > 0 {
+                    ReminderBadge(reminder: Reminder(icon: .Icons.key, count: waiting, label: .sidebarKeysWaiting(count: waiting)))
+                } else if let people {
+                    HStack(spacing: 2) {
+                        Icon(.Icons.user, size: 12)
+                        Text(verbatim: "\(people)").font(Theme.mono(11))
+                    }
+                    .foregroundStyle(Color.secondaryInk)
+                    .help(Text(.sidebarSharedWith(count: people)))
+                }
+            }
+            .padding(.leading, 16)
+            .padding(.trailing, 12)
+            .frame(height: 28)
+            .background(isOn ? Color.paper : Color.clear)
+            .overlay(alignment: .leading) { Rectangle().fill(isOn ? Color.ink : Color.clear).frame(width: 3) }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressedStyle())
+        .padding(.top, 14)
+        .padding(.bottom, 2)
+        .help(Text(SyncSummary(badge: badge, lastSync: nil).title))
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 

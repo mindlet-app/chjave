@@ -9,7 +9,7 @@ use std::io::{self, Write};
 use std::time::Instant;
 
 use chjave_core::Error;
-use chjave_core::git::Commit;
+use chjave_core::git::{Commit, SyncReport};
 use chjave_core::store::Store;
 use serde::Serialize;
 
@@ -65,7 +65,7 @@ pub fn run(ctx: &Ctx) -> Outcome {
         ctx.err.prompt(Line::new().dim(m.connecting(remote)));
     }
     let started = Instant::now();
-    let result = repository.sync();
+    let result = sync_all(&store);
     if waiting {
         // Back to the start of the line, then erase it.
         let _ = write!(io::stderr(), "\r\x1b[2K");
@@ -115,6 +115,35 @@ pub fn run(ctx: &Ctx) -> Outcome {
     Ok(Exit::Ok)
 }
 
+/// Exchanges every space with its remote, and tells it as one answer. One
+/// that fails does not keep the others waiting, but it is what is said.
+pub fn sync_all(store: &Store) -> chjave_core::Result<SyncReport> {
+    let results = store.sync()?;
+    if results.is_empty() {
+        return Err(match store.repository()?.exists() {
+            true => Error::NoRemote,
+            false => Error::NotARepository,
+        });
+    }
+    let mut whole = SyncReport::default();
+    let mut failure = None;
+    for (_, result) in results {
+        match result {
+            Ok(report) => {
+                whole.received.extend(report.received);
+                whole.sent.extend(report.sent);
+            }
+            Err(error) => {
+                failure.get_or_insert(error);
+            }
+        }
+    }
+    match failure {
+        Some(error) => Err(error),
+        None => Ok(whole),
+    }
+}
+
 /// One line per change: which entry, what happened, when. Git lists the
 /// newest change first; a person reads them in the order they happened.
 pub fn change_lines(ctx: &Ctx, commits: &[Commit]) -> Vec<Line> {
@@ -154,7 +183,7 @@ pub fn send_after_change(ctx: &Ctx, store: &Store) -> Sending {
         return Sending::quiet();
     };
     let later = |reason: String| {
-        let pending = repository.unsent().map_or(0, |commits| commits.len());
+        let pending = store.unsent().map_or(0, |events| events.len());
         Sending {
             sent: false,
             warning: Some(
@@ -164,7 +193,7 @@ pub fn send_after_change(ctx: &Ctx, store: &Store) -> Sending {
             ),
         }
     };
-    match repository.sync() {
+    match sync_all(store) {
         Ok(_) => Sending {
             sent: true,
             warning: None,

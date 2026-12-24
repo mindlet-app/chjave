@@ -239,6 +239,55 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
             // ⌘⇧A and ⌘⌫ on a person: the driver's keys do not reach the menu.
             DebugDriver.commands["share-add"] = { _ in model.openAddPerson() }
             DebugDriver.commands["share-remove"] = { _ in model.askRemovePerson() }
+            // The sheets of a space: which one, then what is typed there.
+            DebugDriver.commands["space"] = { name in
+                switch name {
+                case "share": model.openAddSpace(.share)
+                case "join": model.openAddSpace(.join)
+                case "invite": model.openInvite()
+                case "leave": model.askLeaveSpace()
+                case "confirm": model.confirmAddSpace()
+                case "leave-confirm": model.confirmLeaveSpace()
+                case "read":
+                    if case .addPerson(let add) = model.sheet { add.hasRead = true }
+                case "add": model.confirmAddPerson()
+                case "check":
+                    if let offer = model.folderDetail?.keys.flatMap({ $0.requests.first ?? $0.toCheck.first }) { model.check(offer) }
+                default: break
+                }
+            }
+            DebugDriver.commands["space-set"] = { text in
+                let parts = text.split(separator: "=", maxSplits: 1).map(String.init)
+                guard parts.count == 2, case .addSpace(let add) = model.sheet else { return }
+                switch parts[0] {
+                case "folder": add.folder = parts[1]
+                case "name": add.nameFolder(parts[1])
+                case "owner": add.owner = parts[1]
+                case "repository": add.nameRepository(parts[1])
+                case "login": add.login = parts[1]
+                case "address":
+                    add.place = .address
+                    add.choose(nil)
+                    add.address = parts[1]
+                default: break
+                }
+            }
+            DebugDriver.facts["spaces"] = {
+                var facts: [String: Any] = [
+                    "spaces": model.vault.spaces.map { "\($0.folder.isEmpty ? "/" : $0.folder) \(model.vault.badge(of: $0.folder))" },
+                    "requests": model.folderDetail?.keys?.requests.map(\.key.userId) ?? [],
+                    "toCheck": model.folderDetail?.keys?.toCheck.map(\.key.userId) ?? [],
+                    "waiting": model.folderDetail?.keys?.yoursWaiting?.fingerprint ?? "",
+                ]
+                if case .addSpace(let add) = model.sheet {
+                    facts["sheet"] = [
+                        "mode": "\(add.mode)", "folder": add.trimmedFolder, "name": add.trimmedName, "repository": add.repository,
+                        "owner": add.owner, "can": add.canConfirm, "working": add.isWorking, "github": add.gitHub?.account ?? "",
+                        "failure": add.failure.map { String(localized: $0.title) + " " + ($0.technical ?? "") } ?? "",
+                    ]
+                }
+                return facts
+            }
             // A public key for the sheet that adds a person.
             DebugDriver.commands["person-key"] = { path in
                 if case .addPerson(let add) = model.sheet { add.readFile(URL(fileURLWithPath: path)) }

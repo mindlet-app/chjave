@@ -124,7 +124,7 @@ enum VersionWords {
 
     /// "password and notes", "created", "renamed from perso/github".
     static func summary(of version: Version) -> String {
-        let change = describeChange(message: version.commit.message)
+        let change = describeChange(commit: version.commit)
         let fields = ListFormatter.localizedString(byJoining: change.fields.compactMap(field))
         switch change.kind {
         case .added: return String(localized: .historyAdded)

@@ -580,6 +580,7 @@ impl Store {
                     let inside = version.file.strip_suffix(".gpg").unwrap_or(&version.file);
                     crate::store::Version {
                         path: full_name(&space.folder, inside),
+                        space: space.folder.clone(),
                         commit: version.commit,
                     }
                 })

@@ -130,6 +130,14 @@ fn core(ctx: &Ctx, verb: &str, error: &Error) -> Vec<Line> {
         Error::Offline => offline(ctx),
         Error::Conflict => conflict(ctx),
         Error::Git { message } => vec![title(m.git_failed()), said("git", message)],
+        Error::SpaceOverlap { path } => vec![title(m.space_overlap(path))],
+        Error::NotAStore => vec![title(m.not_a_store())],
+        Error::RemoteNotEmpty => vec![title(m.remote_not_empty())],
+        Error::Unsent => vec![
+            title(m.unsent_changes()),
+            to_do(m.to_send_them(), "chjave sync"),
+        ],
+        Error::GitHub { message } => vec![title(m.github_failed()), said("gh", message)],
         Error::Io(source) => vec![
             title(m.unexpected()),
             said(m.word_system(), &source.to_string()),

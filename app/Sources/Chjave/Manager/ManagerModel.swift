@@ -50,6 +50,7 @@ final class ManagerModel {
         /// The secrets for developers: those that expire first on top.
         case dev
         case recents
+        /// "" is what belongs to no space, when there are some.
         case folder(String)
         /// The sync state and its journal, in place of list and detail.
         case sync
@@ -76,6 +77,9 @@ final class ManagerModel {
         case removePerson(RemovePersonModel)
         case moveFolder(MoveFolderModel)
         case tidy(TidyModel)
+        case addSpace(AddSpaceModel)
+        case invite(InviteModel)
+        case leaveSpace(LeaveSpaceModel)
     }
 
     let services: Services
@@ -309,7 +313,7 @@ final class ManagerModel {
     // MARK: The folders of the sidebar
 
     /// The folders in sight, each under the one that holds it.
-    var folderLines: [FolderNode] { FolderTree.lines(of: vault.entries, open: openFolders) }
+    var folderLines: [FolderNode] { spaceBlocks.flatMap(\.lines) }
 
     func setFolder(_ folder: String, open: Bool) {
         if open {
@@ -332,6 +336,11 @@ final class ManagerModel {
     /// `→` unfolds the folder looked at, then goes to its first subfolder.
     func stepIntoFolder() {
         guard case .folder(let folder) = section else { return }
+        // The title of a block: its folders are always in sight.
+        if let block = spaceBlocks.first(where: { $0.folder == folder }) {
+            if let first = block.lines.first { section = .folder(first.path) }
+            return
+        }
         let lines = folderLines
         guard let index = lines.firstIndex(where: { $0.path == folder }), lines[index].hasChildren else { return }
         if openFolders.contains(folder) { section = .folder(lines[index + 1].path) } else { setFolder(folder, open: true) }
@@ -388,9 +397,9 @@ final class ManagerModel {
 
     private func rebuild() {
         let entries = vault.entries
-        // A folder that lost its last entry no longer exists.
-        if case .folder(let folder) = section, !entries.contains(where: { FolderTree.contains(folder, $0.folder) }),
-            vault.isLoaded
+        // A folder that lost its last entry no longer exists. A space does.
+        if case .folder(let folder) = section, !entries.contains(where: { isIn(folder, $0) }), vault.isLoaded,
+            folder.isEmpty ? vault.sharedSpaces.isEmpty : !vault.sharedSpaces.contains(folder)
         {
             section = .all
             return
@@ -402,7 +411,7 @@ final class ManagerModel {
             case .otp: entries.filter { $0.hasOtp == true }
             case .dev: entries.filter(\.isDevSecret)
             case .recents: vault.recents(limit: 20)
-            case .folder(let folder): entries.filter { FolderTree.contains(folder, $0.folder) }
+            case .folder(let folder): entries.filter { isIn(folder, $0) }
             }
         let byName: (Entry, Entry) -> Bool = { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
 

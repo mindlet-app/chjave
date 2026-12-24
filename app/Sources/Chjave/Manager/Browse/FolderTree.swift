@@ -19,8 +19,8 @@ struct FolderNode: Identifiable, Equatable {
 /// The folders of the store, which only exist as parts of entry names.
 enum FolderTree {
     /// The lines to draw, from top to bottom: a folder, then those inside it
-    /// when it is open.
-    static func lines(of entries: [Entry], open: Set<String>) -> [FolderNode] {
+    /// when it is open. With `top`, only what is under that folder.
+    static func lines(of entries: [Entry], open: Set<String>, under top: String = "") -> [FolderNode] {
         var counts: [String: Int] = [:]
         var children: [String: Set<String>] = [:]
         for entry in entries {
@@ -40,7 +40,7 @@ enum FolderTree {
                 if open.contains(folder) { add(folder, depth: depth + 1) }
             }
         }
-        add("", depth: 0)
+        add(top, depth: 0)
         return lines
     }
 

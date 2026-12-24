@@ -49,6 +49,8 @@ pub struct Version {
     pub commit: Commit,
     /// The name the entry had then: a rename since does not lose its past.
     pub path: String,
+    /// The space whose history holds it, "" for the store itself.
+    pub space: String,
 }
 
 /// One entry of the store, such as "mindlet/github".

@@ -1154,6 +1154,44 @@ impl Messages {
         .to_string()
     }
 
+    pub fn space_overlap(&self, path: &str) -> String {
+        match self.lang {
+            Lang::En => format!("{path} already touches a space: one cannot hold another."),
+            Lang::Fr => {
+                format!("{path} touche déjà à un espace : l’un ne peut pas contenir l’autre.")
+            }
+        }
+    }
+
+    pub fn not_a_store(&self) -> String {
+        self.pick(
+            "This repository holds no passwords.",
+            "Ce dépôt ne contient pas de mots de passe.",
+        )
+        .to_string()
+    }
+
+    pub fn remote_not_empty(&self) -> String {
+        self.pick("This repository is not empty.", "Ce dépôt n’est pas vide.")
+            .to_string()
+    }
+
+    pub fn unsent_changes(&self) -> String {
+        self.pick(
+            "Some changes were not sent yet.",
+            "Des changements ne sont pas encore partis.",
+        )
+        .to_string()
+    }
+
+    pub fn to_send_them(&self) -> &'static str {
+        self.pick("To send them: ", "Pour les envoyer : ")
+    }
+
+    pub fn github_failed(&self) -> String {
+        self.pick("GitHub refused.", "GitHub a refusé.").to_string()
+    }
+
     pub fn git_failed(&self) -> String {
         self.pick("Git failed.", "Git a échoué.").to_string()
     }

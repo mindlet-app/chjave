@@ -9,16 +9,27 @@ struct FolderView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            DetailHead(kicker: kicker, title: folder.folder) {
-                ActionButton(title: .folderMove, kind: .secondary, size: .small, key: "⌘E") { model.openMoveFolder() }
-                ActionButton(title: .shareAddPerson, kind: .secondary, size: .small, key: "⌘⇧A") { model.openAddPerson() }
+            DetailHead(kicker: kicker, title: ManagerModel.title(of: folder.folder)) {
+                if !folder.folder.isEmpty {
+                    ActionButton(title: .folderMove, kind: .secondary, size: .small, key: "⌘E") { model.openMoveFolder() }
+                    if folder.canBecomeSpace {
+                        ActionButton(title: .spaceMake, kind: .secondary, size: .small, key: "⌘⇧E") { model.openAddSpace(.share) }
+                    } else {
+                        ActionButton(
+                            title: folder.repository == nil ? .shareAddPerson : .spaceInvite, kind: .secondary, size: .small, key: "⌘⇧A"
+                        ) { model.openAddPerson() }
+                    }
+                }
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if let failure = folder.failure {
                         Banner(failure).padding(.bottom, 16)
                     }
-                    if folder.missingKeys > 0 {
+                    if folder.isSpace {
+                        SpaceKeysView(model: model, folder: folder)
+                    }
+                    if folder.missingKeys > 0, folder.keys?.toCheck.isEmpty != false {
                         Banner(text: Text(.shareMissingKeys(count: folder.missingKeys)), kind: .warning)
                             .padding(.bottom, 16)
                     }
@@ -32,15 +43,21 @@ struct FolderView: View {
                         .padding(.bottom, 7)
                         Rule(strong: true)
                         ForEach(Array(sharing.people.enumerated()), id: \.offset) { index, person in
-                            PersonRow(person: person, isSelected: index == folder.selection) {
-                                folder.select(index)
-                                model.askRemovePerson()
-                            }
+                            PersonRow(
+                                person: person, name: folder.name(of: person), isSelected: index == folder.selection,
+                                remove: !folder.canRemove(person) ? nil : {
+                                    folder.select(index)
+                                    model.askRemovePerson()
+                                }
+                            )
                             .contentShape(Rectangle())
                             .onTapGesture { folder.select(index) }
                         }
                         if !folder.hasOwnList {
                             inherited(sharing.decidedBy)
+                        }
+                        if folder.isSpace {
+                            SpaceStateView(model: model, folder: folder)
                         }
                         meaning(sharing)
                     }
@@ -56,7 +73,9 @@ struct FolderView: View {
     }
 
     private var kicker: Text {
-        folder.isShared
+        folder.isSpace || folder.folder.isEmpty
+            ? Text(.spaceKicker)
+            : folder.isShared
             ? Text(.shareKickerFolder) + Text(verbatim: "  ·  ") + Text(.shareShared)
             : Text(.shareKickerFolder)
     }
@@ -84,7 +103,10 @@ struct FolderView: View {
                     .Icons.lock, title: Text(.shareMeaningKeysTitle(count: sharing.people.count)),
                     detail: Text(.shareMeaningKeysDetail(count: folder.entryCount, file: listFile(sharing))))
                 point(.Icons.eye, title: Text(.shareMeaningNamesTitle), detail: Text(.shareMeaningNamesDetail))
-                point(.Icons.branch, title: Text(.shareMeaningAccessTitle), detail: Text(.shareMeaningAccessDetail))
+                // A space says who reaches its repository just above.
+                if !folder.isSpace {
+                    point(.Icons.branch, title: Text(.shareMeaningAccessTitle), detail: Text(.shareMeaningAccessDetail))
+                }
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 18)
@@ -114,18 +136,20 @@ struct FolderView: View {
 /// One person of a folder: their key, and whether it was checked.
 private struct PersonRow: View {
     let person: Person
+    let name: String
     let isSelected: Bool
-    let remove: () -> Void
+    /// nil when there is nothing to take away.
+    let remove: (() -> Void)?
 
     var body: some View {
         let ink = isSelected ? Color.onHighlight : Color.ink
         let quiet = isSelected ? Color.onHighlight : Color.secondaryInk
         VStack(spacing: 0) {
             HStack(spacing: 14) {
-                Avatar(name: person.name, size: 34, solid: person.isMine, onSelection: isSelected)
+                Avatar(name: name, size: 34, solid: person.isMine, onSelection: isSelected)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 8) {
-                        Text(verbatim: person.name)
+                        Text(verbatim: name)
                             .font(Theme.sans(15, weight: .semibold))
                             .foregroundStyle(ink)
                             .lineLimit(1)
@@ -144,7 +168,7 @@ private struct PersonRow: View {
                     }
                     SystemLabel(verbatim: keyLine, color: quiet)
                 }
-                if !person.isMine {
+                if let remove {
                     Button(action: remove) {
                         HStack(spacing: 6) {
                             SystemLabel(.shareRemove, color: ink)

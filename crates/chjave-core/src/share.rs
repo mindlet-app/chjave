@@ -235,18 +235,55 @@ pub fn to_check(store: &Store, gpg: &Gpg, folder: &str) -> Result<Vec<Request>> 
         .collect())
 }
 
+/// Gives `folder` its own repository, with the public keys of the people
+/// who already read it: the next ones find there what they need to write.
+pub fn open_space(store: &Store, gpg: &Gpg, folder: &str) -> Result<()> {
+    store.create_space(folder)?;
+    let (_, recipients) = store.folder_recipients(folder)?;
+    for recipient in recipients {
+        // A key GnuPG does not have is one its owner will leave.
+        if gpg.public_key(&recipient).is_some() {
+            leave_key(store, gpg, folder, &recipient)?;
+        }
+    }
+    Ok(())
+}
+
+/// Brings the shared folder at `url`, under the name `folder`, and leaves
+/// your key in it: you see its names at once, and its secrets when one of
+/// its people adds you. Send it with a sync.
+pub fn join_space(store: &Store, gpg: &Gpg, url: &str, folder: &str) -> Result<()> {
+    let own = own_key(store, gpg)?;
+    store.join_space(url, folder)?;
+    leave_key(store, gpg, folder, &own)?;
+    Ok(())
+}
+
+/// The key of yours that opens the store.
+pub fn own_key(store: &Store, gpg: &Gpg) -> Result<String> {
+    let (_, recipients) = store.folder_recipients("")?;
+    let mine = recipients
+        .iter()
+        .filter(|recipient| gpg.has_secret_key(recipient))
+        .find_map(|recipient| gpg.public_key(recipient));
+    mine.map(|key| key.fingerprint)
+        .ok_or_else(|| Error::KeyMissing {
+            key: recipients.first().cloned().unwrap_or_default(),
+        })
+}
+
 /// Leaves your public key in a shared folder: how you ask to read it, or,
 /// if you already do, how the others get what they need to write for you.
 /// Returns false when it was already there. Send it with a sync.
 pub fn leave_key(store: &Store, gpg: &Gpg, folder: &str, fingerprint: &str) -> Result<bool> {
-    if store.space_key_file(folder, fingerprint)?.exists() {
-        return Ok(false);
-    }
     let key = gpg
         .public_key(fingerprint)
         .ok_or_else(|| Error::KeyMissing {
             key: fingerprint.to_string(),
         })?;
+    if store.space_key_file(folder, &key.fingerprint)?.exists() {
+        return Ok(false);
+    }
     let text = gpg.public_key_text(&key.fingerprint)?;
     let message = format!("Leave the public key of {}", key.name());
     store.put_space_key(folder, &key.fingerprint, &text, &message)?;

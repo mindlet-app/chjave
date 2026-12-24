@@ -21,9 +21,12 @@ final class VaultModel {
     /// Why the store could not be opened or read.
     private(set) var failure: VaultError?
 
-    /// Where the store stands against its remote. Nil when it has no Git.
-    private(set) var syncStatus: SyncStatus?
-    private(set) var syncActivity: SyncActivity = .idle
+    /// The store itself, then its spaces by name: the folders with their
+    /// own repository, shared with other people.
+    private(set) var spaces: [Space] = []
+    /// How the last sync of each space went, by folder.
+    private var activities: [String: SyncActivity] = [:]
+    private var isSyncing = false
     /// The last sync that brought changes made elsewhere.
     private(set) var news: SyncNews?
 
@@ -49,6 +52,25 @@ final class VaultModel {
         }
         isLoaded = true
         await refreshSyncStatus()
+        await refreshSpaceKeys()
+        revision += 1
+    }
+
+    /// Goes up each time the store was read again: what shows more than the
+    /// entries, such as who can read a folder, follows it.
+    private(set) var revision = 0
+    /// For each shared space, the keys it holds that ask for something.
+    private(set) var spaceKeys: [String: SpaceKeys] = [:]
+
+    private func refreshSpaceKeys() async {
+        guard let vault, !sharedSpaces.isEmpty else { return spaceKeys = [:] }
+        let folders = sharedSpaces
+        let keys = try? await Self.background {
+            Dictionary(uniqueKeysWithValues: folders.compactMap { folder in
+                (try? vault.spaceKeys(folder: folder)).map { (folder, $0) }
+            })
+        }
+        spaceKeys = keys ?? [:]
     }
 
     /// Decrypts an entry. GnuPG may ask for the passphrase.
@@ -226,28 +248,26 @@ final class VaultModel {
     /// Reads the sync state from disk. No network.
     func refreshSyncStatus() async {
         guard let vault else { return }
-        syncStatus = try? await Self.background { try vault.syncStatus() }
+        spaces = (try? await Self.background { try vault.spaces() }) ?? []
     }
 
-    /// Receives what the remote has, then sends what it lacks.
-    @discardableResult
-    func synchronize() async -> SyncReport? {
-        guard let vault, syncActivity != .syncing, syncStatus?.upstream != nil else { return nil }
-        syncActivity = .syncing
-        var report: SyncReport?
+    /// Exchanges every space with its remote: receives what it has, then
+    /// sends what it lacks.
+    func synchronize() async {
+        guard let vault, !isSyncing, syncStatus?.upstream != nil else { return }
+        isSyncing = true
+        var received: [Commit] = []
         do {
-            report = try await Self.background { try vault.sync() }
-            syncActivity = .idle
-            if let received = report?.received.count, received > 0 { news = SyncNews(received: received) }
-        } catch VaultError.Offline {
-            syncActivity = .offline
-        } catch VaultError.Conflict {
-            syncActivity = .conflict
+            for result in try await Self.background({ try vault.syncSpaces() }) {
+                activities[result.folder] = result.failure.map(SyncActivity.init) ?? .idle
+                received += result.report?.received ?? []
+            }
         } catch {
-            syncActivity = .failed((error as? VaultError)?.errorDescription ?? error.localizedDescription)
+            activities[""] = SyncActivity(error)
         }
+        isSyncing = false
+        if !received.isEmpty { news = SyncNews(commits: received) }
         await reload()
-        return report
     }
 
     /// The last changes of the store, newest first.
@@ -309,7 +329,7 @@ final class VaultModel {
     func settle(_ settlements: [Settlement]) async throws {
         let vault = try open()
         try await Self.background { try vault.settle(settlements: settlements) }
-        syncActivity = .idle
+        activities = [:]
         await reload()
         await synchronize()
     }
@@ -320,11 +340,41 @@ final class VaultModel {
         return (try? await Self.background { try vault.unsent() }) ?? []
     }
 
+    /// Every repository as one. Nil until the store was read. `ahead` and
+    /// `behind` add up; `lastSync` is the oldest: since when all is known.
+    var syncStatus: SyncStatus? {
+        guard var whole = spaces.first?.status else { return nil }
+        for status in spaces.dropFirst().map(\.status) {
+            whole.upstream = whole.upstream ?? status.upstream
+            whole.ahead += status.ahead
+            whole.behind += status.behind
+            whole.uncommitted += status.uncommitted
+        }
+        whole.lastSync = spaces.map(\.status).filter { $0.upstream != nil }.compactMap(\.lastSync).min()
+        return whole
+    }
+
+    /// What the sync is doing, or the worst of how it ended.
+    var syncActivity: SyncActivity {
+        if isSyncing { return .syncing }
+        let all = spaces.map { activities[$0.folder] ?? .idle }
+        return all.first { $0 == .conflict } ?? all.first { if case .failed = $0 { true } else { false } }
+            ?? all.first { $0 == .offline } ?? .idle
+    }
+
     /// The sync state in one word, for a footer or the menu bar.
-    var syncBadge: SyncBadge {
-        guard let status = syncStatus, status.isRepository, status.upstream != nil else { return .localOnly }
+    var syncBadge: SyncBadge { Self.badge(syncStatus, syncActivity) }
+
+    /// The same for one space.
+    func badge(of space: String) -> SyncBadge {
+        let status = spaces.first { $0.folder == space }?.status
+        return Self.badge(status, isSyncing ? .syncing : activities[space] ?? .idle)
+    }
+
+    private static func badge(_ status: SyncStatus?, _ activity: SyncActivity) -> SyncBadge {
+        guard let status, status.isRepository, status.upstream != nil else { return .localOnly }
         let waiting = Int(status.ahead)
-        switch syncActivity {
+        switch activity {
         case .syncing: return .syncing
         case .offline: return .offline(waiting: waiting)
         case .conflict: return .conflict
@@ -342,9 +392,15 @@ final class VaultModel {
         return vault
     }
 
+    /// The same for the calls that need the open store.
+    func withVault<T: Sendable>(_ work: @escaping @Sendable (Vault) throws -> T) async throws -> T {
+        let vault = try open()
+        return try await Self.background { try work(vault) }
+    }
+
     /// Runs `work` off the main thread. `@concurrent` is what moves it there.
     @concurrent
-    private nonisolated static func background<T: Sendable>(_ work: @Sendable () throws -> T) async throws -> T {
+    nonisolated static func background<T: Sendable>(_ work: @Sendable () throws -> T) async throws -> T {
         try work()
     }
 }
@@ -352,8 +408,10 @@ final class VaultModel {
 /// Changes that came from the remote, made on another Mac or by someone
 /// else.
 struct SyncNews: Equatable {
-    let received: Int
+    let commits: [Commit]
     let at = Date.now
+
+    var received: Int { commits.count }
 }
 
 /// What the sync is doing right now.
@@ -364,6 +422,14 @@ enum SyncActivity: Equatable {
     case offline
     case conflict
     case failed(String)
+
+    init(_ error: any Error) {
+        switch error {
+        case VaultError.Offline: self = .offline
+        case VaultError.Conflict: self = .conflict
+        default: self = .failed((error as? VaultError)?.errorDescription ?? error.localizedDescription)
+        }
+    }
 }
 
 /// The sync state, reduced to what a person needs to know.

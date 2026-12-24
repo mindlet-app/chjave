@@ -12,6 +12,11 @@ final class FolderModel {
     private(set) var isLoading = false
     /// The person selected with `↑↓`.
     private(set) var selection = 0
+    /// For a space: the keys it holds that ask for something.
+    var keys: SpaceKeys? { vault.spaceKeys[folder] }
+    /// For a space on GitHub: who can reach its repository.
+    private(set) var members: [GitHubMember] = []
+    private(set) var membersFailure: Failure?
 
     private let vault: VaultModel
 
@@ -20,8 +25,14 @@ final class FolderModel {
         self.vault = vault
     }
 
-    /// Asks GnuPG about each key of the folder.
+    /// Asks GnuPG about each key of the folder, and GitHub who reaches it.
     func load() async {
+        await refresh()
+        await loadMembers()
+    }
+
+    /// The same without the network, after a change in the store.
+    func refresh() async {
         isLoading = true
         defer { isLoading = false }
         do {
@@ -31,7 +42,29 @@ final class FolderModel {
         } catch {
             failure = Failure(error)
         }
+        // Someone invited may have come since.
+        if members.contains(where: \.isPending) { await loadMembers() }
     }
+
+    /// Asks GitHub who can reach the repository. Uses the network.
+    func loadMembers() async {
+        guard let repository else { return }
+        do {
+            members = try await vault.gitHubMembers(of: repository)
+            membersFailure = nil
+        } catch {
+            membersFailure = Failure(error)
+        }
+    }
+
+    /// The folder has its own repository.
+    var isSpace: Bool { vault.sharedSpaces.contains(folder) }
+    var status: SyncStatus? { vault.status(of: folder) }
+    var badge: SyncBadge { vault.badge(of: folder) }
+    /// "owner/name" for a space on GitHub.
+    var repository: String? { isSpace ? status?.remoteUrl.flatMap { githubRepository(url: $0) } : nil }
+    /// A folder of the store, in no space: it can become one.
+    var canBecomeSpace: Bool { !folder.isEmpty && !isSpace && vault.space(of: folder).isEmpty }
 
     var people: [Person] { sharing?.people ?? [] }
     var isShared: Bool { people.count > 1 }
@@ -41,6 +74,19 @@ final class FolderModel {
     /// False while the folder follows the list of a folder above it.
     var hasOwnList: Bool { sharing?.decidedBy == folder }
     var entryCount: Int { vault.entries(decidedBy: folder).count }
+    /// Only someone who reads can take another away.
+    func canRemove(_ person: Person) -> Bool { !person.isMine && isReadable }
+
+    /// A key GnuPG does not know yet may have left its name in the space.
+    func name(of person: Person) -> String {
+        guard person.key == nil, let keys,
+            let offer = (keys.toCheck + keys.requests).first(where: { $0.key.fingerprint == person.recipient })
+        else { return person.name }
+        return Formats.name(of: offer.key.userId)
+    }
+
+    /// Your key opens it. False just after joining.
+    var isReadable: Bool { sharing == nil || people.contains(where: \.isMine) }
 
     var selectedPerson: Person? {
         people.indices.contains(selection) ? people[selection] : nil
@@ -135,6 +181,16 @@ final class AddPersonModel {
         Task { await read(Data(text.utf8), source: String(localized: .shareAddFromClipboard)) }
     }
 
+    /// A key found in the space, ready to be checked.
+    func show(_ offer: KeyOffer) {
+        data = offer.data
+        source = String(localized: .spaceKeySource)
+        key = offer.key
+        hasRead = false
+        failure = nil
+        step = .fingerprint
+    }
+
     private func read(_ data: Data, source: String) async {
         isReading = true
         defer { isReading = false }
@@ -190,6 +246,14 @@ final class RemovePersonModel {
     private(set) var focus = 0
     private(set) var isWorking = false
     private(set) var failure: Failure?
+    /// The GitHub accounts that reach the repository of the space, you
+    /// aside: which one is this person, nobody but you can tell.
+    private(set) var accounts: [String] = []
+    /// Those to take off the repository too.
+    private(set) var accountsToRemove: Set<String> = []
+    private var repository: String?
+    /// The key is off already: a second try only finishes the accounts.
+    private var isRemoved = false
 
     private let vault: VaultModel
     private let read: (String) async throws -> SecretData
@@ -213,6 +277,21 @@ final class RemovePersonModel {
             guard let secret = try? await read(entry.path) else { return }
             if let url = secret.url?.nonBlank { websites[entry.path] = Formats.host(url) }
         }
+    }
+
+    /// Asks GitHub who can reach the space. The only one there is chosen.
+    func loadAccounts(of repository: String?) async {
+        guard let repository else { return }
+        self.repository = repository
+        async let members = vault.gitHubMembers(of: repository)
+        async let state = vault.gitHubState()
+        guard let members = try? await members, let account = try? await state.account else { return }
+        accounts = members.map(\.login).filter { $0 != account }
+        if accounts.count == 1, vault.keyCount(of: folder) == 2 { accountsToRemove = Set(accounts) }
+    }
+
+    func toggleAccount(_ login: String) {
+        if accountsToRemove.contains(login) { accountsToRemove.remove(login) } else { accountsToRemove.insert(login) }
     }
 
     func toggle(_ path: String) {
@@ -239,7 +318,16 @@ final class RemovePersonModel {
         defer { isWorking = false }
         do {
             let paths = entries.map(\.path).filter { checked.contains($0) }
-            _ = try await vault.removePerson(person.recipient, from: folder, toChange: paths)
+            if !isRemoved {
+                _ = try await vault.removePerson(person.recipient, from: folder, toChange: paths)
+                isRemoved = true
+            }
+            // Then the repository: they would still see the names.
+            for login in accountsToRemove.sorted() {
+                guard let repository else { break }
+                try await vault.gitHubRemove(login, from: repository)
+                accountsToRemove.remove(login)
+            }
             return true
         } catch {
             failure = Failure(error)

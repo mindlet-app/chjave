@@ -65,6 +65,17 @@ struct Failure: Equatable {
         case .Git(let message):
             self.init(label: .errorLabelSync, title: .errorGitTitle, detail: .errorGitDetail)
             technical = message
+        case .SpaceOverlap(let path):
+            self.init(label: .errorLabelSpace, title: .errorSpaceOverlapTitle(path: path), detail: .errorSpaceOverlapDetail)
+        case .NotAStore:
+            self.init(label: .errorLabelSpace, title: .errorNotAStoreTitle, detail: .errorNotAStoreDetail)
+        case .RemoteNotEmpty:
+            self.init(label: .errorLabelSpace, title: .errorRemoteNotEmptyTitle, detail: .errorRemoteNotEmptyDetail)
+        case .Unsent:
+            self.init(label: .errorLabelSpace, title: .errorUnsentTitle, detail: .errorUnsentDetail)
+        case .GitHub(let message):
+            self.init(label: .errorLabelSpace, title: .errorGithubTitle, detail: .errorGithubDetail)
+            technical = message
         case .Io(let message):
             self.init(label: .errorLabelGeneric, title: .errorUnknownTitle, detail: .errorUnknownDetail)
             technical = message
