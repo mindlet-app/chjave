@@ -193,8 +193,8 @@ final class IslandController {
                 : nil
         case .conflict:
             .init(title: String(localized: .islandConflictTitle), detail: String(localized: .islandConflictDetail), tone: .warning, action: .openSync)
-        case .failed(let reason):
-            .init(title: String(localized: .islandFailedTitle), detail: reason, tone: .warning, action: .openSync)
+        case .failed(let failure):
+            .init(title: String(localized: .islandFailedTitle), detail: String(localized: failure.title), tone: .warning, action: .openSync)
         }
     }
 

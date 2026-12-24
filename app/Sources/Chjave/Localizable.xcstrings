@@ -17782,7 +17782,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Appelle quelqu’un qui est dans l’espace. Ta demande l’attend dans son Chjave : lis-lui cette empreinte."
+            "value": "Appelle quelqu’un qui est dans l’espace. Ta demande l’attend dans son Chjave : lis‑lui cette empreinte."
           }
         }
       }
@@ -18375,6 +18375,1020 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pour tous tes espaces. Aussi dans les réglages."
+          }
+        }
+      }
+    },
+    "favorites.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorites"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favoris"
+          }
+        }
+      }
+    },
+    "favorites.add": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to Favorites"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter aux favoris"
+          }
+        }
+      }
+    },
+    "favorites.remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from Favorites"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer des favoris"
+          }
+        }
+      }
+    },
+    "favorites.key": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "favorite"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "favori"
+          }
+        }
+      }
+    },
+    "overview.otp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(count)lld with 2FA"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(count)lld avec 2FA"
+          }
+        }
+      }
+    },
+    "overview.notOpened": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "not opened yet"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pas encore ouverte"
+          }
+        }
+      }
+    },
+    "overview.siteUnknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "website not known yet"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "site pas encore connu"
+          }
+        }
+      }
+    },
+    "overview.learns": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Chjave learns the website, the 2FA code and the expiry of an entry when you open it on this Mac. %(count)lld is left to open."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Chjave learns the website, the 2FA code and the expiry of an entry when you open it on this Mac. %(count)lld are left to open."
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Chjave retient le site, le code 2FA et l’expiration d’une entrée quand tu l’ouvres sur ce Mac. Il en reste %(count)lld à ouvrir."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Chjave retient le site, le code 2FA et l’expiration d’une entrée quand tu l’ouvres sur ce Mac. Il en reste %(count)lld à ouvrir."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "overview.more": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "and %(count)lld more, in the list"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "and %(count)lld more, in the list"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "et %(count)lld autre, dans la liste"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "et %(count)lld autres, dans la liste"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "overview.lastChange": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "last change"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dernière modification"
+          }
+        }
+      }
+    },
+    "overview.openFolder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "open the folder"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ouvrir le dossier"
+          }
+        }
+      }
+    },
+    "overview.openSite": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "open the website"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ouvrir le site"
+          }
+        }
+      }
+    },
+    "list.neverUsed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "not used yet"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pas encore utilisée"
+          }
+        }
+      }
+    },
+    "overview.keys": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld dev secret"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld dev secrets"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld secret de dev"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld secrets de dev"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "journal.local": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "on this Mac"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sur ce Mac"
+          }
+        }
+      }
+    },
+    "error.access.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The repository does not let this Mac in."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le dépôt n’ouvre plus à ce Mac."
+          }
+        }
+      }
+    },
+    "error.access.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It is gone, or you no longer have access to it. Here is what Git said:"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il n’existe plus, ou tu n’y as plus accès. Voici ce que Git a répondu :"
+          }
+        }
+      }
+    },
+    "space.leave.anyway": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take off anyway"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer quand même"
+          }
+        }
+      }
+    },
+    "space.leave.anywayDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Chjave could not check that the repository has everything. If nobody else has this space, its %(count)lld entry is lost."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Chjave could not check that the repository has everything. If nobody else has this space, its %(count)lld entries are lost."
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Chjave n’a pas pu vérifier que le dépôt a tout. Si personne d’autre n’a cet espace, son %(count)lld entrée est perdue."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Chjave n’a pas pu vérifier que le dépôt a tout. Si personne d’autre n’a cet espace, ses %(count)lld entrées sont perdues."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "space.takenOff": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your key no longer opens this space: someone took you off it. You still see the names. You can take it off this Mac, at the bottom of this page."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta clé n’ouvre plus cet espace : quelqu’un t’en a retiré. Tu vois encore les noms. Tu peux le retirer de ce Mac, en bas de cette page."
+          }
+        }
+      }
+    },
+    "footer.putBack": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "put back"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "remettre"
+          }
+        }
+      }
+    },
+    "settings.tools": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminal & browser"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminal et navigateur"
+          }
+        }
+      }
+    },
+    "settings.tools.looking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looking at this Mac…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je regarde ce Mac…"
+          }
+        }
+      }
+    },
+    "settings.tools.install": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installer"
+          }
+        }
+      }
+    },
+    "settings.tools.remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer"
+          }
+        }
+      }
+    },
+    "settings.tools.repair": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repair"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réparer"
+          }
+        }
+      }
+    },
+    "settings.tools.copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copier"
+          }
+        }
+      }
+    },
+    "settings.tools.copied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copied"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copié"
+          }
+        }
+      }
+    },
+    "settings.tools.command.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The chjave command"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La commande chjave"
+          }
+        }
+      }
+    },
+    "settings.tools.command.off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everything Chjave does, from the terminal and from scripts. Installing makes a link in %(folder)@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout ce que fait Chjave, depuis le terminal et les scripts. L’installer crée un lien dans %(folder)@."
+          }
+        }
+      }
+    },
+    "settings.tools.command.on": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installed: %(link)@. It is updated with the app."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installée : %(link)@. Elle se met à jour avec l’app."
+          }
+        }
+      }
+    },
+    "settings.tools.command.hidden": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installed: %(link)@. But the terminal may find yours first: %(other)@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installée : %(link)@. Mais le terminal peut trouver la tienne avant : %(other)@."
+          }
+        }
+      }
+    },
+    "settings.tools.command.theirs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You already have your own: %(path)@. Chjave does not replace it."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu as déjà la tienne : %(path)@. Chjave ne la remplace pas."
+          }
+        }
+      }
+    },
+    "settings.tools.path.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One line to add"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une ligne à ajouter"
+          }
+        }
+      }
+    },
+    "settings.tools.path.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If a new terminal window does not find chjave, add it at the end of %(file)@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si une nouvelle fenêtre de terminal ne trouve pas chjave, ajoute-la à la fin de %(file)@."
+          }
+        }
+      }
+    },
+    "settings.tools.browsers.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign-in pages"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pages de connexion"
+          }
+        }
+      }
+    },
+    "settings.tools.browsers.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chjave writes the username, the password and the 2FA code in the page, when you ask it to. A browser has to know Chjave first."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chjave écrit l’identifiant, le mot de passe et le code 2FA dans la page, quand tu le demandes. Le navigateur doit d’abord connaître Chjave."
+          }
+        }
+      }
+    },
+    "settings.tools.browsers.none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chjave fills them in Chrome, Brave, Edge, Arc and Chromium. None of them is on this Mac."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chjave les remplit dans Chrome, Brave, Edge, Arc et Chromium. Aucun n’est sur ce Mac."
+          }
+        }
+      }
+    },
+    "settings.tools.browser.off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not set up."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas installé."
+          }
+        }
+      }
+    },
+    "settings.tools.browser.on": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up. Only the extension of Chjave may ask."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installé. Seule l’extension de Chjave peut demander."
+          }
+        }
+      }
+    },
+    "settings.tools.browser.other": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up with your own chjave: %(program)@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installé avec ton propre chjave : %(program)@."
+          }
+        }
+      }
+    },
+    "settings.tools.browser.gone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No longer works. It was set up with %(program)@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ne marche plus. L’installation visait %(program)@."
+          }
+        }
+      }
+    },
+    "settings.tools.browser.broken": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No longer works: the file Chjave wrote for it has changed."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ne marche plus : le fichier que Chjave a écrit pour lui a changé."
+          }
+        }
+      }
+    },
+    "settings.tools.extension.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The extension"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’extension"
+          }
+        }
+      }
+    },
+    "settings.tools.extension.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To add once in each browser. Chjave keeps this folder up to date: leave it where it is."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À ajouter une fois dans chaque navigateur. Chjave garde ce dossier à jour : laisse-le où il est."
+          }
+        }
+      }
+    },
+    "settings.tools.extension.show": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show the Extension in Finder"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Montrer l’extension dans le Finder"
+          }
+        }
+      }
+    },
+    "settings.tools.extension.step.page": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open %(page)@ and turn on Developer mode."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvre %(page)@ et active le mode développeur."
+          }
+        }
+      }
+    },
+    "settings.tools.extension.step.load": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag the folder browser-extension from Finder onto that page, or choose it with “Load unpacked”."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fais glisser le dossier browser-extension du Finder sur cette page, ou choisis-le avec « Charger l’extension non empaquetée »."
+          }
+        }
+      }
+    },
+    "settings.tools.extension.step.use": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On a sign-in page, press ⌥⇧Space."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sur une page de connexion, appuie sur ⌥⇧Espace."
+          }
+        }
+      }
+    },
+    "settings.tools.passing.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move Chjave to the Applications folder first."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mets d’abord Chjave dans le dossier Applications."
+          }
+        }
+      }
+    },
+    "settings.tools.passing.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It runs from a place that will not last, such as its disk image. Then open it from there."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il tourne depuis un endroit qui ne va pas durer, comme son image disque. Ensuite, ouvre-le depuis Applications."
+          }
+        }
+      }
+    },
+    "settings.tools.occupied.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Something is already there."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il y a déjà quelque chose à cet endroit."
+          }
+        }
+      }
+    },
+    "settings.tools.occupied.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chjave did not touch %(path)@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chjave n’a pas touché à %(path)@."
+          }
+        }
+      }
+    },
+    "settings.tools.short": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminal & web"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminal et web"
           }
         }
       }

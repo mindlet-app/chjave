@@ -238,8 +238,9 @@ fn a_shared_folder_on_the_iphone() {
     assert_eq!(results[0].1.as_ref().unwrap().sent.len(), 1);
     assert!(results[1].1.is_err());
 
-    // --- nobody leaves with something unsent
-    assert!(matches!(hers.leave_space("work"), Err(Error::Unsent)));
+    // --- nobody leaves with something unsent: the remote is asked first
+    assert!(hers.leave_space("work").is_err());
+    assert!(hers.contains("work/dev/late"));
     fs::rename(&away, &acme).unwrap();
     sync(&hers);
     hers.leave_space("work").unwrap();

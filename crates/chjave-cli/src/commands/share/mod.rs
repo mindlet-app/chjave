@@ -9,7 +9,7 @@
 //! a person must know before, said with names. Nothing is written without a
 //! yes, and nothing secret is ever shown.
 
-mod add;
+pub mod add;
 mod export;
 mod revoke;
 
@@ -23,6 +23,8 @@ use clap::Args;
 use serde::Serialize;
 use unicode_width::UnicodeWidthStr;
 
+use super::places::word;
+use super::space::state::Door;
 use super::{DOT, places};
 use crate::context::Ctx;
 use crate::exit::{Exit, Failure, Outcome};
@@ -83,12 +85,12 @@ pub fn run(ctx: &Ctx, args: &ShareArgs) -> Outcome {
     } else if let Some(person) = &args.revoke {
         revoke::run(ctx, &store, &gpg, &place, person, args)
     } else {
-        people(ctx, &place)
+        people(ctx, &store, &gpg, &place)
     }
 }
 
 /// A folder, who reads it, and the entries its list decides for.
-struct Place {
+pub struct Place {
     /// "" for the whole store.
     folder: String,
     sharing: Sharing,
@@ -101,7 +103,7 @@ struct Place {
 }
 
 impl Place {
-    fn read(store: &Store, gpg: &Gpg, folder: &str) -> Result<Self, Failure> {
+    pub fn read(store: &Store, gpg: &Gpg, folder: &str) -> Result<Self, Failure> {
         let sharing = sharing(store, gpg, folder)?;
         let is_inside = |path: &str| folder.is_empty() || path.starts_with(&format!("{folder}/"));
         let mut entries = Vec::new();
@@ -131,8 +133,14 @@ impl Place {
         self.sharing.decided_by == self.folder
     }
 
-    fn names(&self) -> Vec<String> {
+    pub fn names(&self) -> Vec<String> {
         self.sharing.people.iter().map(name).collect()
+    }
+
+    /// Everybody but you.
+    pub fn others(&self) -> Vec<String> {
+        let people = self.sharing.people.iter();
+        people.filter(|person| !person.is_mine).map(name).collect()
     }
 }
 
@@ -151,11 +159,6 @@ fn folder_name(ctx: &Ctx, folder: &str) -> String {
     }
 }
 
-/// How a folder is typed, and written in JSON: "/" for the whole store.
-fn word(folder: &str) -> &str {
-    if folder.is_empty() { "/" } else { folder }
-}
-
 /// A fingerprint whole, in groups of four, as it is read aloud: "F83D 94AC
 /// …", with a wider gap in the middle.
 pub fn spoken(fingerprint: &str) -> String {
@@ -169,16 +172,22 @@ pub fn spoken(fingerprint: &str) -> String {
     format!("{}  {}", first.join(" "), last.join(" "))
 }
 
-/// Says where the repository is, since reading an entry takes both the key
-/// and the files. Empty when the store stays on this Mac.
-fn remote(store: &Store) -> Option<String> {
-    let url = store.repository().ok()?.status().ok()?.remote_url?;
+/// Says where the repository of `folder` is, since reading an entry takes
+/// both the key and the files. Empty when it stays on this Mac.
+fn remote(store: &Store, folder: &str) -> Option<String> {
+    let url = store
+        .space_of(folder)
+        .ok()?
+        .repository
+        .status()
+        .ok()?
+        .remote_url?;
     Some(remote_label(&url))
 }
 
 /// Runs `work` under a line that says what takes time, erased once done:
 /// a folder of a hundred entries takes a few seconds.
-fn while_waiting<T>(ctx: &Ctx, what: &str, work: impl FnOnce() -> T) -> T {
+pub fn while_waiting<T>(ctx: &Ctx, what: &str, work: impl FnOnce() -> T) -> T {
     let shown = ctx.err.is_terminal() && ctx.err.paint() != Paint::Nothing;
     if shown {
         ctx.err.prompt(Line::new().dim(what));
@@ -303,7 +312,7 @@ fn overview(ctx: &Ctx, store: &Store, gpg: &Gpg) -> Outcome {
 }
 
 /// `chjave share clients`: its people, and what is known of their keys.
-fn people(ctx: &Ctx, place: &Place) -> Outcome {
+fn people(ctx: &Ctx, store: &Store, gpg: &Gpg, place: &Place) -> Outcome {
     let m = &ctx.m;
     if ctx.json {
         ctx.print_json(&FolderJson::of(ctx, place));
@@ -344,6 +353,21 @@ fn people(ctx: &Ctx, place: &Place) -> Outcome {
                 .line(Line::new().text("  ").text(spoken(&key.fingerprint)));
         }
     }
+    // In a space, those who come leave their key there.
+    let door = match store.space_of(&place.folder)? {
+        space if !space.is_store() && space.folder == place.folder => {
+            Door::of(store, gpg, &place.folder)?
+        }
+        _ => Door::default(),
+    };
+    let accept = format!("chjave space accept {}", place.folder);
+    for request in &door.requests {
+        ctx.err.blank();
+        ctx.err
+            .line(Line::warn().text(m.space_asks_to_read(&clean(request.key.name()), &folder)));
+        ctx.err
+            .line(Line::more().dim(m.space_call_then()).text(accept.as_str()));
+    }
     let has_unknown = place
         .sharing
         .people
@@ -353,11 +377,15 @@ fn people(ctx: &Ctx, place: &Place) -> Outcome {
         // They read what is written, but nothing can be written for them.
         ctx.err.blank();
         ctx.err.line(Line::warn().text(m.share_cannot_write()));
-        ctx.err.line(
+        ctx.err.line(if door.to_check.is_empty() {
             Line::more()
                 .dim(m.share_ask_for_the_key())
-                .text(format!("chjave share {} --with FILE", word(&place.folder))),
-        );
+                .text(format!("chjave share {} --with FILE", word(&place.folder)))
+        } else {
+            Line::more()
+                .dim(m.space_keys_are_there())
+                .text(accept.as_str())
+        });
     }
     for apart in &place.apart {
         ctx.out.blank();

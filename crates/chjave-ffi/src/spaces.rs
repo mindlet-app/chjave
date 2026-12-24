@@ -2,7 +2,7 @@
 //! See `chjave_core::space`, `chjave_core::share` and `chjave_core::github`.
 
 use chjave_core::github::{self, GitHub};
-use chjave_core::share;
+use chjave_core::{share, space};
 
 use crate::{Commit, KeyInfo, Result, SyncReport, SyncStatus, Vault, VaultError};
 
@@ -65,9 +65,12 @@ impl Vault {
     /// Exchanges every space with its remote. One that fails does not stop
     /// the others.
     pub fn sync_spaces(&self) -> Result<Vec<SpaceSync>> {
-        Ok(self
-            .store
-            .sync()?
+        let results = self.store.sync()?;
+        let received = space::received(&results);
+        if !received.is_empty() {
+            self.remember(|usage| usage.follow(&received, |path| self.store.contains(path)));
+        }
+        Ok(results
             .into_iter()
             .map(|(folder, result)| {
                 let (report, failure) = match result {
@@ -150,9 +153,16 @@ impl Vault {
         Ok(self.store.absent_spaces()?)
     }
 
-    /// Takes a space off this device. Refused while something was not sent.
+    /// Takes a space off this device, once its remote answered that it has
+    /// everything.
     pub fn leave_space(&self, folder: String) -> Result<()> {
         self.store.leave_space(&folder)?;
+        Ok(())
+    }
+
+    /// The same without asking the remote. What only this device had is lost.
+    pub fn drop_space(&self, folder: String) -> Result<()> {
+        self.store.drop_space(&folder)?;
         Ok(())
     }
 
@@ -198,6 +208,8 @@ pub struct GitHubInvitation {
     pub repository: String,
     /// The login of who sent it.
     pub from: String,
+    /// Chjave made the repository, as far as one can tell from outside.
+    pub is_space: bool,
 }
 
 /// Someone who can reach the repository of a space.
@@ -276,6 +288,7 @@ pub fn github_invitations() -> Result<Vec<GitHubInvitation>> {
             id: invitation.id,
             repository: invitation.repository,
             from: invitation.from,
+            is_space: invitation.is_space,
         })
         .collect())
 }

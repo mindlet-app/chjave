@@ -30,6 +30,10 @@ mod restore;
 mod rm;
 #[path = "cli/share.rs"]
 mod share;
+#[path = "cli/space.rs"]
+mod space;
+#[path = "cli/spaces.rs"]
+mod spaces;
 
 use std::fs;
 use std::io::Write;
@@ -111,6 +115,8 @@ impl Sandbox {
             .env("GNUPGHOME", self.path("gnupg"))
             .env("CHJAVE_DATA_DIR", self.path("data"))
             .env("CHJAVE_CLIPBOARD_FILE", self.path("clipboard"))
+            // Never the real program: a test that needs GitHub writes one.
+            .env("CHJAVE_GH", self.path("gh"))
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_AUTHOR_NAME", "Ada Example")
@@ -241,7 +247,7 @@ impl Sandbox {
 impl Drop for Sandbox {
     fn drop(&mut self) {
         // Each GnuPG home starts its own agent: stop it with the sandbox.
-        for home in ["gnupg", people::HOME] {
+        for home in ["gnupg", people::HOME, "nour"] {
             let _ = Command::new("gpgconf")
                 .arg("--homedir")
                 .arg(self.path(home))

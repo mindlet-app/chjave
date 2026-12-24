@@ -1,10 +1,11 @@
 #!/bin/sh
 # Builds the version of Chjave that gets installed: a release build, in a disk image.
 #
-#   1. scripts/build-core.sh   Rust core → Swift package
+#   1. scripts/build-core.sh   Rust core → Swift package, and the command
 #   2. xcodegen                app/project.yml → Chjave.xcodeproj
-#   3. xcodebuild              compiles the app, Release configuration
-#   4. scripts/sign-app.sh     signs it, Sparkle's helpers first (see below)
+#   3. xcodebuild              compiles the app, Release configuration, and puts the
+#                              command and the browser extension in it
+#   4. scripts/sign-app.sh     signs it, what is inside first (see below)
 #   5. scripts/make-dmg.sh     wraps it in dist/Chjave-<version>.dmg, laid out by Finder
 #   6. notarytool, stapler     asks Apple to check it (only when asked, see below)
 #
@@ -61,6 +62,16 @@ if [ -z "$KEY" ] && [ "$IDENTITY" != "-" ]; then
     echo "No update key: set CHJAVE_UPDATE_KEY in app/project.yml (see Releasing in README.md)." >&2
     exit 2
 fi
+
+# The command and the extension go out with the app: one version for the three.
+for CARRIED in \
+    "$("$APP/Contents/Helpers/chjave" --version | cut -d' ' -f2)" \
+    "$(plutil -extract version raw -o - "$APP/Contents/Resources/browser-extension/manifest.json")"; do
+    if [ "$CARRIED" != "$VERSION" ]; then
+        echo "The app is $VERSION, but it carries $CARRIED: see crates/chjave-cli/Cargo.toml and browser/extension/manifest.json." >&2
+        exit 2
+    fi
+done
 
 echo "Signature"
 "$ROOT/scripts/sign-app.sh" "$APP" "$IDENTITY"

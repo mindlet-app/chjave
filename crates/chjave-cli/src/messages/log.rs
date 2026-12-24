@@ -137,6 +137,13 @@ impl Messages {
         }
     }
 
+    pub fn log_joined(&self, person: &str) -> String {
+        match self.lang {
+            Lang::En => format!("joined by {person}"),
+            Lang::Fr => format!("rejoint par {person}"),
+        }
+    }
+
     pub fn log_brought_back(&self) -> &'static str {
         self.pick("brought back", "revenu")
     }

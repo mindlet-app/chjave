@@ -9,16 +9,22 @@ struct SpaceKeysView: View {
     let folder: FolderModel
 
     var body: some View {
-        if let keys = folder.keys {
-            if let mine = keys.yoursWaiting {
-                waiting(mine)
+        if folder.isTakenOff {
+            Banner(text: Text(.spaceTakenOff), kind: .warning).padding(.bottom, 20)
+        }
+        if let keys = folder.keys, keys.yoursWaiting != nil || !(keys.requests + keys.toCheck).isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                if let mine = keys.yoursWaiting {
+                    waiting(mine)
+                }
+                ForEach(keys.requests, id: \.key.fingerprint) { offer in
+                    line(offer, text: .spaceRequest(name: Formats.name(of: offer.key.userId)), button: .spaceRequestCheck)
+                }
+                ForEach(keys.toCheck, id: \.key.fingerprint) { offer in
+                    line(offer, text: .spaceToCheck(name: Formats.name(of: offer.key.userId)), button: .spaceRequestCheck)
+                }
             }
-            ForEach(keys.requests, id: \.key.fingerprint) { offer in
-                line(offer, text: .spaceRequest(name: Formats.name(of: offer.key.userId)), button: .spaceRequestCheck)
-            }
-            ForEach(keys.toCheck, id: \.key.fingerprint) { offer in
-                line(offer, text: .spaceToCheck(name: Formats.name(of: offer.key.userId)), button: .spaceRequestCheck)
-            }
+            .padding(.bottom, 12)
         }
     }
 
@@ -166,7 +172,9 @@ struct SpaceStateView: View {
                 }
             }
             Spacer(minLength: 0)
-            ActionButton(title: .spaceInvite, kind: .secondary, size: .small) { model.openInvite() }
+            if folder.canAddPerson {
+                ActionButton(title: .spaceInvite, kind: .secondary, size: .small) { model.openInvite() }
+            }
         }
     }
 }

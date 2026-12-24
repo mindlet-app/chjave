@@ -16,6 +16,10 @@ use crate::gpg::find_program;
 
 const USUAL_FOLDERS: &[&str] = &["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"];
 
+/// What the page of a repository says of it, on GitHub. The person invited
+/// has nothing else to go by, and Chjave finds its invitations with it.
+const DESCRIPTION: &str = "Passwords shared with Chjave";
+
 /// The `gh` program on this machine.
 #[derive(Debug, Clone)]
 pub struct GitHub {
@@ -30,6 +34,9 @@ pub struct Invitation {
     pub repository: String,
     /// The login of who sent it.
     pub from: String,
+    /// Chjave made the repository, as far as one can tell from outside: it
+    /// has the description Chjave gives.
+    pub is_space: bool,
 }
 
 /// Someone who can reach a repository.
@@ -81,6 +88,8 @@ impl GitHub {
             "create",
             &repository,
             "--private",
+            "--description",
+            DESCRIPTION,
             "--disable-issues",
             "--disable-wiki",
         ])?;
@@ -183,35 +192,7 @@ impl GitHub {
 
     /// The invitations this account received.
     pub fn invitations(&self) -> Result<Vec<Invitation>> {
-        #[derive(Deserialize)]
-        struct Repository {
-            full_name: String,
-        }
-        #[derive(Deserialize)]
-        struct Person {
-            login: String,
-        }
-        #[derive(Deserialize)]
-        struct Answer {
-            id: u64,
-            repository: Repository,
-            inviter: Option<Person>,
-        }
-        let text = self.run(&["api", "user/repository_invitations"])?;
-        let answers: Vec<Answer> = serde_json::from_str(&text).map_err(|error| Error::GitHub {
-            message: error.to_string(),
-        })?;
-        Ok(answers
-            .into_iter()
-            .map(|answer| Invitation {
-                id: answer.id,
-                repository: answer.repository.full_name,
-                from: answer
-                    .inviter
-                    .map(|person| person.login)
-                    .unwrap_or_default(),
-            })
-            .collect())
+        read_invitations(&self.run(&["api", "user/repository_invitations"])?)
     }
 
     pub fn accept(&self, invitation: u64) -> Result<()> {
@@ -312,6 +293,49 @@ fn checked_login(login: &str) -> Result<&str> {
     })
 }
 
+/// The invitations in the answer of GitHub that can be to a space: a space
+/// is private, and an invitation ends after a week. Those Chjave knows come
+/// first.
+fn read_invitations(text: &str) -> Result<Vec<Invitation>> {
+    #[derive(Deserialize)]
+    struct Repository {
+        full_name: String,
+        #[serde(default)]
+        private: bool,
+        description: Option<String>,
+    }
+    #[derive(Deserialize)]
+    struct Person {
+        login: String,
+    }
+    #[derive(Deserialize)]
+    struct Answer {
+        id: u64,
+        repository: Repository,
+        inviter: Option<Person>,
+        #[serde(default)]
+        expired: bool,
+    }
+    let answers: Vec<Answer> = serde_json::from_str(text).map_err(|error| Error::GitHub {
+        message: error.to_string(),
+    })?;
+    let mut invitations: Vec<Invitation> = answers
+        .into_iter()
+        .filter(|answer| answer.repository.private && !answer.expired)
+        .map(|answer| Invitation {
+            id: answer.id,
+            is_space: answer.repository.description.as_deref() == Some(DESCRIPTION),
+            repository: answer.repository.full_name,
+            from: answer
+                .inviter
+                .map(|person| person.login)
+                .unwrap_or_default(),
+        })
+        .collect();
+    invitations.sort_by_key(|invitation| !invitation.is_space);
+    Ok(invitations)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -334,6 +358,28 @@ mod tests {
         ] {
             assert_eq!(repository_of(url), None, "{url}");
         }
+    }
+
+    #[test]
+    fn keeps_the_invitations_that_can_be_to_a_space() {
+        let text = r#"[
+            {"id": 1, "expired": false, "inviter": {"login": "ada"},
+             "repository": {"full_name": "ada/game", "private": false, "description": null}},
+            {"id": 2, "expired": false, "inviter": {"login": "ada"},
+             "repository": {"full_name": "ada/work", "private": true, "description": "Our site"}},
+            {"id": 3, "expired": true, "inviter": {"login": "ada"},
+             "repository": {"full_name": "ada/old", "private": true,
+                            "description": "Passwords shared with Chjave"}},
+            {"id": 4, "expired": false, "inviter": null,
+             "repository": {"full_name": "acme/pass-acme", "private": true,
+                            "description": "Passwords shared with Chjave"}}
+        ]"#;
+        let kept: Vec<(u64, bool)> = read_invitations(text)
+            .unwrap()
+            .into_iter()
+            .map(|invitation| (invitation.id, invitation.is_space))
+            .collect();
+        assert_eq!(kept, [(4, true), (2, false)]);
     }
 
     #[test]

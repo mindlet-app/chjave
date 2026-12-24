@@ -21,7 +21,34 @@ follow [Semantic Versioning](https://semver.org).
   joined. If you ask for it, a notification says it when the window is closed, and when
   someone asks to read. With a shared space, Chjave looks every ten minutes.
 - **A clean departure.** Taking a person off a space can also take their GitHub account
-  off the repository, with the passwords to change listed as before.
+  off the repository, with the passwords to change listed as before. The person sees
+  why the entries no longer open. Leaving a space asks its repository first whether it
+  has everything: the copy on this Mac may be the last one.
+- **Undo a deletion.** In the journal, `↵` on "You deleted…" puts the entry back, or the
+  folder with all it had.
+- **Favorites.** `⌘D` pins the entries of every day, in the window and in the quick
+  search. They come first in *All*, in the quick search and in the menu under the icon;
+  in a search, a favorite wins a tie, never a better match. They stay on this Mac, never
+  in the store, and follow an entry that is renamed, by you or by someone else.
+- **A folder shows what it holds.** Its dev secrets with their variable and expiry, the
+  first to expire on top; its accounts by subfolder, with their 2FA and website; its last
+  change and who made it. Then who can decrypt it. Every line opens with the keyboard,
+  and nothing is decrypted to show it.
+- **Fill in the browser, on the Mac.** A small extension for Chrome, Brave, Edge, Arc and
+  Chromium writes the username, the password or the 2FA code in the page. `⌥⇧Space` opens
+  the entries of the site, `↵` fills. It only works on the right site, over HTTPS, and
+  never sends the form. `chjave browser install`, `status` and `uninstall` let the
+  browsers of this Mac ask Chjave, or stop it.
+- **The whole store from the terminal.** `edit` changes an entry on a card or with
+  options; `mv` renames or moves an entry or a folder, and says when other people will
+  read it; `rm` deletes after a yes, or after the name of the folder.
+- **The past of an entry, in the terminal.** `log` says what happened; `restore` brings
+  back a version, or an entry that was deleted.
+- **Sharing from the terminal.** `share` says who reads a folder, adds a person once their
+  fingerprint was read aloud, takes one off with the passwords to change, and gives your
+  public key.
+- **Completion in bash and fish**, as in zsh. `restore --to` offers the versions, `share
+  --revoke` the people.
 - **Variables in `.env.chjave`.** A value can be made of others:
   `DATABASE_URL=postgres://app:${DB_PASSWORD}@localhost/app`. `${NAME}` is a line above,
   else the environment; `${NAME:-default}` gives a default. A missing variable is an error
@@ -62,6 +89,15 @@ follow [Semantic Versioning](https://semver.org).
   `'${NAME}'` or `\${NAME}`. `$NAME`, `$(…)` and backticks are still plain text.
 - `chjave env` refuses variables that a shell runs by itself, such as `PROMPT_COMMAND`.
 - `chjave sync` syncs every space.
+- Chjave remembers the site of an entry once it was decrypted, to find it without
+  decrypting it again: the host only, never the full address.
+
+### Fixed
+
+- Names with accents were not read back from the history.
+- Removing or renaming an entry named like a pattern (`wifi?`) could take others with it.
+- Completion could offer the same folder twice.
+- The sync state in the quick search and the count above a list are no longer cut.
 
 ## [0.4.0] - 2026-12-24
 

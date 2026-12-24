@@ -20,6 +20,8 @@ struct MenuActions {
 @Observable
 final class MenuModel {
     var selection = 0
+    /// How many favorites the screen has room for: see `QuickEntries`.
+    var favoriteLimit = 5
     @ObservationIgnored var actions = MenuActions()
     @ObservationIgnored var close: () -> Void = {}
 
@@ -38,16 +40,16 @@ final class MenuModel {
     }
 
     /// Runs the selected line. Lines are numbered from the top: three fixed
-    /// ones, the recent entries, then four fixed ones.
-    func runSelected(recents: [Entry]) {
-        let afterRecents = selection - 3 - recents.count
+    /// ones, the entries, then four fixed ones.
+    func runSelected(entries: [Entry]) {
+        let afterEntries = selection - 3 - entries.count
         switch selection {
         case 0: run(actions.search)
         case 1: run(actions.newEntry)
         case 2: run(actions.openApp)
-        case 3..<(3 + recents.count): run { actions.copyPassword(recents[selection - 3]) }
+        case 3..<(3 + entries.count): run { actions.copyPassword(entries[selection - 3]) }
         default:
-            switch afterRecents {
+            switch afterEntries {
             case 0: run(actions.sync)
             case 1: run(actions.lock)
             case 2: run(actions.settings)
@@ -57,24 +59,23 @@ final class MenuModel {
     }
 
     /// Runs the line that carries `⌘` plus `character`. False if none does.
-    func runShortcut(_ character: String, recents: [Entry]) -> Bool {
+    func runShortcut(_ character: String, entries: [Entry]) -> Bool {
         switch character {
         case "n": run(actions.newEntry)
         case "o": run(actions.openApp)
         case "l": run(actions.lock)
         case ",": run(actions.settings)
         case "q": run(actions.quit)
-        case "1", "2", "3":
-            guard let index = Int(character), recents.indices.contains(index - 1) else { return false }
-            run { actions.copyPassword(recents[index - 1]) }
-        default: return false
+        default:
+            guard let index = Int(character), entries.indices.contains(index - 1) else { return false }
+            run { actions.copyPassword(entries[index - 1]) }
         }
         return true
     }
 }
 
 /// The menu under the menu bar icon: the sync state, the three main
-/// actions, the last entries used, each one click away.
+/// actions, the favorites and the last entries used, each one click away.
 struct MenuView: View {
     let model: MenuModel
     let vault: VaultModel
@@ -87,7 +88,7 @@ struct MenuView: View {
     static let width: CGFloat = 320
 
     var body: some View {
-        let recents = vault.recents(limit: Self.recentCount)
+        let quick = QuickEntries(vault: vault, favoriteLimit: model.favoriteLimit)
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 Mark()
@@ -123,26 +124,11 @@ struct MenuView: View {
             row(1, .menuNew, key: "⌘N", icon: .Icons.plus) { model.run(model.actions.newEntry) }
             row(2, .menuOpen, key: "⌘O", icon: .Icons.ext) { model.run(model.actions.openApp) }
 
-            if !recents.isEmpty {
-                Rule()
-                HStack {
-                    SystemLabel(.menuRecents)
-                    Spacer()
-                }
-                .padding(.horizontal, 14)
-                .padding(.top, 8)
-                .padding(.bottom, 2)
-                ForEach(Array(recents.enumerated()), id: \.element.path) { index, entry in
-                    MenuRow(
-                        title: Text(verbatim: entry.name), subtitle: Text(verbatim: entry.folder),
-                        key: "⌘\(index + 1)", icon: nil, isSelected: model.selection == 3 + index
-                    ) { model.run { model.actions.copyPassword(entry) } }
-                    .onHover { if $0 { model.selection = 3 + index } }
-                }
-            }
+            entries(.favoritesTitle, quick.favorites, from: 0)
+            entries(.menuRecents, quick.recents, from: quick.favorites.count)
 
             Rule()
-            let base = 3 + recents.count
+            let base = 3 + quick.all.count
             row(base, .menuSync, subtitle: lastSync, key: "⌘S", icon: .Icons.sync) { model.run(model.actions.sync) }
             row(base + 1, .menuLock, key: "⌘L", icon: .Icons.lock) { model.run(model.actions.lock) }
             Rule()
@@ -152,6 +138,30 @@ struct MenuView: View {
         .frame(width: Self.width)
         .background(Color.paper)
         .border(Color.ink, width: 1)
+    }
+
+    /// The favorites, or the recent ones: a title, then a line for each.
+    /// `first` is how many entries stand above.
+    @ViewBuilder
+    private func entries(_ title: LocalizedStringResource, _ entries: [Entry], from first: Int) -> some View {
+        if !entries.isEmpty {
+            Rule()
+            HStack {
+                SystemLabel(title)
+                Spacer()
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 8)
+            .padding(.bottom, 2)
+            ForEach(Array(entries.enumerated()), id: \.element.path) { offset, entry in
+                let index = first + offset
+                MenuRow(
+                    title: Text(verbatim: entry.name), subtitle: entry.folder.isEmpty ? nil : Text(verbatim: entry.folder),
+                    key: "⌘\(index + 1)", icon: nil, isSelected: model.selection == 3 + index
+                ) { model.run { model.actions.copyPassword(entry) } }
+                .onHover { if $0 { model.selection = 3 + index } }
+            }
+        }
     }
 
     private func row(

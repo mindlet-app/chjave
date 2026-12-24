@@ -77,7 +77,7 @@ struct PanelView: View {
                         }
                         EntryRow(
                             number: index + 1, hit: hit, isSelected: index == model.selection,
-                            showsLastUse: model.query.isEmpty
+                            showsLastUse: model.query.isEmpty, toggleFavorite: { model.onToggleFavorite(hit.entry) }
                         )
                         .id(hit.entry.path)
                         .contentShape(Rectangle())
@@ -95,15 +95,19 @@ struct PanelView: View {
 
     private var footer: some View {
         HStack(spacing: 16) {
-            KeyHint(key: "↵", action: .panelKeyCopy)
-            KeyHint(key: "⌘↵", action: .panelKeyOtp)
-            KeyHint(key: "⌘N", action: .panelKeyNew)
-            KeyHint(key: "⌘O", action: .panelKeyOpen)
-            Spacer()
+            // The last one goes when a long sync state needs the room.
+            WholeItems(spacing: 16) {
+                KeyHint(key: "↵", action: .panelKeyCopy)
+                KeyHint(key: "⌘↵", action: .panelKeyOtp)
+                KeyHint(key: "⌘N", action: .panelKeyNew)
+                KeyHint(key: "⌘O", action: .panelKeyOpen)
+                KeyHint(key: "⌘D", action: .favoritesKey)
+            }
+            .clipped()
             if model.isWorking {
                 SystemLabel(.panelWorking, color: .ink)
             } else {
-                SyncIndicator(badge: vault.syncBadge, isLocked: lock.isLocked)
+                SyncIndicator(badge: vault.syncBadge, isLocked: lock.isLocked).fixedSize()
             }
         }
         .padding(.horizontal, Theme.margin)
@@ -121,11 +125,26 @@ struct EntryRow: View {
     let isSelected: Bool
     /// Shows when the entry was last used, for the list sorted by use.
     var showsLastUse = false
+    let toggleFavorite: () -> Void
+    @State private var isHovered = false
 
     var body: some View {
         HStack(spacing: 12) {
-            SystemLabel(verbatim: String(format: "%02d", number), color: quiet)
-                .frame(width: 22, alignment: .leading)
+            // A star in place of the number: a favorite, or an entry the
+            // pointer is on, that a click pins.
+            Button(action: toggleFavorite) {
+                Group {
+                    if hit.entry.isFavorite || isHovered {
+                        FavoriteStar(isOn: hit.entry.isFavorite, size: 12).foregroundStyle(quiet)
+                    } else {
+                        SystemLabel(verbatim: String(format: "%02d", number), color: quiet)
+                    }
+                }
+                .frame(width: 22, height: Theme.rowHeight, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressedStyle())
+            .help(Text(hit.entry.isFavorite ? .favoritesRemove : .favoritesAdd))
             Text(marked(hit.entry.name, found: hit.namePositions, bold: Theme.sans(14, weight: .bold)))
                 .font(Theme.sans(14, weight: isSelected ? .semibold : .medium))
                 .foregroundStyle(isSelected ? Color.onHighlight : Color.ink)
@@ -150,6 +169,7 @@ struct EntryRow: View {
         .padding(.horizontal, Theme.margin)
         .frame(height: Theme.rowHeight)
         .background(isSelected ? Color.highlight : Color.clear)
+        .onHover { isHovered = $0 }
     }
 
     private var quiet: Color {

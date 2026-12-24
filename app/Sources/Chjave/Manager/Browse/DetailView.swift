@@ -12,6 +12,7 @@ struct DetailView: View {
         VStack(spacing: 0) {
             if let entry = detail.entry {
                 DetailHead(kicker: Text(verbatim: entry.folder.isEmpty ? "/" : entry.folder + " /"), title: entry.name) {
+                    FavoriteButton(isOn: model.selectedEntry?.isFavorite == true) { model.toggleFavorite() }
                     if detail.secret != nil {
                         ActionButton(title: .detailEdit, kind: .secondary, size: .small, key: "⌘E") { model.beginEdit() }
                     }

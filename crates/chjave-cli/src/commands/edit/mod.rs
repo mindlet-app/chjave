@@ -28,7 +28,7 @@ use self::card::Card;
 use super::add::ask;
 use super::add::form::Progress;
 use super::sync::send_after_change;
-use super::{DOT, copy, recipe};
+use super::{DOT, copy, places, recipe};
 use crate::cli::RecipeArgs;
 use crate::context::Ctx;
 use crate::exit::{Exit, Failure, Outcome};
@@ -179,7 +179,7 @@ pub fn run(ctx: &Ctx, args: &EditArgs) -> Outcome {
             Err(_) => ctx.err.line(Line::warn().text(m.clipboard_failed())),
         }
     }
-    if !changed.is_empty() && ctx.err.is_terminal() && has_history(&store) {
+    if !changed.is_empty() && ctx.err.is_terminal() && places::has_history(&store, &args.path) {
         ctx.err.line(
             Line::more()
                 .dim(m.edit_kept_in_history())
@@ -304,13 +304,6 @@ fn from_card(
             Ok(None)
         }
     }
-}
-
-/// True when the versions of an entry are kept.
-fn has_history(store: &Store) -> bool {
-    store
-        .repository()
-        .is_ok_and(|repository| repository.exists())
 }
 
 #[cfg(test)]

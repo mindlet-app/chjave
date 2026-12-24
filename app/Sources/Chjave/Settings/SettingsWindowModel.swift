@@ -11,7 +11,7 @@ import Observation
 @Observable
 final class SettingsWindowModel {
     enum Section: Int, CaseIterable {
-        case general, security, sync, keys, assistant, about
+        case general, security, sync, keys, assistant, tools, about
     }
 
     /// Why the combination just pressed was not taken as the shortcut.
@@ -60,6 +60,7 @@ final class SettingsWindowModel {
         services.loginItem.refresh()
         services.assistant.refresh()
         Task { await services.notices.refresh() }
+        if section == .tools { Task { await services.tools.refresh() } }
         Task {
             await setup.refresh()
             await vault.reload()
@@ -84,7 +85,7 @@ final class SettingsWindowModel {
         return true
     }
 
-    /// `⌘1` to `⌘6`: the sections, in the order of the sidebar. Offered
+    /// `⌘1` to `⌘7`: the sections, in the order of the sidebar. Offered
     /// before the menu bar, whose `⌘1`, `⌘3` and `⌘4` belong to the main
     /// window: greyed out here, AppKit would swallow them on some layouts.
     func chooseSection(_ event: NSEvent) -> Bool {

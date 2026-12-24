@@ -87,10 +87,40 @@ pub fn full_name(space: &str, inside: &str) -> String {
     }
 }
 
+/// What [`Store::sync`] received, the newest first in each space.
+pub fn received(results: &[(String, Result<SyncReport>)]) -> Vec<Event> {
+    results
+        .iter()
+        .filter_map(|(space, result)| Some((space, result.as_ref().ok()?)))
+        .flat_map(|(space, report)| {
+            report.received.iter().map(|commit| Event {
+                space: space.clone(),
+                commit: commit.clone(),
+            })
+        })
+        .collect()
+}
+
 impl Event {
     /// What the change did, with the names the store uses.
     pub fn change(&self) -> Change {
-        let mut change = Change::read(&self.commit.message);
+        self.with_full_names(Change::read(&self.commit.message))
+    }
+
+    /// The same, when it is about `path`, an entry or a folder of the store:
+    /// see [`Change::read_about`].
+    pub fn change_about(&self, path: &str) -> Change {
+        let name = if self.space.is_empty() {
+            path
+        } else {
+            path.strip_prefix(&self.space)
+                .and_then(|rest| rest.strip_prefix('/'))
+                .unwrap_or("/")
+        };
+        self.with_full_names(Change::read_about(&self.commit.message, name))
+    }
+
+    fn with_full_names(&self, mut change: Change) -> Change {
         if self.space.is_empty() {
             return change;
         }
@@ -273,6 +303,13 @@ impl Store {
                 if !space.is_store() {
                     add(&self.space_of("")?, Some(&file(path)))?;
                 }
+                // A folder may hold some with a repository of their own.
+                let inside = format!("{}/", path.trim_matches('/'));
+                for space in self.spaces()? {
+                    if !is_entry && space.folder.starts_with(&inside) {
+                        add(&space, None)?;
+                    }
+                }
             }
         }
         events.sort_by_key(|event| std::cmp::Reverse(event.commit.date));
@@ -390,22 +427,30 @@ impl Store {
         joined
     }
 
-    /// Takes a space off this machine. Its remote keeps everything, and the
-    /// others too: refused while something here was not sent.
+    /// Takes a space off this machine, once its remote has everything. The
+    /// remote is asked now: what is here may be the last copy. Refused when
+    /// it does not answer, or while something was not sent.
     pub fn leave_space(&self, folder: &str) -> Result<()> {
-        let folder = folder.trim_matches('/');
-        let space = self.space_of(folder)?;
-        if folder.is_empty() || space.folder != folder {
-            return Err(Error::NotARepository);
-        }
+        let space = self.whole_space(folder)?;
+        match space.repository.sync() {
+            Err(Error::NoRemote) => return Err(Error::Unsent),
+            result => result?,
+        };
         let status = space.repository.status()?;
         if status.upstream.is_none() || status.ahead > 0 || status.uncommitted > 0 {
             return Err(Error::Unsent);
         }
-        let directory = self.checked_directory(folder)?;
+        self.drop_space(folder)
+    }
+
+    /// The same without asking the remote: for one that is gone, or that no
+    /// longer lets this person in. What only this machine had is lost.
+    pub fn drop_space(&self, folder: &str) -> Result<()> {
+        let folder = self.whole_space(folder)?.folder;
+        let directory = self.checked_directory(&folder)?;
         fs::remove_dir_all(&directory)?;
         self.prune(&directory);
-        self.stop_ignoring(folder, &format!("Leave {folder}"))?;
+        self.stop_ignoring(&folder, &format!("Leave {folder}"))?;
         self.exclude_spaces()
     }
 
@@ -422,6 +467,16 @@ impl Store {
         absent.sort();
         absent.dedup();
         Ok(absent)
+    }
+
+    /// The space whose folder is exactly `folder`.
+    fn whole_space(&self, folder: &str) -> Result<Space> {
+        let folder = folder.trim_matches('/');
+        let space = self.space_of(folder)?;
+        if folder.is_empty() || space.folder != folder {
+            return Err(Error::NotARepository);
+        }
+        Ok(space)
     }
 
     /// Gives the folder of a space another name, on this machine only: the
@@ -723,6 +778,11 @@ mod tests {
         );
         assert_eq!(event("Settle a, b").change().path, "acme/a, acme/b");
         assert_eq!(event("Import 12 entries").change().path, "12");
+        // A name with a space, once known.
+        let added = event("Add my bank");
+        assert_eq!(added.change().kind, Kind::Other);
+        assert_eq!(added.change_about("acme/my bank").path, "acme/my bank");
+        assert_eq!(added.change_about("my bank").kind, Kind::Other);
         // The whole space is "/" for itself.
         assert_eq!(event("Share / with Nour Test").change().path, "acme");
         assert_eq!(event(FIRST_OF_SPACE).change().path, "acme");

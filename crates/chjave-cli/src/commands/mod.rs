@@ -26,6 +26,7 @@ pub mod rm;
 pub mod run;
 pub mod share;
 pub mod show;
+pub mod space;
 pub mod status;
 pub mod sync;
 

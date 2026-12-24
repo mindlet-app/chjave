@@ -9,7 +9,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use chjave_core::backend::Backend;
@@ -23,7 +23,7 @@ use chjave_core::otp::Totp;
 use chjave_core::secret::Secret;
 use chjave_core::store::{self, Store};
 use chjave_core::usage::{self, Usage};
-use chjave_core::{audit, change, dev, health, import, search, share, space};
+use chjave_core::{audit, change, dev, health, import, overview, search, share, space};
 
 mod sites;
 mod spaces;
@@ -167,12 +167,24 @@ pub struct Entry {
     pub env: Option<String>,
     /// Its expiry, as written: "2027-03-01".
     pub expires: Option<String>,
+    /// The website it opens: "https://github.com", and nothing after it.
+    /// Empty when the entry has none, unknown (nil) until it was decrypted
+    /// once on this machine.
+    pub site: Option<String>,
+    /// Pinned by the person, on this machine only.
+    pub is_favorite: bool,
 }
 
 impl Entry {
     fn annotated(entry: store::Entry, usage: &Usage) -> Self {
         let record = usage.record(&entry.path);
         Self {
+            site: record
+                .and_then(|record| record.site.clone())
+                .filter(|site| !site.is_empty())
+                .or_else(|| overview::site_in_name(&entry.name))
+                .or_else(|| record.and_then(|record| record.site.clone())),
+            is_favorite: record.is_some_and(|record| record.favorite),
             has_otp: record.and_then(|record| record.has_otp),
             env: record.and_then(|record| record.env.clone()),
             expires: record.and_then(|record| record.expires.clone()),
@@ -203,6 +215,29 @@ pub struct SearchHit {
     pub name_positions: Vec<u32>,
     /// The same for `entry.folder`: why this entry and not its namesake.
     pub folder_positions: Vec<u32>,
+}
+
+/// What a folder holds, without decrypting anything. Each entry is there once.
+#[derive(uniffi::Record)]
+pub struct FolderOverview {
+    /// The secrets for developers, the one that expires first on top.
+    pub keys: Vec<Entry>,
+    /// The other entries, by subfolder. What sits right in the folder first.
+    pub places: Vec<Place>,
+    /// The last change of anything in the folder. nil without a history.
+    pub last_change: Option<Commit>,
+}
+
+/// A folder right inside the one looked at.
+#[derive(uniffi::Record)]
+pub struct Place {
+    /// "prod". Empty for what sits right in the folder.
+    pub name: String,
+    /// Its path in the store: "clients/indigo/prod".
+    pub folder: String,
+    pub accounts: Vec<Entry>,
+    /// How many secrets for developers are in there.
+    pub keys: u32,
 }
 
 /// The decrypted content of an entry.
@@ -789,6 +824,56 @@ impl Vault {
             .collect())
     }
 
+    /// Pins an entry, or takes the pin away. Kept on this machine, never in
+    /// the store.
+    pub fn set_favorite(&self, path: String, favorite: bool) {
+        self.remember(|usage| usage.set_favorite(&path, favorite));
+    }
+
+    /// What `folder` holds, from what is known of its entries. "" is the
+    /// store without its shared folders. Decrypts nothing.
+    pub fn folder_overview(&self, folder: String) -> Result<FolderOverview> {
+        let usage = self.usage();
+        let mut entries = self.store.entries()?;
+        if folder.is_empty() {
+            let shared = self.store.space_folders()?;
+            entries.retain(|entry| {
+                !shared
+                    .iter()
+                    .any(|space| entry.path.starts_with(&format!("{space}/")))
+            });
+        }
+        let found = overview::overview(&folder, &entries, &usage);
+        let annotated = |entries: Vec<store::Entry>| -> Vec<Entry> {
+            entries
+                .into_iter()
+                .map(|entry| Entry::annotated(entry, &usage))
+                .collect()
+        };
+        Ok(FolderOverview {
+            keys: annotated(found.keys),
+            places: found
+                .places
+                .into_iter()
+                .map(|place| Place {
+                    folder: [folder.as_str(), &place.name]
+                        .into_iter()
+                        .filter(|part| !part.is_empty())
+                        .collect::<Vec<_>>()
+                        .join("/"),
+                    accounts: annotated(place.accounts),
+                    keys: place.keys as u32,
+                    name: place.name,
+                })
+                .collect(),
+            // A store without Git still has an overview.
+            last_change: overview::last_change(&self.store, &folder)
+                .ok()
+                .flatten()
+                .map(Commit::from),
+        })
+    }
+
     pub fn folders(&self) -> Result<Vec<String>> {
         Ok(self.store.folders()?)
     }
@@ -1032,14 +1117,21 @@ impl Vault {
         Ok(events.into_iter().map(Commit::from).collect())
     }
 
-    /// The versions of an entry, newest first, across its renames.
+    /// The versions of an entry, newest first, across its renames and its
+    /// moves to folders with other readers.
     pub fn versions(&self, path: String) -> Result<Vec<Version>> {
         Ok(self
             .store
-            .versions(&path)?
+            .past(&path)?
             .into_iter()
             .map(Version::from)
             .collect())
+    }
+
+    /// Brings back an entry or a folder that was deleted, as it was just
+    /// before. Gives the entries that are there again.
+    pub fn undelete(&self, path: String) -> Result<Vec<String>> {
+        Ok(self.store.undelete(&path)?)
     }
 
     /// Decrypts an entry as it was in a version. GnuPG may ask for the
@@ -1133,9 +1225,12 @@ impl Vault {
         Usage::load(&self.usage_file)
     }
 
-    /// Changes the usage file. Losing a write only costs the order of the
-    /// list, so a failure here is not worth interrupting anyone.
+    /// Changes the usage file, one change at a time: two at once would lose
+    /// one of them, and a favorite with it. A write that fails costs the order
+    /// of the list or a pin, which is not worth interrupting anyone.
     fn remember(&self, change: impl FnOnce(&mut Usage)) {
+        static WRITING: Mutex<()> = Mutex::new(());
+        let _guard = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
         let mut usage = self.usage();
         change(&mut usage);
         let _ = usage.save();

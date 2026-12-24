@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds everything and opens the Mac app.
 #
-#   1. scripts/build-core.sh   Rust core → Swift package
+#   1. scripts/build-core.sh   Rust core → Swift package, and the command
 #   2. xcodegen                app/project.yml → Chjave.xcodeproj
 #   3. xcodebuild              compiles the app
 #   4. open                    launches it

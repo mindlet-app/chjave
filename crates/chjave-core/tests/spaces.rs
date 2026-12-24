@@ -275,6 +275,9 @@ fn a_folder_shared_through_its_own_repository() {
     assert_eq!(count, 0);
     theirs.add("work/team/dev/new", &secret("n1")).unwrap();
     theirs.add("mine", &secret("m1")).unwrap();
+    // The folder around a shared one tells what happens in it.
+    let last = theirs.history(1, Some("work")).unwrap();
+    assert_eq!(last[0].change().path, "work/team/dev/new");
     sync(theirs);
 
     // --- Ada receives it, under her own name for the folder
@@ -358,6 +361,15 @@ fn a_folder_shared_through_its_own_repository() {
         Err(Error::Unsent)
     ));
     fs::remove_file(theirs.root().join("work/team/draft.gpg")).unwrap();
+    // The remote is asked: it may be gone, and this the last copy.
+    let elsewhere = remote.with_extension("moved");
+    fs::rename(&remote, &elsewhere).unwrap();
+    assert!(matches!(
+        theirs.leave_space("work/team"),
+        Err(Error::AccessDenied { .. })
+    ));
+    assert!(theirs.contains("work/team/clients/ovh"));
+    fs::rename(&elsewhere, &remote).unwrap();
     theirs.leave_space("work/team").unwrap();
     assert!(!theirs.root().join("work").exists());
     assert!(theirs.contains("mine"));

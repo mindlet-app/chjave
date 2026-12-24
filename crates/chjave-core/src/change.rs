@@ -4,6 +4,11 @@
 //! "Add mindlet/github" or "Edit mindlet/github: password, notes". Here a
 //! message becomes "what happened, to which entry, in which fields", so an
 //! interface can say it in its own words and language.
+//!
+//! A name may hold a space, and then a message may leave a doubt: "Add my
+//! bank" is an entry, "Add the sample entries" a sentence. A name with a
+//! folder in front, or followed by fields, leaves none. For the others,
+//! [`Change::read_about`] is told the name.
 
 /// The first commit of a shared folder.
 pub(crate) const FIRST_OF_SPACE: &str = "Create the shared folder";
@@ -58,145 +63,163 @@ pub struct Change {
     pub previous: String,
 }
 
+/// The fields an edit can name: see [`crate::secret::Secret::changed_fields`].
+const FIELDS: &[&str] = &[
+    "password", "username", "url", "env", "expires", "otp", "notes",
+];
+
 impl Change {
     /// Understands a commit message. Never fails: a message written by
     /// someone else, or by `pass` itself, is `Kind::Other`.
     pub fn read(message: &str) -> Self {
+        Self::understand(message, None)
+    }
+
+    /// The same, when the name of the entry or folder is known: it is then
+    /// recognised whatever it holds. The answer may be about another one.
+    pub fn read_about(message: &str, name: &str) -> Self {
+        Self::understand(message, Some(name))
+    }
+
+    fn understand(message: &str, known: Option<&str>) -> Self {
         // The subject alone: what follows is detail.
         let message = message.lines().next().unwrap_or_default();
-        if let Some(change) = Self::read_rename(message) {
-            return change;
+        Self::read_rename(message, known)
+            .or_else(|| Self::read_sharing(message, known))
+            .or_else(|| Self::read_space(message, known))
+            .or_else(|| Self::read_many(message, known))
+            .or_else(|| Self::read_entry(message, known))
+            .unwrap_or_else(|| Self::about(Kind::Other, "", ""))
+    }
+
+    fn about(kind: Kind, path: &str, previous: &str) -> Self {
+        Self {
+            kind,
+            path: path.to_string(),
+            fields: Vec::new(),
+            previous: previous.to_string(),
         }
-        for (prefix, word, kind) in [
-            ("Share ", " with ", Kind::Shared),
-            ("Unshare ", " from ", Kind::Unshared),
-        ] {
-            if let Some((folder, person)) = message
-                .strip_prefix(prefix)
-                .and_then(|rest| rest.split_once(word))
-                && !folder.is_empty()
-                && !folder.contains(char::is_whitespace)
-                && !person.trim().is_empty()
-            {
-                return Self {
-                    kind,
-                    path: folder.to_string(),
-                    fields: Vec::new(),
-                    previous: person.trim().to_string(),
-                };
-            }
-        }
-        if let Some(change) = Self::read_space(message) {
-            return change;
-        }
-        if let Some(rest) = message.strip_prefix("Settle ") {
-            let paths: Vec<String> = rest.split(", ").map(str::to_string).collect();
-            if paths
-                .iter()
-                .all(|path| !path.is_empty() && !path.contains(char::is_whitespace))
-            {
-                return Self {
-                    kind: Kind::Settled,
-                    path: paths.join(", "),
-                    fields: Vec::new(),
-                    previous: String::new(),
-                };
-            }
-        }
-        if let Some(count) = message
-            .strip_prefix("Import ")
-            .and_then(|rest| rest.strip_suffix(" entries"))
-            .filter(|count| count.parse::<u32>().is_ok())
-        {
-            return Self {
-                kind: Kind::Imported,
-                path: count.to_string(),
-                fields: Vec::new(),
-                previous: String::new(),
-            };
-        }
-        let known = [
+    }
+
+    /// "Edit mindlet/github: password, notes": one entry, and its fields.
+    fn read_entry(message: &str, known: Option<&str>) -> Option<Self> {
+        let (kind, rest) = [
             ("Add ", Kind::Added),
             ("Edit ", Kind::Edited),
             ("Remove ", Kind::Removed),
             ("Restore ", Kind::Restored),
-        ];
-        for (prefix, kind) in known {
-            let Some(rest) = message.strip_prefix(prefix) else {
-                continue;
-            };
-            // "Edit mindlet/github: password, notes": the fields follow the path.
-            let (path, fields) = rest.split_once(": ").unwrap_or((rest, ""));
-            // An entry name has no space: "Add the sample entries" is not ours.
-            if path.is_empty() || path.contains(char::is_whitespace) {
-                break;
-            }
-            return Self {
-                kind,
-                path: path.to_string(),
-                fields: fields
-                    .split(", ")
-                    .filter(|field| !field.is_empty())
-                    .map(str::to_string)
-                    .collect(),
-                previous: String::new(),
-            };
+        ]
+        .into_iter()
+        .find_map(|(verb, kind)| Some((kind, message.strip_prefix(verb)?)))?;
+        if known == Some(rest) {
+            return Some(Self::about(kind, rest, ""));
         }
-        Self {
-            kind: Kind::Other,
-            path: String::new(),
-            fields: Vec::new(),
-            previous: String::new(),
+        let (path, fields) = rest.rsplit_once(": ").unwrap_or((rest, ""));
+        let fields: Vec<String> = fields
+            .split(", ")
+            .filter(|field| !field.is_empty())
+            .map(str::to_string)
+            .collect();
+        // Nobody writes a sentence that ends with these words.
+        let has_fields =
+            !fields.is_empty() && fields.iter().all(|field| FIELDS.contains(&field.as_str()));
+        let is_ours = is_name(path, known) || (has_fields && could_be_name(path));
+        is_ours.then(|| Self {
+            fields,
+            ..Self::about(kind, path, "")
+        })
+    }
+
+    /// "Share clients with Camille Rossi", "Unshare clients from Camille
+    /// Rossi".
+    fn read_sharing(message: &str, known: Option<&str>) -> Option<Self> {
+        let (kind, rest, word) = [
+            ("Share ", " with ", Kind::Shared),
+            ("Unshare ", " from ", Kind::Unshared),
+        ]
+        .into_iter()
+        .find_map(|(verb, word, kind)| Some((kind, message.strip_prefix(verb)?, word)))?;
+        splits(rest, word)
+            .find(|(folder, person)| is_name(folder, known) && !person.trim().is_empty())
+            .map(|(folder, person)| Self::about(kind, folder, person.trim()))
+    }
+
+    /// "Settle a/b, c/d" and "Import 38 entries": several entries at once.
+    fn read_many(message: &str, known: Option<&str>) -> Option<Self> {
+        if let Some(rest) = message.strip_prefix("Settle ") {
+            return rest
+                .split(", ")
+                .all(|path| is_name(path, known))
+                .then(|| Self::about(Kind::Settled, rest, ""));
         }
+        let count = message.strip_prefix("Import ")?.strip_suffix(" entries")?;
+        count.parse::<u32>().ok()?;
+        Some(Self::about(Kind::Imported, count, ""))
     }
 
     /// What happens to a shared folder as a whole.
-    fn read_space(message: &str) -> Option<Self> {
-        let change = |kind, path: &str, previous: &str| {
-            Some(Self {
-                kind,
-                path: path.to_string(),
-                fields: Vec::new(),
-                previous: previous.to_string(),
-            })
-        };
+    fn read_space(message: &str, known: Option<&str>) -> Option<Self> {
         if message == FIRST_OF_SPACE {
-            return change(Kind::Opened, "/", "");
+            return Some(Self::about(Kind::Opened, "/", ""));
         }
         if let Some(person) = message.strip_prefix("Leave the public key of ") {
-            return change(Kind::Joined, "/", person.trim());
+            return Some(Self::about(Kind::Joined, "/", person.trim()));
         }
         if let Some(folder) = message
             .strip_prefix("Give ")
             .and_then(|rest| rest.strip_suffix(" its own repository"))
         {
-            return change(Kind::Opened, folder, "");
+            return Some(Self::about(Kind::Opened, folder, ""));
         }
-        for (prefix, kind) in [("Join ", Kind::Joined), ("Leave ", Kind::Left)] {
-            if let Some(folder) = message.strip_prefix(prefix)
-                && !folder.is_empty()
-                && !folder.contains(char::is_whitespace)
-            {
-                return change(kind, folder, "");
-            }
-        }
-        None
+        [("Join ", Kind::Joined), ("Leave ", Kind::Left)]
+            .into_iter()
+            .find_map(|(verb, kind)| Some((kind, message.strip_prefix(verb)?)))
+            .filter(|(_, folder)| is_name(folder, known))
+            .map(|(kind, folder)| Self::about(kind, folder, ""))
     }
 
     /// "Rename perso/forum to archive/forum", as Chjave writes it, or with
     /// the final dot `pass mv` adds.
-    fn read_rename(message: &str) -> Option<Self> {
+    fn read_rename(message: &str, known: Option<&str>) -> Option<Self> {
         let rest = message.strip_prefix("Rename ")?;
         let rest = rest.strip_suffix('.').unwrap_or(rest);
-        let (from, to) = rest.split_once(" to ")?;
-        let is_name = |part: &str| !part.is_empty() && !part.contains(char::is_whitespace);
-        (is_name(from) && is_name(to)).then(|| Self {
-            kind: Kind::Renamed,
-            path: to.to_string(),
-            fields: Vec::new(),
-            previous: from.to_string(),
-        })
+        // One name that leaves no doubt settles the other: "Rename my
+        // bank to home/my bank".
+        let is_certain = |name: &str| known == Some(name) || is_path(name);
+        splits(rest, " to ")
+            .find(|(from, to)| {
+                (is_name(from, known) && is_name(to, known))
+                    || ((is_certain(from) || is_certain(to))
+                        && could_be_name(from)
+                        && could_be_name(to))
+            })
+            .map(|(from, to)| Self::about(Kind::Renamed, to, from))
     }
+}
+
+/// Every way to cut `text` at `word`: more than one when a name holds it.
+fn splits<'a>(text: &'a str, word: &'a str) -> impl Iterator<Item = (&'a str, &'a str)> {
+    text.match_indices(word)
+        .map(move |(at, word)| (&text[..at], &text[at + word.len()..]))
+}
+
+/// True when `text` is a name for sure.
+fn is_name(text: &str, known: Option<&str>) -> bool {
+    let is_one_word = !text.is_empty() && !text.contains(char::is_whitespace);
+    is_one_word || known == Some(text) || is_path(text)
+}
+
+/// True for a name with spaces that no sentence looks like: it has a folder
+/// in front. `pass` ends its own sentences with a dot: "Add given password
+/// for perso/forum to store."
+fn is_path(text: &str) -> bool {
+    text.contains('/') && !text.ends_with('.') && could_be_name(text)
+}
+
+/// The rule of the store for a name: no empty part, no space around one.
+fn could_be_name(text: &str) -> bool {
+    text.split('/')
+        .all(|part| !part.is_empty() && part.trim() == part)
 }
 
 #[cfg(test)]
@@ -260,6 +283,74 @@ mod tests {
     }
 
     #[test]
+    fn a_name_with_a_space_is_read_when_there_is_no_doubt() {
+        let read = |message: &str| {
+            let change = Change::read(message);
+            (change.kind, change.path, change.previous)
+        };
+        let is = |kind, path: &str, previous: &str| (kind, path.to_string(), previous.to_string());
+        let compte = "perso/mon compte";
+        assert_eq!(read("Add perso/mon compte"), is(Kind::Added, compte, ""));
+        assert_eq!(
+            read("Join perso/la team"),
+            is(Kind::Joined, "perso/la team", "")
+        );
+        assert_eq!(
+            read("Settle perso/mon compte, ovh"),
+            is(Kind::Settled, "perso/mon compte, ovh", "")
+        );
+        assert_eq!(
+            read("Share nos clients/aurore with Nour Vela"),
+            is(Kind::Shared, "nos clients/aurore", "Nour Vela")
+        );
+        // The fields say it is an entry, even without a folder.
+        let edited = Change::read("Edit mon compte: password, otp");
+        assert_eq!(
+            (edited.kind, edited.path.as_str()),
+            (Kind::Edited, "mon compte")
+        );
+        assert_eq!(edited.fields, ["password", "otp"]);
+        // One name settles the other.
+        assert_eq!(
+            read("Rename mon compte to perso/mon compte"),
+            is(Kind::Renamed, compte, "mon compte")
+        );
+    }
+
+    #[test]
+    fn a_known_name_settles_the_rest() {
+        let about = |message: &str, name: &str| {
+            let change = Change::read_about(message, name);
+            (change.kind, change.path, change.previous)
+        };
+        let is = |kind, path: &str, previous: &str| (kind, path.to_string(), previous.to_string());
+        assert_eq!(Change::read("Add mon compte").kind, Kind::Other);
+        assert_eq!(
+            about("Add mon compte", "mon compte"),
+            is(Kind::Added, "mon compte", "")
+        );
+        assert_eq!(
+            about("Share nos clients with Nour", "nos clients"),
+            is(Kind::Shared, "nos clients", "Nour")
+        );
+        assert_eq!(
+            about("Rename le code to mon compte", "mon compte"),
+            is(Kind::Renamed, "mon compte", "le code")
+        );
+        // Even one that holds the word a rename is cut at.
+        assert_eq!(
+            about("Rename a to b to c d", "c d"),
+            is(Kind::Renamed, "c d", "a to b")
+        );
+        // Told about one, it still reads the other.
+        assert_eq!(
+            about("Edit mon compte pro: password", "mon compte"),
+            is(Kind::Edited, "mon compte pro", "")
+        );
+        assert_eq!(about("Add mon compte pro", "mon compte").0, Kind::Other);
+    }
+
+    #[test]
     fn leaves_other_messages_alone() {
         for message in [
             "Create the password store",
@@ -267,6 +358,12 @@ mod tests {
             "Add ",
             "Rename the folder to something",
             "",
+            // What `pass` writes itself.
+            "Add given password for perso/forum to store.",
+            "Edit password for perso/forum using vim.",
+            "Remove perso/forum from store.",
+            // A sentence with a slash is not a path.
+            "Add clients/ and perso/ to the store",
         ] {
             let change = Change::read(message);
             assert_eq!(change.kind, Kind::Other, "{message}");

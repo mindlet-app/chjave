@@ -1,62 +1,16 @@
-//! Reading the Git side of the store as a person would say it.
+//! Reading the Git side of the store as a person would say it: a remote
+//! address becomes something short enough to read.
 //!
-//! The core writes one commit per change, with a message such as
-//! "Add mindlet/github", and knows how to read it back
-//! (`chjave_core::change`). Here a commit becomes one row to show: which
-//! entry, what happened, by whom, when. And a remote address becomes
-//! something short enough to read.
+//! What a commit did is read by the core (`chjave_core::change`), and said
+//! by `commands::log`.
 //!
-//! Shortening a remote address belongs in the core one day: the apps need
-//! the same label.
+//! This belongs in the core one day: the apps need the same label.
 
 use std::path::PathBuf;
 
-use chjave_core::change;
 pub use chjave_core::change::Kind;
-use chjave_core::git::Commit;
 
 use crate::context;
-
-/// One change of the history, ready to show.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Change {
-    pub kind: Kind,
-    /// The entry, or the raw message of a commit Chjave did not write.
-    pub subject: String,
-    pub author: String,
-    /// Unix time.
-    pub date: u64,
-}
-
-impl Change {
-    pub fn read(commit: &Commit) -> Self {
-        let (kind, subject) = understand(&commit.message);
-        Self {
-            kind,
-            subject,
-            author: commit.author.clone(),
-            date: commit.date,
-        }
-    }
-}
-
-fn understand(message: &str) -> (Kind, String) {
-    let change = change::Change::read(message);
-    match change.kind {
-        // Not about one entry: the message says it best.
-        Kind::Other
-        | Kind::Imported
-        | Kind::Shared
-        | Kind::Unshared
-        | Kind::Opened
-        | Kind::Joined
-        | Kind::Left => (
-            Kind::Other,
-            message.lines().next().unwrap_or_default().to_string(),
-        ),
-        kind => (kind, change.path),
-    }
-}
 
 /// A remote address without what a person does not read:
 /// "https://github.com/ada/store.git" and "git@github.com:ada/store.git"
@@ -104,38 +58,6 @@ fn split_remote(url: &str) -> Option<(String, &str)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn change(message: &str) -> (Kind, String) {
-        understand(message)
-    }
-
-    #[test]
-    fn reads_the_messages_the_core_writes() {
-        assert_eq!(
-            change("Add mindlet/github"),
-            (Kind::Added, "mindlet/github".to_string())
-        );
-        assert_eq!(
-            change("Edit mindlet/github: password, otp"),
-            (Kind::Edited, "mindlet/github".to_string())
-        );
-        assert_eq!(
-            change("Edit mindlet/github"),
-            (Kind::Edited, "mindlet/github".to_string())
-        );
-        assert_eq!(
-            change("Remove banque/qonto"),
-            (Kind::Removed, "banque/qonto".to_string())
-        );
-    }
-
-    #[test]
-    fn keeps_a_message_it_does_not_know() {
-        assert_eq!(
-            change("Merge branch 'main'"),
-            (Kind::Other, "Merge branch 'main'".to_string())
-        );
-    }
 
     #[test]
     fn shortens_a_remote_address() {

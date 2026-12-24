@@ -53,6 +53,12 @@ targets:
       - package: ChjaveAssistant
       - package: ChjaveNotices
       - package: Sparkle
+    # The command `chjave` and the browser extension, inside the app. Each time:
+    # the script itself sees that nothing changed.
+    postBuildScripts:
+      - name: Command and browser extension
+        script: '"$SRCROOT/../scripts/embed-tools.sh"'
+        basedOnDependencyAnalysis: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.mindlet.chjave

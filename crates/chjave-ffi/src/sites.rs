@@ -194,7 +194,7 @@ impl Vault {
             .filter(|path| {
                 let is_known = usage
                     .record(path)
-                    .is_some_and(|record| record.has_otp.is_some());
+                    .is_some_and(|record| record.has_otp.is_some() && record.site.is_some());
                 !is_known || changed.contains(path)
             })
             .collect();

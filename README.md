@@ -20,6 +20,8 @@ one GnuPG-encrypted file per entry, in `~/.password-store`, synced with Git. Any
 | **Island** | After a copy, the notch says what was copied and counts down until the clipboard is cleared; a click clears it now. Sync, conflicts and the lock speak there too. |
 | **Menu bar item** | Sync state, recent entries, lock. |
 | **Window** | Browse the folders as a tree; create, edit, move and delete entries; move or rename a folder; password generator; sync journal; first-launch setup. |
+| **Favorites** | `⌘D` pins the entries of every day: first in the list, in the quick search and in the menu. Kept on this Mac. |
+| **Folder overview** | What a folder holds without decrypting it: dev secrets and their expiry, accounts and their sites, its last change, its people. |
 | **2FA codes** | Paste a capture of the QR code a site shows (`⌃⇧⌘4`, then `⌘V`), drop the picture, or paste the secret key: read on the Mac, with the code of the moment shown at once. |
 | **History** | Every version of an entry (`⌘Y`), compared with today field by field; restore the fields you choose. |
 | **Conflicts** | When two Macs changed the same entry, both versions side by side, chosen field by field. |
@@ -27,11 +29,12 @@ one GnuPG-encrypted file per entry, in `~/.password-store`, synced with Git. Any
 | **Import** | `⌘⇧I`: the CSV export of Apple Passwords, Bitwarden, 1Password, Chrome or Firefox, filed and written in one commit. |
 | **Spaces** | A folder with its own Git repository: shared with your colleagues, without the rest of your store. Created on GitHub and joined from the window. |
 | **Sharing** | Who can decrypt a folder; add a person once their fingerprint is read aloud, take one off with the passwords to change. |
+| **Browser** | An extension for Chrome, Brave, Edge, Arc and Chromium: `⌥⇧Space` on a sign-in page, `↵` fills it. |
 | **Dev secrets** | API keys and tokens with their variable name and expiry. `chjave run` gives them to a program, never to a `.env` file. |
 | **Assistant** | Optional. Describe a new account in a sentence; a model suggests its name and fills in the fields. `⌘⇧T` proposes a tidier order, move by move. You bring the API key. |
 | **Updates** | Once a day Chjave looks for a new version, downloads it, checks its signature and installs it when it quits. |
 | **Settings** | Appearance and colour, clipboard delay, lock, shortcut, sync, keys, assistant, updates, about. |
-| **Command line** | `chjave`: a full-screen selector, plus `show`, `otp`, `ls`, `add`, `gen`, `run`, `env`, `sync`, `status`, `init`, `doctor`. `Tab` completes commands, options, entries and folders in zsh. |
+| **Command line** | `chjave`: a full-screen selector, plus `show`, `otp`, `ls`, `add`, `edit`, `gen`, `mv`, `rm`, `log`, `restore`, `share`, `run`, `env`, `hook`, `browser`, `sync`, `status`, `init`, `doctor`. `Tab` completes in zsh, bash and fish. |
 
 English and French. Light and dark. See [ROADMAP.md](ROADMAP.md) for what is done and what comes next.
 
@@ -56,6 +59,21 @@ off removes both, and lists the passwords to change: what they already read, the
 
 A terminal reads the same thing: a space is a folder with a `.git` and a `.gpg-id` of its
 own, that the store around it ignores. The public keys of its people are in `.public-keys/`.
+
+## In the browser
+
+```bash
+chjave browser install
+```
+
+lets the browsers of this Mac ask Chjave. Then, in `chrome://extensions`, turn on
+*Developer mode* and choose *Load unpacked* with the folder `browser/extension`.
+
+On a sign-in page, `⌥⇧Space` shows the entries of that site and `↵` fills the username,
+the password or the 2FA code. Chjave never sends the form. An entry belongs to a site by
+its `url:` line, or by its own name (`perso/github.com`); it is never filled on another
+site, or over plain HTTP. The rules and the permissions are in
+[browser/README.md](browser/README.md).
 
 ## Secrets for developers
 
@@ -177,16 +195,18 @@ The command line alone:
 cargo install --path crates/chjave-cli
 ```
 
-`Tab` then completes in zsh: commands and options with what they do, entries found by
+`Tab` then completes: commands and options with what they do, entries found by
 their letters as the selector finds them (`gthb` gives `perso/github`), the most used
-first, with their 2FA code, variable and expiry beside them. Add this line to `~/.zshrc`,
-after `compinit`:
+first, with their 2FA code, variable and expiry beside them. One line, in the file of your shell:
 
 ```bash
-eval "$(chjave completion zsh)"
+eval "$(chjave completion zsh)"      # ~/.zshrc, after compinit
+eval "$(chjave completion bash)"     # ~/.bashrc, or ~/.bash_profile on a Mac
+chjave completion fish | source      # ~/.config/fish/config.fish
 ```
 
-Or write it once in a folder of your `$fpath`:
+The bash of macOS (3.2) is enough. In zsh, it can also be written once in a folder of
+your `$fpath`:
 `chjave completion zsh > ~/.zfunc/_chjave`.
 
 ## Security model
@@ -220,6 +240,10 @@ Or write it once in a folder of your `$fpath`:
   values.
 - **A key is trusted once it was checked.** The public keys a space carries are offers:
   Chjave encrypts for one only after you said its owner read you the same fingerprint.
+- **The browser is answered by site.** The extension asks for the page it is on; Chjave
+  gives an entry only to its own site, over HTTPS, and one at a time. To find it without
+  decrypting, the site of an entry (`github.com`, nothing after it) is remembered in the
+  usage file once the entry was opened, beside your favorites.
 - **What Git shows.** Entry names are file names: readable by anyone who can read the
   repository. Their content is not.
 - **The lock.** The window and the panel lock when the Mac sleeps or after a delay, and
@@ -235,9 +259,12 @@ crates/chjave-core   everything Chjave knows how to do: store, search, GnuPG, Gi
 crates/chjave-cli    the `chjave` command
 crates/chjave-ffi    the bridge to Swift (UniFFI), kept thin
 app/                 the Mac app: Swift 6, SwiftUI and AppKit, described in app/project.yml
+app/Sources/ChjaveMobile
+                     the iPhone app, on the same core (see docs/ios.md)
 app/Packages/ChjaveAssistant
                      the assistant: one interface for every model provider, Anthropic first,
                      and the task of filing an entry, the same for all of them
+browser/             the browser extension
 design/              the mockups and the design tokens, built by Python scripts
 scripts/             build-core.sh, run-app.sh, release.sh
 ```
