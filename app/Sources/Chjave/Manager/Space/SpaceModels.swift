@@ -239,6 +239,9 @@ final class LeaveSpaceModel {
     let entryCount: Int
     private(set) var isWorking = false
     private(set) var failure: Failure?
+    /// The repository did not say it has everything. The person was told what
+    /// that means, and may still leave.
+    private(set) var canLeaveAnyway = false
 
     private let vault: VaultModel
 
@@ -254,12 +257,11 @@ final class LeaveSpaceModel {
         failure = nil
         defer { isWorking = false }
         do {
-            // What waits is sent first: leaving is refused while something is left.
-            await vault.synchronize()
-            try await vault.leaveSpace(folder)
+            try await vault.leaveSpace(folder, anyway: canLeaveAnyway)
             return true
         } catch {
             failure = Failure(error)
+            canLeaveAnyway = true
             return false
         }
     }

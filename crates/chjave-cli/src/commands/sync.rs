@@ -8,13 +8,13 @@
 use std::io::{self, Write};
 use std::time::Instant;
 
-use chjave_core::Error;
 use chjave_core::git::{Commit, SyncReport};
 use chjave_core::store::Store;
+use chjave_core::{Error, space};
 use serde::Serialize;
 
 use super::DOT;
-use crate::context::Ctx;
+use crate::context::{Ctx, load_usage};
 use crate::dates::Clock;
 use crate::exit::{Exit, Outcome};
 use crate::history::{Change, Kind, remote_host, remote_label};
@@ -124,6 +124,13 @@ pub fn sync_all(store: &Store) -> chjave_core::Result<SyncReport> {
             true => Error::NoRemote,
             false => Error::NotARepository,
         });
+    }
+    let received = space::received(&results);
+    if !received.is_empty() {
+        // What is known of an entry follows its new name.
+        let mut usage = load_usage();
+        usage.follow(&received, |path| store.contains(path));
+        let _ = usage.save();
     }
     let mut whole = SyncReport::default();
     let mut failure = None;

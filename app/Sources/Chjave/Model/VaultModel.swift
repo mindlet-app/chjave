@@ -119,6 +119,12 @@ final class VaultModel {
         }
     }
 
+    /// What `folder` holds, from what is known of its entries.
+    func overview(of folder: String) async throws -> FolderOverview {
+        let vault = try open()
+        return try await Self.background { try vault.folderOverview(folder: folder) }
+    }
+
     /// Who can decrypt `folder`. Asks GnuPG about each key.
     func sharing(of folder: String) async throws -> FolderSharing {
         let vault = try open()
@@ -187,6 +193,15 @@ final class VaultModel {
         guard let vault else { return }
         entries = (try? await Self.background {
             vault.markUsed(path: path)
+            return try vault.entries()
+        }) ?? entries
+    }
+
+    /// Pins an entry, or takes the pin away: on this Mac only.
+    func setFavorite(_ path: String, _ isFavorite: Bool) async {
+        guard let vault else { return }
+        entries = (try? await Self.background {
+            vault.setFavorite(path: path, favorite: isFavorite)
             return try vault.entries()
         }) ?? entries
     }
@@ -296,6 +311,14 @@ final class VaultModel {
         let restored = try await Self.background { try vault.restore(path: path, version: version, fields: fields) }
         if !restored.isEmpty { await changed() }
         return restored
+    }
+
+    /// Brings back a deleted entry, or a folder with all it had, then sends
+    /// it. Gives the entries that are there again.
+    func undelete(_ path: String) async throws -> [String] {
+        let back = try await withVault { try $0.undelete(path: path) }
+        if !back.isEmpty { await changed() }
+        return back
     }
 
     /// What an export of another password manager holds. Writes nothing.
@@ -421,13 +444,13 @@ enum SyncActivity: Equatable {
     /// The last attempt could not reach the remote.
     case offline
     case conflict
-    case failed(String)
+    case failed(Failure)
 
     init(_ error: any Error) {
         switch error {
         case VaultError.Offline: self = .offline
         case VaultError.Conflict: self = .conflict
-        default: self = .failed((error as? VaultError)?.errorDescription ?? error.localizedDescription)
+        default: self = .failed(Failure(error))
         }
     }
 }

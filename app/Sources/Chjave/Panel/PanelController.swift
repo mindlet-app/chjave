@@ -18,6 +18,7 @@ final class PanelController {
     init(services: Services) {
         self.services = services
         panel = FloatingPanel(content: PanelView(model: model, vault: services.vault, lock: services.lock))
+        model.onToggleFavorite = { [weak self] in self?.toggleFavorite($0) }
         panel.isMovableByWindowBackground = true
         panel.onKey = { [weak self] key in self?.handle(key) ?? false }
         panel.onCommand = { [weak self] character in self?.handle(command: character) ?? false }
@@ -61,6 +62,7 @@ final class PanelController {
             let name = model.hits.isEmpty ? model.query.trimmingCharacters(in: .whitespaces) : ""
             hide()
             onNewEntry?(name)
+        case "d": if let entry = model.selectedEntry { toggleFavorite(entry) }
         case "o":
             hide()
             onOpenApp?()
@@ -70,6 +72,14 @@ final class PanelController {
         default: return false
         }
         return true
+    }
+
+    /// Pins an entry, or takes the pin away. The selection stays on it.
+    private func toggleFavorite(_ entry: Entry) {
+        Task {
+            await services.vault.setFavorite(entry.path, !entry.isFavorite)
+            model.follow(entry.path, in: services.vault.entries)
+        }
     }
 
     /// Decrypts an entry and puts its password, or its two-factor code, in

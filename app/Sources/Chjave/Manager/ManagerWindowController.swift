@@ -92,6 +92,8 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
     var section: ManagerModel.Section { model.section }
     /// True while the password of the selected entry shows in clear.
     var isRevealed: Bool { model.history?.isRevealed ?? model.detail.isRevealed }
+    /// Whether the selected entry is a favorite: the menu then takes it off.
+    var isFavorite: Bool { model.selectedEntry?.isFavorite == true }
 
     private func makeWindow() -> KeyedWindow {
         let window = KeyedWindow(
@@ -268,7 +270,7 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
                 case "confirm": model.confirmAddSpace()
                 case "leave-confirm": model.confirmLeaveSpace()
                 case "remove-last":
-                    if let folder = model.folderDetail { folder.select(folder.people.count - 1) }
+                    if let folder = model.folderDetail { folder.select(.person(folder.people.count - 1)) }
                     model.askRemovePerson()
                 case "remove-confirm": model.confirmRemovePerson()
                 case "notice": Task { await model.services.notices.set(.changes, on: true) }
@@ -356,7 +358,8 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
                 if let folder = model.folderDetail {
                     facts["folder"] = folder.folder
                     facts["people"] = folder.people.map { "\($0.name) mine=\($0.isMine) checked=\($0.certified != nil)" }
-                    facts["selection"] = folder.selection
+                    facts["lines"] = folder.lines.map { "\($0)" }
+                    facts["selection"] = folder.selectedLine.map { "\($0)" } ?? ""
                     facts["failure"] = folder.failure.map { String(localized: $0.title) } ?? ""
                 }
                 if case .addPerson(let add) = model.sheet {

@@ -42,8 +42,12 @@ struct EntryListView: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            title.font(Theme.sans(15, weight: .semibold)).foregroundStyle(Color.ink).lineLimit(1)
-            SystemLabel(count)
+            title.font(Theme.sans(15, weight: .semibold)).foregroundStyle(Color.ink).lineLimit(1).layoutPriority(1)
+            // Next to a long name, the number alone rather than a cut word.
+            ViewThatFits(in: .horizontal) {
+                SystemLabel(count).fixedSize()
+                SystemLabel(verbatim: "\(model.entryRows.count)").fixedSize()
+            }
             Spacer(minLength: 4)
             Button {
                 model.newEntry()
@@ -162,25 +166,20 @@ struct EntryListView: View {
                     Color.clear.frame(height: 0).id(Self.top)
                     ForEach(model.rows) { row in
                         switch row {
+                        case .favorites(let count):
+                            band(SystemLabel(.favoritesTitle), count: count) { FavoriteStar(size: 10).frame(width: 11) }
                         case .group(let folder, let count):
-                            // A grey band: a folder is not an entry.
-                            HStack(spacing: 6) {
-                                Icon(.Icons.folder, size: 11).foregroundStyle(Color.secondaryInk)
-                                SystemLabel(verbatim: folder)
-                                SystemLabel(verbatim: "· \(count)", color: .tertiaryInk)
-                                Spacer()
-                            }
-                            .padding(.leading, 16)
-                            .padding(.top, 10)
-                            .padding(.bottom, 6)
-                            .background(Color.surface)
+                            band(SystemLabel(verbatim: folder), count: count) { Icon(.Icons.folder, size: 11) }
                         case .entry(let entry):
                             ManagerEntryRow(
                                 entry: entry, subtitle: subtitle(entry), isSelected: entry.path == model.selection,
                                 code: model.section == .otp ? model.code(for: entry.path, at: now) : nil,
                                 showsCode: model.section == .otp,
                                 // Where both kinds meet, each line says which it is.
-                                showsKind: model.section != .otp && model.section != .dev
+                                showsKind: model.section != .otp && model.section != .dev,
+                                // The band of the favorites already says it.
+                                showsStar: entry.isFavorite && !isInBand(entry),
+                                toggleFavorite: { model.toggleFavorite(entry) }
                             )
                             .id(entry.path)
                             .contentShape(Rectangle())
@@ -191,12 +190,37 @@ struct EntryListView: View {
                 }
             }
             .scrollIndicators(.never)
-            .onChange(of: model.selection) { _, selection in
-                guard let selection else { return }
-                // The first entry comes back with the title of its folder above it.
-                if selection == firstPath { scroll.scrollTo(Self.top) } else { scroll.scrollTo(selection) }
-            }
+            // Another list starts at its top: a folder selects no entry.
+            .onChange(of: model.section) { scroll.scrollTo(Self.top) }
+            .onChange(of: model.selection) { showSelection(scroll) }
+            // Pinned, or no longer: its line went elsewhere.
+            .onChange(of: model.selectedEntry?.isFavorite) { showSelection(scroll) }
         }
+    }
+
+    private func showSelection(_ scroll: ScrollViewProxy) {
+        guard let selection = model.selection else { return }
+        // The first entry comes back with the title of its folder above it.
+        if selection == firstPath { scroll.scrollTo(Self.top) } else { scroll.scrollTo(selection) }
+    }
+
+    /// A grey band: a title is not an entry.
+    private func band(_ title: SystemLabel, count: Int, @ViewBuilder icon: () -> some View) -> some View {
+        HStack(spacing: 6) {
+            icon().foregroundStyle(Color.secondaryInk)
+            title
+            SystemLabel(verbatim: "· \(count)", color: .tertiaryInk)
+            Spacer()
+        }
+        .padding(.leading, 16)
+        .padding(.top, 10)
+        .padding(.bottom, 6)
+        .background(Color.surface)
+    }
+
+    /// True for a favorite of the whole store: it left its folder for the top.
+    private func isInBand(_ entry: Entry) -> Bool {
+        model.section == .all && model.filter.isEmpty && entry.isFavorite
     }
 
     /// Marks the very top of the list, above the first folder title.
@@ -220,9 +244,10 @@ struct EntryListView: View {
             } else if let lastUsed = entry.lastUsed {
                 String(localized: .listUsed(when: EntryRow.ago(lastUsed)))
             } else {
-                String(localized: .listNeverOpened)
+                // Opened to be read, never copied from.
+                String(localized: entry.hasOtp == nil ? .listNeverOpened : .listNeverUsed)
             }
-        return model.rowsShowFolder && !entry.folder.isEmpty ? entry.folder + " · " + text : text
+        return (model.rowsShowFolder || isInBand(entry)) && !entry.folder.isEmpty ? entry.folder + " · " + text : text
     }
 }
 
@@ -235,17 +260,13 @@ private struct ManagerEntryRow: View {
     let code: OtpCode?
     let showsCode: Bool
     let showsKind: Bool
+    let showsStar: Bool
+    let toggleFavorite: () -> Void
+    @State private var isHovered = false
 
     var body: some View {
         HStack(spacing: 8) {
-            if showsKind {
-                // An account, or a secret for developers: the icons of the sidebar.
-                Icon(entry.isDevSecret ? .Icons.terminal : .Icons.user, size: 13)
-                    .foregroundStyle(isSelected ? Color.onHighlight : Color.secondaryInk)
-                    .frame(width: 16)
-                    .help(Text(entry.isDevSecret ? .newKindDev : .newKindAccount))
-                    .accessibilityLabel(Text(entry.isDevSecret ? .newKindDev : .newKindAccount))
-            }
+            if showsKind { kind }
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: entry.name)
                     .font(Theme.sans(14, weight: .medium))
@@ -271,13 +292,36 @@ private struct ManagerEntryRow: View {
                     Tag(text: .tagOtp, color: isSelected ? .onHighlight : nil)
                 }
             }
+            if showsStar { FavoriteStar().foregroundStyle(isSelected ? Color.onHighlight : Color.secondaryInk) }
         }
         .padding(.leading, 16)
         .padding(.trailing, 12)
         .padding(.vertical, 8)
         .background(isSelected ? Color.highlight : Color.clear)
+        .onHover { isHovered = $0 }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    /// An account, or a secret for developers: the icons of the sidebar.
+    /// Under the pointer, the star that pins the entry.
+    private var kind: some View {
+        Group {
+            if isHovered {
+                Button(action: toggleFavorite) {
+                    FavoriteStar(isOn: entry.isFavorite, size: 13)
+                        .frame(width: 16, height: 36)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressedStyle())
+                .help(Text(entry.isFavorite ? .favoritesRemove : .favoritesAdd))
+            } else {
+                Icon(entry.isDevSecret ? .Icons.terminal : .Icons.user, size: 13)
+                    .accessibilityLabel(Text(entry.isDevSecret ? .newKindDev : .newKindAccount))
+            }
+        }
+        .foregroundStyle(isSelected ? Color.onHighlight : Color.secondaryInk)
+        .frame(width: 16)
     }
 }
 

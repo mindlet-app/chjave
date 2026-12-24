@@ -3,7 +3,7 @@
 
 use chjave_core::github::{self, GitHub};
 use chjave_core::gpg::Gpg;
-use chjave_core::share;
+use chjave_core::{share, space};
 
 use crate::{Commit, KeyInfo, Result, SyncReport, SyncStatus, Vault, VaultError};
 
@@ -66,9 +66,12 @@ impl Vault {
     /// Exchanges every space with its remote. One that fails does not stop
     /// the others.
     pub fn sync_spaces(&self) -> Result<Vec<SpaceSync>> {
-        Ok(self
-            .store
-            .sync()?
+        let results = self.store.sync()?;
+        let received = space::received(&results);
+        if !received.is_empty() {
+            self.remember(|usage| usage.follow(&received, |path| self.store.contains(path)));
+        }
+        Ok(results
             .into_iter()
             .map(|(folder, result)| {
                 let (report, failure) = match result {
@@ -149,9 +152,16 @@ impl Vault {
         )?)
     }
 
-    /// Takes a space off this Mac. Refused while something was not sent.
+    /// Takes a space off this Mac, once its remote answered that it has
+    /// everything.
     pub fn leave_space(&self, folder: String) -> Result<()> {
         self.store.leave_space(&folder)?;
+        Ok(())
+    }
+
+    /// The same without asking the remote. What only this Mac had is lost.
+    pub fn drop_space(&self, folder: String) -> Result<()> {
+        self.store.drop_space(&folder)?;
         Ok(())
     }
 

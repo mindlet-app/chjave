@@ -85,7 +85,10 @@ struct Failure: Equatable {
         case .OpenPgp(let message):
             self.init(label: .errorLabelDecryption, title: .errorGpgTitle, detail: .errorGpgDetail)
             technical = message
-        case .AccessDenied(let message), .HostKeyChanged(let message):
+        case .AccessDenied(let message):
+            self.init(label: .errorLabelSync, title: .errorAccessTitle, detail: .errorAccessDetail)
+            technical = message
+        case .HostKeyChanged(let message):
             self.init(label: .errorLabelSync, title: .errorGitTitle, detail: .errorGitDetail)
             technical = message
         }
