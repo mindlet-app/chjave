@@ -23,6 +23,7 @@ use clap::Args;
 use serde::Serialize;
 use unicode_width::UnicodeWidthStr;
 
+use super::places::word;
 use super::{DOT, places};
 use crate::context::Ctx;
 use crate::exit::{Exit, Failure, Outcome};
@@ -151,11 +152,6 @@ fn folder_name(ctx: &Ctx, folder: &str) -> String {
     }
 }
 
-/// How a folder is typed, and written in JSON: "/" for the whole store.
-fn word(folder: &str) -> &str {
-    if folder.is_empty() { "/" } else { folder }
-}
-
 /// A fingerprint whole, in groups of four, as it is read aloud: "F83D 94AC
 /// …", with a wider gap in the middle.
 pub fn spoken(fingerprint: &str) -> String {
@@ -169,10 +165,16 @@ pub fn spoken(fingerprint: &str) -> String {
     format!("{}  {}", first.join(" "), last.join(" "))
 }
 
-/// Says where the repository is, since reading an entry takes both the key
-/// and the files. Empty when the store stays on this Mac.
-fn remote(store: &Store) -> Option<String> {
-    let url = store.repository().ok()?.status().ok()?.remote_url?;
+/// Says where the repository of `folder` is, since reading an entry takes
+/// both the key and the files. Empty when it stays on this Mac.
+fn remote(store: &Store, folder: &str) -> Option<String> {
+    let url = store
+        .space_of(folder)
+        .ok()?
+        .repository
+        .status()
+        .ok()?
+        .remote_url?;
     Some(remote_label(&url))
 }
 

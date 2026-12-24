@@ -19,7 +19,7 @@ use serde::Serialize;
 use self::choose::Choice;
 use super::add::ask;
 use super::add::form::Progress;
-use super::log::{needs_history, read, version_rows};
+use super::log::{needs_history, version_rows};
 use super::sync::send_after_change;
 use super::{DOT, places, question};
 use crate::cli::Field;
@@ -402,7 +402,7 @@ fn value(ctx: &Ctx, sides: &Sides, field: Field, secret: &Secret, index: usize) 
 /// version `index`: the last one, up to there, that touched it.
 fn origin(versions: &[Version], index: usize, field: &str) -> usize {
     let touched = |version: &Version| {
-        let change = read(&version.commit, Some(&version.path));
+        let change = version.change();
         match change.kind {
             Kind::Edited | Kind::Restored => {
                 // Without a list of fields, any of them may have changed.

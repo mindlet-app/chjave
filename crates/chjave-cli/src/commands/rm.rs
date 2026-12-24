@@ -102,6 +102,16 @@ fn entry(ctx: &Ctx, store: &Store, path: &str, args: &RmArgs) -> Outcome {
 
 fn folder(ctx: &Ctx, store: &Store, path: &str, args: &RmArgs) -> Outcome {
     let m = &ctx.m;
+    // Deleting is for everybody, leaving is for this machine: a shared
+    // folder is never deleted whole by a command that could mean either.
+    let is_inside = |space: &String| space == path || space.starts_with(&format!("{path}/"));
+    if let Some(space) = store.space_folders()?.into_iter().find(is_inside) {
+        return Err(Failure::Message {
+            text: m.rm_is_a_space(path, &space),
+            detail: Some(format!("{}chjave space leave {space}", m.space_to_leave())),
+            exit: Exit::Usage,
+        });
+    }
     let entries = places::entries_in(store, path)?;
     if !args.recursive {
         // Clear about what `-r` would take, before it is typed.
@@ -133,10 +143,7 @@ fn folder(ctx: &Ctx, store: &Store, path: &str, args: &RmArgs) -> Outcome {
         ctx.err.line(Line::more().text(entry.as_str()));
     }
     ctx.err.blank();
-    let has_history = store
-        .repository()
-        .is_ok_and(|repository| repository.exists());
-    ctx.err.line(if has_history {
+    ctx.err.line(if places::has_history(store, path) {
         Line::more().text(m.rm_history_keeps_all())
     } else {
         Line::more().strong(m.rm_no_way_back())

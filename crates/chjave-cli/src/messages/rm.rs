@@ -132,6 +132,22 @@ impl Messages {
         }
     }
 
+    /// `space` is the folder itself, or one inside it.
+    pub fn rm_is_a_space(&self, folder: &str, space: &str) -> String {
+        match self.lang {
+            Lang::En if folder == space => {
+                format!("{folder} is a space, shared with its own repository. Nothing was deleted.")
+            }
+            Lang::En => format!("{folder} holds the space {space}. Nothing was deleted."),
+            Lang::Fr if folder == space => {
+                format!(
+                    "{folder} est un espace, partagé avec son propre dépôt. Rien n'a été supprimé."
+                )
+            }
+            Lang::Fr => format!("{folder} contient l'espace {space}. Rien n'a été supprimé."),
+        }
+    }
+
     /// "3 others", at the end of a list cut short.
     pub fn and_others(&self, n: usize) -> String {
         self.count(n, ("other", "others"), ("autre", "autres"))

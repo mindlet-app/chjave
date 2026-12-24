@@ -30,6 +30,8 @@ mod restore;
 mod rm;
 #[path = "cli/share.rs"]
 mod share;
+#[path = "cli/spaces.rs"]
+mod spaces;
 
 use std::fs;
 use std::io::Write;

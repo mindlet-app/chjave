@@ -111,7 +111,56 @@ impl Messages {
         )
     }
 
-    pub fn mv_question(&self, gained: &[String]) -> String {
+    /// "" is the store itself.
+    pub fn mv_changes_repository(&self, from: &str, to: &str, entries: usize) -> String {
+        let place = |space: &str| match self.lang {
+            _ if space.is_empty() => self.pick("your own store", "ton propre coffre").to_string(),
+            Lang::En => format!("the space {space}"),
+            Lang::Fr => format!("l'espace {space}"),
+        };
+        let (from, to) = (place(from), place(to));
+        match (self.lang, entries) {
+            (Lang::En, 1) => format!("This entry goes from {from} to {to}."),
+            (Lang::En, n) => format!("These {n} entries go from {from} to {to}."),
+            (Lang::Fr, 1) => format!("Cette entrée passe de {from} à {to}."),
+            (Lang::Fr, n) => format!("Ces {n} entrées passent de {from} à {to}."),
+        }
+    }
+
+    pub fn mv_name_is_seen(&self, space: &str) -> String {
+        match self.lang {
+            Lang::En => format!("Whoever has the repository of {space} sees the new name."),
+            Lang::Fr => format!("Qui a le dépôt de {space} voit le nouveau nom."),
+        }
+    }
+
+    /// `from` is the space it leaves, "" for the store itself.
+    pub fn mv_leaves_its_past(&self, from: &str, entries: usize) -> String {
+        let (en, fr) = match entries {
+            1 => (
+                "The old name and the old versions stay",
+                "L'ancien nom et les anciennes versions restent",
+            ),
+            _ => (
+                "The old names and the old versions stay",
+                "Les anciens noms et les anciennes versions restent",
+            ),
+        };
+        match self.lang {
+            Lang::En if from.is_empty() => format!("{en} in the history of your own store."),
+            Lang::En => format!("{en} in the history of {from}, for whoever could read them."),
+            Lang::Fr if from.is_empty() => {
+                format!("{fr} dans l'historique de ton propre coffre.")
+            }
+            Lang::Fr => format!("{fr} dans l'historique de {from}, pour qui pouvait les lire."),
+        }
+    }
+
+    /// `is_encrypted_again` when somebody gains or loses it.
+    pub fn mv_question(&self, gained: &[String], is_encrypted_again: bool) -> String {
+        if !is_encrypted_again {
+            return self.pick("Move it?", "Déplacer ?").to_string();
+        }
         let who = self.list(gained);
         match self.lang {
             Lang::En if gained.is_empty() => "Move, and encrypt again?".to_string(),

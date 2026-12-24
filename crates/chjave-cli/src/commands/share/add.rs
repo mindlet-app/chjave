@@ -115,7 +115,7 @@ pub fn run(
         }
         ctx.err
             .line(Line::ok().strong(m.share_done(&folder, name)).dim(details));
-        if let Some(remote) = remote(store) {
+        if let Some(remote) = remote(store, &place.folder) {
             // The key opens the files; somebody still has to give them.
             ctx.err
                 .line(Line::more().dim(m.share_needs_repository(name, &remote)));
@@ -287,7 +287,7 @@ fn show_effect(ctx: &Ctx, store: &Store, place: &Place, key: &Key, folder: &str)
         ctx.err
             .line(Line::more().dim(m.share_own_list(folder, &above)));
     }
-    if remote(store).is_some() && !place.folder.is_empty() {
+    if remote(store, &place.folder).is_some() && !place.folder.is_empty() {
         ctx.err.line(Line::more().dim(m.share_names_are_visible()));
     }
 }

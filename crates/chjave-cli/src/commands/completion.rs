@@ -303,7 +303,7 @@ fn versions(m: &Messages, clock: &Clock, store: &Store, path: &str, word: &str) 
             about: [
                 clock.moment(m, version.commit.date),
                 clean(&version.commit.author),
-                log::describe(m, &version.commit, Some(&version.path)),
+                log::describe(m, &version.change(), &version.commit.message),
             ]
             .join(DOT),
         })

@@ -13,6 +13,19 @@ pub fn is_folder(store: &Store, path: &str) -> bool {
     is_name && store.root().join(path).is_dir()
 }
 
+/// How a folder is typed, and written in JSON: "/" for the whole store.
+pub fn word(folder: &str) -> &str {
+    if folder.is_empty() { "/" } else { folder }
+}
+
+/// True when the versions of what is at `path` are kept: a shared folder
+/// has a history of its own.
+pub fn has_history(store: &Store, path: &str) -> bool {
+    store
+        .space_of(path)
+        .is_ok_and(|space| space.repository.exists())
+}
+
 /// The entries of `folder` and of its subfolders, sorted.
 pub fn entries_in(store: &Store, folder: &str) -> chjave_core::Result<Vec<String>> {
     let prefix = format!("{}/", folder.trim_matches('/'));

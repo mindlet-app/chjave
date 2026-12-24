@@ -22,6 +22,7 @@ mod questions;
 mod restore;
 mod rm;
 mod share;
+mod space;
 
 use chjave_core::expand::TemplateProblem;
 
