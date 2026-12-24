@@ -73,6 +73,8 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
     var section: ManagerModel.Section { model.section }
     /// True while the password of the selected entry shows in clear.
     var isRevealed: Bool { model.history?.isRevealed ?? model.detail.isRevealed }
+    /// Whether the selected entry is a favorite: the menu then takes it off.
+    var isFavorite: Bool { model.selectedEntry?.isFavorite == true }
 
     private func makeWindow() -> KeyedWindow {
         let window = KeyedWindow(

@@ -6,6 +6,9 @@
 //! a two-factor code, and for a secret for developers the name of its
 //! variable and its expiry. That is what lists and reminders are made of
 //! without decrypting the whole store.
+//!
+//! The favorites are here too: they are the choice of one person, on this
+//! Mac, and the store may be shared.
 
 use std::collections::BTreeMap;
 use std::env;
@@ -14,7 +17,9 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::change::{Change, Kind};
 use crate::error::Result;
+use crate::git::Commit;
 use crate::secret::Secret;
 use crate::store::Entry;
 
@@ -38,6 +43,9 @@ pub struct Record {
     /// Its expiry, as written in the entry: `2027-03-01`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expires: Option<String>,
+    /// Pinned by the person: shown before the others.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub favorite: bool,
 }
 
 /// The usage file, loaded in memory.
@@ -96,6 +104,15 @@ impl Usage {
         record.expires = secret.expires().map(str::to_string);
     }
 
+    pub fn is_favorite(&self, path: &str) -> bool {
+        self.records.get(path).is_some_and(|record| record.favorite)
+    }
+
+    /// Pins `path`, or takes the pin away.
+    pub fn set_favorite(&mut self, path: &str, favorite: bool) {
+        self.records.entry(path.to_string()).or_default().favorite = favorite;
+    }
+
     /// Every entry known to be a secret for developers, by path.
     pub fn dev_secrets(&self) -> impl Iterator<Item = (&str, &Record)> {
         self.records
@@ -115,13 +132,50 @@ impl Usage {
         self.records.remove(path);
     }
 
-    /// Puts the used entries first, most relevant first, and leaves the
-    /// others after them in the order given.
+    /// Follows what a sync brought, the newest first as Git lists it: an
+    /// entry someone else renamed, alone or with its folder, keeps what is
+    /// known of it, and one they removed is forgotten. `exists` says which
+    /// entries the store holds now.
+    pub fn follow(&mut self, received: &[Commit], exists: impl Fn(&str) -> bool) {
+        for commit in received.iter().rev() {
+            let change = Change::read(&commit.message);
+            let from = match change.kind {
+                Kind::Renamed => &change.previous,
+                Kind::Removed => &change.path,
+                _ => continue,
+            };
+            let moved: Vec<(String, String)> = self
+                .records
+                .keys()
+                // A message says "clients" for the entry or for the folder:
+                // what is still in the store did not move.
+                .filter(|path| !exists(path))
+                .filter_map(|path| {
+                    let rest = path.strip_prefix(from.as_str())?;
+                    (rest.is_empty() || rest.starts_with('/'))
+                        .then(|| (path.clone(), format!("{}{rest}", change.path)))
+                })
+                .collect();
+            for (old, new) in moved {
+                match change.kind {
+                    Kind::Renamed => self.rename(&old, &new),
+                    _ => self.forget(&old),
+                }
+            }
+        }
+    }
+
+    /// Puts the favorites first, then the used entries, most relevant first
+    /// in both, and leaves the others after them in the order given. A
+    /// search keeps this order between entries that match as well.
     pub fn sort(&self, entries: &mut [Entry], now: u64) {
         // `sort_by` is stable: equal scores keep their order.
         entries.sort_by(|a, b| {
-            self.score(&b.path, now)
-                .total_cmp(&self.score(&a.path, now))
+            let favorites = self.is_favorite(&b.path).cmp(&self.is_favorite(&a.path));
+            favorites.then_with(|| {
+                self.score(&b.path, now)
+                    .total_cmp(&self.score(&a.path, now))
+            })
         });
     }
 
@@ -249,6 +303,114 @@ mod tests {
         // A line removed from the entry is forgotten here too.
         usage.learn("mindlet/dev/stripe-test", &Secret::parse("sk_test_123"));
         assert_eq!(usage.dev_secrets().count(), 0);
+    }
+
+    #[test]
+    fn favorites_come_before_the_most_used() {
+        let mut usage = Usage::default();
+        for _ in 0..5 {
+            usage.mark_used("often", 100 * DAY);
+        }
+        usage.mark_used("pinned-used", 100 * DAY);
+        usage.set_favorite("pinned", true);
+        usage.set_favorite("pinned-used", true);
+        let mut list = entries(&["never", "often", "pinned", "pinned-used"]);
+        usage.sort(&mut list, 100 * DAY);
+        assert_eq!(paths(&list), ["pinned-used", "pinned", "often", "never"]);
+
+        usage.set_favorite("pinned", false);
+        usage.sort(&mut list, 100 * DAY);
+        assert_eq!(paths(&list), ["pinned-used", "often", "pinned", "never"]);
+    }
+
+    #[test]
+    fn a_favorite_wins_a_tie_and_nothing_more() {
+        let mut usage = Usage::default();
+        usage.set_favorite("clients/vela/lettermint", true);
+        usage.set_favorite("clients/legit-conseil", true);
+        let mut list = entries(&[
+            "clients/indigo/lettermint",
+            "clients/legit-conseil",
+            "clients/vela/lettermint",
+            "perso/github",
+        ]);
+        usage.sort(&mut list, 0);
+        let found = |query| {
+            let hits = crate::search::search(&list, query);
+            hits.into_iter()
+                .map(|hit| hit.entry.path)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            found("letter"),
+            ["clients/vela/lettermint", "clients/indigo/lettermint"]
+        );
+        // "git" starts "github" and is lost inside "legit".
+        assert_eq!(found("git"), ["perso/github", "clients/legit-conseil"]);
+    }
+
+    #[test]
+    fn a_favorite_follows_its_entry_and_goes_with_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("usage.json");
+        let mut usage = Usage::load(&file);
+        usage.set_favorite("perso/forum", true);
+        usage.rename("perso/forum", "archive/forum");
+        usage.save().unwrap();
+        let mut usage = Usage::load(&file);
+        assert!(usage.is_favorite("archive/forum") && !usage.is_favorite("perso/forum"));
+        usage.forget("archive/forum");
+        assert!(!usage.is_favorite("archive/forum"));
+    }
+
+    #[test]
+    fn follows_what_someone_else_renamed_or_removed() {
+        let commit = |message: &str| Commit {
+            id: String::new(),
+            author: "Camille".into(),
+            date: 0,
+            message: message.into(),
+        };
+        let mut usage = Usage::default();
+        for path in [
+            "clients",
+            "clients/indigo/ovh",
+            "clients/vela/ovh",
+            "perso/forum",
+        ] {
+            usage.set_favorite(path, true);
+        }
+        // Newest first. The folder "clients/indigo" moved twice; the entry
+        // "clients" did not move with it.
+        let received = [
+            commit("Rename archives/indigo to archives/2026/indigo"),
+            commit("Remove perso/forum"),
+            commit("Edit clients/vela/ovh: password"),
+            commit("Rename clients/indigo to archives/indigo"),
+        ];
+        let now = ["clients", "clients/vela/ovh", "archives/2026/indigo/ovh"];
+        usage.follow(&received, |path| now.contains(&path));
+        for path in now {
+            assert!(usage.is_favorite(path), "{path}");
+        }
+        assert_eq!(usage.records.len(), now.len());
+    }
+
+    #[test]
+    fn reads_a_file_from_before_the_favorites() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("usage.json");
+        fs::write(
+            &file,
+            r#"{"perso/github": {"count": 3, "last_used": 42, "has_otp": true}}"#,
+        )
+        .unwrap();
+        let usage = Usage::load(&file);
+        let record = usage.record("perso/github").unwrap();
+        assert_eq!((record.count, record.favorite), (3, false));
+        // What an entry does not have is not written.
+        usage.save().unwrap();
+        assert!(!fs::read_to_string(&file).unwrap().contains("favorite"));
     }
 
     #[test]

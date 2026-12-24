@@ -368,7 +368,7 @@ enum ManagerCommand: CaseIterable {
     case showAll, showDev, showOtp, showRecents, showHealth, showSync
     // The list, and the selected entry.
     case addPerson, tidy
-    case filter, edit, reveal, history, restoreVersion, copyPassword, copyUsername, copyCode, copyExport, copyReference, openAddress, delete
+    case filter, edit, favorite, reveal, history, restoreVersion, copyPassword, copyUsername, copyCode, copyExport, copyReference, openAddress, delete
 
     /// False for what only makes sense with the main window in front.
     var worksFromAnywhere: Bool {
@@ -424,7 +424,7 @@ extension ManagerModel {
         case .edit, .reveal: return isBrowsing && detail.secret != nil
         case .history: return isBrowsing && canOpenHistory
         case .restoreVersion: return false
-        case .copyPassword: return isBrowsing && selectedEntry != nil
+        case .copyPassword, .favorite: return isBrowsing && selectedEntry != nil
         case .copyUsername:
             // Unknown until the entry is decrypted: then it is tried.
             guard isBrowsing, selectedEntry != nil else { return false }
@@ -451,6 +451,7 @@ extension ManagerModel {
         case .showAll, .showDev, .showOtp, .showRecents, .showHealth, .showSync: command.section.map { section = $0 }
         case .filter: isFiltering = true
         case .edit: beginEdit()
+        case .favorite: toggleFavorite()
         case .reveal: if let history { history.toggleReveal() } else { detail.toggleReveal() }
         case .history: openHistory()
         case .restoreVersion: askRestore()

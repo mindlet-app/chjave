@@ -56,6 +56,20 @@ struct BridgeTests {
         #expect(try vault.recent(limit: 3).map(\.path) == ["c"])
     }
 
+    @Test func aFavoriteComesFirstAndIsKeptOnThisMac() throws {
+        let sandbox = try Sandbox(entries: ["a", "b", "perso/forum"])
+        let vault = try sandbox.open()
+        vault.markUsed(path: "b")
+
+        vault.setFavorite(path: "perso/forum", favorite: true)
+        #expect(try vault.entries().map(\.path) == ["perso/forum", "b", "a"])
+        // Another launch of the app still knows it.
+        #expect(try sandbox.open().entries().first?.isFavorite == true)
+
+        vault.setFavorite(path: "perso/forum", favorite: false)
+        #expect(try vault.entries().allSatisfy { !$0.isFavorite })
+    }
+
     @Test func reportsAStoreThatDoesNotExist() {
         #expect {
             _ = try Vault.open(storePath: "/nowhere/chjave-missing-store", dataDir: nil)

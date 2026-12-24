@@ -145,6 +145,7 @@ final class MainMenuController: NSObject, NSMenuItemValidation {
         edit.addItem(item(.menuBarFilter, .filter, key: "f"))
         edit.addItem(.separator())
         edit.addItem(item(.menuBarEditEntry, .edit, key: "e"))
+        edit.addItem(item(.favoritesAdd, .favorite, key: "d"))
         edit.addItem(item(.menuBarReveal, .reveal, key: "r"))
         edit.addItem(item(.menuBarHistory, .history, key: "y"))
         edit.addItem(item(.menuBarRestoreVersion, .restoreVersion, key: "r", [.command, .shift]))
@@ -251,12 +252,16 @@ final class MainMenuController: NSObject, NSMenuItemValidation {
             return updates.canCheck
         }
         guard let command = item.representedObject as? ManagerCommand else { return true }
-        // The section in front carries a check mark; "Reveal" turns into "Hide".
+        // The section in front carries a check mark; "Reveal" turns into
+        // "Hide", "Add to Favorites" into "Remove".
         if let section = command.section {
             item.state = manager.section == section && manager.canRun(command, in: front) ? .on : .off
         }
         if command == .reveal {
             item.title = String(localized: manager.isRevealed ? .menuBarHidePassword : .menuBarReveal)
+        }
+        if command == .favorite {
+            item.title = String(localized: manager.isFavorite ? .favoritesRemove : .favoritesAdd)
         }
         return manager.canRun(command, in: front)
     }

@@ -9,7 +9,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use chjave_core::backend::Backend;
@@ -148,12 +148,15 @@ pub struct Entry {
     pub env: Option<String>,
     /// Its expiry, as written: "2027-03-01".
     pub expires: Option<String>,
+    /// Pinned by the person, on this machine only.
+    pub is_favorite: bool,
 }
 
 impl Entry {
     fn annotated(entry: store::Entry, usage: &Usage) -> Self {
         let record = usage.record(&entry.path);
         Self {
+            is_favorite: record.is_some_and(|record| record.favorite),
             has_otp: record.and_then(|record| record.has_otp),
             env: record.and_then(|record| record.env.clone()),
             expires: record.and_then(|record| record.expires.clone()),
@@ -749,6 +752,12 @@ impl Vault {
             .collect())
     }
 
+    /// Pins an entry, or takes the pin away. Kept on this machine, never in
+    /// the store.
+    pub fn set_favorite(&self, path: String, favorite: bool) {
+        self.remember(|usage| usage.set_favorite(&path, favorite));
+    }
+
     pub fn folders(&self) -> Result<Vec<String>> {
         Ok(self.store.folders()?)
     }
@@ -994,6 +1003,9 @@ impl Vault {
     /// Receives what the remote has, then sends what it lacks.
     pub fn sync(&self) -> Result<SyncReport> {
         let report = self.store.repository()?.sync()?;
+        if !report.received.is_empty() {
+            self.remember(|usage| usage.follow(&report.received, |path| self.store.contains(path)));
+        }
         Ok(SyncReport {
             received: report.received.into_iter().map(Commit::from).collect(),
             sent: report.sent.into_iter().map(Commit::from).collect(),
@@ -1100,9 +1112,12 @@ impl Vault {
         Usage::load(&self.usage_file)
     }
 
-    /// Changes the usage file. Losing a write only costs the order of the
-    /// list, so a failure here is not worth interrupting anyone.
+    /// Changes the usage file, one change at a time: two at once would lose
+    /// one of them, and a favorite with it. A write that fails costs the order
+    /// of the list or a pin, which is not worth interrupting anyone.
     fn remember(&self, change: impl FnOnce(&mut Usage)) {
+        static WRITING: Mutex<()> = Mutex::new(());
+        let _guard = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
         let mut usage = self.usage();
         change(&mut usage);
         let _ = usage.save();

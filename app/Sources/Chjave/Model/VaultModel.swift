@@ -169,6 +169,15 @@ final class VaultModel {
         }) ?? entries
     }
 
+    /// Pins an entry, or takes the pin away: on this Mac only.
+    func setFavorite(_ path: String, _ isFavorite: Bool) async {
+        guard let vault else { return }
+        entries = (try? await Self.background {
+            vault.setFavorite(path: path, favorite: isFavorite)
+            return try vault.entries()
+        }) ?? entries
+    }
+
     func add(_ path: String, _ secret: SecretData) async throws {
         let vault = try open()
         try await Self.background { try vault.add(path: path, secret: secret) }
