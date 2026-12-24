@@ -30,6 +30,7 @@ extension ManagerModel {
     func openAddPerson() {
         guard canShare, let folder = currentFolder, !folder.isEmpty else { return }
         if folderDetail == nil { showFolder() }
+        guard folderDetail?.canAddPerson != false else { return }
         // On GitHub, a person is invited: their key then comes by itself.
         if folderDetail?.repository != nil { return openInvite() }
         let people = folderDetail?.people ?? []

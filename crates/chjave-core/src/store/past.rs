@@ -125,6 +125,25 @@ impl Store {
         Ok(changed)
     }
 
+    /// Brings back what was deleted under this name, an entry or a folder,
+    /// as it was just before. One change per entry. Gives those that are
+    /// there again; none when nothing was deleted.
+    pub fn undelete(&self, path: &str) -> Result<Vec<String>> {
+        let path = path.trim_matches('/');
+        let lost = match self.gone(path)? {
+            Some(Gone::Removed(_)) => vec![path.to_string()],
+            _ => self.lost_with(path)?,
+        };
+        let mut back = Vec::new();
+        for path in lost {
+            if let Some(version) = self.past(&path)?.first() {
+                self.bring_back(&path, version)?;
+                back.push(path);
+            }
+        }
+        Ok(back)
+    }
+
     /// The entries a folder lost the last time it was deleted, alone or with
     /// the folder it was in, sorted. Empty when it never was.
     pub fn lost_with(&self, folder: &str) -> Result<Vec<String>> {

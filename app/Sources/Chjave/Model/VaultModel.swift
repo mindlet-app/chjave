@@ -313,6 +313,14 @@ final class VaultModel {
         return restored
     }
 
+    /// Brings back a deleted entry, or a folder with all it had, then sends
+    /// it. Gives the entries that are there again.
+    func undelete(_ path: String) async throws -> [String] {
+        let back = try await withVault { try $0.undelete(path: path) }
+        if !back.isEmpty { await changed() }
+        return back
+    }
+
     /// What an export of another password manager holds. Writes nothing.
     func previewImport(_ text: String) async throws -> ImportPreview {
         let vault = try open()
@@ -436,13 +444,13 @@ enum SyncActivity: Equatable {
     /// The last attempt could not reach the remote.
     case offline
     case conflict
-    case failed(String)
+    case failed(Failure)
 
     init(_ error: any Error) {
         switch error {
         case VaultError.Offline: self = .offline
         case VaultError.Conflict: self = .conflict
-        default: self = .failed((error as? VaultError)?.errorDescription ?? error.localizedDescription)
+        default: self = .failed(Failure(error))
         }
     }
 }

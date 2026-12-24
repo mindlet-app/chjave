@@ -421,22 +421,40 @@ impl Store {
         joined
     }
 
-    /// Takes a space off this machine. Its remote keeps everything, and the
-    /// others too: refused while something here was not sent.
+    /// Takes a space off this machine, once its remote has everything. The
+    /// remote is asked now: what is here may be the last copy. Refused when
+    /// it does not answer, or while something was not sent.
     pub fn leave_space(&self, folder: &str) -> Result<()> {
+        let space = self.whole_space(folder)?;
+        match space.repository.sync() {
+            Err(Error::NoRemote) => return Err(Error::Unsent),
+            result => result?,
+        };
+        let status = space.repository.status()?;
+        if status.upstream.is_none() || status.ahead > 0 || status.uncommitted > 0 {
+            return Err(Error::Unsent);
+        }
+        self.drop_space(folder)
+    }
+
+    /// The same without asking the remote: for one that is gone, or that no
+    /// longer lets this person in. What only this machine had is lost.
+    pub fn drop_space(&self, folder: &str) -> Result<()> {
+        let folder = self.whole_space(folder)?.folder;
+        let directory = self.checked_directory(&folder)?;
+        fs::remove_dir_all(&directory)?;
+        self.prune(&directory);
+        self.stop_ignoring(&folder, &format!("Leave {folder}"))
+    }
+
+    /// The space whose folder is exactly `folder`.
+    fn whole_space(&self, folder: &str) -> Result<Space> {
         let folder = folder.trim_matches('/');
         let space = self.space_of(folder)?;
         if folder.is_empty() || space.folder != folder {
             return Err(Error::NotARepository);
         }
-        let status = space.repository.status()?;
-        if status.upstream.is_none() || status.ahead > 0 || status.uncommitted > 0 {
-            return Err(Error::Unsent);
-        }
-        let directory = self.checked_directory(folder)?;
-        fs::remove_dir_all(&directory)?;
-        self.prune(&directory);
-        self.stop_ignoring(folder, &format!("Leave {folder}"))
+        Ok(space)
     }
 
     /// Gives the folder of a space another name, on this machine only: the

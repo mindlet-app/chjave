@@ -89,6 +89,10 @@ final class FolderModel {
     /// Only someone who reads can take another away.
     func canRemove(_ person: Person) -> Bool { !person.isMine && isReadable }
 
+    /// Letting someone in is encrypting the entries for them too: only who
+    /// reads them can.
+    var canAddPerson: Bool { !folder.isEmpty && isReadable }
+
     /// A key GnuPG does not know yet may have left its name in the space.
     func name(of person: Person) -> String {
         guard person.key == nil, let keys,
@@ -96,6 +100,9 @@ final class FolderModel {
         else { return person.name }
         return Formats.name(of: offer.key.userId)
     }
+
+    /// Your key opened it, and someone took it off: nothing waits either.
+    var isTakenOff: Bool { isSpace && !isReadable && keys.map { $0.yoursWaiting == nil } == true }
 
     /// Your key opens it. False just after joining.
     var isReadable: Bool { sharing == nil || people.contains(where: \.isMine) }

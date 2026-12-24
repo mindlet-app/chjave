@@ -15,7 +15,7 @@ struct FolderOverviewView: View {
                 if !overview.keys.isEmpty { keys }
                 if overview.accountCount > 0 { accounts }
                 if let change = overview.lastChange { lastChange(change) }
-                if overview.unknownCount > 0 {
+                if overview.unknownCount > 0, folder.isReadable {
                     note(.overviewLearns(count: overview.unknownCount)).padding(.top, -10)
                 }
             }
