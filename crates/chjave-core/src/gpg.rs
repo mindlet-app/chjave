@@ -666,8 +666,8 @@ fpr:::::::::FFFFFFFFFFFFFFFFFFFFFFFF1111111111111111:
         let listing = "\
 pub:f:255:22:51C077E29B4F1A6D:1764806400:::-:::scESC::::::ed25519:::0:
 fpr:::::::::00000000000000000000000051C077E29B4F1A6D:
-uid:f::::1764806400::HASH::Anthony <a@example.com>::::::::::0:
-sig:::22:51C077E29B4F1A6D:1764806400::::Anthony <a@example.com>:13x::::::8:
+uid:f::::1764806400::HASH::Ada <a@example.com>::::::::::0:
+sig:::22:51C077E29B4F1A6D:1764806400::::Ada <a@example.com>:13x::::::8:
 sig:::22:A8283691723DCDD4:1773446400::::Ada Example <ada@example.com>:10l::::::8:
 ";
         let mine = ["0123456789ABCDEF0123A8283691723DCDD4".to_string()];

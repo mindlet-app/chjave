@@ -20,6 +20,8 @@ final class Services {
     let notices: Notices
     /// The secrets to renew, for the menu bar and the reminders.
     let expiry: ExpiryModel
+    /// What the others do in the shared spaces.
+    let team: TeamModel
 
     init() {
         let settings = SettingsModel()
@@ -30,6 +32,7 @@ final class Services {
         generator = GeneratorSettings(defaults: settings.defaults)
         notices = Notices(center: Self.noticeCenter(), defaults: settings.defaults)
         expiry = ExpiryModel(vault: vault, notices: notices)
+        team = TeamModel(vault: vault, notices: notices)
         #if DEBUG
             // Automated checks copy into a private clipboard, not yours.
             if ProcessInfo.processInfo.environment["CHJAVE_PRIVATE_CLIPBOARD"] == "1" {

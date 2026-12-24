@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveNotices
 import SwiftUI
 
 /// The keys that wait in a space: someone asks to read it, a key is to be
@@ -85,6 +86,8 @@ struct SpaceStateView: View {
                     members.padding(.horizontal, 16).padding(.vertical, 14)
                 }
                 Rule()
+                notice.padding(.horizontal, 16).padding(.vertical, 12)
+                Rule()
                 HStack(spacing: 14) {
                     Text(.spaceLeaveHint)
                         .font(Theme.sans(13))
@@ -97,6 +100,25 @@ struct SpaceStateView: View {
                 .padding(.vertical, 12)
             }
             .border(Color.hairline, width: 1)
+        }
+    }
+
+    /// The same switch as in the settings, where one thinks of it.
+    private var notice: some View {
+        let notices = model.services.notices
+        return HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(.spaceNotice).font(Theme.sans(14.5, weight: .semibold)).foregroundStyle(Color.ink)
+                Text(notices.isBlocked ? .settingsNoticeBlocked : .spaceNoticeDetail)
+                    .font(Theme.sans(13))
+                    .foregroundStyle(Color.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            Switch(
+                isOn: Binding(
+                    get: { notices.isOn(.changes) }, set: { wanted in Task { await notices.set(.changes, on: wanted) } }),
+                label: .spaceNotice)
         }
     }
 

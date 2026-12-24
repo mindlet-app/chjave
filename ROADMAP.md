@@ -65,8 +65,9 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
 - [x] Folders as a tree; move or rename a folder (`⌘E`)
 - [x] Search by several words, in any order, glued or with a slip
 - [x] Sheets and columns that fit a small window
-- [ ] A shared folder with its own Git repository, inside each person's private store, as
-      `pass` allows: the others see that folder only, not the names of the rest
+- [x] Spaces: a shared folder with its own Git repository, inside each person's private
+      store, as `pass` allows: the others see that folder only, not the names of the rest
+- [x] Who changed what, a notification when someone does, a clean departure
 
 ## Command line
 
@@ -75,7 +76,7 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
 - [x] English and French, colours that degrade (`NO_COLOR`), exit codes that mean something
 - [x] Secrets for developers: `env:` and `expires:` lines, `.env.chjave` references,
       `run` and `env`, `add --env --expires --from-file`; a Dev section in the window
-- [ ] Dev secrets, next: a hook for direnv, a reminder from the menu bar before a key
+- [x] Dev secrets, next: a hook for direnv, a reminder from the menu bar before a key
       expires, `${VAR}` expansion in `.env.chjave`
 - [x] Completion in zsh: commands, options, entries found by their letters and the most
       used first, folders, fields, dev secrets
@@ -111,9 +112,7 @@ does itself; on the Mac the binaries stay, behind the same interface.
       to paste on GitHub as a deploy key). GitHub's host keys are known in advance,
       other hosts are trusted on first contact
 - [x] `scripts/build-core.sh` for macOS, iOS and the iOS simulator, one XCFramework
-- [ ] The Mac slice built for macOS 15: without `MACOSX_DEPLOYMENT_TARGET` it targets
-      the macOS of the build Mac, and setting it breaks the macros cargo builds for the
-      host. A separate target folder for the host, or `cc` flags only
+- [x] The Mac slice built for macOS 15
 - [ ] The licence: GPL-3.0 and the App Store terms do not mix. Mindlet holds all the
       code, so it can add an App Store exception or dual-licence. Decided before the
       first TestFlight, and no GPL code from others (ripasso) copied in

@@ -44,7 +44,13 @@ fn understand(message: &str) -> (Kind, String) {
     let change = change::Change::read(message);
     match change.kind {
         // Not about one entry: the message says it best.
-        Kind::Other | Kind::Imported | Kind::Shared | Kind::Unshared => (
+        Kind::Other
+        | Kind::Imported
+        | Kind::Shared
+        | Kind::Unshared
+        | Kind::Opened
+        | Kind::Joined
+        | Kind::Left => (
             Kind::Other,
             message.lines().next().unwrap_or_default().to_string(),
         ),

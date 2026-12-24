@@ -5,7 +5,7 @@ import Foundation
 /// changed", "Renamed from perso/github". From the commit message, as the
 /// core reads it: never a value.
 func sentence(for commit: Commit) -> String {
-    let change = describeChange(message: commit.message)
+    let change = describeChange(commit: commit)
     switch change.kind {
     case .added:
         return String(localized: "Created")
@@ -28,6 +28,12 @@ func sentence(for commit: Commit) -> String {
         return String(localized: "Shared with \(change.previous)")
     case .unshared:
         return String(localized: "\(change.previous) taken off")
+    case .opened:
+        return String(localized: "Became a shared space")
+    case .joined:
+        return String(localized: "\(change.previous.isEmpty ? commit.author : change.previous) joined")
+    case .left:
+        return String(localized: "Taken off a device")
     case .other:
         return commit.message.split(separator: "\n").first.map(String.init) ?? ""
     }
@@ -35,7 +41,7 @@ func sentence(for commit: Commit) -> String {
 
 /// The entry a change is about, when the sentence needs it said.
 func subject(of commit: Commit) -> String? {
-    let change = describeChange(message: commit.message)
+    let change = describeChange(commit: commit)
     switch change.kind {
     case .other, .imported: return nil
     default: return change.path.isEmpty ? nil : change.path

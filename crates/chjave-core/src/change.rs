@@ -5,6 +5,9 @@
 //! message becomes "what happened, to which entry, in which fields", so an
 //! interface can say it in its own words and language.
 
+/// The first commit of a shared folder.
+pub(crate) const FIRST_OF_SPACE: &str = "Create the shared folder";
+
 /// What a change did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -28,6 +31,14 @@ pub enum Kind {
     /// "Unshare clients from Camille Rossi". The lines after the subject,
     /// "Change clients/ovh", name the passwords to change.
     Unshared,
+    /// A folder got its own repository, to be shared: `path` is the folder,
+    /// "/" when the repository itself says so.
+    Opened,
+    /// A person joined a shared folder and left their public key in it:
+    /// `previous` is the person. With no person, this store joined `path`.
+    Joined,
+    /// A shared folder was taken off this store.
+    Left,
     /// A commit Chjave did not write: only its message is known.
     Other,
 }
@@ -42,7 +53,8 @@ pub struct Change {
     /// "otp", "notes". Never their values.
     pub fields: Vec<String>,
     /// For `Kind::Renamed`, the name the entry had before; for
-    /// `Kind::Shared` and `Kind::Unshared`, the person. Empty otherwise.
+    /// `Kind::Shared`, `Kind::Unshared` and `Kind::Joined`, the person.
+    /// Empty otherwise.
     pub previous: String,
 }
 
@@ -73,6 +85,9 @@ impl Change {
                     previous: person.trim().to_string(),
                 };
             }
+        }
+        if let Some(change) = Self::read_space(message) {
+            return change;
         }
         if let Some(rest) = message.strip_prefix("Settle ") {
             let paths: Vec<String> = rest.split(", ").map(str::to_string).collect();
@@ -135,6 +150,39 @@ impl Change {
         }
     }
 
+    /// What happens to a shared folder as a whole.
+    fn read_space(message: &str) -> Option<Self> {
+        let change = |kind, path: &str, previous: &str| {
+            Some(Self {
+                kind,
+                path: path.to_string(),
+                fields: Vec::new(),
+                previous: previous.to_string(),
+            })
+        };
+        if message == FIRST_OF_SPACE {
+            return change(Kind::Opened, "/", "");
+        }
+        if let Some(person) = message.strip_prefix("Leave the public key of ") {
+            return change(Kind::Joined, "/", person.trim());
+        }
+        if let Some(folder) = message
+            .strip_prefix("Give ")
+            .and_then(|rest| rest.strip_suffix(" its own repository"))
+        {
+            return change(Kind::Opened, folder, "");
+        }
+        for (prefix, kind) in [("Join ", Kind::Joined), ("Leave ", Kind::Left)] {
+            if let Some(folder) = message.strip_prefix(prefix)
+                && !folder.is_empty()
+                && !folder.contains(char::is_whitespace)
+            {
+                return change(kind, folder, "");
+            }
+        }
+        None
+    }
+
     /// "Rename perso/forum to archive/forum", as Chjave writes it, or with
     /// the final dot `pass mv` adds.
     fn read_rename(message: &str) -> Option<Self> {
@@ -154,6 +202,28 @@ impl Change {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_happens_to_a_shared_folder() {
+        let read = |message: &str| {
+            let change = Change::read(message);
+            (change.kind, change.path, change.previous)
+        };
+        let is = |kind, path: &str, previous: &str| (kind, path.to_string(), previous.to_string());
+        assert_eq!(read(FIRST_OF_SPACE), is(Kind::Opened, "/", ""));
+        assert_eq!(
+            read("Give acme its own repository"),
+            is(Kind::Opened, "acme", "")
+        );
+        assert_eq!(
+            read("Leave the public key of Nour Vela"),
+            is(Kind::Joined, "/", "Nour Vela")
+        );
+        assert_eq!(read("Join acme"), is(Kind::Joined, "acme", ""));
+        assert_eq!(read("Leave acme"), is(Kind::Left, "acme", ""));
+        // Words anybody could write.
+        assert_eq!(read("Join the team"), is(Kind::Other, "", ""));
+    }
 
     #[test]
     fn reads_the_messages_the_store_writes() {

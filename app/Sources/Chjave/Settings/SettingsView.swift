@@ -210,6 +210,7 @@ private struct GeneralSection: View {
         if let failure = loginItem.failure {
             Banner(failure).padding(.vertical, 10)
         }
+        NoticeRow(model: model, topic: .changes, title: .settingsNoticeChangesTitle, detail: .settingsNoticeChangesDetail)
         NoticeRow(model: model, topic: .expiry, title: .settingsNoticeExpiryTitle, detail: .settingsNoticeExpiryDetail)
         SettingRow(title: .settingsAppearanceTitle, detail: Text(.settingsAppearanceDetail)) {
             Segmented(

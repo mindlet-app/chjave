@@ -21,9 +21,16 @@ struct SyncView: View {
                     .disabled(vault.syncBadge == .syncing)
                 }
             }
-            if let status, status.isRepository {
-                strip(status)
-                Rule()
+            if vault.sharedSpaces.isEmpty {
+                if let status, status.isRepository {
+                    strip(status)
+                    Rule()
+                }
+            } else {
+                ForEach(vault.spaces, id: \.folder) { space in
+                    spaceStrip(space)
+                    Rule()
+                }
             }
             if case .failed(let message) = vault.syncActivity {
                 Banner(Failure(VaultError.Git(message: message))).padding(.horizontal, 24).padding(.top, 16)
@@ -113,6 +120,40 @@ struct SyncView: View {
         .background(Color.surface)
     }
 
+    /// With several spaces, one line each: which one, where it stands, where
+    /// it lives, what it has to send.
+    private func spaceStrip(_ space: Space) -> some View {
+        let badge = vault.badge(of: space.folder)
+        let summary = SyncSummary(badge: badge, lastSync: space.status.lastSync)
+        return HStack(spacing: 12) {
+            SyncDot(badge: badge)
+            Text(verbatim: ManagerModel.title(of: space.folder))
+                .font(Theme.sans(13.5, weight: .semibold))
+                .lineLimit(1)
+                .frame(width: 150, alignment: .leading)
+            HStack(spacing: 6) {
+                Text(summary.title).font(Theme.sans(13))
+                if let detail = summary.detail {
+                    Text(detail).font(Theme.sans(13)).foregroundStyle(Color.secondaryInk)
+                }
+            }
+            .lineLimit(1)
+            Spacer(minLength: 12)
+            Text(verbatim: space.status.remoteUrl.map(Formats.remote) ?? "")
+                .font(Theme.mono(12, weight: .regular))
+                .foregroundStyle(Color.secondaryInk)
+                .lineLimit(1)
+                .truncationMode(.middle)
+        }
+        .foregroundStyle(Color.ink)
+        .padding(.leading, 28)
+        .padding(.trailing, 24)
+        .frame(height: 38)
+        .background(Color.surface)
+        .contentShape(Rectangle())
+        .onTapGesture { model.section = .folder(space.folder) }
+    }
+
     private func cell(
         _ label: LocalizedStringResource, width: CGFloat? = nil, @ViewBuilder value: () -> some View
     ) -> some View {
@@ -199,7 +240,7 @@ private struct JournalRow: View {
                     .frame(width: 44, alignment: .leading)
                 sign(ink).frame(width: 104, alignment: .leading)
                 Avatar(name: line.commit.author, solid: line.isMine, onSelection: isSelected)
-                Text(sentence)
+                Text(line.sentence)
                     .font(Theme.sans(13.5))
                     .foregroundStyle(ink)
                     .lineLimit(1)
@@ -233,66 +274,6 @@ private struct JournalRow: View {
                 Icon(line.isMine ? .Icons.exportFile : .Icons.importFile, size: 14).foregroundStyle(color)
                 SystemLabel(line.isMine ? .journalSent : .journalReceived, color: color)
             }
-        }
-    }
-
-    /// The commit message, said as a person would. A commit Chjave did not
-    /// write keeps its own words.
-    private var sentence: String {
-        let change = line.change
-        let name = Formats.name(of: line.commit.author)
-        let fields = ListFormatter.localizedString(byJoining: change.fields.compactMap(Self.field))
-        let resource: LocalizedStringResource
-        switch (change.kind, line.isMine) {
-        case (.added, true): resource = .journalYouAdded(path: change.path)
-        case (.added, false): resource = .journalOtherAdded(name: name, path: change.path)
-        case (.removed, true): resource = .journalYouRemoved(path: change.path)
-        case (.removed, false): resource = .journalOtherRemoved(name: name, path: change.path)
-        case (.renamed, true): resource = .journalYouRenamed(previous: change.previous, path: change.path)
-        case (.renamed, false):
-            resource = .journalOtherRenamed(name: name, previous: change.previous, path: change.path)
-        case (.edited, true):
-            resource =
-                fields.isEmpty
-                ? .journalYouEditedPlain(path: change.path) : .journalYouEdited(fields: fields, path: change.path)
-        case (.edited, false):
-            resource =
-                fields.isEmpty
-                ? .journalOtherEditedPlain(name: name, path: change.path)
-                : .journalOtherEdited(name: name, fields: fields, path: change.path)
-        case (.restored, true): resource = .journalYouRestored(fields: fields, path: change.path)
-        case (.restored, false): resource = .journalOtherRestored(name: name, fields: fields, path: change.path)
-        case (.settled, true): resource = .journalYouSettled(path: change.path)
-        case (.settled, false): resource = .journalOtherSettled(name: name, path: change.path)
-        // The path of an import is how many entries it brought.
-        case (.imported, true): resource = .journalYouImported(count: Int(change.path) ?? 0)
-        case (.imported, false): resource = .journalOtherImported(name: name, count: Int(change.path) ?? 0)
-        case (.shared, true): resource = .journalYouShared(folder: Self.folder(change.path), person: change.previous)
-        case (.shared, false):
-            resource = .journalOtherShared(name: name, folder: Self.folder(change.path), person: change.previous)
-        case (.unshared, true): resource = .journalYouUnshared(person: change.previous, folder: Self.folder(change.path))
-        case (.unshared, false):
-            resource = .journalOtherUnshared(name: name, person: change.previous, folder: Self.folder(change.path))
-        case (.other, _): return line.commit.message
-        }
-        return String(localized: resource)
-    }
-
-    /// "clients/", or "/" for the whole store.
-    private static func folder(_ path: String) -> String {
-        path == "/" ? "/" : path + "/"
-    }
-
-    private static func field(_ name: String) -> String? {
-        switch name {
-        case "password": String(localized: .journalFieldPassword)
-        case "username": String(localized: .journalFieldUsername)
-        case "url": String(localized: .journalFieldUrl)
-        case "otp": String(localized: .journalFieldOtp)
-        case "notes": String(localized: .journalFieldNotes)
-        case "env": String(localized: .journalFieldEnv)
-        case "expires": String(localized: .journalFieldExpires)
-        default: nil
         }
     }
 }

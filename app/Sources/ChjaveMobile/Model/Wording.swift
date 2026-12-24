@@ -66,6 +66,16 @@ private func describe(_ error: VaultError) -> String {
         String(localized: "The remote refused this iPhone. Add its SSH key to the repository as a deploy key, with write access.")
     case .HostKeyChanged(let host):
         String(localized: "\(host) answered with another identity than the one known. Someone may be in between: nothing was sent.")
+    case .SpaceOverlap(let path):
+        String(localized: "\(path) already touches a shared space. One cannot hold another.")
+    case .NotAStore:
+        String(localized: "This repository holds no passwords.")
+    case .RemoteNotEmpty:
+        String(localized: "This repository is not empty.")
+    case .Unsent:
+        String(localized: "Some changes were not sent yet. Sync first.")
+    case .GitHub(let message):
+        String(localized: "GitHub refused: \(message)")
     case .Git(let message):
         String(localized: "Git failed: \(message)")
     case .Io(let message):

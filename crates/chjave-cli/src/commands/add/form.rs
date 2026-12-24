@@ -441,7 +441,7 @@ mod tests {
 
         fn sharing(&mut self, path: &str) -> Option<String> {
             path.starts_with("mindlet/")
-                .then(|| "mindlet/ est partagé avec Anthony".to_string())
+                .then(|| "mindlet/ est partagé avec Ada".to_string())
         }
     }
 
@@ -506,7 +506,7 @@ mod tests {
         assert_eq!(form.path, "mindlet/");
         assert_eq!(
             plain(&form, false)[3],
-            "                   mindlet/ est partagé avec Anthony"
+            "                   mindlet/ est partagé avec Ada"
         );
     }
 

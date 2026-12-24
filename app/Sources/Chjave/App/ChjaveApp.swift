@@ -65,9 +65,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 settings: { settings.show() },
                 quit: { NSApplication.shared.terminate(nil) }))
 
-        // A click on a notice: its target is the path of an entry.
+        // A click on a notice: its target is the path of an entry,
+        // or of a folder.
         services.notices.onOpen = { manager.show(entry: $0) }
         services.expiry.start()
+        services.team.start()
 
         // ⌥Space from anywhere, or the shortcut chosen in the settings.
         services.hotKey.start { panel.toggle() }

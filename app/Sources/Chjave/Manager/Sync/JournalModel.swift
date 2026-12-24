@@ -20,6 +20,8 @@ final class JournalModel {
         /// What the list goes by. A change just sent moves to another group:
         /// it is drawn anew there, not kept with its old label.
         var rowId: String { (isPending ? "waiting " : "") + commit.id }
+        /// "Camille changed the password of societe/ovh".
+        var sentence: String { ChangeSentence.text(of: commit, change: change, isMine: isMine) }
         var date: Date { Date(timeIntervalSince1970: TimeInterval(commit.date)) }
     }
 
@@ -72,6 +74,9 @@ final class JournalModel {
                 commit: commit, change: describeChange(commit: commit), isMine: commit.author == author,
                 isPending: waiting.contains(commit.id))
         }
+        // A space says itself that it was opened or joined: the store has
+        // the same thing to say, once is enough.
+        .filter { !($0.commit.space.isEmpty && [.opened, .joined].contains($0.change.kind)) }
         pending = all.filter(\.isPending)
         let calendar = Calendar.current
         let sent = Dictionary(grouping: all.filter { !$0.isPending }) { calendar.startOfDay(for: $0.date) }

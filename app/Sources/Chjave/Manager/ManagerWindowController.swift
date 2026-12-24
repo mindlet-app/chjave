@@ -1,6 +1,7 @@
 import AppKit
 import ChjaveAssistant
 import ChjaveCore
+import ChjaveNotices
 import SwiftUI
 
 /// The main window of Chjave: the place to manage entries.
@@ -43,14 +44,18 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
         if section == .sync, model.vault.syncBadge == .conflict { model.openConflict() }
     }
 
-    /// Shows the window on one entry, from the menu bar or a notice: among
+    /// Shows the window on one entry, or on a folder, from the menu bar or a notice: among
     /// the dev secrets if it is one, else in its folder.
     func show(entry path: String) {
         show()
         Task {
             // A notice can be what started the app: the store is not read yet.
             if !model.vault.isLoaded { await model.vault.reload() }
-            guard let entry = model.vault.entries.first(where: { $0.path == path }) else { return }
+            guard let entry = model.vault.entries.first(where: { $0.path == path }) else {
+                let isFolder = model.vault.entries.contains { FolderTree.contains(path, $0.folder) }
+                if isFolder || model.vault.sharedSpaces.contains(path) { model.section = .folder(path) }
+                return
+            }
             model.section = entry.isDevSecret ? .dev : entry.folder.isEmpty ? .all : .folder(entry.folder)
             model.filter = ""
             model.select(path)
@@ -262,6 +267,11 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
                 case "leave": model.askLeaveSpace()
                 case "confirm": model.confirmAddSpace()
                 case "leave-confirm": model.confirmLeaveSpace()
+                case "remove-last":
+                    if let folder = model.folderDetail { folder.select(folder.people.count - 1) }
+                    model.askRemovePerson()
+                case "remove-confirm": model.confirmRemovePerson()
+                case "notice": Task { await model.services.notices.set(.changes, on: true) }
                 case "read":
                     if case .addPerson(let add) = model.sheet { add.hasRead = true }
                 case "add": model.confirmAddPerson()
@@ -293,6 +303,11 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
                     "toCheck": model.folderDetail?.keys?.toCheck.map(\.key.userId) ?? [],
                     "waiting": model.folderDetail?.keys?.yoursWaiting?.fingerprint ?? "",
                 ]
+                facts["journal"] = model.journal.lines.map(\.sentence)
+                facts["members"] = model.folderDetail?.members.map { $0.login + ($0.isPending ? "?" : "") } ?? []
+                if case .removePerson(let remove) = model.sheet {
+                    facts["remove"] = ["accounts": remove.accounts, "taken": remove.accountsToRemove.sorted()]
+                }
                 if case .addSpace(let add) = model.sheet {
                     facts["sheet"] = [
                         "mode": "\(add.mode)", "folder": add.trimmedFolder, "name": add.trimmedName, "repository": add.repository,

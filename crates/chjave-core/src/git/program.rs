@@ -523,6 +523,8 @@ impl Program {
             .env("GIT_OPTIONAL_LOCKS", "0")
             // Never stop to ask a question nobody can answer.
             .env("GIT_TERMINAL_PROMPT", "0")
+            // An entry named "wifi?" is that one, not "wifi1" and "wifi2".
+            .env("GIT_LITERAL_PATHSPECS", "1")
             .env(
                 "GIT_SSH_COMMAND",
                 "ssh -o BatchMode=yes -o ConnectTimeout=10",
@@ -667,6 +669,28 @@ mod tests {
         assert_eq!(copy.status().unwrap().branch.as_deref(), Some("main"));
         // Nothing to do the second time.
         assert!(copy.settle_branch().unwrap());
+    }
+
+    #[test]
+    fn a_name_is_not_a_pattern() {
+        let folder = tempfile::tempdir().unwrap();
+        let repository = Program::at(folder.path()).unwrap();
+        repository.init().unwrap();
+        for arguments in [
+            ["config", "user.name", "Ada Example"],
+            ["config", "user.email", "ada@example.com"],
+        ] {
+            check(repository.run(&arguments).unwrap()).unwrap();
+        }
+        let files = ["wifi?.gpg", "wifi1.gpg"].map(|name| folder.path().join(name));
+        for file in &files {
+            fs::write(file, "x").unwrap();
+        }
+        repository
+            .commit(&[files[0].as_path()], "Add wifi?")
+            .unwrap();
+        // The other one was not taken along.
+        assert_eq!(repository.log(5, Some(Path::new("wifi1.gpg"))).unwrap(), []);
     }
 
     #[test]

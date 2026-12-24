@@ -2533,6 +2533,86 @@
           }
         }
       }
+    },
+    "%@ already touches a shared space. One cannot hold another." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ touche déjà à un espace partagé. L’un ne peut pas contenir l’autre."
+          }
+        }
+      }
+    },
+    "This repository holds no passwords." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce dépôt ne contient pas de mots de passe."
+          }
+        }
+      }
+    },
+    "This repository is not empty." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce dépôt n’est pas vide."
+          }
+        }
+      }
+    },
+    "Some changes were not sent yet. Sync first." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Des changements ne sont pas encore partis. Synchronise d’abord."
+          }
+        }
+      }
+    },
+    "GitHub refused: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub a refusé : %@"
+          }
+        }
+      }
+    },
+    "Became a shared space" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devenu un espace partagé"
+          }
+        }
+      }
+    },
+    "%@ joined" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a rejoint l’espace"
+          }
+        }
+      }
+    },
+    "Taken off a device" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retiré d’un appareil"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -131,7 +131,7 @@ private struct ItemChoice: View {
     private func theirs(_ author: String) -> LocalizedStringResource {
         if conflict.theirsIsMine { return .conflictTheirsOtherMac }
         let name = Formats.name(of: author)
-        // French elides before a vowel: « celle d'Anthony ».
+        // French elides before a vowel: « celle d'Ada ».
         let vowel = name.first.map { "aeiouyhàâéèêëîïôöûüAEIOUYHÀÂÉÈÊËÎÏÔÖÛÜ".contains($0) } ?? false
         return vowel ? .conflictTheirsVowel(name: name) : .conflictTheirs(name: name)
     }

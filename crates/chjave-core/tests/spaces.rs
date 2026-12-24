@@ -130,7 +130,7 @@ fn a_folder_shared_through_its_own_repository() {
     // If the store cannot stop following the folder, nothing changes.
     let lock = store.root().join(".git/index.lock");
     fs::write(&lock, "").unwrap();
-    assert!(store.create_space("acme").is_err());
+    assert!(store.create_space("acme", &[]).is_err());
     fs::remove_file(&lock).unwrap();
     assert!(!store.root().join("acme/.git").exists());
     assert!(!store.root().join("acme/.gpg-id").exists());
@@ -139,7 +139,7 @@ fn a_folder_shared_through_its_own_repository() {
     assert!(is_clean(store.root()));
 
     // --- the folder gets its own repository
-    store.create_space("acme").unwrap();
+    store.create_space("acme", &[]).unwrap();
     let acme = store.root().join("acme");
     assert_eq!(store.space_folders().unwrap(), ["acme"]);
     assert!(is_clean(store.root()) && is_clean(&acme));
@@ -156,12 +156,12 @@ fn a_folder_shared_through_its_own_repository() {
     // One level of sharing.
     for folder in ["acme", "acme/clients"] {
         assert!(matches!(
-            store.create_space(folder),
+            store.create_space(folder, &[]),
             Err(Error::SpaceOverlap { .. })
         ));
     }
     assert!(matches!(
-        store.create_space(""),
+        store.create_space("", &[]),
         Err(Error::InvalidName { .. })
     ));
 

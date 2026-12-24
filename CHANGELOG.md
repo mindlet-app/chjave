@@ -8,6 +8,31 @@ follow [Semantic Versioning](https://semver.org).
 
 ### Added
 
+- **Spaces.** A folder can have its own Git repository inside your store: the people you
+  share it with see that folder, never the names of the rest. The sidebar shows
+  *Personal*, then one block per space, each with its folders and its state. `⌥Space`
+  searches them all. It is what `pass` allows, so `pass` reads it too.
+- **Sharing from start to end, in the app.** *Add a space* makes a private repository on
+  GitHub, with the account of the `gh` program, and invites someone. They choose the
+  invitation in their Chjave and join: they see the names. Their public key comes with
+  the space, you check its fingerprint aloud, and they can read. An address you already
+  have works too, on GitHub or elsewhere.
+- **What the others do.** The journal says who changed what, in which space, and who
+  joined. If you ask for it, a notification says it when the window is closed, and when
+  someone asks to read. With a shared space, Chjave looks every ten minutes.
+- **A clean departure.** Taking a person off a space can also take their GitHub account
+  off the repository, with the passwords to change listed as before.
+- **Variables in `.env.chjave`.** A value can be made of others:
+  `DATABASE_URL=postgres://app:${DB_PASSWORD}@localhost/app`. `${NAME}` is a line above,
+  else the environment; `${NAME:-default}` gives a default. A missing variable is an error
+  that names it. Nothing in the file is ever run.
+- **`chjave hook direnv`.** Write `use chjave` in a project's `.envrc`: its secrets are
+  loaded when you enter it, again when the file changes, and removed when you leave.
+- **Keys that expire, without opening the window.** A line in the menu bar with the first
+  one, a small mark on the icon when one has expired or has 7 days left, and the list in
+  `chjave status` (`expiring` with `--json`).
+- **A reminder before a key expires.** A notification once a day during its last week.
+  Off by default, in Settings › General. It gives the name of the entry, never its content.
 - **Chjave on the iPhone, reading.** A first iOS app (iOS 26.2 and later) on the same
   core: clone the store from its Git address with an SSH key made on the iPhone (its
   public half goes to the repository as a deploy key) or an HTTPS token; import the
@@ -27,6 +52,16 @@ follow [Semantic Versioning](https://semver.org).
   decrypts and encrypts with rPGP and syncs with libgit2, in its own process: what iOS
   requires. It reads what GnuPG writes, OCB packets included. The Mac and the command
   line keep the programs.
+- **The iPhone's folders, one level at a time.** Short names, subfolders first, and a
+  search that looks in all of them, with the several words and the forgiven slips of the
+  Mac.
+
+### Changed
+
+- In `.env.chjave`, `${NAME}` is now replaced. To keep the text as it is, write
+  `'${NAME}'` or `\${NAME}`. `$NAME`, `$(…)` and backticks are still plain text.
+- `chjave env` refuses variables that a shell runs by itself, such as `PROMPT_COMMAND`.
+- `chjave sync` syncs every space.
 
 ## [0.4.0] - 2026-12-24
 

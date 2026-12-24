@@ -512,7 +512,7 @@ impl Messages {
         self.count(n, ("change", "changes"), ("changement", "changements"))
     }
 
-    /// "2 changes from Ada". French elides before a vowel: "d'Anthony".
+    /// "2 changes from Ada". French elides before a vowel: "d'Ada".
     pub fn changes_from(&self, n: usize, authors: &[&str]) -> String {
         let names: Vec<String> = authors.iter().map(|name| name.to_string()).collect();
         let list = self.list(&names);
@@ -539,6 +539,9 @@ impl Messages {
             Kind::Imported => self.pick("imported", "importé"),
             Kind::Shared => self.pick("shared", "partagé"),
             Kind::Unshared => self.pick("someone taken off", "accès retiré"),
+            Kind::Opened => self.pick("made a space", "devenu un espace"),
+            Kind::Joined => self.pick("joined", "rejoint"),
+            Kind::Left => self.pick("left", "retiré"),
             Kind::Other => "",
         }
     }
@@ -2546,23 +2549,23 @@ mod tests {
     fn lists_people() {
         let (en, fr) = (Messages::new(Lang::En), Messages::new(Lang::Fr));
         assert_eq!(
-            fr.encrypted_for(&names(&["Mehdi", "Anthony"])),
-            "chiffré pour Mehdi et Anthony"
+            fr.encrypted_for(&names(&["Camille", "Ada"])),
+            "chiffré pour Camille et Ada"
         );
         assert_eq!(
             en.encrypted_for(&names(&["Ada", "Bob", "Cy"])),
             "encrypted for Ada, Bob and Cy"
         );
-        assert_eq!(fr.shared_with(&names(&["Anthony"])), "partagé avec Anthony");
+        assert_eq!(fr.shared_with(&names(&["Ada"])), "partagé avec Ada");
     }
 
     #[test]
     fn french_elides_before_a_vowel() {
         let fr = Messages::new(Lang::Fr);
-        assert_eq!(fr.changes_from(2, &["Anthony"]), "2 changements d'Anthony");
-        assert_eq!(fr.changes_from(1, &["Mehdi"]), "1 changement de Mehdi");
+        assert_eq!(fr.changes_from(2, &["Ada"]), "2 changements d'Ada");
+        assert_eq!(fr.changes_from(1, &["Nour"]), "1 changement de Nour");
         let en = Messages::new(Lang::En);
-        assert_eq!(en.changes_from(2, &["Anthony"]), "2 changes from Anthony");
+        assert_eq!(en.changes_from(2, &["Ada"]), "2 changes from Ada");
     }
 
     #[test]

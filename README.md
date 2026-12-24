@@ -25,6 +25,7 @@ one GnuPG-encrypted file per entry, in `~/.password-store`, synced with Git. Any
 | **Conflicts** | When two Macs changed the same entry, both versions side by side, chosen field by field. |
 | **Health** | `⌘5`: the points to look at, the most serious first, each with the button that settles it. |
 | **Import** | `⌘⇧I`: the CSV export of Apple Passwords, Bitwarden, 1Password, Chrome or Firefox, filed and written in one commit. |
+| **Spaces** | A folder with its own Git repository: shared with your colleagues, without the rest of your store. Created on GitHub and joined from the window. |
 | **Sharing** | Who can decrypt a folder; add a person once their fingerprint is read aloud, take one off with the passwords to change. |
 | **Dev secrets** | API keys and tokens with their variable name and expiry. `chjave run` gives them to a program, never to a `.env` file. |
 | **Assistant** | Optional. Describe a new account in a sentence; a model suggests its name and fills in the fields. `⌘⇧T` proposes a tidier order, move by move. You bring the API key. |
@@ -33,6 +34,28 @@ one GnuPG-encrypted file per entry, in `~/.password-store`, synced with Git. Any
 | **Command line** | `chjave`: a full-screen selector, plus `show`, `otp`, `ls`, `add`, `gen`, `run`, `env`, `sync`, `status`, `init`, `doctor`. `Tab` completes commands, options, entries and folders in zsh. |
 
 English and French. Light and dark. See [ROADMAP.md](ROADMAP.md) for what is done and what comes next.
+
+## Spaces: sharing a folder
+
+`pass` lets a folder of the store have its own Git repository. Chjave calls it a space:
+your colleagues get that folder in their own store, beside their private entries, and
+never see the names of yours.
+
+1. **You** select a folder and choose *Make it a space* (`⌘⇧E`). Chjave creates a private
+   repository on GitHub, sends the folder there and invites the login you give.
+2. **They** choose *Add a space* in their Chjave: the invitation is there. They join, and
+   see the names. Their public key goes into the space.
+3. **You** see their request. They read their fingerprint to you, on the phone or face to
+   face, and the folder is encrypted again for both of you.
+
+It needs the [`gh`](https://cli.github.com) program, signed in (`gh auth login`), on each
+Mac. Without it, or for a repository elsewhere, give an address Git can already reach.
+
+Access to the repository shows the names; a checked key opens the secrets. Taking someone
+off removes both, and lists the passwords to change: what they already read, they know.
+
+A terminal reads the same thing: a space is a folder with a `.git` and a `.gpg-id` of its
+own, that the store around it ignores. The public keys of its people are in `.public-keys/`.
 
 ## Secrets for developers
 
@@ -73,11 +96,29 @@ chjave run --with mindlet/dev -- cargo run   # every entry of a folder that has 
 eval "$(chjave env)"                      # the same variables, in this shell
 ```
 
+A value can use the lines above it, then the environment:
+
+```bash
+DB_PASSWORD=chjave://aurore/dev/postgres
+DATABASE_URL=postgres://app:${DB_PASSWORD}@${DB_HOST:-localhost}/app
+PRICE='${NOT_A_VARIABLE}'                 # single quotes keep the text
+```
+
 `chjave run` decrypts what the file names, starts the program with those variables, and
 gives back its exit code. Nothing is written to disk, except the `?file` values, removed
 as soon as the program ends, ctrl-c included. `chjave env` prints `export` lines in a pipe
 and masks the values on a terminal; it refuses `?file`, since nobody would be left to
 remove the file.
+
+With [direnv](https://direnv.net), a project loads its secrets when you enter it. Add
+`eval "$(chjave hook direnv)"` to `~/.config/direnv/direnvrc`, and `use chjave` to the
+`.envrc` of the project. They are never written to disk, but unlike with `chjave run`
+they stay in your shell: everything you start from the project can read them. After
+changing a secret in the store, run `direnv reload`.
+
+`chjave status` and the menu bar say which keys have expired or will within 30 days,
+among those already opened on this Mac. **Settings › General** can also send a reminder,
+once a day during the last week.
 
 In the window, **Dev secrets** (`⌘2`) lists them, the ones expiring soonest first: a red
 tag once expired, an orange one within 30 days, and their count in the sidebar. `⌘⇧E`
@@ -156,7 +197,8 @@ Or write it once in a folder of your `$fpath`:
 - **Nothing is kept decrypted.** A password goes to the clipboard, marked as concealed so
   clipboard managers skip it, and is cleared after 45 seconds (the delay is a setting).
 - **No server, no account, no telemetry.** The only network traffic is `git` talking to
-  the remote you chose for your store, the check for a new version on GitHub, and the
+  the remotes you chose for your store and its spaces, `gh` talking to GitHub when you
+  share a space there, the check for a new version on GitHub, and the
   assistant if you turn it on.
 - **Updates are signed twice.** Each version is signed with Mindlet's Developer ID and
   notarized by Apple, and the appcast and the disk image are signed with an EdDSA key whose
@@ -176,6 +218,8 @@ Or write it once in a folder of your `$fpath`:
   writes nothing, except the `?file` values: private files, removed when the program ends.
   The variable names and expiry dates are remembered in Chjave's usage file, never the
   values.
+- **A key is trusted once it was checked.** The public keys a space carries are offers:
+  Chjave encrypts for one only after you said its owner read you the same fingerprint.
 - **What Git shows.** Entry names are file names: readable by anyone who can read the
   repository. Their content is not.
 - **The lock.** The window and the panel lock when the Mac sleeps or after a delay, and

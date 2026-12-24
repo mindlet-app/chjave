@@ -238,15 +238,17 @@ pub fn to_check(store: &Store, gpg: &Gpg, folder: &str) -> Result<Vec<Request>> 
 /// Gives `folder` its own repository, with the public keys of the people
 /// who already read it: the next ones find there what they need to write.
 pub fn open_space(store: &Store, gpg: &Gpg, folder: &str) -> Result<()> {
-    store.create_space(folder)?;
     let (_, recipients) = store.folder_recipients(folder)?;
-    for recipient in recipients {
-        // A key GnuPG does not have is one its owner will leave.
-        if gpg.public_key(&recipient).is_some() {
-            leave_key(store, gpg, folder, &recipient)?;
-        }
+    let mut keys = Vec::new();
+    // A key GnuPG does not have is one its owner will leave.
+    for key in recipients
+        .iter()
+        .filter_map(|recipient| gpg.public_key(recipient))
+    {
+        let text = gpg.public_key_text(&key.fingerprint)?;
+        keys.push((key.fingerprint, text));
     }
-    Ok(())
+    store.create_space(folder, &keys)
 }
 
 /// Brings the shared folder at `url`, under the name `folder`, and leaves

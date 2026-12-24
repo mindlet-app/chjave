@@ -217,9 +217,14 @@ fn password_changed(touched: &[(crate::git::Commit, Vec<String>)], path: &str) -
                 Kind::Edited | Kind::Restored => {
                     change.fields.iter().any(|field| field == "password")
                 }
-                Kind::Renamed | Kind::Removed | Kind::Shared | Kind::Unshared | Kind::Other => {
-                    false
-                }
+                Kind::Renamed
+                | Kind::Removed
+                | Kind::Shared
+                | Kind::Unshared
+                | Kind::Opened
+                | Kind::Joined
+                | Kind::Left
+                | Kind::Other => false,
             };
             password.then_some(commit.date)
         })

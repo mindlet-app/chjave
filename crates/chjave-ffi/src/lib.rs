@@ -675,6 +675,12 @@ pub enum ChangeKind {
     /// Someone was taken off a folder. `path` is the folder, `previous` the
     /// person.
     Unshared,
+    /// `path` got its own repository, to be shared.
+    Opened,
+    /// `previous` joined the shared folder `path`: you, when it is empty.
+    Joined,
+    /// The shared folder `path` was taken off this store.
+    Left,
     /// A commit Chjave did not write: only its message is known.
     Other,
 }
@@ -1371,6 +1377,9 @@ pub fn describe_change(commit: Commit) -> Change {
             change::Kind::Imported => ChangeKind::Imported,
             change::Kind::Shared => ChangeKind::Shared,
             change::Kind::Unshared => ChangeKind::Unshared,
+            change::Kind::Opened => ChangeKind::Opened,
+            change::Kind::Joined => ChangeKind::Joined,
+            change::Kind::Left => ChangeKind::Left,
             change::Kind::Other => ChangeKind::Other,
         },
         path: change.path,

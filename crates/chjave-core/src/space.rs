@@ -16,15 +16,11 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::change::{Change, Kind};
+use crate::change::{Change, FIRST_OF_SPACE, Kind};
 use crate::error::{Error, Result};
 use crate::files::write_atomically;
 use crate::git::{Commit, Repository, SyncReport, SyncStatus};
 use crate::store::{Store, files_in};
-
-/// The message of the first commit of a space. Its content is the one the
-/// store had: the history of an entry skips it.
-const FIRST_MESSAGE: &str = "Create the shared folder";
 
 /// Where a space keeps the public keys of its people, so that nobody has to
 /// send a file: hidden, so `pass` does not take it for a folder of entries.
@@ -115,7 +111,10 @@ impl Event {
             | Kind::Removed
             | Kind::Restored
             | Kind::Shared
-            | Kind::Unshared => change.path = full_name(&self.space, &change.path),
+            | Kind::Unshared
+            | Kind::Opened
+            | Kind::Joined
+            | Kind::Left => change.path = full_name(&self.space, &change.path),
         }
         change
     }
@@ -295,11 +294,14 @@ impl Store {
     /// The new repository starts today: the names and old versions the
     /// store kept until now stay in the store, which stops following the
     /// folder. If anything fails, everything is put back.
-    pub fn create_space(&self, folder: &str) -> Result<()> {
+    ///
+    /// `keys` are the public keys of its people, with their fingerprints:
+    /// the next ones find there what they need to write.
+    pub fn create_space(&self, folder: &str, keys: &[(String, Vec<u8>)]) -> Result<()> {
         let folder = folder.trim_matches('/');
         let directory = self.checked_directory(folder)?;
         self.refuse_overlap(folder)?;
-        let (_, keys) = self.folder_recipients(folder)?;
+        let (_, recipients) = self.folder_recipients(folder)?;
         let was_there = directory.is_dir();
         fs::create_dir_all(&directory)?;
         let list = directory.join(".gpg-id");
@@ -307,7 +309,12 @@ impl Store {
         let repository = self.backend().repository(&directory)?;
         let created = (|| {
             if !had_list {
-                write_atomically(&list, (keys.join("\n") + "\n").as_bytes())?;
+                write_atomically(&list, (recipients.join("\n") + "\n").as_bytes())?;
+            }
+            for (fingerprint, key) in keys {
+                let file = self.space_key_file(folder, fingerprint)?;
+                fs::create_dir_all(directory.join(KEYS_FOLDER))?;
+                write_atomically(&file, key)?;
             }
             // Only what belongs to the store: not a stray ".DS_Store".
             let files: Vec<PathBuf> = files_in(&directory)?
@@ -316,12 +323,13 @@ impl Store {
                 .collect();
             let files: Vec<&Path> = files.iter().map(PathBuf::as_path).collect();
             repository.init()?;
-            repository.commit(&files, FIRST_MESSAGE)?;
+            repository.commit(&files, FIRST_OF_SPACE)?;
             self.ignore(folder, &format!("Give {folder} its own repository"))
         })();
         if created.is_err() {
             // The folder had no repository when we came: this one is ours.
             let _ = fs::remove_dir_all(directory.join(".git"));
+            let _ = fs::remove_dir_all(directory.join(KEYS_FOLDER));
             if !had_list {
                 let _ = fs::remove_file(&list);
             }
@@ -592,7 +600,7 @@ impl Store {
             if !older.is_empty()
                 && versions
                     .last()
-                    .is_some_and(|version| version.commit.message == FIRST_MESSAGE)
+                    .is_some_and(|version| version.commit.message == FIRST_OF_SPACE)
             {
                 // The same content, copied when the space was made.
                 versions.pop();
@@ -643,7 +651,7 @@ mod tests {
         assert_eq!(event("Import 12 entries").change().path, "12");
         // The whole space is "/" for itself.
         assert_eq!(event("Share / with Nour Test").change().path, "acme");
-        assert_eq!(event(FIRST_MESSAGE).change().path, "");
+        assert_eq!(event(FIRST_OF_SPACE).change().path, "acme");
     }
 
     #[test]

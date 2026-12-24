@@ -43,7 +43,7 @@ struct AddPersonSheet: View {
     private var title: Text {
         switch add.step {
         case .key: Text(.shareAddKeyTitle(folder: add.folder + "/"))
-        // "de Camille", "d’Anthony".
+        // "de Camille", "d’Ada".
         case .fingerprint:
             "aeiouyhàâéèêëîïôûAEIOUYHÉÈÊÎÔ".contains(add.firstName.first ?? "x")
                 ? Text(.shareAddFingerprintTitleVowel(name: add.firstName))
@@ -176,7 +176,7 @@ struct AddPersonSheet: View {
         }
     }
 
-    /// "6 entries of clients/ encrypted again for 3 keys, one commit, sent to Anthony."
+    /// "6 entries of clients/ encrypted again for 3 keys, one commit, sent to Ada."
     private var then: String {
         if add.isMissingKey { return String(localized: .shareAddLearnThen) }
         let count = add.entryCount
