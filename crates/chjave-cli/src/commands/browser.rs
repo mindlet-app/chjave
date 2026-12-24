@@ -10,7 +10,9 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use super::DOT;
+use crate::app;
 use crate::browser::install::{self, Browser, Place, State};
+use crate::browser::{extension, this_program};
 use crate::cli::{BrowserAction, BrowserArgs};
 use crate::context::{self, Ctx};
 use crate::exit::{Exit, Failure, Outcome};
@@ -53,6 +55,7 @@ pub fn run(ctx: &Ctx, args: &BrowserArgs) -> Outcome {
                 install::uninstall(*browser, &support)
                     .map_err(|error| not_written(ctx, *browser, &error))?;
             }
+            let _ = this_program().and_then(|program| app::tidy_extension(&program, &support));
         }
     }
 
@@ -78,7 +81,7 @@ pub fn run(ctx: &Ctx, args: &BrowserArgs) -> Outcome {
 }
 
 fn install_all(ctx: &Ctx, support: &Path, browsers: &[Browser]) -> Result<(), Failure> {
-    let program = this_program()?;
+    let program = this_program().map_err(|error| Failure::Core(error.into()))?;
     match install::place(&program) {
         Place::Lasting => {}
         Place::BuildFolder => ctx.err.line(
@@ -93,6 +96,16 @@ fn install_all(ctx: &Ctx, support: &Path, browsers: &[Browser]) -> Result<(), Fa
             ));
         }
     }
+    // The app brings the extension along; a `chjave` alone does not.
+    if let Some(shipped) = extension::shipped(&program) {
+        extension::copy(&shipped, &extension::folder()).map_err(|error| {
+            Failure::with_detail(
+                ctx.m
+                    .browser_no_extension(&context::tilde(&extension::folder())),
+                error.to_string(),
+            )
+        })?;
+    }
     for browser in browsers {
         // Asked for by name, and not on this Mac: said below, not created.
         if browser.is_here(support) {
@@ -101,13 +114,6 @@ fn install_all(ctx: &Ctx, support: &Path, browsers: &[Browser]) -> Result<(), Fa
         }
     }
     Ok(())
-}
-
-/// Where this program is. A link is kept as it is: `/opt/homebrew/bin/chjave`
-/// stays through the updates, what it points to does not.
-fn this_program() -> Result<PathBuf, Failure> {
-    let program = env::current_exe().and_then(std::path::absolute);
-    program.map_err(|error| Failure::Core(error.into()))
 }
 
 fn support(ctx: &Ctx) -> Result<PathBuf, Failure> {
@@ -163,7 +169,14 @@ fn print(ctx: &Ctx, action: BrowserAction, support: &Path, states: &[(Browser, S
         (BrowserAction::Install, Some((browser, _))) => {
             ctx.out.blank();
             ctx.out.line(Line::more().dim(m.browser_next()));
-            for step in m.browser_steps(browser.extensions_page()) {
+            // The copy of the one the app brought, else the one of the project.
+            let folder = extension::folder();
+            let folder = if folder.is_dir() {
+                context::tilde(&folder)
+            } else {
+                "browser/extension".to_string()
+            };
+            for step in m.browser_steps(browser.extensions_page(), &folder) {
                 ctx.out.line(Line::more().text(format!("  {step}")));
             }
         }

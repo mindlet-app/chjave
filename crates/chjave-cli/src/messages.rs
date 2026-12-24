@@ -1903,6 +1903,13 @@ impl Messages {
         }
     }
 
+    pub fn browser_no_extension(&self, folder: &str) -> String {
+        match self.lang {
+            Lang::En => format!("I could not put the extension in {folder}."),
+            Lang::Fr => format!("Je n'ai pas pu mettre l'extension dans {folder}."),
+        }
+    }
+
     pub fn browser_next(&self) -> &'static str {
         self.pick(
             "What is left, in the browser, once:",
@@ -1911,17 +1918,16 @@ impl Messages {
     }
 
     /// Adding the extension by hand: no program can do it.
-    pub fn browser_steps(&self, page: &str) -> [String; 3] {
+    pub fn browser_steps(&self, page: &str, folder: &str) -> [String; 3] {
         match self.lang {
             Lang::En => [
                 format!("1. open {page} and turn on Developer mode"),
-                "2. Load unpacked, then the folder browser/extension of the project".to_string(),
+                format!("2. Load unpacked, then the folder {folder}"),
                 "3. on a sign-in page, press ⌥⇧Space".to_string(),
             ],
             Lang::Fr => [
                 format!("1. ouvre {page} et active le mode développeur"),
-                "2. Charger l'extension non empaquetée, puis le dossier browser/extension du projet"
-                    .to_string(),
+                format!("2. Charger l'extension non empaquetée, puis le dossier {folder}"),
                 "3. sur une page de connexion, appuie sur ⌥⇧Espace".to_string(),
             ],
         }

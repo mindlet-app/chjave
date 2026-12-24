@@ -5,6 +5,7 @@
 //! an exit code. Everything a command knows how to do comes from
 //! `chjave-core`; what it says comes from `messages`.
 
+mod app;
 mod browser;
 mod cli;
 mod clipboard;
@@ -51,6 +52,11 @@ fn main() -> ExitCode {
     // input, one answer, and nothing for a person to read.
     if let Some(caller) = browser::caller(&arguments) {
         return browser::host::run(caller);
+    }
+
+    // Started by Chjave.app, for its settings: it says things in its own words.
+    if arguments.get(1).map(String::as_str) == Some(app::COMMAND) {
+        return app::run(&arguments[2..]);
     }
 
     let m = Messages::new(Lang::detect());
