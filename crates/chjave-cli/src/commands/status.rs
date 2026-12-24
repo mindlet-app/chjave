@@ -14,12 +14,12 @@ use serde::Serialize;
 
 use super::DOT;
 use super::show::expiry_line;
+use super::space::state::{self, StateJson};
 use super::sync::{CommitJson, change_lines};
 use crate::context::{self, Ctx};
 use crate::exit::{Exit, Outcome};
-use crate::history::remote_label;
 use crate::readers::{key_id, person_name};
-use crate::style::{Line, Role, pad_right};
+use crate::style::{Line, pad_right};
 
 /// The width of the column of labels.
 const LABELS: usize = 12;
@@ -37,6 +37,10 @@ struct StatusJson {
     behind: u32,
     uncommitted: u32,
     last_sync: Option<String>,
+    /// The store itself, then every shared folder. What is above is about
+    /// the first one.
+    spaces: Vec<StateJson>,
+    /// Those of every space.
     unsent: Vec<CommitJson>,
     expiring: Vec<DueJson>,
 }
@@ -66,11 +70,12 @@ struct KeyJson {
 pub fn run(ctx: &Ctx) -> Outcome {
     let store = ctx.store()?;
     let health = health::inspect(store.root());
-    let unsent = match store.repository() {
-        Ok(repository) => repository.unsent().unwrap_or_default(),
+    let states = match state::all(&store) {
+        Ok(states) => states,
         Err(Error::GitMissing) => Vec::new(),
         Err(error) => return Err(error.into()),
     };
+    let unsent = store.unsent().unwrap_or_default();
     let today = Day::from_unix(context::now());
     let due = context::load_usage().due(&store.entries()?, today);
 
@@ -90,6 +95,10 @@ pub fn run(ctx: &Ctx) -> Outcome {
             behind: health.sync.behind,
             uncommitted: health.sync.uncommitted,
             last_sync: health.sync.last_sync.map(|date| ctx.clock.iso(date)),
+            spaces: states
+                .iter()
+                .map(|state| StateJson::of(ctx, state))
+                .collect(),
             unsent: CommitJson::list(&ctx.clock, &unsent),
             expiring: due
                 .into_iter()
@@ -114,9 +123,16 @@ pub fn run(ctx: &Ctx) -> Outcome {
             .dim(format!("{DOT}{}", m.entries(health.entry_count))),
     );
     out.line(row(m.label_key()).join(key_line(ctx, &health)));
-    out.line(row(m.label_remote()).join(remote_line(ctx, &health)));
-    if health.sync.upstream.is_some() {
-        out.line(row(m.label_sync()).join(sync_line(ctx, &health)));
+    if states.len() > 1 {
+        out.blank();
+        for line in state::lines(ctx, &states) {
+            out.line(line);
+        }
+    } else {
+        out.line(row(m.label_remote()).join(state::remote(ctx, &health.sync)));
+        if health.sync.upstream.is_some() {
+            out.line(row(m.label_sync()).join(state::sync(ctx, &health.sync)));
+        }
     }
 
     if !unsent.is_empty() {
@@ -179,41 +195,6 @@ fn key_line(ctx: &Ctx, health: &Health) -> Line {
         None if health.gpg_program.is_none() => Line::new().strong(m.gpg_missing()),
         None => Line::new().strong(m.no_usable_key()),
     }
-}
-
-fn remote_line(ctx: &Ctx, health: &Health) -> Line {
-    let m = &ctx.m;
-    match &health.sync.remote_url {
-        _ if !health.sync.is_repository => Line::new().dim(m.status_no_repository()),
-        None => Line::new().dim(m.status_no_remote()),
-        Some(url) => Line::new().text(remote_label(url)),
-    }
-}
-
-/// Where the store stands against its remote. The accent marks what is about
-/// to leave.
-fn sync_line(ctx: &Ctx, health: &Health) -> Line {
-    let m = &ctx.m;
-    let sync = &health.sync;
-    let mut line = Line::new();
-    if sync.ahead > 0 {
-        line = line.push(Role::Good, format!(" {} ", m.to_send(sync.ahead as usize)));
-    }
-    if sync.behind > 0 {
-        let gap = if sync.ahead > 0 { DOT } else { "" };
-        line = line.text(format!("{gap}{}", m.to_receive(sync.behind as usize)));
-    }
-    if sync.ahead == 0 && sync.behind == 0 {
-        line = line.text(m.status_up_to_date());
-    }
-    if let Some(last) = sync.last_sync {
-        let when = ctx.clock.moment(m, last);
-        line = line.dim(format!("{DOT}{}", m.last_sync(&when)));
-    }
-    if sync.uncommitted > 0 {
-        line = line.dim(format!("{DOT}{}", m.uncommitted(sync.uncommitted as usize)));
-    }
-    line
 }
 
 /// How many folders hold entries directly under the root of the store.

@@ -107,15 +107,27 @@ fn restore_brings_back_what_was_deleted() {
         .unwrap();
     assert_eq!(String::from_utf8_lossy(&decrypted.stdout), key);
 
-    // A folder: it says which entries can come back, as commands.
+    // A folder comes back with all it had.
     sandbox.run(&["rm", "-r", "clients/aurore", "--yes"]);
-    let folder = sandbox.run(&["restore", "clients/aurore"]);
-    assert_eq!(folder.code, 2);
-    assert!(folder.err.contains("chjave restore clients/aurore/ovh"));
-    assert!(folder.err.contains("chjave restore clients/aurore/wifi"));
+    let part = sandbox.run(&["restore", "clients/aurore", "--to", "v1"]);
+    assert_eq!(part.code, 2);
+    assert!(part.err.contains("it comes back whole"), "{}", part.err);
+    let folder = sandbox.run(&["restore", "clients/aurore", "--json"]);
+    assert_eq!(folder.code, 0, "{}", folder.err);
+    assert_eq!(
+        folder.json()["entries"],
+        serde_json::json!(["clients/aurore/ovh", "clients/aurore/wifi"])
+    );
+    assert!(folder.err.contains("clients/aurore is back · 2 entries"));
+    let nothing = sandbox.run(&["restore", "clients"]);
+    assert_eq!(nothing.code, 2, "{}", nothing.err);
+
+    // Or one entry of it.
+    sandbox.run(&["rm", "-r", "clients/aurore", "--yes"]);
     let back = sandbox.run_fr(&["restore", "clients/aurore/ovh", "--json"]);
     assert_eq!(back.code, 0, "{}", back.err);
-    assert_eq!(back.json()["from_version"], 1);
+    // The copy that came back with the folder is a version too.
+    assert_eq!(back.json()["from_version"], 2);
     // For the people of the folder, as before.
     assert!(back.err.contains("Camille Rossi"), "{}", back.err);
     assert_eq!(

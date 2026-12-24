@@ -70,6 +70,40 @@ impl Sandbox {
         camille
     }
 
+    /// Gives `folder` a repository of its own, linked to a bare one next to
+    /// the store. By hand, as somebody without Chjave would.
+    pub fn own_repository(&self, folder: &str) -> PathBuf {
+        let space = self.path("store").join(folder);
+        let list = space.join(".gpg-id");
+        fs::create_dir_all(&space).unwrap();
+        if !list.exists() {
+            fs::write(&list, format!("{}\n", self.key)).unwrap();
+        }
+        let remote = self.path(&format!("{}.git", folder.replace('/', "-")));
+        let address = remote.to_str().unwrap();
+        let here = self.folder.path();
+        self.git(here, &["init", "-q", "--bare", "-b", "main", address]);
+        for step in [
+            &["init", "-q", "-b", "main"][..],
+            &["add", "--all"],
+            &["commit", "-q", "-m", "Create the shared folder"],
+            &["remote", "add", "origin", address],
+            &["push", "-q", "--set-upstream", "origin", "main"],
+        ] {
+            self.git(&space, step);
+        }
+        let store = self.path("store");
+        fs::write(store.join(".gitignore"), format!("/{folder}/\n")).unwrap();
+        self.git(
+            &store,
+            &["rm", "-rq", "--cached", "--ignore-unmatch", folder],
+        );
+        self.git(&store, &["add", ".gitignore"]);
+        let message = format!("Give {folder} its own repository");
+        self.git(&store, &["commit", "-q", "-m", &message]);
+        remote
+    }
+
     /// Adds an entry with a password that says which entry it is.
     pub fn add_entry(&self, path: &str) {
         let added = self.run_with_input(

@@ -13,6 +13,7 @@ use std::io::{self, IsTerminal};
 use chjave_core::otp::Totp;
 use chjave_core::store::Store;
 
+use super::space::state;
 use super::{copied_line, copy, help};
 use crate::context::{self, Ctx};
 use crate::exit::{Exit, Failure, Outcome};
@@ -83,23 +84,26 @@ pub fn run(ctx: &Ctx, query: &[String]) -> Outcome {
     }
 }
 
-/// The state of the sync, for the footer of the selector. Read from the
-/// repository without any network. Empty when the store has no remote.
+/// The state of the sync, for the footer of the selector: every space
+/// together. Read from the repositories without any network. Empty when
+/// nothing has a remote.
 fn sync_label(ctx: &Ctx, store: &Store) -> Line {
     let m = &ctx.m;
-    let status = store
-        .repository()
-        .and_then(|repository| repository.status())
-        .unwrap_or_default();
-    if status.upstream.is_none() {
+    let states = state::all(store).unwrap_or_default();
+    let linked = || {
+        states
+            .iter()
+            .map(|state| &state.sync)
+            .filter(|sync| sync.upstream.is_some())
+    };
+    let ahead: u32 = linked().map(|sync| sync.ahead).sum();
+    let behind: u32 = linked().map(|sync| sync.behind).sum();
+    if linked().next().is_none() {
         Line::new()
-    } else if status.ahead > 0 {
-        Line::new().push(
-            Role::Good,
-            format!(" {} ", m.to_send(status.ahead as usize)),
-        )
-    } else if status.behind > 0 {
-        Line::new().dim(m.to_receive(status.behind as usize))
+    } else if ahead > 0 {
+        Line::new().push(Role::Good, format!(" {} ", m.to_send(ahead as usize)))
+    } else if behind > 0 {
+        Line::new().dim(m.to_receive(behind as usize))
     } else {
         Line::new().dim(format!("{} ", m.synced())).text("■")
     }
