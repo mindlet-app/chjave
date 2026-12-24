@@ -112,8 +112,9 @@ struct PanelView: View {
     }
 }
 
-/// One line of the list: its number, its folder, its name.
-/// The letters found by the search are bold and underlined.
+/// One line of the list: its number, its name, then its folder in full.
+/// Ten entries can be called "lettermint": the folder says which is which.
+/// The letters found by the search are bold and underlined, in both.
 struct EntryRow: View {
     let number: Int
     let hit: SearchHit
@@ -125,13 +126,17 @@ struct EntryRow: View {
         HStack(spacing: 12) {
             SystemLabel(verbatim: String(format: "%02d", number), color: quiet)
                 .frame(width: 22, alignment: .leading)
-            SystemLabel(verbatim: hit.entry.folder, color: quiet)
-                .frame(width: 84, alignment: .leading)
-            Text(name)
+            Text(marked(hit.entry.name, found: hit.namePositions, bold: Theme.sans(14, weight: .bold)))
                 .font(Theme.sans(14, weight: isSelected ? .semibold : .medium))
                 .foregroundStyle(isSelected ? Color.onHighlight : Color.ink)
                 .lineLimit(1)
-            Spacer()
+                .layoutPriority(1)
+            Text(marked(hit.entry.folder, found: hit.folderPositions, bold: Theme.sans(13, weight: .bold)))
+                .font(Theme.sans(13))
+                .foregroundStyle(quiet)
+                .lineLimit(1)
+                .truncationMode(.head)
+            Spacer(minLength: 0)
             if showsLastUse, let lastUsed = hit.entry.lastUsed {
                 SystemLabel(verbatim: Self.ago(lastUsed), color: quiet)
             }
@@ -151,15 +156,17 @@ struct EntryRow: View {
         isSelected ? .onHighlight : .secondaryInk
     }
 
-    /// The name, one piece per character, so found letters can stand out.
+    /// `text`, one piece per character, so found letters can stand out.
     /// The core counts positions in Unicode scalars, hence `unicodeScalars`.
-    private var name: AttributedString {
-        let found = Set(hit.namePositions)
+    private func marked(_ text: String, found: [UInt32], bold: Font) -> AttributedString {
+        let found = Set(found)
         var result = AttributedString()
-        for (position, scalar) in hit.entry.name.unicodeScalars.enumerated() {
-            var piece = AttributedString(String(scalar))
+        for (position, scalar) in text.unicodeScalars.enumerated() {
+            // A folder in a folder: " / " breathes more than "/".
+            var piece = AttributedString(scalar == "/" ? " / " : String(scalar))
             if found.contains(UInt32(position)) {
-                piece.font = Theme.sans(14, weight: .bold)
+                piece.font = bold
+                piece.foregroundColor = isSelected ? .onHighlight : .ink
                 piece.underlineStyle = .single
             }
             result.append(piece)

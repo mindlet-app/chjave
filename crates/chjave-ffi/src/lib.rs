@@ -167,6 +167,8 @@ pub struct SearchHit {
     /// Which characters of `entry.name` were found, counted in Unicode
     /// scalars from the start of the name. This is what a list highlights.
     pub name_positions: Vec<u32>,
+    /// The same for `entry.folder`: why this entry and not its namesake.
+    pub folder_positions: Vec<u32>,
 }
 
 /// The decrypted content of an entry.
@@ -1157,6 +1159,11 @@ pub fn search_entries(entries: Vec<Entry>, query: String) -> Vec<SearchHit> {
         .into_iter()
         .filter_map(|hit| {
             Some(SearchHit {
+                folder_positions: hit
+                    .folder_positions()
+                    .into_iter()
+                    .map(|position| position as u32)
+                    .collect(),
                 name_positions: hit
                     .name_positions()
                     .into_iter()
