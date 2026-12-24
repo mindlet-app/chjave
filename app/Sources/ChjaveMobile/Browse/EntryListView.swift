@@ -20,7 +20,7 @@ struct EntryListView: View {
             Section {
                 ForEach(hits, id: \.entry.path) { hit in
                     NavigationLink(value: EntryRoute(path: hit.entry.path)) {
-                        EntryRow(entry: hit.entry, positions: hit.namePositions, showsFolder: folder == nil)
+                        EntryRow(hit: hit, showsFolder: hit.entry.folder != folder)
                     }
                     .listRowBackground(Color.paper)
                 }
@@ -85,7 +85,7 @@ struct EntryListView: View {
     private var hits: [SearchHit] {
         let query = query.trimmingCharacters(in: .whitespaces)
         if query.isEmpty {
-            return entries.map { SearchHit(entry: $0, namePositions: []) }
+            return entries.map { SearchHit(entry: $0, namePositions: [], folderPositions: []) }
         }
         return searchEntries(entries: entries, query: query)
     }

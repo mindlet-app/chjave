@@ -13,7 +13,7 @@ struct KeyStep: View {
             title: "Bring your private key.",
             text: "Without it, the entries stay unreadable. It travels as it is on your Mac: encrypted by its passphrase."
         )
-        SystemLabel(verbatim: "\(setup.entryCount) entries · \(setup.folderCount) folders", color: .ink)
+        SystemLabel(verbatim: found, color: .ink)
         choice(
             title: "Import a file",
             text: "A key exported as .asc, received by AirDrop or in Files.",
@@ -45,6 +45,11 @@ struct KeyStep: View {
                 setup.importKey(data)
             }
         }
+    }
+
+    /// "11 entries · 3 folders": what the clone brought.
+    private var found: String {
+        String(localized: "\(setup.entryCount) entries") + " · " + String(localized: "\(setup.folderCount) folders")
     }
 
     private func choice(title: LocalizedStringKey, text: LocalizedStringKey, icon: ImageResource, action: @escaping () -> Void) -> some View {
