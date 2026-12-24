@@ -28,6 +28,7 @@ use chjave_core::secret::Secret;
 use chjave_core::store::Entry;
 use serde_json::{Map, Value, json};
 
+use super::space::state;
 use super::sync::{send_after_change, sync_all};
 use crate::clipboard;
 use crate::context::{Ctx, load_usage, now};
@@ -235,7 +236,7 @@ fn tools() -> Value {
         {
             "name": "status",
             "title": "State of the store",
-            "description": "Where the store is, how many entries, and its sync with the remote.",
+            "description": "Where the store is, how many entries, its shared folders (spaces), and the sync of each with its remote.",
             "inputSchema": { "type": "object", "properties": {} },
             "annotations": { "readOnlyHint": true, "openWorldHint": false },
         },
@@ -527,6 +528,25 @@ fn status(ctx: &Ctx) -> Answer {
             "uncommitted": status.uncommitted,
             "last_sync": status.last_sync,
         });
+    }
+    // Shared folders, each with a repository of its own.
+    let spaces: Vec<Value> = state::all(&store)
+        .unwrap_or_default()
+        .iter()
+        .skip(1)
+        .map(|space| {
+            json!({
+                "folder": space.folder,
+                "entries": space.entries,
+                "remote": space.sync.remote_url,
+                "ahead": space.sync.ahead,
+                "behind": space.sync.behind,
+                "last_sync": space.sync.last_sync,
+            })
+        })
+        .collect();
+    if !spaces.is_empty() {
+        answer["spaces"] = json!(spaces);
     }
     Ok(answer)
 }

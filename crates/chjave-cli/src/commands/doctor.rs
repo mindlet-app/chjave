@@ -15,11 +15,14 @@ use std::env;
 use std::path::Path;
 use std::process::Command;
 
+use chjave_core::git::SyncStatus;
+use chjave_core::gpg::Gpg;
 use chjave_core::health::{self, Health};
 use chjave_core::store::Store;
 use serde::Serialize;
 
 use super::DOT;
+use super::space::state::{self, Door, State};
 use super::status::top_folders;
 use crate::clipboard;
 use crate::context::{self, Ctx};
@@ -45,6 +48,8 @@ enum Level {
 struct Check {
     /// A stable name for `--json`.
     id: &'static str,
+    /// The space it is about, when it is one.
+    folder: Option<String>,
     label: String,
     level: Level,
     /// One line. Greyed when fine, strong otherwise.
@@ -59,6 +64,7 @@ impl Check {
     fn fine(id: &'static str, label: &str, summary: String) -> Self {
         Self {
             id,
+            folder: None,
             label: label.to_string(),
             level: Level::Fine,
             summary,
@@ -70,6 +76,7 @@ impl Check {
     fn problem(id: &'static str, label: &str, level: Level, summary: impl Into<String>) -> Self {
         Self {
             id,
+            folder: None,
             label: label.to_string(),
             level,
             summary: summary.into(),
@@ -80,6 +87,11 @@ impl Check {
 
     fn explained(mut self, explanation: impl Into<String>) -> Self {
         self.explanation = Some(explanation.into());
+        self
+    }
+
+    fn about(mut self, folder: &str) -> Self {
+        self.folder = Some(folder.to_string());
         self
     }
 
@@ -98,6 +110,9 @@ struct DoctorJson<'a> {
 #[derive(Serialize)]
 struct CheckJson<'a> {
     id: &'static str,
+    /// The folder of a space, for the checks named "space".
+    #[serde(skip_serializing_if = "Option::is_none")]
+    folder: Option<&'a str>,
     /// "ok", "warning" or "error".
     status: &'static str,
     fix: Option<&'a str>,
@@ -120,6 +135,7 @@ pub fn run(ctx: &Ctx) -> Outcome {
                 .iter()
                 .map(|check| CheckJson {
                     id: check.id,
+                    folder: check.folder.as_deref(),
                     status: match check.level {
                         Level::Fine => "ok",
                         Level::Look => "warning",
@@ -219,6 +235,7 @@ fn examine(ctx: &Ctx, health: &Health) -> Vec<Check> {
     checks.push(store(ctx, health));
     if health.store_exists {
         checks.push(remote(ctx, health));
+        checks.extend(spaces(ctx, health));
     }
     checks.push(clipboard_check(ctx));
     checks
@@ -315,7 +332,6 @@ fn remote(ctx: &Ctx, health: &Health) -> Check {
     let label = m.label_remote_long();
     let sync = &health.sync;
     let look = |summary: &str| Check::problem("remote", label, Level::Look, summary);
-    let git = format!("git -C {}", shell_quote(&health.store_path));
 
     if !health.git_found {
         let check = look(m.git_missing()).explained(m.doctor_git_needed());
@@ -333,22 +349,84 @@ fn remote(ctx: &Ctx, health: &Health) -> Check {
     let Some(url) = &sync.remote_url else {
         return look(m.no_remote())
             .explained(m.doctor_only_here())
-            .fixed_by(format!("{git} remote add origin <url>"));
+            .fixed_by(format!(
+                "git -C {} remote add origin <url>",
+                shell_quote(&health.store_path)
+            ));
     };
+    exchanged(ctx, "remote", label, &health.store_path, sync, url)
+}
+
+/// How a repository stands against its remote.
+fn exchanged(
+    ctx: &Ctx,
+    id: &'static str,
+    label: &str,
+    path: &Path,
+    sync: &SyncStatus,
+    url: &str,
+) -> Check {
+    let m = &ctx.m;
     if sync.upstream.is_none() {
         let branch = sync.branch.as_deref().unwrap_or("main");
-        return look(m.doctor_never_sent())
-            .fixed_by(format!("{git} push --set-upstream origin {branch}"));
+        return Check::problem(id, label, Level::Look, m.doctor_never_sent()).fixed_by(format!(
+            "git -C {} push --set-upstream origin {branch}",
+            shell_quote(path)
+        ));
     }
     if sync.ahead > 0 {
-        return look(&m.to_send_sentence(sync.ahead as usize)).fixed_by("chjave sync");
+        let waiting = m.to_send_sentence(sync.ahead as usize);
+        return Check::problem(id, label, Level::Look, waiting).fixed_by("chjave sync");
     }
     let mut summary = remote_label(url);
     if let Some(last) = sync.last_sync {
         let when = ctx.clock.moment(m, last);
         summary.push_str(&format!("{DOT}{}", m.last_sync(&when)));
     }
-    Check::fine("remote", label, summary)
+    Check::fine(id, label, summary)
+}
+
+/// One line per shared folder. The store itself has its own above.
+fn spaces(ctx: &Ctx, health: &Health) -> Vec<Check> {
+    let Ok(store) = Store::open(&health.store_path) else {
+        return Vec::new();
+    };
+    let states = state::all(&store).unwrap_or_default();
+    states
+        .iter()
+        .skip(1)
+        .map(|state| space(ctx, &store, state).about(&state.folder))
+        .collect()
+}
+
+/// The people first: somebody who waits is what the person can act on.
+fn space(ctx: &Ctx, store: &Store, state: &State) -> Check {
+    let m = &ctx.m;
+    let folder = &state.folder;
+    let quoted = shell_quote(Path::new(folder));
+    let look = |summary: String| Check::problem("space", folder, Level::Look, summary);
+
+    let door = Gpg::find()
+        .and_then(|gpg| Door::of(store, &gpg, folder))
+        .unwrap_or_default();
+    if door.yours_waiting.is_some() {
+        return look(m.space_waiting(folder)).fixed_by(format!("chjave space {quoted}"));
+    }
+    let accept = format!("chjave space accept {quoted}");
+    if let Some(request) = door.requests.first() {
+        let name = person_name(&request.key.user_id);
+        return look(m.space_asks_to_read(name, folder)).fixed_by(accept);
+    }
+    if let Some(request) = door.to_check.first() {
+        let name = person_name(&request.key.user_id);
+        return look(m.space_key_to_check(name, folder)).fixed_by(accept);
+    }
+    let Some(url) = &state.sync.remote_url else {
+        return look(m.space_has_no_repository(folder))
+            .fixed_by(format!("chjave space share {quoted}"));
+    };
+    let path = store.root().join(folder);
+    exchanged(ctx, "space", folder, &path, &state.sync, url)
 }
 
 fn clipboard_check(ctx: &Ctx) -> Check {

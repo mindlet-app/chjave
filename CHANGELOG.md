@@ -52,7 +52,7 @@ follow [Semantic Versioning](https://semver.org).
   GitHub, or an empty one elsewhere, and invites someone; `space join` answers the
   invitation and shows the fingerprint to read aloud; `space accept` lets them read once
   it was compared, never with `--yes` alone; `space leave` asks the repository first, and
-  `--force` is the way out when it is gone.
+  `--force` is the way out when it is gone. `chjave doctor` checks each space.
 - **Every command knows the spaces.** `log`, `status`, `sync` and `show` say which
   repository a change belongs to. `mv` between two of them says who will read, and that
   the old name stays in the first history. `rm -r` never deletes a space.
