@@ -6,7 +6,6 @@
 //! `pass show … | head -1` in a script without changing the script.
 
 use std::borrow::Cow;
-use std::path::Path;
 
 use chjave_core::dev::{Day, Expiry};
 use chjave_core::git::Commit;
@@ -215,12 +214,6 @@ fn filled(value: &Option<String>) -> Option<&str> {
 /// The last change of an entry in the history of the store. Nothing is
 /// decrypted: Git knows who touched the file and when.
 pub fn last_change(store: &Store, path: &str) -> Option<Commit> {
-    let file = format!("{path}.gpg");
-    store
-        .repository()
-        .ok()?
-        .log(1, Some(Path::new(&file)))
-        .ok()?
-        .into_iter()
-        .next()
+    let last = store.history(1, Some(path)).ok()?.pop()?;
+    Some(last.commit)
 }

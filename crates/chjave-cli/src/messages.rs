@@ -11,6 +11,17 @@
 //!
 //! What a program reads (commands, options, `--field` names, JSON keys)
 //! is not here: it is English everywhere and never changes.
+//!
+//! The newer commands keep their sentences in a file of their own, in
+//! `messages/`.
+
+mod edit;
+mod log;
+mod mv;
+mod questions;
+mod restore;
+mod rm;
+mod share;
 
 use chjave_core::expand::TemplateProblem;
 
@@ -1312,6 +1323,14 @@ impl Messages {
         self.pick("develop", "développer")
     }
 
+    pub fn group_past(&self) -> &'static str {
+        self.pick("history", "historique")
+    }
+
+    pub fn group_share(&self) -> &'static str {
+        self.pick("share", "partager")
+    }
+
     pub fn group_sync(&self) -> &'static str {
         self.pick("sync", "synchroniser")
     }
@@ -1435,6 +1454,12 @@ impl Messages {
                 "Create an entry: step by step on a terminal, from options in a script.",
                 "Créer une entrée : pas à pas dans un terminal, par des options dans un script.",
             ),
+            "edit" => self.edit_about(),
+            "mv" => self.mv_about(),
+            "rm" => self.rm_about(),
+            "log" => self.log_about(),
+            "restore" => self.restore_about(),
+            "share" => self.share_about(),
             "gen" => self.pick(
                 "Make a password and print it. It is stored nowhere.",
                 "Fabriquer un mot de passe et l'afficher. Il n'est rangé nulle part.",
@@ -1549,6 +1574,12 @@ impl Messages {
                     ),
                 ),
             ],
+            "edit" => self.edit_examples(),
+            "mv" => self.mv_examples(),
+            "rm" => self.rm_examples(),
+            "log" => self.log_examples(),
+            "restore" => self.restore_examples(),
+            "share" => self.share_examples(),
             "gen" => vec![
                 ("chjave gen", self.pick("20 characters", "20 caractères")),
                 (
@@ -1743,6 +1774,12 @@ impl Messages {
                 "the day it stops working, such as 2027-03-01",
                 "le jour où il cesse de marcher, par exemple 2027-03-01",
             ),
+            ("edit", argument) => self.edit_option(argument),
+            ("mv", argument) => self.mv_option(argument),
+            ("rm", argument) => self.rm_option(argument),
+            ("log", argument) => self.log_option(argument),
+            ("restore", argument) => self.restore_option(argument),
+            ("share", argument) => self.share_option(argument),
             ("run" | "env", "env_file") => self.pick(
                 "the file of references (.env.chjave by default)",
                 "le fichier de références (.env.chjave par défaut)",
@@ -1885,6 +1922,7 @@ impl Messages {
             "otp" => self.pick("entries with a 2fa code", "entrées avec un code 2fa"),
             "folders" | "places" => self.pick("folders", "dossiers"),
             "with" => self.pick("dev secrets and folders", "secrets de dev et dossiers"),
+            "all" => self.pick("entries and folders", "entrées et dossiers"),
             "commands" => self.pick("commands", "commandes"),
             "fields" => self.pick("fields", "champs"),
             "topics" => self.pick("topics", "sujets"),

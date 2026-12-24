@@ -4,9 +4,7 @@
 //! learned by seeing it written (clig.dev: "lead with examples"). The
 //! commands are grouped by intention, the most common first.
 //!
-//! Only what exists is listed. The mockup shows more commands (edit, mv,
-//! rm, log, restore, share): they will join their group when
-//! they are built.
+//! Only what exists is listed.
 
 use crate::cli::HelpArgs;
 use crate::context::Ctx;
@@ -55,8 +53,10 @@ fn overview_lines(m: &Messages) -> Vec<Line> {
     lines.push(Line::new());
     lines.push(Line::new().strong(m.help_commands()));
     lines.push(group(m.group_read(), "show  otp  ls"));
-    lines.push(group(m.group_write(), "add  gen"));
+    lines.push(group(m.group_write(), "add  gen  edit  mv  rm"));
+    lines.push(group(m.group_past(), "log  restore"));
     lines.push(group(m.group_dev(), "run  env  hook"));
+    lines.push(group(m.group_share(), "share"));
     lines.push(group(m.group_sync(), "sync  status"));
     lines.push(group(
         m.group_setup(),

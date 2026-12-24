@@ -12,6 +12,12 @@ use clap::error::{ContextKind, ContextValue, ErrorKind};
 use clap::{Arg, ArgAction, Args, CommandFactory, Parser, Subcommand, ValueEnum};
 
 use crate::browser::install::Browser;
+use crate::commands::edit::EditArgs;
+use crate::commands::log::LogArgs;
+use crate::commands::mv::MvArgs;
+use crate::commands::restore::RestoreArgs;
+use crate::commands::rm::RmArgs;
+use crate::commands::share::ShareArgs;
 use crate::messages::Messages;
 use crate::style::Line;
 
@@ -50,7 +56,13 @@ pub enum Command {
     Otp(OtpArgs),
     Ls(LsArgs),
     Add(AddArgs),
+    Edit(EditArgs),
     Gen(GenArgs),
+    Mv(MvArgs),
+    Rm(RmArgs),
+    Log(LogArgs),
+    Restore(RestoreArgs),
+    Share(ShareArgs),
     Run(RunArgs),
     Env(EnvArgs),
     Hook(HookArgs),
@@ -73,7 +85,13 @@ impl Command {
             Command::Otp(_) => "otp",
             Command::Ls(_) => "ls",
             Command::Add(_) => "add",
+            Command::Edit(_) => "edit",
             Command::Gen(_) => "gen",
+            Command::Mv(_) => "mv",
+            Command::Rm(_) => "rm",
+            Command::Log(_) => "log",
+            Command::Restore(_) => "restore",
+            Command::Share(_) => "share",
             Command::Run(_) => "run",
             Command::Env(_) => "env",
             Command::Hook(_) => "hook",

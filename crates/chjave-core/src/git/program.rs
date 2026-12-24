@@ -507,6 +507,8 @@ impl Program {
     fn command(&self) -> Command {
         let mut command = Command::new(&self.program);
         command.arg("-C").arg(&self.root);
+        // Names as they are: Git would write "caf\303\251" for "café".
+        command.args(["-c", "core.quotePath=false"]);
         self.prepare(&mut command);
         command
     }

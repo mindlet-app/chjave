@@ -4,6 +4,9 @@
 //! who each folder is encrypted for. If the folder is a Git repository,
 //! every change is committed.
 
+mod past;
+mod removal;
+
 use std::env;
 use std::fs;
 use std::io;
@@ -16,6 +19,8 @@ use crate::git::{Commit, Repository, Side};
 use crate::secret::Secret;
 use crate::space::{Space, full_name};
 use zeroize::Zeroizing;
+
+pub use past::Gone;
 
 /// The keys a `.gpg-id` lists, without comments. None when there is no
 /// such file, or it lists nothing.
