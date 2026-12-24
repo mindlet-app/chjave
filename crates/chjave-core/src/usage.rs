@@ -3,9 +3,9 @@
 //! This is a small JSON file kept outside the store. It holds entry names,
 //! counts and dates, never a secret. It also notes what is only known once
 //! an entry was decrypted, and says nothing about its value: whether it has
-//! a two-factor code, and for a secret for developers the name of its
-//! variable and its expiry. That is what lists and reminders are made of
-//! without decrypting the whole store.
+//! a two-factor code, the host of its address, and for a secret for
+//! developers the name of its variable and its expiry. That is what lists,
+//! reminders and the browser are given without decrypting the whole store.
 
 use std::collections::BTreeMap;
 use std::env;
@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::Result;
 use crate::secret::Secret;
+use crate::site::Address;
 use crate::store::Entry;
 
 /// After this many days without use, an entry counts half as much.
@@ -38,6 +39,10 @@ pub struct Record {
     /// Its expiry, as written in the entry: `2027-03-01`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expires: Option<String>,
+    /// The host of its address: `github.com`. Never the whole address,
+    /// which can carry a token. `crate::site::Address` reads it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub site: Option<String>,
 }
 
 /// The usage file, loaded in memory.
@@ -88,12 +93,13 @@ impl Usage {
     }
 
     /// Notes what decrypting `path` taught: its two-factor code, its
-    /// variable, its expiry. Names and dates only, never a value.
+    /// site, its variable, its expiry. Names and dates only, never a value.
     pub fn learn(&mut self, path: &str, secret: &Secret) {
         let record = self.records.entry(path.to_string()).or_default();
         record.has_otp = Some(secret.has_otp());
         record.env = secret.env().map(str::to_string);
         record.expires = secret.expires().map(str::to_string);
+        record.site = Address::in_secret(secret).map(|address| address.to_string());
     }
 
     /// Every entry known to be a secret for developers, by path.
@@ -249,6 +255,25 @@ mod tests {
         // A line removed from the entry is forgotten here too.
         usage.learn("mindlet/dev/stripe-test", &Secret::parse("sk_test_123"));
         assert_eq!(usage.dev_secrets().count(), 0);
+    }
+
+    #[test]
+    fn learns_the_host_of_an_address_and_nothing_more() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("usage.json");
+        let mut usage = Usage::load(&file);
+        let secret = Secret::parse("hunter2\nurl: https://GitHub.com/reset?token=t0k3n");
+        usage.learn("perso/github", &secret);
+        usage.save().unwrap();
+
+        let saved = fs::read_to_string(&file).unwrap();
+        assert!(!saved.contains("t0k3n"), "{saved}");
+        let site = |usage: &Usage| usage.record("perso/github").unwrap().site.clone();
+        assert_eq!(site(&Usage::load(&file)).as_deref(), Some("github.com"));
+
+        // An address removed from the entry is forgotten here too.
+        usage.learn("perso/github", &Secret::parse("hunter2"));
+        assert_eq!(site(&usage), None);
     }
 
     #[test]
