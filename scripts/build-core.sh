@@ -38,6 +38,7 @@ xcodebuild -create-xcframework \
     -library "target/$TARGET/release/libchjave_ffi.a" \
     -headers "$BUILD/headers" \
     -output "$PACKAGE/ChjaveFFI.xcframework" >/dev/null
+mkdir -p "$PACKAGE/Sources/ChjaveCore"
 cp "$BUILD/generated/chjave_ffi.swift" "$PACKAGE/Sources/ChjaveCore/chjave_ffi.swift"
 
 echo "Done: $PACKAGE"

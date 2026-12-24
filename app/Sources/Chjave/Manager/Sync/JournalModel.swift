@@ -17,6 +17,9 @@ final class JournalModel {
         let isPending: Bool
 
         var id: String { commit.id }
+        /// What the list goes by. A change just sent moves to another group:
+        /// it is drawn anew there, not kept with its old label.
+        var rowId: String { (isPending ? "waiting " : "") + commit.id }
         var date: Date { Date(timeIntervalSince1970: TimeInterval(commit.date)) }
     }
 

@@ -67,13 +67,22 @@ struct PasswordInput<ID: Hashable>: View {
                     RowAction(label: .editGenerate, key: "⌘G", icon: .Icons.bolt) { draft.generate(with: settings) }
                 }
             }
-            HStack(spacing: 12) {
-                if showsStrength, !draft.text.isEmpty {
-                    StrengthMeter(strength: draft.strength.strength, bits: draft.strength.entropyBits)
+            // On one line, or on two when the column is narrow.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    strength
+                    Spacer(minLength: 8)
+                    if isChanged { SystemLabel(.editChanged, color: .ink) }
+                    recipeToggle
                 }
-                Spacer(minLength: 8)
-                if isChanged { SystemLabel(.editChanged, color: .ink) }
-                recipeToggle
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 12) {
+                        strength
+                        Spacer(minLength: 8)
+                        if isChanged { SystemLabel(.editChanged, color: .ink) }
+                    }
+                    recipeToggle
+                }
             }
             if settings.isOpen {
                 GeneratorRecipeView(settings: settings)
@@ -81,6 +90,13 @@ struct PasswordInput<ID: Hashable>: View {
         }
         // A new recipe gives a new password, unless the person typed theirs.
         .onChange(of: settings.recipe) { if draft.isGenerated { draft.generate(with: settings) } }
+    }
+
+    @ViewBuilder
+    private var strength: some View {
+        if showsStrength, !draft.text.isEmpty {
+            StrengthMeter(strength: draft.strength.strength, bits: draft.strength.entropyBits)
+        }
     }
 
     private var recipeToggle: some View {

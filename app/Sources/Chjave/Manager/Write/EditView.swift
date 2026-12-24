@@ -19,37 +19,46 @@ struct EditView: View {
                 ActionButton(title: .editSave, size: .small, key: "⌘↵") { model.save() }
                     .disabled(!form.canSave || form.isSaving)
             }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    Field(
-                        .newName, text: $form.path, mono: true, error: form.pathIsValid ? nil : .editPathInvalid,
-                        help: form.pathIsValid ? .editPathHelp : nil, id: Input.path, focus: $focus)
-                    if form.isDevSecret {
-                        HStack(alignment: .top, spacing: 12) {
-                            Field(
-                                .newEnv, text: $form.env, prompt: variableFor(path: form.trimmedPath), mono: true,
-                                error: form.envIsInvalid ? .newEnvInvalid : nil, id: Input.env, focus: $focus)
-                            Field(
-                                .newExpires, text: $form.expires, prompt: "2027-03-01", mono: true,
-                                error: form.expiresIsInvalid ? .newExpiresInvalid : nil, id: Input.expires,
-                                focus: $focus)
+            ScrollViewReader { scroll in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        Field(
+                            .newName, text: $form.path, mono: true, error: form.pathIsValid ? nil : .editPathInvalid,
+                            help: form.pathIsValid ? .editPathHelp : nil, id: Input.path, focus: $focus
+                        )
+                        .id(Input.path)
+                        if form.isDevSecret {
+                            HStack(alignment: .top, spacing: 12) {
+                                Field(
+                                    .newEnv, text: $form.env, prompt: variableFor(path: form.trimmedPath), mono: true,
+                                    error: form.envIsInvalid ? .newEnvInvalid : nil, id: Input.env, focus: $focus)
+                                Field(
+                                    .newExpires, text: $form.expires, prompt: "2027-03-01", mono: true,
+                                    error: form.expiresIsInvalid ? .newExpiresInvalid : nil, id: Input.expires,
+                                    focus: $focus)
+                            }
                         }
+                        HStack(alignment: .top, spacing: 12) {
+                            Field(.detailUsername, text: $form.username, id: Input.username, focus: $focus).id(Input.username)
+                            Field(.detailUrl, text: $form.url, prompt: "https://…", id: Input.url, focus: $focus).id(Input.url)
+                        }
+                        password.id(Input.password)
+                        otp.id(Input.otp)
+                        TextArea(label: .detailNotes, text: $form.notes, lines: 3, id: Input.notes, focus: $focus)
+                            .id(Input.notes)
+                        if let failure = form.failure { Banner(failure) }
                     }
-                    HStack(alignment: .top, spacing: 12) {
-                        Field(.detailUsername, text: $form.username, id: Input.username, focus: $focus)
-                        Field(.detailUrl, text: $form.url, prompt: "https://…", id: Input.url, focus: $focus)
-                    }
-                    password
-                    otp
-                    TextArea(label: .detailNotes, text: $form.notes, lines: 3, id: Input.notes, focus: $focus)
-                    if let failure = form.failure { Banner(failure) }
+                    .padding(.leading, 28)
+                    .padding(.trailing, 24)
+                    .padding(.vertical, 20)
                 }
-                .padding(.leading, 28)
-                .padding(.trailing, 24)
-                .padding(.vertical, 20)
+                .scrollIndicators(.never)
+                .scrollBounceBehavior(.basedOnSize)
+                // The field that has the keyboard is always in sight.
+                .onChange(of: focus) {
+                    if let focus { scroll.scrollTo(focus) }
+                }
             }
-            .scrollIndicators(.never)
-            .scrollBounceBehavior(.basedOnSize)
             if form.versionCount > 0 {
                 // Said before saving, not after: what this will create.
                 Banner(

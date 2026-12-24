@@ -142,17 +142,17 @@ struct SyncView: View {
                     LazyVStack(spacing: 0) {
                         if !journal.pending.isEmpty {
                             GroupTitle(text: String(localized: .syncViewPending(count: journal.pending.count)))
-                            ForEach(journal.pending) { line in row(line) }
+                            ForEach(journal.pending, id: \.rowId) { line in row(line) }
                         }
                         ForEach(journal.days) { day in
                             GroupTitle(text: Formats.journalDay(day.date))
-                            ForEach(day.lines) { line in row(line) }
+                            ForEach(day.lines, id: \.rowId) { line in row(line) }
                         }
                     }
                 }
                 .scrollIndicators(.never)
-                .onChange(of: journal.selection) { _, selection in
-                    if let selection { proxy.scrollTo(selection) }
+                .onChange(of: journal.selection) {
+                    if let line = journal.selectedLine { proxy.scrollTo(line.rowId) }
                 }
             }
         }
@@ -160,7 +160,7 @@ struct SyncView: View {
 
     private func row(_ line: JournalModel.Line) -> some View {
         JournalRow(line: line, isSelected: line.id == journal.selection)
-            .id(line.id)
+            .id(line.rowId)
             .contentShape(Rectangle())
             .onTapGesture { journal.select(line.id) }
     }

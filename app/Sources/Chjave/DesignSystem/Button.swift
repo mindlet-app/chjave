@@ -97,6 +97,8 @@ struct RowAction: View {
                 SystemLabel(label)
                 KeyCap(key: key)
             }
+            // Never cut: what stands beside it makes room.
+            .fixedSize()
             .contentShape(Rectangle())
         }
         .buttonStyle(PressedStyle())

@@ -75,6 +75,7 @@ struct KeyCap: View {
     var body: some View {
         Text(verbatim: key)
             .font(Theme.mono(10))
+            .fixedSize()
             .foregroundStyle(solid ? Color.highlight : color)
             .padding(.horizontal, 5)
             .padding(.vertical, 1)

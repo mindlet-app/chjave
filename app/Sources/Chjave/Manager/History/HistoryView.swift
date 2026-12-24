@@ -6,6 +6,7 @@ import SwiftUI
 struct HistoryListView: View {
     let model: ManagerModel
     let history: HistoryModel
+    @Environment(\.listWidth) private var width
 
     var body: some View {
         VStack(spacing: 0) {
@@ -59,7 +60,7 @@ struct HistoryListView: View {
                 Banner(failure).padding(16)
             }
         }
-        .frame(width: EntryListView.width)
+        .frame(width: width)
         .frame(maxHeight: .infinity, alignment: .top)
         .overlay(alignment: .trailing) { Rectangle().fill(Color.hairline).frame(width: 1) }
     }
@@ -296,12 +297,10 @@ private struct CompareRow: View {
             VStack(alignment: .leading, spacing: 8) {
                 value(old, isThen: true)
                 if field == "password", isDifferent {
-                    HStack(spacing: 16) {
-                        RowAction(
-                            label: history.isRevealed ? .detailHide : .detailReveal, key: "⌘R",
-                            icon: history.isRevealed ? .Icons.eyeoff : .Icons.eye
-                        ) { history.toggleReveal() }
-                        RowAction(label: .detailCopy, key: "↵", icon: .Icons.copy) { model.copyVersionPassword() }
+                    // Side by side, or one under the other in a narrow window.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 16) { actions }
+                        VStack(alignment: .leading, spacing: 8) { actions }
                     }
                 }
             }
@@ -327,6 +326,15 @@ private struct CompareRow: View {
         .padding(.vertical, 14)
     }
 
+    @ViewBuilder
+    private var actions: some View {
+        RowAction(
+            label: history.isRevealed ? .detailHide : .detailReveal, key: "⌘R",
+            icon: history.isRevealed ? .Icons.eyeoff : .Icons.eye
+        ) { history.toggleReveal() }
+        RowAction(label: .detailCopy, key: "↵", icon: .Icons.copy) { model.copyVersionPassword() }
+    }
+
     private var label: LocalizedStringResource {
         switch field {
         case "password": old.isDevSecret ? .detailValue : .detailPassword
@@ -346,9 +354,10 @@ private struct CompareRow: View {
             if isThen, history.isRevealed {
                 Text(verbatim: text).font(Theme.mono(14)).foregroundStyle(Color.ink).textSelection(.enabled)
             } else {
-                Text(verbatim: String(repeating: "•", count: 14))
+                Text(verbatim: String(repeating: "•", count: 6))
                     .font(Theme.sans(16))
                     .kerning(2.5)
+                    .lineLimit(1)
                     .foregroundStyle(Color.ink)
                     .accessibilityLabel(Text(.detailPassword))
             }

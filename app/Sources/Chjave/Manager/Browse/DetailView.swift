@@ -192,9 +192,10 @@ struct DetailView: View {
                         .lineLimit(2)
                         .frame(minHeight: 22)
                 } else {
-                    Text(verbatim: String(repeating: "•", count: 20))
+                    Text(verbatim: String(repeating: "•", count: 12))
                         .font(Theme.sans(18))
                         .kerning(2.5)
+                        .lineLimit(1)
                         .foregroundStyle(Color.ink)
                         .frame(height: 22)
                         .accessibilityLabel(Text(.detailPassword))
@@ -257,36 +258,48 @@ struct DetailHead<Buttons: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(alignment: .bottom, spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
-                    kicker
-                        .font(Theme.mono(10.5))
-                        .textCase(.uppercase)
-                        .kerning(0.84)
-                        .foregroundStyle(Color.secondaryInk)
-                        .frame(height: 16)
-                    Text(verbatim: title)
-                        .font(Theme.sans(24, weight: .semibold))
-                        .kerning(-0.24)
-                        .foregroundStyle(Color.ink)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .frame(height: 30)
-                    if let detail {
-                        Text(detail)
-                            .font(Theme.sans(13))
-                            .foregroundStyle(Color.secondaryInk)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+            // Beside the title, or under it when the column is narrow.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .bottom, spacing: 8) {
+                    words
+                    Spacer(minLength: 12)
+                    buttons().fixedSize()
                 }
-                Spacer(minLength: 12)
-                buttons()
+                VStack(alignment: .leading, spacing: 12) {
+                    words
+                    HStack(spacing: 8) { buttons() }
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, 28)
             .padding(.trailing, 24)
             .padding(.top, 18)
             .padding(.bottom, 16)
             Rule(strong: true)
+        }
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            kicker
+                .font(Theme.mono(10.5))
+                .textCase(.uppercase)
+                .kerning(0.84)
+                .foregroundStyle(Color.secondaryInk)
+                .frame(height: 16)
+            Text(verbatim: title)
+                .font(Theme.sans(24, weight: .semibold))
+                .kerning(-0.24)
+                .foregroundStyle(Color.ink)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .frame(height: 30)
+            if let detail {
+                Text(detail)
+                    .font(Theme.sans(13))
+                    .foregroundStyle(Color.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 }
@@ -305,7 +318,8 @@ private struct FieldRow<Label: View, Value: View, Actions: View>: View {
                 value()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            actions()
+            // The actions are read whole: the value is what gets cut.
+            actions().fixedSize()
         }
         .padding(.vertical, 13)
     }
@@ -363,48 +377,28 @@ private struct MetaBlock: View {
     let openHistory: () -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: 32) {
-            if let last = detail.versions.first {
-                column(.detailModified) {
-                    let isMine = last.author == detail.author
-                    Avatar(name: last.author, solid: isMine)
-                    Text(
-                        .detailModifiedValue(
-                            when: Formats.moment(last.date), who: isMine ? String(localized: .detailYou) : last.author))
+        // On one line, or on two when the column is narrow.
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 32) {
+                modified
+                readers
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: 6) {
+                    versions
+                    file.frame(idealWidth: 150)
                 }
             }
-            if !detail.readers.isEmpty {
-                column(.detailReaders) {
-                    HStack(spacing: 4) {
-                        ForEach(detail.readers, id: \.fingerprint) { reader in
-                            Avatar(name: reader.userId, solid: isOwn(reader))
-                                .help(reader.userId.isEmpty ? reader.fingerprint : reader.userId)
-                        }
-                    }
-                    Text(entry.folder.isEmpty ? .detailReadersRoot : .detailReadersFolder(folder: entry.folder))
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .top, spacing: 16) {
+                    modified
+                    Spacer(minLength: 0)
+                    versions.fixedSize()
                 }
-            }
-            Spacer(minLength: 0)
-            VStack(alignment: .trailing, spacing: 6) {
-                if detail.versions.isEmpty {
-                    SystemLabel(verbatim: " ")
-                } else {
-                    Button(action: openHistory) {
-                        HStack(spacing: 6) {
-                            SystemLabel(.detailVersions(count: detail.versions.count), color: .ink)
-                            KeyCap(key: "⌘Y")
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(PressedStyle())
-                    .help(Text(.menuBarHistory))
+                HStack(alignment: .bottom, spacing: 16) {
+                    readers.layoutPriority(1)
+                    Spacer(minLength: 0)
+                    file
                 }
-                Text(verbatim: entry.path + ".gpg")
-                    .font(Theme.mono(12, weight: .regular))
-                    .foregroundStyle(Color.secondaryInk)
-                    .lineLimit(1)
-                    .truncationMode(.head)
-                    .frame(height: 20)
             }
         }
         .padding(.leading, 28)
@@ -414,6 +408,60 @@ private struct MetaBlock: View {
         .frame(maxWidth: .infinity)
         .background(Color.surface)
         .overlay(alignment: .top) { Rule() }
+    }
+
+    @ViewBuilder
+    private var modified: some View {
+        if let last = detail.versions.first {
+            column(.detailModified) {
+                let isMine = last.author == detail.author
+                Avatar(name: last.author, solid: isMine)
+                Text(
+                    .detailModifiedValue(
+                        when: Formats.moment(last.date), who: isMine ? String(localized: .detailYou) : last.author))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var readers: some View {
+        if !detail.readers.isEmpty {
+            column(.detailReaders) {
+                HStack(spacing: 4) {
+                    ForEach(detail.readers, id: \.fingerprint) { reader in
+                        Avatar(name: reader.userId, solid: isOwn(reader))
+                            .help(reader.userId.isEmpty ? reader.fingerprint : reader.userId)
+                    }
+                }
+                Text(entry.folder.isEmpty ? .detailReadersRoot : .detailReadersFolder(folder: entry.folder))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var versions: some View {
+        if detail.versions.isEmpty {
+            SystemLabel(verbatim: " ")
+        } else {
+            Button(action: openHistory) {
+                HStack(spacing: 6) {
+                    SystemLabel(.detailVersions(count: detail.versions.count), color: .ink)
+                    KeyCap(key: "⌘Y")
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressedStyle())
+            .help(Text(.menuBarHistory))
+        }
+    }
+
+    private var file: some View {
+        Text(verbatim: entry.path + ".gpg")
+            .font(Theme.mono(12, weight: .regular))
+            .foregroundStyle(Color.secondaryInk)
+            .lineLimit(1)
+            .truncationMode(.head)
+            .frame(height: 20)
     }
 
     private func column(_ label: LocalizedStringResource, @ViewBuilder content: () -> some View) -> some View {

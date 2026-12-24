@@ -6,10 +6,10 @@ import SwiftUI
 /// One line carries the accent: the one the keys act on. In the two-factor view each
 /// line shows its code, live.
 struct EntryListView: View {
+    @Environment(\.listWidth) private var width
     @Bindable var model: ManagerModel
     @FocusState private var isFiltering: Bool
 
-    static let width: CGFloat = 320
 
     var body: some View {
         VStack(spacing: 0) {
@@ -31,7 +31,7 @@ struct EntryListView: View {
                 content(now: .now)
             }
         }
-        .frame(width: Self.width)
+        .frame(width: width)
         .frame(maxHeight: .infinity, alignment: .top)
         .overlay(alignment: .trailing) { Rectangle().fill(Color.hairline).frame(width: 1) }
         // The keyboard goes where the model says, and the model learns when
@@ -73,7 +73,7 @@ struct EntryListView: View {
         case .otp: Text(.sidebarOtp)
         case .dev: Text(.sidebarDev)
         case .recents: Text(.sidebarRecents)
-        case .folder(let folder): Text(verbatim: folder)
+        case .folder(let folder): Text(verbatim: FolderTree.name(of: folder))
         }
     }
 
@@ -297,4 +297,9 @@ private struct CodesClock: View {
         .padding(.vertical, 5)
         .background(Color.surface)
     }
+}
+
+extension EnvironmentValues {
+    /// The width of the list between the sidebar and the detail.
+    @Entry var listWidth: CGFloat = 320
 }

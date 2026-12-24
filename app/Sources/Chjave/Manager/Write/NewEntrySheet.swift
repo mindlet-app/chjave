@@ -15,7 +15,7 @@ struct NewEntrySheet: View {
     typealias Input = NewEntryModel.Input
 
     var body: some View {
-        SheetFrame(kicker: .newKicker, title: Text(.newTitle), width: 680) {
+        SheetFrame(kicker: .newKicker, title: Text(.newTitle), width: 680, focused: focus) {
             HStack(spacing: 10) {
                 Segmented(options: [(.account, .newKindAccount), (.dev, .newKindDev)], selection: $new.kind)
                     .frame(width: 300)
@@ -23,24 +23,28 @@ struct NewEntrySheet: View {
                     .help(Text(.newKindSwitch))
                 Spacer(minLength: 0)
             }
-            if new.canDescribe { describe }
-            name
+            if new.canDescribe { describe.id(Input.describe) }
+            name.id(Input.path)
             switch new.kind {
             case .account:
                 HStack(alignment: .top, spacing: 12) {
-                    Field(.detailUsername, text: $new.username, id: Input.username, focus: $focus)
-                    Field(.detailUrl, text: $new.url, prompt: "https://…", id: Input.url, focus: $focus)
+                    Field(.detailUsername, text: $new.username, id: Input.username, focus: $focus).id(Input.username)
+                    Field(.detailUrl, text: $new.url, prompt: "https://…", id: Input.url, focus: $focus).id(Input.url)
                 }
             case .dev:
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(alignment: .top, spacing: 12) {
                         Field(
                             .newEnv, text: $new.env, prompt: variableFor(path: new.trimmedPath), mono: true,
-                            error: new.envIsInvalid ? .newEnvInvalid : nil, id: Input.env, focus: $focus)
+                            error: new.envIsInvalid ? .newEnvInvalid : nil, id: Input.env, focus: $focus
+                        )
+                        .id(Input.env)
                         Field(
                             .newExpires, text: $new.expires, prompt: "2027-03-01", mono: true,
                             error: new.expiresIsInvalid ? .newExpiresInvalid : nil,
-                            help: new.expiresIsInvalid ? nil : .newExpiresHelp, id: Input.expires, focus: $focus)
+                            help: new.expiresIsInvalid ? nil : .newExpiresHelp, id: Input.expires, focus: $focus
+                        )
+                        .id(Input.expires)
                     }
                     if !new.envIsInvalid, !new.trimmedPath.hasSuffix("/"), !new.trimmedPath.isEmpty {
                         Text(.newEnvHelp(line: Formats.reference(variable: new.variable, path: new.trimmedPath)))
@@ -55,15 +59,19 @@ struct NewEntrySheet: View {
                 label: new.kind == .dev ? .detailValue : .detailPassword, draft: new.password,
                 settings: model.services.generator,
                 prompt: String(localized: new.kind == .dev ? .newValuePrompt : .newPasswordPrompt),
-                showsStrength: new.kind == .account, id: Input.password, focus: $focus)
+                showsStrength: new.kind == .account, id: Input.password, focus: $focus
+            )
+            .id(Input.password)
             if new.kind == .account {
                 TwoFactorField(
                     label: .newOtp, text: $new.otpUri, address: new.otpAddress, problem: new.qrProblem,
                     id: Input.otp, focus: $focus, paste: { model.pasteQr() },
-                    drop: { image in Task { await new.readQr(image) } })
+                    drop: { image in Task { await new.readQr(image) } }
+                )
+                .id(Input.otp)
             }
             // `↵` goes to the next line here; `⌘↵` still creates the entry.
-            TextArea(label: .detailNotes, text: $new.notes, lines: 3, id: Input.notes, focus: $focus)
+            TextArea(label: .detailNotes, text: $new.notes, lines: 3, id: Input.notes, focus: $focus).id(Input.notes)
             if let failure = new.failure { Banner(failure) }
         } info: {
             if !new.readers.isEmpty {
@@ -196,7 +204,15 @@ struct NewEntrySheet: View {
     private func focusName() {
         new.focus = .path
         focus = .path
-        Task { caret = TextSelection(insertionPoint: new.path.endIndex) }
+        Task {
+            // Once now, and once macOS has selected everything: the sheet
+            // scrolls, and its field gets the keyboard a moment later.
+            caret = TextSelection(insertionPoint: new.path.endIndex)
+            try? await Task.sleep(for: .milliseconds(60))
+            guard focus == .path else { return }
+            caret = nil
+            caret = TextSelection(insertionPoint: new.path.endIndex)
+        }
     }
 
     private func isOwn(_ reader: KeyInfo) -> Bool {
