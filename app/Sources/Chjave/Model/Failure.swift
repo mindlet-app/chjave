@@ -68,6 +68,15 @@ struct Failure: Equatable {
         case .Io(let message):
             self.init(label: .errorLabelGeneric, title: .errorUnknownTitle, detail: .errorUnknownDetail)
             technical = message
+        // The engines of the iPhone only: the Mac uses the gpg and git programs.
+        case .PublicKeyMissing(let key):
+            self.init(label: .errorLabelEncryption, title: .errorRecipientUnusableTitle, detail: .errorRecipientUnusableDetail(key: key))
+        case .OpenPgp(let message):
+            self.init(label: .errorLabelDecryption, title: .errorGpgTitle, detail: .errorGpgDetail)
+            technical = message
+        case .AccessDenied(let message), .HostKeyChanged(let message):
+            self.init(label: .errorLabelSync, title: .errorGitTitle, detail: .errorGitDetail)
+            technical = message
         }
     }
 

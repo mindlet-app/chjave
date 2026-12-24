@@ -6,6 +6,9 @@ options:
   bundleIdPrefix: app.mindlet
   deploymentTarget:
     macOS: "15.0"
+    # The AutoFill APIs the iPhone app is built for (save and generate a
+    # password) come with iOS 26.2.
+    iOS: "26.2"
   developmentLanguage: en
   createIntermediateGroups: true
 
@@ -38,6 +41,8 @@ targets:
     platform: macOS
     sources:
       - Sources/Chjave
+      # What the Mac and the iPhone draw the same way: the sign, the accent.
+      - Sources/Shared
       # The GPL asks that its text travel with every copy of the program.
       - path: ../LICENSE
         buildPhase: resources
@@ -74,3 +79,42 @@ targets:
         CODE_SIGN_IDENTITY: "-"
         ENABLE_HARDENED_RUNTIME: YES
         ENABLE_APP_SANDBOX: NO
+
+  # The iPhone app. The same core, with OpenPGP and Git in its own process
+  # (iOS starts no other program), and the colours, icons and fonts of the Mac.
+  ChjaveMobile:
+    type: application
+    platform: iOS
+    sources:
+      - Sources/ChjaveMobile
+      - Sources/Shared
+      - path: Sources/Chjave/Assets.xcassets
+      - path: Sources/Chjave/AppIcon.icon
+      - path: Sources/Chjave/Fonts
+        buildPhase: resources
+      - path: ../LICENSE
+        buildPhase: resources
+    dependencies:
+      - package: ChjaveCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.mindlet.chjave
+        PRODUCT_NAME: Chjave
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        # The keys Xcode has no setting for: the fonts shipped in the app.
+        INFOPLIST_FILE: Sources/ChjaveMobile/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: Chjave
+        INFOPLIST_KEY_NSHumanReadableCopyright: "© 2026 SAS Mindlet"
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_NSFaceIDUsageDescription: "Face ID opens your vault without typing the passphrase of your key."
+        INFOPLIST_KEY_NSCameraUsageDescription: "The camera reads the QR code of a two-factor setup."
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+        SWIFT_EMIT_LOC_STRINGS: YES
+        # Signed by Mindlet's team, so that it runs on an iPhone.
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: H852PCKRZ7

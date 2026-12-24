@@ -103,6 +103,12 @@ fn core(ctx: &Ctx, verb: &str, error: &Error) -> Vec<Line> {
             to_do(m.to_see_what_gpg_says(), &format!("gpg --list-keys {key}")),
         ],
         Error::Gpg { message } => vec![title(m.gpg_failed()), said("gpg", message)],
+        // The command line works with GnuPG and Git as programs: these come
+        // from the in-process engines of the iPhone, and are only named here.
+        Error::PublicKeyMissing { key } => vec![title(m.recipient_unusable(key))],
+        Error::OpenPgp { message } => vec![title(m.gpg_failed()), said("OpenPGP", message)],
+        Error::AccessDenied { detail } => vec![title(m.git_failed()), said("git", detail)],
+        Error::HostKeyChanged { host } => vec![title(m.git_failed()), said("ssh", host)],
         Error::NoKeyFound => vec![title(m.no_key_found())],
         Error::LastOwnKey => vec![title(m.last_own_key())],
         // `NoOtp` normally arrives as `Failure::NoOtp`, with the entry.

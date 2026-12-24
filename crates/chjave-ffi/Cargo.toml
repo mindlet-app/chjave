@@ -22,6 +22,9 @@ required-features = ["bindgen"]
 bindgen = ["uniffi/cli"]
 
 [dependencies]
-chjave-core = { path = "../chjave-core" }
+# `native`: OpenPGP and Git in this process, what the iPhone runs on. One
+# bridge for both apps: the Mac app keeps using the programs.
+chjave-core = { path = "../chjave-core", features = ["native"] }
 thiserror = "2"
 uniffi = "0.33"
+zeroize = "1.9.2"

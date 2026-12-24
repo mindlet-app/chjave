@@ -9,9 +9,10 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::backend::Backend;
 use crate::error::{Error, Result};
+use crate::files::write_atomically;
 use crate::git::{Commit, Repository, Side};
-use crate::gpg::Gpg;
 use crate::secret::Secret;
 use zeroize::Zeroizing;
 
@@ -122,6 +123,7 @@ fn files_in(folder: &Path) -> io::Result<Vec<PathBuf>> {
 #[derive(Debug, Clone)]
 pub struct Store {
     root: PathBuf,
+    backend: Backend,
 }
 
 impl Store {
@@ -135,18 +137,34 @@ impl Store {
         home.join(".password-store")
     }
 
-    /// Opens the store at `root`. It must exist.
+    /// Opens the store at `root`, with GnuPG and Git as programs. It must
+    /// exist.
     pub fn open(root: impl Into<PathBuf>) -> Result<Self> {
+        Self::open_with(root, Backend::programs())
+    }
+
+    /// Opens the store at `root`, encrypted and kept in history by `backend`.
+    pub fn open_with(root: impl Into<PathBuf>, backend: Backend) -> Result<Self> {
         let root = root.into();
         if !root.is_dir() {
             return Err(Error::StoreMissing { path: root });
         }
-        Ok(Self { root })
+        Ok(Self { root, backend })
     }
 
     /// Creates an empty store encrypted for `recipients`, optionally as a
     /// Git repository. Does nothing to a store that already exists.
     pub fn create(root: impl Into<PathBuf>, recipients: &[String], with_git: bool) -> Result<Self> {
+        Self::create_with(root, recipients, with_git, Backend::programs())
+    }
+
+    /// [`Store::create`], with `backend`.
+    pub fn create_with(
+        root: impl Into<PathBuf>,
+        recipients: &[String],
+        with_git: bool,
+        backend: Backend,
+    ) -> Result<Self> {
         let root = root.into();
         if recipients.is_empty() {
             return Err(Error::NoRecipients);
@@ -156,7 +174,7 @@ impl Store {
         if !id_file.exists() {
             fs::write(&id_file, recipients.join("\n") + "\n")?;
         }
-        let store = Self { root };
+        let store = Self { root, backend };
         if with_git {
             let repository = store.repository()?;
             repository.init()?;
@@ -167,6 +185,10 @@ impl Store {
 
     pub fn root(&self) -> &Path {
         &self.root
+    }
+
+    pub fn backend(&self) -> &Backend {
+        &self.backend
     }
 
     /// Every entry, sorted by path.
@@ -208,7 +230,7 @@ impl Store {
                 path: path.to_string(),
             });
         }
-        let plaintext = Gpg::find()?.decrypt(&file)?;
+        let plaintext = self.decrypt_file(&file)?;
         Ok(Zeroizing::new(
             String::from_utf8_lossy(&plaintext).into_owned(),
         ))
@@ -240,14 +262,13 @@ impl Store {
             }
             files.push(file);
         }
-        let gpg = Gpg::find()?;
         for ((path, secret), file) in entries.iter().zip(&files) {
             let written = (|| {
                 let recipients = self.recipients(path)?;
                 if let Some(folder) = file.parent() {
                     fs::create_dir_all(folder)?;
                 }
-                gpg.encrypt(secret.to_text().as_bytes(), &recipients, file)
+                self.encrypt_to(file, secret.to_text().as_bytes(), &recipients)
             })();
             if let Err(error) = written {
                 for file in &files {
@@ -322,7 +343,7 @@ impl Store {
         // Checks the name as for any entry: no way out of the store.
         self.file(path)?;
         let encrypted = self.repository()?.file_at(commit, &format!("{path}.gpg"))?;
-        let plaintext = Gpg::find()?.decrypt_data(&encrypted)?;
+        let plaintext = self.backend.crypto.decrypt(&encrypted)?;
         Ok(Secret::parse(&String::from_utf8_lossy(&plaintext)))
     }
 
@@ -397,7 +418,7 @@ impl Store {
                         if let Some(folder) = file.parent() {
                             fs::create_dir_all(folder)?;
                         }
-                        Gpg::find()?.encrypt(secret.to_text().as_bytes(), &recipients, &file)?;
+                        self.encrypt_to(&file, secret.to_text().as_bytes(), &recipients)?;
                         repository.stage(&file, true)?;
                     }
                     None => {
@@ -458,9 +479,8 @@ impl Store {
         if before == after {
             fs::rename(&source, &target)?;
         } else {
-            let gpg = Gpg::find()?;
-            let plaintext = gpg.decrypt(&source)?;
-            gpg.encrypt(&plaintext, &after, &target)?;
+            let plaintext = self.decrypt_file(&source)?;
+            self.encrypt_to(&target, &plaintext, &after)?;
             fs::remove_file(&source)?;
         }
         self.prune(&source);
@@ -541,7 +561,7 @@ impl Store {
                     old.sort();
                     new.sort();
                     if old != new {
-                        again = Some((Gpg::find()?.decrypt(&before)?, new));
+                        again = Some((self.decrypt_file(&before)?, new));
                     }
                 }
                 renamed.push((old_name, new_name));
@@ -587,7 +607,7 @@ impl Store {
                 }
                 match &step.again {
                     Some((plaintext, recipients)) => {
-                        Gpg::find()?.encrypt(plaintext, recipients, &step.after)?;
+                        self.encrypt_to(&step.after, plaintext, recipients)?;
                         fs::remove_file(&step.before)?;
                     }
                     None => fs::rename(&step.before, &step.after)?,
@@ -690,7 +710,6 @@ impl Store {
                 path: folder.to_string(),
             });
         }
-        let gpg = Gpg::find()?;
         let mut affected = Vec::new();
         for entry in self.entries()? {
             let file = self.file(&entry.path)?;
@@ -707,7 +726,7 @@ impl Store {
             }) {
                 continue;
             }
-            let plaintext = gpg.decrypt(&file)?;
+            let plaintext = self.decrypt_file(&file)?;
             let before = fs::read(&file)?;
             affected.push((file, plaintext, before));
         }
@@ -729,7 +748,7 @@ impl Store {
         };
         fs::write(&id_file, recipients.join("\n") + "\n")?;
         for (index, (file, plaintext, _)) in affected.iter().enumerate() {
-            if let Err(error) = gpg.encrypt(plaintext, recipients, file) {
+            if let Err(error) = self.encrypt_to(file, plaintext, recipients) {
                 restore(index);
                 return Err(error);
             }
@@ -783,7 +802,19 @@ impl Store {
 
     /// The Git side of the store.
     pub fn repository(&self) -> Result<Repository> {
-        Repository::at(&self.root)
+        self.backend.repository(&self.root)
+    }
+
+    /// The content of the encrypted `file`. Wiped from memory when dropped.
+    fn decrypt_file(&self, file: &Path) -> Result<Zeroizing<Vec<u8>>> {
+        let ciphertext = fs::read(file)?;
+        self.backend.crypto.decrypt(&ciphertext)
+    }
+
+    /// Encrypts `plaintext` for `recipients` into `file`, in one step.
+    fn encrypt_to(&self, file: &Path, plaintext: &[u8], recipients: &[String]) -> Result<()> {
+        let ciphertext = self.backend.crypto.encrypt(plaintext, recipients)?;
+        write_atomically(file, &ciphertext)
     }
 
     fn write(&self, path: &str, secret: &Secret, message: &str) -> Result<()> {
@@ -796,7 +827,7 @@ impl Store {
         if let Some(folder) = file.parent() {
             fs::create_dir_all(folder)?;
         }
-        Gpg::find()?.encrypt(text.as_bytes(), &recipients, &file)?;
+        self.encrypt_to(&file, text.as_bytes(), &recipients)?;
         self.commit(&file, message)
     }
 

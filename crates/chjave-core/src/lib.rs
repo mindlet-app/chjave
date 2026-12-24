@@ -3,18 +3,25 @@
 //! The command line and the apps are thin layers over this crate.
 
 pub mod audit;
+pub mod backend;
 pub mod change;
+pub mod crypto;
 pub mod dev;
 pub mod error;
+mod files;
 pub mod generate;
 pub mod git;
 pub mod gpg;
 pub mod health;
 pub mod import;
+#[cfg(feature = "native")]
+pub mod openpgp;
 pub mod otp;
 pub mod search;
 pub mod secret;
 pub mod share;
+#[cfg(feature = "native")]
+pub mod ssh;
 pub mod store;
 pub mod usage;
 
