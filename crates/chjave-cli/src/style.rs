@@ -174,6 +174,19 @@ pub fn pad_left(text: &str, width: usize) -> String {
     format!("{}{text}", " ".repeat(missing))
 }
 
+/// `text` without what acts on a terminal instead of being read: escape
+/// sequences, line breaks, marks that reverse the order of the letters. For
+/// what somebody else wrote: the name in a key, the message of a commit.
+pub fn clean(text: &str) -> String {
+    text.chars().filter(|c| !is_hidden(*c)).collect()
+}
+
+/// True for a character that is not seen, but acts on what is.
+pub fn is_hidden(c: char) -> bool {
+    c.is_control()
+        || matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}')
+}
+
 /// The start of `text` that fits in `width` columns, ending with `…` when
 /// something was left out.
 pub fn cut(text: &str, width: usize) -> String {
@@ -329,6 +342,13 @@ const NUIT: (u8, u8, u8) = (0x0B, 0x0C, 0x0F);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_acts_on_the_terminal_is_taken_out() {
+        assert_eq!(clean("Ada\u{1b}[2J\nExample"), "Ada[2JExample");
+        assert_eq!(clean("a\u{202e}b"), "ab");
+        assert_eq!(clean("Édith 🔑"), "Édith 🔑");
+    }
 
     #[test]
     fn a_pipe_gets_text_only() {

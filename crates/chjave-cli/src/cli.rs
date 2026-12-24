@@ -12,7 +12,9 @@ use clap::error::{ContextKind, ContextValue, ErrorKind};
 use clap::{Arg, ArgAction, Args, CommandFactory, Parser, Subcommand, ValueEnum};
 
 use crate::commands::edit::EditArgs;
+use crate::commands::log::LogArgs;
 use crate::commands::mv::MvArgs;
+use crate::commands::restore::RestoreArgs;
 use crate::commands::rm::RmArgs;
 use crate::messages::Messages;
 use crate::style::Line;
@@ -56,6 +58,8 @@ pub enum Command {
     Gen(GenArgs),
     Mv(MvArgs),
     Rm(RmArgs),
+    Log(LogArgs),
+    Restore(RestoreArgs),
     Run(RunArgs),
     Env(EnvArgs),
     Sync,
@@ -80,6 +84,8 @@ impl Command {
             Command::Gen(_) => "gen",
             Command::Mv(_) => "mv",
             Command::Rm(_) => "rm",
+            Command::Log(_) => "log",
+            Command::Restore(_) => "restore",
             Command::Run(_) => "run",
             Command::Env(_) => "env",
             Command::Sync => "sync",

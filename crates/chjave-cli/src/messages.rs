@@ -16,8 +16,10 @@
 //! `messages/`.
 
 mod edit;
+mod log;
 mod mv;
 mod questions;
+mod restore;
 mod rm;
 
 use crate::cli::Field;
@@ -1254,6 +1256,10 @@ impl Messages {
         self.pick("develop", "développer")
     }
 
+    pub fn group_past(&self) -> &'static str {
+        self.pick("history", "historique")
+    }
+
     pub fn group_sync(&self) -> &'static str {
         self.pick("sync", "synchroniser")
     }
@@ -1380,6 +1386,8 @@ impl Messages {
             "edit" => self.edit_about(),
             "mv" => self.mv_about(),
             "rm" => self.rm_about(),
+            "log" => self.log_about(),
+            "restore" => self.restore_about(),
             "gen" => self.pick(
                 "Make a password and print it. It is stored nowhere.",
                 "Fabriquer un mot de passe et l'afficher. Il n'est rangé nulle part.",
@@ -1489,6 +1497,8 @@ impl Messages {
             "edit" => self.edit_examples(),
             "mv" => self.mv_examples(),
             "rm" => self.rm_examples(),
+            "log" => self.log_examples(),
+            "restore" => self.restore_examples(),
             "gen" => vec![
                 ("chjave gen", self.pick("20 characters", "20 caractères")),
                 (
@@ -1660,6 +1670,8 @@ impl Messages {
             ("edit", argument) => self.edit_option(argument),
             ("mv", argument) => self.mv_option(argument),
             ("rm", argument) => self.rm_option(argument),
+            ("log", argument) => self.log_option(argument),
+            ("restore", argument) => self.restore_option(argument),
             ("run" | "env", "env_file") => self.pick(
                 "the file of references (.env.chjave by default)",
                 "le fichier de références (.env.chjave par défaut)",

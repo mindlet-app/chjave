@@ -568,19 +568,19 @@ fn positional_spec(m: &Messages, name: &str, arg: &Arg) -> Option<String> {
 fn action(m: &Messages, command: &str, id: &str) -> String {
     let say = |what: &str| format!(" _message -r {}", shell_word(m.completion_message(what)));
     match (command, id) {
-        ("show" | "edit", "path") => " _chjave_ask entries".to_string(),
+        ("show" | "edit" | "restore", "path") => " _chjave_ask entries".to_string(),
         ("otp", "path") => " _chjave_ask otp".to_string(),
-        ("mv", "from") | ("rm", "path") => " _chjave_ask all".to_string(),
+        ("mv", "from") | ("rm" | "log", "path") => " _chjave_ask all".to_string(),
         ("mv", "to") => " _chjave_ask places".to_string(),
         ("ls", "folder") => " _chjave_ask folders".to_string(),
         ("add", "path") => " _chjave_ask places".to_string(),
-        ("show", "field") => " _chjave_fields".to_string(),
+        ("show" | "restore", "field") => " _chjave_fields".to_string(),
         ("help", "topic") => " _chjave_topics".to_string(),
         ("completion", "shell") => "(zsh)".to_string(),
         ("init", "clone") => "_urls".to_string(),
         (_, "with") => " _chjave_ask with".to_string(),
         (_, "env_file" | "from_file" | "import_key") => "_files".to_string(),
-        (_, "length" | "pin") => say("number"),
+        (_, "length" | "pin" | "limit") => say("number"),
         (_, "expires") => say("date"),
         _ => say("text"),
     }

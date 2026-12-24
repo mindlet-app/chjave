@@ -16,10 +16,14 @@
 
 #[path = "cli/edit.rs"]
 mod edit;
+#[path = "cli/log.rs"]
+mod log;
 #[path = "cli/mv.rs"]
 mod mv;
 #[path = "cli/people.rs"]
 mod people;
+#[path = "cli/restore.rs"]
+mod restore;
 #[path = "cli/rm.rs"]
 mod rm;
 
