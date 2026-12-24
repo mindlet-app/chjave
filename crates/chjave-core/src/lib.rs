@@ -17,6 +17,7 @@ pub mod import;
 #[cfg(feature = "native")]
 pub mod openpgp;
 pub mod otp;
+pub mod overview;
 pub mod search;
 pub mod secret;
 pub mod share;

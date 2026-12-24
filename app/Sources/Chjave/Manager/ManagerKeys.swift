@@ -251,11 +251,12 @@ extension ManagerModel {
         return true
     }
 
-    /// A folder shown for itself: its people.
+    /// A folder shown for itself: what it holds, and its people.
     private func handleFolder(_ stroke: KeyStroke, _ folder: FolderModel) -> Bool {
         switch stroke {
         case KeyStroke(key: .up): folder.moveSelection(by: -1)
         case KeyStroke(key: .down): folder.moveSelection(by: 1)
+        case KeyStroke(key: .enter): open(folder.selectedLine)
         // To the entries of the folder.
         case KeyStroke(key: .tab): moveSelection(by: 1)
         case KeyStroke(key: .delete, command: true): askRemovePerson()
@@ -432,7 +433,7 @@ extension ManagerModel {
         case .copyCode: return isBrowsing && selectedEntry.map { $0.hasOtp != false } ?? false
         // The variable is only known once the entry is decrypted.
         case .copyExport, .copyReference: return isBrowsing && detail.secret?.env?.nonBlank != nil
-        case .openAddress: return isBrowsing && detail.secret?.url?.nonBlank != nil
+        case .openAddress: return isBrowsing && (detail.secret?.url?.nonBlank != nil || folderSite != nil)
         // In the filter field, ⌘⌫ erases what was typed, as everywhere.
         case .delete: return isBrowsing && selectedEntry != nil && !isFiltering
         }
@@ -460,7 +461,7 @@ extension ManagerModel {
         case .copyCode: copyCode()
         case .copyExport: copyExport()
         case .copyReference: copyReference()
-        case .openAddress: openAddress()
+        case .openAddress: if let folderSite { openSite(of: folderSite) } else { openAddress() }
         case .delete: askDelete()
         }
     }

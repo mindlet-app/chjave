@@ -22,7 +22,7 @@ use chjave_core::otp::Totp;
 use chjave_core::secret::Secret;
 use chjave_core::store::{self, Store};
 use chjave_core::usage::{self, Usage};
-use chjave_core::{audit, change, dev, health, import, search, share};
+use chjave_core::{audit, change, dev, health, import, overview, search, share};
 
 uniffi::setup_scaffolding!();
 
@@ -148,6 +148,10 @@ pub struct Entry {
     pub env: Option<String>,
     /// Its expiry, as written: "2027-03-01".
     pub expires: Option<String>,
+    /// The website it opens: "https://github.com", and nothing after it.
+    /// Empty when the entry has none, unknown (nil) until it was decrypted
+    /// once on this machine.
+    pub site: Option<String>,
     /// Pinned by the person, on this machine only.
     pub is_favorite: bool,
 }
@@ -156,6 +160,11 @@ impl Entry {
     fn annotated(entry: store::Entry, usage: &Usage) -> Self {
         let record = usage.record(&entry.path);
         Self {
+            site: record
+                .and_then(|record| record.site.clone())
+                .filter(|site| !site.is_empty())
+                .or_else(|| overview::site_in_name(&entry.name))
+                .or_else(|| record.and_then(|record| record.site.clone())),
             is_favorite: record.is_some_and(|record| record.favorite),
             has_otp: record.and_then(|record| record.has_otp),
             env: record.and_then(|record| record.env.clone()),
@@ -187,6 +196,29 @@ pub struct SearchHit {
     pub name_positions: Vec<u32>,
     /// The same for `entry.folder`: why this entry and not its namesake.
     pub folder_positions: Vec<u32>,
+}
+
+/// What a folder holds, without decrypting anything. Each entry is there once.
+#[derive(uniffi::Record)]
+pub struct FolderOverview {
+    /// The secrets for developers, the one that expires first on top.
+    pub keys: Vec<Entry>,
+    /// The other entries, by subfolder. What sits right in the folder first.
+    pub places: Vec<Place>,
+    /// The last change of anything in the folder. nil without a history.
+    pub last_change: Option<Commit>,
+}
+
+/// A folder right inside the one looked at.
+#[derive(uniffi::Record)]
+pub struct Place {
+    /// "prod". Empty for what sits right in the folder.
+    pub name: String,
+    /// Its path in the store: "clients/indigo/prod".
+    pub folder: String,
+    pub accounts: Vec<Entry>,
+    /// How many secrets for developers are in there.
+    pub keys: u32,
 }
 
 /// The decrypted content of an entry.
@@ -756,6 +788,41 @@ impl Vault {
     /// the store.
     pub fn set_favorite(&self, path: String, favorite: bool) {
         self.remember(|usage| usage.set_favorite(&path, favorite));
+    }
+
+    /// What `folder` holds ("" for the whole store), from what is known of
+    /// its entries. Decrypts nothing.
+    pub fn folder_overview(&self, folder: String) -> Result<FolderOverview> {
+        let usage = self.usage();
+        let found = overview::overview(&folder, &self.store.entries()?, &usage);
+        let annotated = |entries: Vec<store::Entry>| -> Vec<Entry> {
+            entries
+                .into_iter()
+                .map(|entry| Entry::annotated(entry, &usage))
+                .collect()
+        };
+        Ok(FolderOverview {
+            keys: annotated(found.keys),
+            places: found
+                .places
+                .into_iter()
+                .map(|place| Place {
+                    folder: [folder.as_str(), &place.name]
+                        .into_iter()
+                        .filter(|part| !part.is_empty())
+                        .collect::<Vec<_>>()
+                        .join("/"),
+                    accounts: annotated(place.accounts),
+                    keys: place.keys as u32,
+                    name: place.name,
+                })
+                .collect(),
+            // A store without Git still has an overview.
+            last_change: overview::last_change(&self.store, &folder)
+                .ok()
+                .flatten()
+                .map(Commit::from),
+        })
     }
 
     pub fn folders(&self) -> Result<Vec<String>> {

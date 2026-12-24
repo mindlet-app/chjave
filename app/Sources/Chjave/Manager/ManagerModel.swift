@@ -129,8 +129,10 @@ final class ManagerModel {
     /// window until it is written or dropped.
     var importing: ImportModel?
     /// The folder of the sidebar, shown for itself in place of an entry:
-    /// who can decrypt it. Nil once an entry is selected.
+    /// what it holds and who can decrypt it. Nil once an entry is selected.
     var folderDetail: FolderModel?
+    /// The same, kept while one of its entries is looked at.
+    var lastFolder: FolderModel?
     var sheet: Sheet?
 
     private(set) var facts: [String: EntryFacts] = [:]
@@ -363,6 +365,7 @@ final class ManagerModel {
         form = nil
         history = nil
         folderDetail = nil
+        lastFolder = nil
         if case .folder(let folder) = section {
             revealFolder(folder)
             showFolder()
@@ -461,10 +464,12 @@ final class ManagerModel {
         let secret = try await vault.read(path)
         facts[path] = EntryFacts(username: secret.username?.nonBlank, otpUri: secret.otpUri?.nonBlank)
         // The core just learnt whether this entry has a two-factor code, a
-        // variable, an expiry: read the list again if its line said otherwise.
+        // variable, an expiry, a website: read the list again if its line said otherwise.
         let known = vault.entries.first { $0.path == path }
         let hasOtp = secret.otpUri?.nonBlank != nil
-        if known?.hasOtp != hasOtp || known?.env != secret.env?.nonBlank || known?.expires != secret.expires?.nonBlank {
+        if known?.hasOtp != hasOtp || known?.env != secret.env?.nonBlank || known?.expires != secret.expires?.nonBlank
+            || known?.site == nil
+        {
             await vault.reload()
         }
         return secret

@@ -20,6 +20,7 @@ use serde::{Deserialize, Serialize};
 use crate::change::{Change, Kind};
 use crate::error::Result;
 use crate::git::Commit;
+use crate::overview;
 use crate::secret::Secret;
 use crate::store::Entry;
 
@@ -43,6 +44,11 @@ pub struct Record {
     /// Its expiry, as written in the entry: `2027-03-01`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expires: Option<String>,
+    /// The website it opens, `https://github.com`, and nothing after it: the
+    /// rest of an address can hold a token. Empty when the entry has none,
+    /// unknown until decrypted once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub site: Option<String>,
     /// Pinned by the person: shown before the others.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub favorite: bool,
@@ -96,12 +102,14 @@ impl Usage {
     }
 
     /// Notes what decrypting `path` taught: its two-factor code, its
-    /// variable, its expiry. Names and dates only, never a value.
+    /// variable, its expiry, its website. Names and dates only, never a value.
     pub fn learn(&mut self, path: &str, secret: &Secret) {
         let record = self.records.entry(path.to_string()).or_default();
         record.has_otp = Some(secret.has_otp());
         record.env = secret.env().map(str::to_string);
         record.expires = secret.expires().map(str::to_string);
+        let site = secret.url.as_deref().and_then(overview::site);
+        record.site = Some(site.unwrap_or_default());
     }
 
     pub fn is_favorite(&self, path: &str) -> bool {
@@ -408,9 +416,22 @@ mod tests {
         let usage = Usage::load(&file);
         let record = usage.record("perso/github").unwrap();
         assert_eq!((record.count, record.favorite), (3, false));
+        assert_eq!(record.site, None);
         // What an entry does not have is not written.
         usage.save().unwrap();
         assert!(!fs::read_to_string(&file).unwrap().contains("favorite"));
+    }
+
+    #[test]
+    fn learns_the_website_but_not_the_rest_of_the_address() {
+        let mut usage = Usage::default();
+        let secret =
+            Secret::parse("hunter2\nurl: https://ada:s3cret@hooks.example.com/T01/B02?key=abc");
+        usage.learn("a", &secret);
+        usage.learn("b", &Secret::parse("hunter2"));
+        let site = |path| usage.record(path).unwrap().site.clone();
+        assert_eq!(site("a").as_deref(), Some("https://hooks.example.com"));
+        assert_eq!(site("b").as_deref(), Some(""));
     }
 
     #[test]

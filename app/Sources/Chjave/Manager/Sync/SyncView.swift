@@ -199,7 +199,7 @@ private struct JournalRow: View {
                     .frame(width: 44, alignment: .leading)
                 sign(ink).frame(width: 104, alignment: .leading)
                 Avatar(name: line.commit.author, solid: line.isMine, onSelection: isSelected)
-                Text(sentence)
+                Text(line.sentence)
                     .font(Theme.sans(13.5))
                     .foregroundStyle(ink)
                     .lineLimit(1)
@@ -236,14 +236,16 @@ private struct JournalRow: View {
         }
     }
 
+}
+
+extension JournalModel.Line {
     /// The commit message, said as a person would. A commit Chjave did not
     /// write keeps its own words.
-    private var sentence: String {
-        let change = line.change
-        let name = Formats.name(of: line.commit.author)
+    var sentence: String {
+        let name = Formats.name(of: commit.author)
         let fields = ListFormatter.localizedString(byJoining: change.fields.compactMap(Self.field))
         let resource: LocalizedStringResource
-        switch (change.kind, line.isMine) {
+        switch (change.kind, isMine) {
         case (.added, true): resource = .journalYouAdded(path: change.path)
         case (.added, false): resource = .journalOtherAdded(name: name, path: change.path)
         case (.removed, true): resource = .journalYouRemoved(path: change.path)
@@ -273,7 +275,7 @@ private struct JournalRow: View {
         case (.unshared, true): resource = .journalYouUnshared(person: change.previous, folder: Self.folder(change.path))
         case (.unshared, false):
             resource = .journalOtherUnshared(name: name, person: change.previous, folder: Self.folder(change.path))
-        case (.other, _): return line.commit.message
+        case (.other, _): return commit.message
         }
         return String(localized: resource)
     }

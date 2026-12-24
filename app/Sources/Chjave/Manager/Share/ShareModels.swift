@@ -2,35 +2,46 @@ import AppKit
 import ChjaveCore
 import Observation
 
-/// A folder, shown for itself in place of an entry: who can decrypt it.
+/// A folder, shown for itself in place of an entry: what it holds, then who
+/// can decrypt it.
 @MainActor
 @Observable
 final class FolderModel {
     let folder: String
+    let overview: FolderOverviewModel
     private(set) var sharing: FolderSharing?
     private(set) var failure: Failure?
     private(set) var isLoading = false
-    /// The person selected with `↑↓`.
-    private(set) var selection = 0
+    /// Where `↑↓` went last. The line may be gone since: see `selectedLine`.
+    private var cursor: FolderLine?
 
     private let vault: VaultModel
 
     init(folder: String, vault: VaultModel) {
         self.folder = folder
         self.vault = vault
+        overview = FolderOverviewModel(folder: folder, vault: vault)
     }
 
-    /// Asks GnuPG about each key of the folder.
+    /// Reads what the folder holds, then asks GnuPG about each of its keys.
     func load() async {
+        await overview.load()
         isLoading = true
         defer { isLoading = false }
         do {
             sharing = try await vault.sharing(of: folder)
             failure = nil
-            selection = min(selection, max(people.count - 1, 0))
         } catch {
             failure = Failure(error)
         }
+    }
+
+    /// The lines of the overview, then the people.
+    var lines: [FolderLine] { overview.lines + people.indices.map { .person($0) } }
+
+    var selectedLine: FolderLine? {
+        let lines = lines
+        return cursor.flatMap { lines.contains($0) ? $0 : nil } ?? lines.first
     }
 
     var people: [Person] { sharing?.people ?? [] }
@@ -43,17 +54,24 @@ final class FolderModel {
     var entryCount: Int { vault.entries(decidedBy: folder).count }
 
     var selectedPerson: Person? {
-        people.indices.contains(selection) ? people[selection] : nil
+        if case .person(let index) = selectedLine { people[index] } else { nil }
     }
 
-    func select(_ index: Int) {
-        guard people.indices.contains(index) else { return }
-        selection = index
+    func select(_ line: FolderLine) {
+        cursor = line
+    }
+
+    /// Back from an entry: the cursor is on its line, or still on the last
+    /// change that led to it.
+    func comeBack(from path: String) {
+        if selectedLine == .change, overview.changedEntry == path { return }
+        cursor = .entry(path)
     }
 
     func moveSelection(by offset: Int) {
-        guard !people.isEmpty else { return }
-        selection = min(max(selection + offset, 0), people.count - 1)
+        let lines = lines
+        guard let current = selectedLine.flatMap({ lines.firstIndex(of: $0) }) else { return }
+        cursor = lines[min(max(current + offset, 0), lines.count - 1)]
     }
 }
 

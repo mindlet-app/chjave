@@ -186,6 +186,14 @@ struct FooterView: View {
             }
         } else if let folder = model.folderDetail {
             KeyHint(key: "↑↓", action: .footerBrowse)
+            switch folder.selectedLine {
+            case .entry, .change: KeyHintButton(key: "↵", label: .footerOpenEntry) { model.open(folder.selectedLine) }
+            case .place: KeyHintButton(key: "↵", label: .overviewOpenFolder) { model.open(folder.selectedLine) }
+            case .person, nil: EmptyView()
+            }
+            if let site = model.folderSite {
+                KeyHintButton(key: "⌘O", label: .overviewOpenSite) { model.openSite(of: site) }
+            }
             KeyHintButton(key: "⌘⇧A", label: .shareAddPerson) { model.openAddPerson() }
             KeyHintButton(key: "⌘E", label: .folderMove) { model.openMoveFolder() }
             if let person = folder.selectedPerson, !person.isMine {

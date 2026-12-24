@@ -70,6 +70,21 @@ struct BridgeTests {
         #expect(try vault.entries().allSatisfy { !$0.isFavorite })
     }
 
+    @Test func describesAFolderWithoutOpeningAnything() throws {
+        let sandbox = try Sandbox(entries: [
+            "clients/indigo/dev/stripe", "clients/indigo/prod/ovh", "clients/indigo/shop.example.com", "perso/forum",
+        ])
+        let overview = try sandbox.open().folderOverview(folder: "clients/indigo")
+
+        #expect(overview.keys.map(\.name) == ["stripe"])
+        #expect(overview.places.map(\.name) == ["", "dev", "prod"])
+        #expect(overview.places.map(\.folder) == ["clients/indigo", "clients/indigo/dev", "clients/indigo/prod"])
+        #expect(overview.places.first?.accounts.first?.site == "https://shop.example.com")
+        #expect(overview.places.last?.accounts.first?.site == nil)
+        // This store has no Git history.
+        #expect(overview.lastChange == nil)
+    }
+
     @Test func reportsAStoreThatDoesNotExist() {
         #expect {
             _ = try Vault.open(storePath: "/nowhere/chjave-missing-store", dataDir: nil)

@@ -280,7 +280,8 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
                 if let folder = model.folderDetail {
                     facts["folder"] = folder.folder
                     facts["people"] = folder.people.map { "\($0.name) mine=\($0.isMine) checked=\($0.certified != nil)" }
-                    facts["selection"] = folder.selection
+                    facts["lines"] = folder.lines.map { "\($0)" }
+                    facts["selection"] = folder.selectedLine.map { "\($0)" } ?? ""
                     facts["failure"] = folder.failure.map { String(localized: $0.title) } ?? ""
                 }
                 if case .addPerson(let add) = model.sheet {

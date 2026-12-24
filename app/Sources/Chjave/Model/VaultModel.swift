@@ -97,6 +97,12 @@ final class VaultModel {
         }
     }
 
+    /// What `folder` holds, from what is known of its entries.
+    func overview(of folder: String) async throws -> FolderOverview {
+        let vault = try open()
+        return try await Self.background { try vault.folderOverview(folder: folder) }
+    }
+
     /// Who can decrypt `folder`. Asks GnuPG about each key.
     func sharing(of folder: String) async throws -> FolderSharing {
         let vault = try open()

@@ -244,7 +244,8 @@ struct EntryListView: View {
             } else if let lastUsed = entry.lastUsed {
                 String(localized: .listUsed(when: EntryRow.ago(lastUsed)))
             } else {
-                String(localized: .listNeverOpened)
+                // Opened to be read, never copied from.
+                String(localized: entry.hasOtp == nil ? .listNeverOpened : .listNeverUsed)
             }
         return (model.rowsShowFolder || isInBand(entry)) && !entry.folder.isEmpty ? entry.folder + " · " + text : text
     }

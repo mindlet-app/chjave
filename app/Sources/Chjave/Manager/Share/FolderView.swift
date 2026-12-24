@@ -1,13 +1,23 @@
 import ChjaveCore
 import SwiftUI
 
-/// A folder shown for itself: who can decrypt its entries, and what that
-/// means with `pass`, limits included.
+/// A folder shown for itself: what it holds, then who can decrypt its
+/// entries, and what that means with `pass`, limits included.
 struct FolderView: View {
     let model: ManagerModel
     let folder: FolderModel
 
     var body: some View {
+        ScrollViewReader { column($0) }
+            // Opened, renamed, received: what the folder holds is read again.
+            .onChange(of: model.vault.entries) { Task { await folder.overview.load() } }
+            .onChange(of: model.vault.syncStatus?.lastSync) { Task { await folder.overview.load() } }
+    }
+
+    /// Marks the very top of what scrolls.
+    private static let top = "folder.top"
+
+    private func column(_ scroll: ScrollViewProxy) -> some View {
         VStack(spacing: 0) {
             DetailHead(kicker: kicker, title: folder.folder) {
                 ActionButton(title: .folderMove, kind: .secondary, size: .small, key: "⌘E") { model.openMoveFolder() }
@@ -15,6 +25,7 @@ struct FolderView: View {
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
+                    Color.clear.frame(height: 0).id(Self.top)
                     if let failure = folder.failure {
                         Banner(failure).padding(.bottom, 16)
                     }
@@ -22,6 +33,7 @@ struct FolderView: View {
                         Banner(text: Text(.shareMissingKeys(count: folder.missingKeys)), kind: .warning)
                             .padding(.bottom, 16)
                     }
+                    FolderOverviewView(model: model, folder: folder)
                     if let sharing = folder.sharing {
                         HStack {
                             SystemLabel(
@@ -32,12 +44,13 @@ struct FolderView: View {
                         .padding(.bottom, 7)
                         Rule(strong: true)
                         ForEach(Array(sharing.people.enumerated()), id: \.offset) { index, person in
-                            PersonRow(person: person, isSelected: index == folder.selection) {
-                                folder.select(index)
+                            PersonRow(person: person, isSelected: folder.selectedLine == .person(index)) {
+                                folder.select(.person(index))
                                 model.askRemovePerson()
                             }
                             .contentShape(Rectangle())
-                            .onTapGesture { folder.select(index) }
+                            .onTapGesture { folder.select(.person(index)) }
+                            .id(FolderLine.person(index))
                         }
                         if !folder.hasOwnList {
                             inherited(sharing.decidedBy)
@@ -51,6 +64,10 @@ struct FolderView: View {
                 .padding(.bottom, 24)
             }
             .scrollIndicators(.never)
+            .onChange(of: folder.selectedLine, initial: true) { _, line in
+                // The first line comes back with what stands above it.
+                if line == folder.lines.first { scroll.scrollTo(Self.top) } else if let line { scroll.scrollTo(line) }
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }

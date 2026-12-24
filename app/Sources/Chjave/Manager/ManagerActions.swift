@@ -56,7 +56,10 @@ extension ManagerModel {
 
     /// Opens the address of the entry in the browser.
     func openAddress() {
-        guard let address = detail.secret?.url?.nonBlank else { return }
+        if let address = detail.secret?.url?.nonBlank { open(address: address) }
+    }
+
+    func open(address: String) {
         // "github.com" is how people write it; a browser wants a scheme.
         let text = address.contains("://") ? address : "https://" + address
         if let url = URL(string: text) { NSWorkspace.shared.open(url) }
