@@ -40,7 +40,7 @@ if [ -n "$PROFILE" ] && [ "$IDENTITY" = "-" ]; then
     exit 2
 fi
 
-"$ROOT/scripts/build-core.sh"
+"$ROOT/scripts/build-core.sh" --mac
 
 cd "$APP_DIR"
 echo "Xcode project"
