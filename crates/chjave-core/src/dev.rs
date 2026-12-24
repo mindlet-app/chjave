@@ -12,6 +12,7 @@
 //! STRIPE_MODE=test
 //! SENTRY_DSN=chjave://mindlet/dev/sentry#url
 //! APPLE_API_KEY_PATH=chjave://mindlet/dev/apple-asc?file=AuthKey.p8
+//! DATABASE_URL=postgres://app:${DB_PASSWORD}@${DB_HOST:-localhost}/app
 //! ```
 //!
 //! A reference reads `chjave://PATH`, then optionally `?file` and `#PART`:
@@ -22,8 +23,9 @@
 //!   a key file needs. Its part is then `all` unless one is named, and
 //!   `?file=AuthKey.p8` names the file.
 //!
-//! Any other value is passed as written. This module only reads and
-//! checks; `chjave run` decrypts and starts the program.
+//! Any other value is passed as written, once its `${VAR}` are replaced
+//! (see [`crate::expand`]). This module only reads and checks; `chjave run`
+//! decrypts and starts the program.
 
 use std::collections::HashSet;
 use std::fmt;
@@ -32,6 +34,7 @@ use percent_encoding::percent_decode_str;
 use zeroize::Zeroizing;
 
 use crate::error::Result;
+use crate::expand::{self, Letter, Template, TemplateProblem};
 use crate::otp::Totp;
 use crate::secret::Secret;
 
@@ -370,6 +373,8 @@ pub enum Value {
     Plain(String),
     /// Decrypted from the store when the program starts.
     Secret(Reference),
+    /// Holds `${VAR}`: known once the lines above are.
+    Template(Template),
 }
 
 /// What is wrong with a `.env.chjave` file, and on which line.
@@ -393,11 +398,18 @@ pub enum EnvFileProblem {
         name: String,
         problem: ReferenceProblem,
     },
+    /// A `${variable}` in the value of `name`.
+    BadVariable {
+        name: String,
+        variable: String,
+        problem: TemplateProblem,
+    },
 }
 
 /// Reads a `.env.chjave` file: `NAME=value` per line, `#` comments, blank
 /// lines, an optional `export ` before the name, and values in single or
-/// double quotes as `.env` files write them.
+/// double quotes as `.env` files write them. `${VAR}` is kept for later,
+/// except between single quotes, where it is text.
 pub fn parse_env_file(text: &str) -> std::result::Result<Vec<Binding>, EnvFileError> {
     let mut bindings = Vec::new();
     let mut seen = HashSet::new();
@@ -419,17 +431,42 @@ pub fn parse_env_file(text: &str) -> std::result::Result<Vec<Binding>, EnvFileEr
         if !seen.insert(name.to_string()) {
             return Err(fail(EnvFileProblem::Duplicate(name.to_string())));
         }
-        let value = unquote(value.trim())
+        let (written, letters) = unquote(value.trim())
             .ok_or_else(|| fail(EnvFileProblem::Unclosed(name.to_string())))?;
-        let value = match Reference::parse(&value) {
-            Some(Ok(reference)) => Value::Secret(reference),
-            Some(Err(problem)) => {
-                return Err(fail(EnvFileProblem::BadReference {
-                    name: name.to_string(),
-                    problem,
-                }));
+        let bad_reference = |problem| {
+            fail(EnvFileProblem::BadReference {
+                name: name.to_string(),
+                problem,
+            })
+        };
+        let bad_variable = |(variable, problem)| {
+            fail(EnvFileProblem::BadVariable {
+                name: name.to_string(),
+                variable,
+                problem,
+            })
+        };
+        let value = match Template::parse(written, &letters).map_err(bad_variable)? {
+            Some(template) => {
+                if template.is_reference() {
+                    let end = template.reference_end().map_err(|variable| {
+                        bad_variable((variable, TemplateProblem::AfterEntryName))
+                    })?;
+                    // Any entry will do: only its end is checked here.
+                    if let Some(Err(problem)) = Reference::parse(&format!("{SCHEME}x{end}")) {
+                        return Err(bad_reference(problem));
+                    }
+                }
+                Value::Template(template)
             }
-            None => Value::Plain(value),
+            None => {
+                let value: String = letters.iter().map(|letter| letter.char).collect();
+                match Reference::parse(&value) {
+                    Some(Ok(reference)) => Value::Secret(reference),
+                    Some(Err(problem)) => return Err(bad_reference(problem)),
+                    None => Value::Plain(value),
+                }
+            }
         };
         bindings.push(Binding {
             name: name.to_string(),
@@ -440,25 +477,35 @@ pub fn parse_env_file(text: &str) -> std::result::Result<Vec<Binding>, EnvFileEr
     Ok(bindings)
 }
 
-/// The value as `.env` files mean it. `None` for a quote left open.
-fn unquote(value: &str) -> Option<String> {
+/// The value as `.env` files mean it: as written between its quotes, then
+/// letter by letter, those written to be taken as is marked. `None` for a
+/// quote left open.
+fn unquote(value: &str) -> Option<(&str, Vec<Letter>)> {
+    let literal = |char| Letter {
+        char,
+        is_literal: true,
+    };
+    let plain = |char| Letter {
+        char,
+        is_literal: false,
+    };
     if let Some(rest) = value.strip_prefix('\'') {
-        let end = rest.find('\'')?;
-        return Some(rest[..end].to_string());
+        let written = &rest[..rest.find('\'')?];
+        return Some((written, written.chars().map(literal).collect()));
     }
     if let Some(rest) = value.strip_prefix('"') {
-        let mut text = String::new();
-        let mut chars = rest.chars();
-        while let Some(c) = chars.next() {
-            match c {
-                '"' => return Some(text),
-                '\\' => match chars.next()? {
-                    'n' => text.push('\n'),
-                    't' => text.push('\t'),
-                    other => text.push(other),
-                },
-                other => text.push(other),
-            }
+        let mut letters = Vec::new();
+        let mut chars = rest.char_indices();
+        while let Some((at, c)) = chars.next() {
+            letters.push(match c {
+                '"' => return Some((&rest[..at], letters)),
+                '\\' => literal(match chars.next()?.1 {
+                    'n' => '\n',
+                    't' => '\t',
+                    other => other,
+                }),
+                other => plain(other),
+            });
         }
         return None;
     }
@@ -467,7 +514,19 @@ fn unquote(value: &str) -> Option<String> {
         .char_indices()
         .find(|&(i, c)| c == '#' && value[..i].ends_with(char::is_whitespace))
         .map_or(value.len(), |(i, _)| i);
-    Some(value[..end].trim_end().to_string())
+    let written = value[..end].trim_end();
+    let mut letters: Vec<Letter> = written.chars().map(plain).collect();
+    // A backslash is a letter here, as it always was, except in front of a
+    // `${VAR}`: it says to leave it alone.
+    let mut at = 0;
+    while at < letters.len() {
+        if letters[at].char == '\\' && expand::starts_variable(&letters[at + 1..]) {
+            letters.remove(at);
+            letters[at].is_literal = true;
+        }
+        at += 1;
+    }
+    Some((written, letters))
 }
 
 #[cfg(test)]

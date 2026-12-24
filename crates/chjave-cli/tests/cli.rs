@@ -1214,6 +1214,101 @@ fn a_key_file_lives_as_long_as_the_program() {
 }
 
 #[test]
+fn a_value_can_be_made_of_others() {
+    let Some(sandbox) = Sandbox::with_store() else {
+        return;
+    };
+    // A password that looks like everything a shell or a template reads.
+    let hostile = "a${HOME}$(touch pwned)`touch pwned`'\"\\#";
+    sandbox.add_dev("aurore/dev/postgres", hostile, &[]);
+    sandbox.add_dev("aurore/prod/stripe", "sk_live_1", &[]);
+    let project = sandbox.project(
+        "DB_PASSWORD=chjave://aurore/dev/postgres\n\
+         DB_HOST=${DB_HOST:-localhost}\n\
+         DATABASE_URL=postgres://app:${DB_PASSWORD}@${DB_HOST}/app\n\
+         STRIPE_KEY=chjave://aurore/${STAGE}/stripe\n\
+         PRICE='${DB_PASSWORD} costs $5'\n",
+    );
+    let print = [
+        "sh",
+        "-c",
+        "printf '%s\\n' \"$DATABASE_URL\" \"$STRIPE_KEY\" \"$PRICE\"",
+    ];
+    let run = finish(
+        sandbox
+            .chjave()
+            .current_dir(&project)
+            .env("STAGE", "prod")
+            .args(["run", "--"])
+            .args(print),
+        None,
+    );
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert_eq!(
+        run.out,
+        format!("postgres://app:{hostile}@localhost/app\nsk_live_1\n${{DB_PASSWORD}} costs $5\n")
+    );
+    assert!(!project.join("pwned").exists());
+
+    // What holds a secret, or comes from the environment, is masked: the
+    // line of the file is shown instead.
+    let json = finish(
+        sandbox
+            .chjave()
+            .current_dir(&project)
+            .env("STAGE", "prod")
+            .env("DB_HOST", "db.internal")
+            .args(["env", "--json"]),
+        None,
+    );
+    assert!(!json.out.contains("touch pwned"), "{}", json.out);
+    assert!(!json.out.contains("db.internal"), "{}", json.out);
+    let json = json.json();
+    assert_eq!(
+        json[2]["template"],
+        "postgres://app:${DB_PASSWORD}@${DB_HOST}/app"
+    );
+    assert!(json[1].get("value").is_none());
+    assert_eq!(json[3]["path"], "aurore/prod/stripe");
+
+    // STAGE is not set: the variable is named, with its line.
+    let missing = sandbox.run_in(&project, &["run", "--", "true"]);
+    assert_eq!(missing.code, 2, "{}", missing.err);
+    assert!(
+        missing.err.contains("STRIPE_KEY needs STAGE") && missing.err.contains("line 4"),
+        "{}",
+        missing.err
+    );
+    // An entry that does not exist: named as the file writes it, never
+    // with what the environment holds.
+    let absent = finish(
+        sandbox
+            .chjave()
+            .current_dir(&project)
+            .env("STAGE", "s3cret")
+            .args(["run", "--", "true"]),
+        None,
+    );
+    assert_eq!(absent.code, 3, "{}", absent.err);
+    assert!(
+        absent.err.contains("aurore/${STAGE}/stripe"),
+        "{}",
+        absent.err
+    );
+    assert!(!absent.err.contains("s3cret"), "{}", absent.err);
+
+    // Two lines that wait for each other.
+    fs::write(project.join(".env.chjave"), "A=${B}\nB=${A}\n").unwrap();
+    let below = sandbox.run_in(&project, &["env"]);
+    assert_eq!(below.code, 2, "{}", below.err);
+    assert!(
+        below.err.contains("set below it on line 2"),
+        "{}",
+        below.err
+    );
+}
+
+#[test]
 fn run_explains_what_is_wrong() {
     let Some(sandbox) = Sandbox::with_store() else {
         return;

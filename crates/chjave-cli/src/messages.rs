@@ -12,6 +12,8 @@
 //! What a program reads (commands, options, `--field` names, JSON keys)
 //! is not here: it is English everywhere and never changes.
 
+use chjave_core::expand::TemplateProblem;
+
 use crate::cli::Field;
 use crate::commands::add::form::Step;
 use crate::exit::Exit;
@@ -1846,6 +1848,83 @@ impl Messages {
         match self.lang {
             Lang::En => format!("{name}: {path} has nothing in “{part}”."),
             Lang::Fr => format!("{name} : {path} n'a rien dans « {part} »."),
+        }
+    }
+
+    /// What is wrong with a `${variable}` in the value of `name`.
+    pub fn variable_problem(&self, name: &str, variable: &str, problem: TemplateProblem) -> String {
+        match (self.lang, problem) {
+            (Lang::En, TemplateProblem::Unclosed) => {
+                format!("{name}: “${{{variable}” is not closed: a }} is missing.")
+            }
+            (Lang::Fr, TemplateProblem::Unclosed) => {
+                format!("{name} : « ${{{variable} » n'est pas fermé : il manque un }}.")
+            }
+            (Lang::En, TemplateProblem::Unsupported) => format!(
+                "{name}: only ${{{variable}}} and ${{{variable}:-default}} exist. For the text itself, use single quotes."
+            ),
+            (Lang::Fr, TemplateProblem::Unsupported) => format!(
+                "{name} : seuls ${{{variable}}} et ${{{variable}:-défaut}} existent. Pour le texte lui-même, mets des guillemets simples."
+            ),
+            (Lang::En, TemplateProblem::TooDeep) => {
+                format!("{name}: too many defaults inside each other, at {variable}.")
+            }
+            (Lang::Fr, TemplateProblem::TooDeep) => {
+                format!("{name} : trop de valeurs par défaut imbriquées, à {variable}.")
+            }
+            (Lang::En, TemplateProblem::AfterEntryName) => format!(
+                "{name}: ${{{variable}}} can only be in the name of the entry, before ? and #."
+            ),
+            (Lang::Fr, TemplateProblem::AfterEntryName) => format!(
+                "{name} : ${{{variable}}} ne peut être que dans le nom de l'entrée, avant ? et #."
+            ),
+        }
+    }
+
+    pub fn variable_missing(&self, name: &str, missing: &str) -> String {
+        match self.lang {
+            Lang::En => format!(
+                "{name} needs {missing}, which is set neither above it nor in the environment."
+            ),
+            Lang::Fr => format!(
+                "{name} a besoin de {missing}, qui n'est donnée ni plus haut ni dans l'environnement."
+            ),
+        }
+    }
+
+    pub fn variable_below(&self, name: &str, missing: &str, line: usize) -> String {
+        match self.lang {
+            Lang::En => format!(
+                "{name} needs {missing}, set below it on line {line}. A line only sees the ones above it."
+            ),
+            Lang::Fr => format!(
+                "{name} a besoin de {missing}, donnée plus bas, ligne {line}. Une ligne ne voit que celles du dessus."
+            ),
+        }
+    }
+
+    pub fn variable_key_file(&self, name: &str, file: &str) -> String {
+        match self.lang {
+            Lang::En => format!("{name}: {file} is a key file, it cannot be put in another value."),
+            Lang::Fr => format!(
+                "{name} : {file} est un fichier de clé, il ne peut pas entrer dans une autre valeur."
+            ),
+        }
+    }
+
+    pub fn variable_secret_in_name(&self, name: &str, secret: &str) -> String {
+        match self.lang {
+            Lang::En => format!("{name}: {secret} is a secret, it cannot name an entry."),
+            Lang::Fr => {
+                format!("{name} : {secret} est un secret, il ne peut pas nommer une entrée.")
+            }
+        }
+    }
+
+    pub fn variable_too_long(&self, name: &str) -> String {
+        match self.lang {
+            Lang::En => format!("{name} is too long once its variables are replaced."),
+            Lang::Fr => format!("{name} est trop longue une fois ses variables remplacées."),
         }
     }
 

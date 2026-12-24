@@ -46,12 +46,13 @@ pub fn run(ctx: &Ctx, args: &EnvArgs) -> Outcome {
     } else {
         for variable in &variables {
             let row = Line::field(2, &variable.name, NAMES);
-            ctx.out.line(match &variable.source {
-                Some(source) => {
+            ctx.out.line(match (&variable.source, &variable.template) {
+                (Some(source), _) => {
                     row.text(MASK)
                         .dim(format!("  chjave://{}#{}", source.path, source.part.name()))
                 }
-                None => row.text(variable.value.as_str()),
+                (None, Some(template)) => row.text(MASK).dim(format!("  {template}")),
+                (None, None) => row.text(variable.value.as_str()),
             });
         }
         ctx.out.blank();
@@ -68,6 +69,9 @@ struct Json<'a> {
     path: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     part: Option<&'static str>,
+    /// How the file writes a value made of others.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    template: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     value: Option<&'a str>,
 }
@@ -79,8 +83,11 @@ impl<'a> Json<'a> {
             name: &variable.name,
             path: source.map(|source| source.path.as_str()),
             part: source.map(|source| source.part.name()),
+            template: variable.template.as_deref(),
             // A value written in the file is not a secret: always there.
-            value: (reveal || source.is_none()).then_some(variable.value.as_str()),
+            // One made of a secret, or of the environment, may be.
+            value: (reveal || (source.is_none() && variable.template.is_none()))
+                .then_some(variable.value.as_str()),
         }
     }
 }
