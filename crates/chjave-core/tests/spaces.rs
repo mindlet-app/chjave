@@ -181,6 +181,9 @@ fn a_folder_shared_through_its_own_repository() {
     assert_eq!(count, 0);
     theirs.add("work/team/dev/new", &secret("n1")).unwrap();
     theirs.add("mine", &secret("m1")).unwrap();
+    // The folder around a shared one tells what happens in it.
+    let last = theirs.history(1, Some("work")).unwrap();
+    assert_eq!(last[0].change().path, "work/team/dev/new");
     sync(theirs);
 
     // --- Ada receives it, under her own name for the folder

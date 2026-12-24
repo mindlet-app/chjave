@@ -109,7 +109,7 @@ pub fn run(
                 .text(format!("chjave edit {entry}")),
         );
     }
-    if let Some(remote) = remote(store) {
+    if let Some(remote) = remote(store, &place.folder) {
         ctx.err
             .line(Line::more().dim(m.revoke_repository(&who, &remote)));
     }

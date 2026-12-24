@@ -72,7 +72,7 @@
     "message": "Chjave ne répond pas."
   },
   "no_host_detail": {
-    "message": "Le navigateur ne sait pas où le trouver. Lance cette commande dans le terminal, puis rouvre cette fenêtre."
+    "message": "Le navigateur ne sait pas où le trouver. Installe-le dans les réglages de Chjave, Terminal et navigateur, ou avec cette commande. Puis rouvre cette fenêtre."
   },
   "version_title": {
     "message": "Chjave et cette extension sont trop éloignés."

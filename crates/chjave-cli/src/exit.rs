@@ -7,6 +7,8 @@ use std::process::ExitCode;
 
 use chjave_core::Error;
 
+use crate::commands::sync::NotSynced;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Exit {
     Ok = 0,
@@ -40,6 +42,9 @@ impl From<Exit> for ExitCode {
 pub enum Failure {
     /// Something the core reported. `errors` explains it to the person.
     Core(Error),
+    /// A sync that failed when the store has several repositories: which
+    /// ones, and why.
+    InSpaces(NotSynced),
     /// The entry has no two-factor code. The core's `NoOtp` does not say
     /// which entry, so this one does.
     NoOtp { path: String },
@@ -84,7 +89,7 @@ impl Failure {
 
     pub fn exit(&self) -> Exit {
         match self {
-            Failure::Core(error) => family(error),
+            Failure::Core(error) | Failure::InSpaces(NotSynced { error, .. }) => family(error),
             Failure::NoOtp { .. } => Exit::Error,
             Failure::Usage(_) => Exit::Usage,
             Failure::Message { exit, .. } | Failure::Quiet(exit) => *exit,

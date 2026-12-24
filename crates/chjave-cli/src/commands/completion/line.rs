@@ -11,7 +11,8 @@ use std::path::Path;
 use clap::Arg;
 
 use super::{
-    Action, Candidate, Kind, Sources, action, commands, excluded_by, field_names, names_of, topics,
+    Action, Candidate, Kind, Sources, action, commands, excluded_by, field_names, names_of, nested,
+    topics,
 };
 
 /// A word of the line.
@@ -101,8 +102,9 @@ enum Next<'a> {
 /// A command line, read up to the word being typed.
 pub struct Line<'a> {
     command: &'a clap::Command,
-    /// The name of the command; empty for `chjave` itself.
-    name: &'a str,
+    /// The name of the command, `space share` for one inside another; empty
+    /// for `chjave` itself.
+    name: String,
     /// The options there already.
     used: Vec<&'a Arg>,
     /// The arguments without a dash, in order.
@@ -126,7 +128,7 @@ impl<'a> Line<'a> {
     pub fn read(root: &'a clap::Command, words: &[&str]) -> Self {
         let mut line = Self {
             command: root,
-            name: "",
+            name: String::new(),
             used: Vec::new(),
             positionals: Vec::new(),
             next: Next::Nothing,
@@ -147,12 +149,11 @@ impl<'a> Line<'a> {
                 is_over = true;
             } else if !is_over && word.starts_with('-') && word.len() > 1 {
                 waiting = line.option(word);
-            } else if line.name.is_empty()
-                && line.positionals.is_empty()
-                && let Some(command) = root.find_subcommand(word)
+            } else if line.positionals.is_empty()
+                && let Some(command) = line.command.find_subcommand(word)
             {
                 line.command = command;
-                line.name = command.get_name();
+                line.name = nested(&line.name, command);
             } else if line.name == "run" {
                 line.next = Next::Program(index);
                 return line;
@@ -168,7 +169,7 @@ impl<'a> Line<'a> {
                 Some((name, _)) => line.find(name).map_or(Next::Nothing, Next::Value),
                 None => Next::Option,
             },
-            _ if line.name.is_empty() && line.positionals.is_empty() => Next::Command,
+            _ if line.command.has_subcommands() && line.positionals.is_empty() => Next::Command,
             _ if line.name.is_empty() => Next::Search,
             _ if line.name == "run" => Next::Program(before.len()),
             _ => line
@@ -227,8 +228,8 @@ impl<'a> Line<'a> {
             Next::Program(index) => Offer::Program(*index),
             Next::Search => offer(sources.ask(Kind::Entries, typed, self)),
             Next::Command => {
-                let commands = starting(commands(root), typed);
-                offer(if commands.is_empty() {
+                let commands = starting(commands(self.command), typed);
+                offer(if commands.is_empty() && self.name.is_empty() {
                     // Not a command: the words of chjave alone search.
                     sources.ask(Kind::Entries, typed, self)
                 } else {
@@ -244,7 +245,7 @@ impl<'a> Line<'a> {
                     }
                     _ => (String::new(), typed),
                 };
-                let mut wanted = action(self.name, arg.get_id().as_str());
+                let mut wanted = action(&self.name, arg.get_id().as_str());
                 if wanted == Action::KeptFile {
                     wanted = match self.positional("action") {
                         Some("add") => Action::Files,
@@ -415,6 +416,23 @@ mod tests {
         // A number is not something to choose, and `sync` takes nothing.
         assert!(offered(&["gen", "--length", ""]).is_empty());
         assert!(offered(&["sync", ""]).is_empty());
+    }
+
+    #[test]
+    fn a_command_inside_another_is_read_too() {
+        assert_eq!(offered(&["space", "l"]), ["list", "leave"]);
+        assert_eq!(offered(&["space", "--json", "inv"]), ["invite"]);
+        // Not a search: these words are no entry.
+        assert!(offered(&["space", "nothing"]).is_empty());
+        let options = offered(&["space", "leave", "clients", "--"]);
+        assert!(options.contains(&"--force".to_string()), "{options:?}");
+        let options = offered(&["space", "share", "clients", "--url", "x", "--"]);
+        for gone in ["--url", "--name", "--owner"] {
+            assert!(!options.contains(&gone.to_string()), "{gone}: {options:?}");
+        }
+        // A login, not a file as for `share --with`.
+        assert!(offered(&["space", "share", "clients", "--with", ""]).is_empty());
+        assert!(offered(&["space", "accept", "clients", "--fingerprint", ""]).is_empty());
     }
 
     #[test]

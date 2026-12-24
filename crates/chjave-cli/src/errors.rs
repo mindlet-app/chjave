@@ -10,9 +10,11 @@
 //! was decrypted.
 
 use std::env;
+use std::path::Path;
 
 use chjave_core::Error;
 use chjave_core::attachment::LIMIT;
+use chjave_core::git::Repository;
 use chjave_core::store::Store;
 
 use crate::commands::doctor::shell_quote;
@@ -51,11 +53,27 @@ pub fn explain(ctx: &Ctx, verb: &str, failure: &Failure) -> Vec<Line> {
                 .dim(m.to_give_it_one())
                 .text(format!("chjave edit {path}")),
         ],
-        Failure::Core(error) => core(ctx, verb, error),
+        Failure::Core(error) => core(ctx, verb, error, &Store::default_root()),
+        Failure::InSpaces(failed) => {
+            let root = Store::default_root().join(&failed.spaces[0]);
+            let mut lines = core(ctx, verb, &failed.error, &root);
+            let names: Vec<String> = failed
+                .spaces
+                .iter()
+                .map(|space| match space.as_str() {
+                    "" => m.space_personal().to_string(),
+                    space => space.to_string(),
+                })
+                .collect();
+            let which = Line::more().text(m.not_synced(&names, failed.is_partial));
+            lines.insert(1, which);
+            lines
+        }
     }
 }
 
-fn core(ctx: &Ctx, verb: &str, error: &Error) -> Vec<Line> {
+/// `root` is the folder of the repository it is about.
+fn core(ctx: &Ctx, verb: &str, error: &Error, root: &Path) -> Vec<Line> {
     let m = &ctx.m;
     fn title(text: impl Into<String>) -> Line {
         Line::fail().strong(text.into())
@@ -112,7 +130,11 @@ fn core(ctx: &Ctx, verb: &str, error: &Error) -> Vec<Line> {
         // from the in-process engines of the iPhone, and are only named here.
         Error::PublicKeyMissing { key } => vec![title(m.recipient_unusable(key))],
         Error::OpenPgp { message } => vec![title(m.gpg_failed()), said("OpenPGP", message)],
-        Error::AccessDenied { detail } => vec![title(m.git_failed()), said("git", detail)],
+        Error::AccessDenied { detail } => vec![
+            title(m.access_denied()),
+            Line::more().text(m.access_denied_why()),
+            said("git", detail),
+        ],
         Error::HostKeyChanged { host } => vec![title(m.git_failed()), said("ssh", host)],
         Error::NoKeyFound => vec![title(m.no_key_found())],
         Error::LastOwnKey => vec![title(m.last_own_key())],
@@ -131,9 +153,9 @@ fn core(ctx: &Ctx, verb: &str, error: &Error) -> Vec<Line> {
             Line::more().text(m.nothing_to_sync()),
             to_do(m.to_make_it_one(), "chjave init"),
         ],
-        Error::NoRemote => no_remote(ctx),
-        Error::Offline => offline(ctx),
-        Error::Conflict => conflict(ctx),
+        Error::NoRemote => no_remote(ctx, root),
+        Error::Offline => offline(ctx, root),
+        Error::Conflict => conflict(ctx, root),
         Error::Git { message } => vec![title(m.git_failed()), said("git", message)],
         Error::SpaceOverlap { path } => vec![title(m.space_overlap(path))],
         Error::NotAStore => vec![title(m.not_a_store())],
@@ -245,12 +267,10 @@ fn key_locked(ctx: &Ctx, detail: &str) -> Vec<Line> {
     }
 }
 
-fn no_remote(ctx: &Ctx) -> Vec<Line> {
+fn no_remote(ctx: &Ctx, root: &Path) -> Vec<Line> {
     let m = &ctx.m;
-    let root = Store::default_root();
-    let git = format!("git -C {}", shell_quote(&root));
-    let branch = Store::open(&root)
-        .and_then(|store| store.repository())
+    let git = format!("git -C {}", shell_quote(root));
+    let branch = Repository::at(root)
         .and_then(|repository| repository.status())
         .ok()
         .and_then(|status| status.branch)
@@ -268,11 +288,9 @@ fn no_remote(ctx: &Ctx) -> Vec<Line> {
 
 /// Mockup 25: a calm failure. Nothing is lost, and the right answer is
 /// often to do nothing.
-fn offline(ctx: &Ctx) -> Vec<Line> {
+fn offline(ctx: &Ctx, root: &Path) -> Vec<Line> {
     let m = &ctx.m;
-    let repository = Store::open(Store::default_root())
-        .and_then(|store| store.repository())
-        .ok();
+    let repository = Repository::at(root).ok();
     let url = repository
         .as_ref()
         .and_then(|repository| repository.status().ok())
@@ -299,9 +317,9 @@ fn offline(ctx: &Ctx) -> Vec<Line> {
     lines
 }
 
-fn conflict(ctx: &Ctx) -> Vec<Line> {
+fn conflict(ctx: &Ctx, root: &Path) -> Vec<Line> {
     let m = &ctx.m;
-    let git = format!("git -C {}", shell_quote(&Store::default_root()));
+    let git = format!("git -C {}", shell_quote(root));
     let mut lines = vec![Line::fail().strong(m.conflict()), Line::new()];
     lines.extend(section(m.what_happened(), [m.conflict_why()]));
     lines.push(Line::new());

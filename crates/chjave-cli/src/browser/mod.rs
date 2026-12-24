@@ -5,9 +5,16 @@
 //! (developer.chrome.com/docs/extensions/develop/concepts/native-messaging):
 //!
 //! - [`install`] writes that file for each browser, when the person asks;
+//! - [`extension`] keeps the copy the browsers load, when Chjave.app brings
+//!   it;
 //! - [`host`] is `chjave` started by the browser: it reads one question,
 //!   gives one answer, and ends. Nothing listens in between.
 
+use std::env;
+use std::io;
+use std::path::{Path, PathBuf};
+
+pub mod extension;
 pub mod host;
 pub mod install;
 
@@ -43,6 +50,37 @@ pub fn is_allowed(caller: &str) -> bool {
         .strip_prefix(SCHEME)
         .map(|id| id.strip_suffix('/').unwrap_or(id))
         .is_some_and(|id| EXTENSIONS.contains(&id))
+}
+
+/// Where Chjave.app holds this program, from the app itself.
+const IN_APP: &str = "Contents/Helpers/chjave";
+
+/// Whether `path` is written as the place of this program in an app.
+pub fn is_app_path(path: &Path) -> bool {
+    path.ends_with(IN_APP)
+        && path
+            .ancestors()
+            .nth(3)
+            .and_then(Path::extension)
+            .is_some_and(|extension| extension == "app")
+}
+
+/// The place of `program` in Chjave.app, links followed. None when it does
+/// not come from the app.
+pub fn in_app(program: &Path) -> Option<PathBuf> {
+    program
+        .canonicalize()
+        .ok()
+        .filter(|program| is_app_path(program))
+}
+
+/// Where this program is, to be started again from there. A link is kept as
+/// it is: `/opt/homebrew/bin/chjave` stays through the updates, what it
+/// points to does not. The one of the app is named by its place in the app:
+/// the link to it may be taken away.
+pub fn this_program() -> io::Result<PathBuf> {
+    let program = std::path::absolute(env::current_exe()?)?;
+    Ok(in_app(&program).unwrap_or(program))
 }
 
 #[cfg(test)]
@@ -92,6 +130,17 @@ mod tests {
             env!("CARGO_PKG_VERSION"),
             "a new version of Chjave: write it in browser/extension/manifest.json too"
         );
+    }
+
+    #[test]
+    fn the_program_of_an_app_is_known_by_its_place() {
+        let is = |path: &str| is_app_path(Path::new(path));
+        assert!(is("/Applications/Chjave.app/Contents/Helpers/chjave"));
+        assert!(is("/Users/ada/Apps/Chjave 2.app/Contents/Helpers/chjave"));
+        assert!(!is("/Applications/Chjave.app/Contents/MacOS/Chjave"));
+        assert!(!is("/Users/ada/Contents/Helpers/chjave"));
+        assert!(!is("/Users/ada/.cargo/bin/chjave"));
+        assert!(!is("chjave"));
     }
 
     #[test]

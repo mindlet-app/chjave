@@ -14,7 +14,7 @@ use clap::ValueEnum;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::{EXTENSIONS, HOST_NAME, origin};
+use super::{EXTENSIONS, HOST_NAME, is_app_path, origin};
 
 /// The browsers Chjave knows, all built on Chromium.
 #[derive(ValueEnum, Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -135,6 +135,42 @@ pub fn install(browser: Browser, support: &Path, program: &Path) -> io::Result<P
     Ok(file)
 }
 
+/// Makes the file name `program` again, after the app was moved or brought up
+/// to date. False when there was nothing to do.
+///
+/// Only a file Chjave.app wrote is touched, and only when it no longer
+/// works: one that names another `chjave` is a choice of the person, and one
+/// open to another extension is not ours.
+pub fn repair(browser: Browser, support: &Path, program: &Path) -> io::Result<bool> {
+    let State::Broken {
+        program: Some(named),
+    } = state(browser, support)
+    else {
+        return Ok(false);
+    };
+    let is_stale = named == program || !can_run(&named);
+    if is_app_path(&named) && is_stale && is_ours(&fs::read(browser.file(support))?) {
+        install(browser, support, program)?;
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+/// Whether Chjave wrote this file, now or in an older version: our name, and
+/// no extension but ours.
+fn is_ours(text: &[u8]) -> bool {
+    let written: Value = serde_json::from_slice(text).unwrap_or_default();
+    let ours: Vec<String> = EXTENSIONS.iter().map(|id| origin(id)).collect();
+    written["name"] == HOST_NAME
+        && written["allowed_origins"].as_array().is_some_and(|list| {
+            !list.is_empty()
+                && list.iter().all(|one| {
+                    one.as_str()
+                        .is_some_and(|one| ours.iter().any(|ours| ours == one))
+                })
+        })
+}
+
 /// Takes the file away. False when there was none. The folder stays: it
 /// belongs to the browser, and other programs have theirs there.
 pub fn uninstall(browser: Browser, support: &Path) -> io::Result<bool> {
@@ -171,7 +207,10 @@ pub fn place(program: &Path) -> Place {
     let text = program.to_string_lossy();
     if text.starts_with("/Volumes/") || text.contains("/AppTranslocation/") {
         Place::Passing
-    } else if text.contains("/target/debug/") || text.contains("/target/release/") {
+    } else if ["/target/debug/", "/target/release/", "/Build/Products/"]
+        .iter()
+        .any(|folder| text.contains(folder))
+    {
         Place::BuildFolder
     } else {
         Place::Lasting
@@ -288,6 +327,38 @@ mod tests {
     }
 
     #[test]
+    fn an_app_that_moved_is_found_again() {
+        let support = support();
+        let new = this_program();
+        let on = State::On {
+            program: new.clone(),
+        };
+        let now = || state(Browser::Chrome, support.path());
+        let repair = || repair(Browser::Chrome, support.path(), &new).unwrap();
+        // Never set up: nothing is added.
+        assert!(!repair());
+        assert_eq!(now(), State::Off);
+
+        let moved = support.path().join("Chjave.app/Contents/Helpers/chjave");
+        install(Browser::Chrome, support.path(), &moved).unwrap();
+        assert!(repair());
+        assert_eq!(now(), on);
+        assert!(!repair(), "it works: nothing to do");
+
+        // The `chjave` of the person, gone: theirs to put right.
+        let other = support.path().join("bin/chjave");
+        install(Browser::Chrome, support.path(), &other).unwrap();
+        assert!(!repair());
+
+        // Open to another extension: not ours.
+        let mut written = manifest(&moved);
+        written["allowed_origins"] =
+            json!(["chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/"]);
+        fs::write(Browser::Chrome.file(support.path()), written.to_string()).unwrap();
+        assert!(!repair());
+    }
+
+    #[test]
     fn a_place_that_will_not_last_is_known() {
         let place = |path: &str| place(Path::new(path));
         assert_eq!(place("/opt/homebrew/bin/chjave"), Place::Lasting);
@@ -304,5 +375,9 @@ mod tests {
             Place::Passing
         );
         assert_eq!(place("/src/chjave/target/debug/chjave"), Place::BuildFolder);
+        assert_eq!(
+            place("/src/app/build/Build/Products/Debug/Chjave.app/Contents/Helpers/chjave"),
+            Place::BuildFolder
+        );
     }
 }

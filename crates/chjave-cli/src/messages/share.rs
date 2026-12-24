@@ -290,7 +290,15 @@ impl Messages {
         }
     }
 
-    pub fn share_why_aloud(&self) -> &'static str {
+    /// Why the name on a key is not enough. `in_space`: it was left in the
+    /// repository of the space, where all its people write.
+    pub fn share_why_aloud(&self, in_space: bool) -> &'static str {
+        if in_space {
+            return self.pick(
+                "Whoever reaches the repository can leave a key there, under any name.",
+                "Qui a accès au dépôt peut y laisser une clé, sous n'importe quel nom.",
+            );
+        }
         self.pick(
             "A file can be swapped on its way, and the name in it proves nothing.",
             "Un fichier peut être échangé en route, et le nom écrit dedans ne prouve rien.",
@@ -343,8 +351,8 @@ impl Messages {
 
     pub fn share_fingerprint_differs_why(&self) -> &'static str {
         self.pick(
-            "Nothing was shared. The file was swapped, or it is an old key: ask its owner.",
-            "Rien n'a été partagé. Le fichier a été échangé, ou c'est une ancienne clé : demande à la personne.",
+            "Nothing was shared. The key was swapped, or it is an old one: ask its owner.",
+            "Rien n'a été partagé. La clé a été échangée, ou elle est ancienne : demande à la personne.",
         )
     }
 
@@ -367,6 +375,14 @@ impl Messages {
         self.pick(
             "Of the other folders, whoever has the repository only sees the names of the entries.",
             "Des autres dossiers, qui a le dépôt ne voit que les noms des entrées.",
+        )
+    }
+
+    /// Before a command.
+    pub fn share_only_this_folder(&self) -> &'static str {
+        self.pick(
+            "To give the repository of this folder alone: ",
+            "Pour donner le dépôt de ce dossier seul : ",
         )
     }
 

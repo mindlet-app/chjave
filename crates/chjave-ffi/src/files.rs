@@ -92,6 +92,12 @@ impl Vault {
     pub fn remove_file(&self, path: String, name: String) -> Result<()> {
         Ok(self.store.detach(&path, &name)?)
     }
+
+    /// Brings back a file that was deleted from an entry, as it was just
+    /// before.
+    pub fn undelete_file(&self, path: String, name: String) -> Result<()> {
+        Ok(self.store.undelete_attachment(&path, &name)?)
+    }
 }
 
 #[uniffi::export]
@@ -114,7 +120,13 @@ pub fn suggested_file_name(name: String) -> String {
     attachment::suggest_name(&name)
 }
 
-/// `name`, or "name (2).pdf" when `taken` holds it, whatever its case.
+/// The one of `taken` a Mac would not tell from `name`, whatever its case.
+#[uniffi::export]
+pub fn taken_file_name(name: String, taken: Vec<String>) -> Option<String> {
+    attachment::taken_name(&name, &taken).cloned()
+}
+
+/// `name`, or "name (2).pdf" when `taken` holds it.
 #[uniffi::export]
 pub fn free_file_name(name: String, taken: Vec<String>) -> String {
     attachment::free_name(&name, &taken)

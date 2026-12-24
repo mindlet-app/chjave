@@ -119,7 +119,7 @@ pub fn suggest_name(name: &str) -> String {
 /// `name`, or the first of "name (2).pdf", "name (3).pdf"… that `taken`
 /// does not hold.
 pub fn free_name(name: &str, taken: &[String]) -> String {
-    let is_free = |name: &str| !taken.iter().any(|other| same_name(other, name));
+    let is_free = |name: &str| taken_name(name, taken).is_none();
     let (stem, extension) = split(name);
     std::iter::once(name.to_string())
         .chain((2..).map(|number| {
@@ -132,6 +132,11 @@ pub fn free_name(name: &str, taken: &[String]) -> String {
         }))
         .find(|name| is_free(name))
         .unwrap_or_default()
+}
+
+/// The one of `taken` that a disk may take for `name`.
+pub fn taken_name<'a>(name: &str, taken: &'a [String]) -> Option<&'a String> {
+    taken.iter().find(|other| same_name(other, name))
 }
 
 /// Two names a disk may take for one: a Mac does not tell "Contract.pdf"

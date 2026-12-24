@@ -84,8 +84,8 @@ impl Messages {
 
     pub fn rm_history_keeps_all(&self) -> &'static str {
         self.pick(
-            "The history keeps them: chjave restore brings them back one by one.",
-            "L'historique les garde : chjave restore les fait revenir une par une.",
+            "The history keeps them. To bring them all back:",
+            "L'historique les garde. Pour tout faire revenir :",
         )
     }
 
@@ -129,6 +129,22 @@ impl Messages {
         match self.lang {
             Lang::En => format!("{folder} is a folder, with {entries}. Nothing was deleted."),
             Lang::Fr => format!("{folder} est un dossier, avec {entries}. Rien n'a été supprimé."),
+        }
+    }
+
+    /// `space` is the folder itself, or one inside it.
+    pub fn rm_is_a_space(&self, folder: &str, space: &str) -> String {
+        match self.lang {
+            Lang::En if folder == space => {
+                format!("{folder} is a space, shared with its own repository. Nothing was deleted.")
+            }
+            Lang::En => format!("{folder} holds the space {space}. Nothing was deleted."),
+            Lang::Fr if folder == space => {
+                format!(
+                    "{folder} est un espace, partagé avec son propre dépôt. Rien n'a été supprimé."
+                )
+            }
+            Lang::Fr => format!("{folder} contient l'espace {space}. Rien n'a été supprimé."),
         }
     }
 

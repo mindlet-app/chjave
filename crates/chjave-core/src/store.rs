@@ -16,11 +16,12 @@ use std::path::{Path, PathBuf};
 
 use crate::attachment::quarantine;
 use crate::backend::Backend;
+use crate::change::Change;
 use crate::error::{Error, Result};
 use crate::files::write_atomically;
 use crate::git::{Commit, Repository, Side};
 use crate::secret::Secret;
-use crate::space::{Space, full_name};
+use crate::space::{Event, Space, full_name};
 use zeroize::Zeroizing;
 
 pub use attachments::Attachment;
@@ -60,6 +61,17 @@ pub struct Version {
     pub path: String,
     /// The space whose history holds it, "" for the store itself.
     pub space: String,
+}
+
+impl Version {
+    /// What the change that made it did, with the names the store uses.
+    pub fn change(&self) -> Change {
+        Event {
+            space: self.space.clone(),
+            commit: self.commit.clone(),
+        }
+        .change_about(&self.path)
+    }
 }
 
 /// One entry of the store, such as "mindlet/github".

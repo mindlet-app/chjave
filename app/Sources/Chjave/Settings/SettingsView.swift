@@ -48,7 +48,7 @@ struct SettingsView: View {
             VStack(spacing: 0) {
                 ForEach(SettingsWindowModel.Section.allCases, id: \.self) { section in
                     SidebarRow(
-                        icon: section.icon, title: Text(section.title), key: "⌘\(section.rawValue + 1)",
+                        icon: section.icon, title: Text(section.shortTitle), key: "⌘\(section.rawValue + 1)",
                         isOn: model.section == section
                     ) { model.section = section }
                 }
@@ -87,6 +87,7 @@ struct SettingsView: View {
         case .sync: SyncSection(model: model)
         case .keys: KeysSection(model: model)
         case .assistant: AssistantSection(assistant: model.services.assistant)
+        case .tools: ToolsSection(tools: model.services.tools)
         case .about: AboutSection(model: model)
         }
     }
@@ -100,8 +101,14 @@ extension SettingsWindowModel.Section {
         case .sync: .settingsSync
         case .keys: .settingsKeys
         case .assistant: .settingsAssistant
+        case .tools: .settingsTools
         case .about: .settingsAbout
         }
+    }
+
+    /// For the sidebar, which is narrow.
+    var shortTitle: LocalizedStringResource {
+        self == .tools ? .settingsToolsShort : title
     }
 
     var icon: ImageResource {
@@ -111,6 +118,7 @@ extension SettingsWindowModel.Section {
         case .sync: .Icons.sync
         case .keys: .Icons.key
         case .assistant: .Icons.bolt
+        case .tools: .Icons.terminal
         case .about: .Icons.info
         }
     }
@@ -120,7 +128,7 @@ extension SettingsWindowModel.Section {
 
 /// A setting: its name and one sentence on the left, its control on the
 /// right, a hairline under it.
-private struct SettingRow<Control: View>: View {
+struct SettingRow<Control: View>: View {
     let title: LocalizedStringResource
     var detail: Text?
     var isLast = false
@@ -158,7 +166,7 @@ extension SettingRow where Control == EmptyView {
 }
 
 /// A value in the mono face, as the system writes it.
-private struct Value: View {
+struct Value: View {
     let text: String
     var quiet = false
 
@@ -169,6 +177,13 @@ private struct Value: View {
             .lineLimit(1)
             .truncationMode(.middle)
             .textSelection(.enabled)
+    }
+}
+
+extension LocalizedStringResource {
+    /// A name that is the same in every language: a provider, a browser.
+    static func verbatim(_ name: String) -> LocalizedStringResource {
+        LocalizedStringResource(String.LocalizationValue(stringLiteral: name))
     }
 }
 
@@ -448,14 +463,14 @@ private struct AssistantSection: View {
         @Bindable var assistant = assistant
         SettingRow(title: .settingsAssistantProviderTitle, detail: Text(.settingsAssistantProviderDetail)) {
             Segmented(
-                options: assistant.providers.map { ($0.id, verbatim($0.name)) },
+                options: assistant.providers.map { ($0.id, .verbatim($0.name)) },
                 selection: Binding(get: { assistant.provider.id }, set: { assistant.choose(provider: $0) })
             )
             .fixedSize()
         }
         SettingRow(title: .settingsAssistantModelTitle, detail: Text(.settingsAssistantModelDetail)) {
             Segmented(
-                options: assistant.provider.models.map { ($0.id, verbatim($0.name)) },
+                options: assistant.provider.models.map { ($0.id, .verbatim($0.name)) },
                 selection: Binding(get: { assistant.model.id }, set: { assistant.choose(model: $0) })
             )
             .fixedSize()
@@ -513,11 +528,6 @@ private struct AssistantSection: View {
         case .folders: .settingsAssistantSharingFoldersDetail
         case .names: .settingsAssistantSharingNamesDetail
         }
-    }
-
-    /// A name that is the same in every language: a provider, a model.
-    private func verbatim(_ name: String) -> LocalizedStringResource {
-        LocalizedStringResource(String.LocalizationValue(stringLiteral: name))
     }
 
     private func save() {

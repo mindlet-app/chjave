@@ -257,6 +257,39 @@ impl Store {
         })
     }
 
+    /// Brings back a file that was deleted from an entry, as it was just
+    /// before, for the people who read the entry today. Fails when the name
+    /// is taken, or when the history knows no such file.
+    pub fn undelete_attachment(&self, path: &str, name: &str) -> Result<()> {
+        let name = check_name(name)?;
+        let there = self.attachments(path)?;
+        if there.iter().any(|file| same_name(&file.name, &name)) {
+            return Err(Error::AttachmentExists { name });
+        }
+        let file = self.files_folder(path).join(format!("{name}.gpg"));
+        let space = self.space_of(path)?;
+        let inside = self.relative(&file);
+        let versions = space
+            .repository
+            .versions(Path::new(space.inside(&inside)))?;
+        let Some(last) = versions.first() else {
+            return Err(Error::AttachmentNotFound { name });
+        };
+        let encrypted = space.repository.file_at(&last.commit.id, &last.file)?;
+        let encrypted = self.for_todays_readers(&file, encrypted);
+        if let Some(folder) = file.parent() {
+            fs::create_dir_all(folder)?;
+        }
+        write_atomically(&file, &encrypted)?;
+        self.record(&[&file], |space| {
+            format!("Add file to {}: {name}", space.inside(path))
+        })
+        .inspect_err(|_| {
+            let _ = fs::remove_file(&file);
+            self.prune(&file);
+        })
+    }
+
     // --------------------------------------------- what follows the entry
 
     /// True when `path` is a file of an entry, not an entry: "a/b.files/x"

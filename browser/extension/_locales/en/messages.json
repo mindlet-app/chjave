@@ -72,7 +72,7 @@
     "message": "Chjave does not answer."
   },
   "no_host_detail": {
-    "message": "The browser does not know where to find it. Run this in the terminal, then open this window again."
+    "message": "The browser does not know where to find it. Install it in the settings of Chjave, Terminal & browser, or with this command. Then open this window again."
   },
   "version_title": {
     "message": "Chjave and this extension are too far apart."

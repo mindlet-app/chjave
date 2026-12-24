@@ -237,14 +237,54 @@ fn files_follow_their_entry() {
         read(store, "old/hosting/ovh", "Contrat signé.pdf"),
         contract
     );
-    // With its folder, too.
-    assert_eq!(store.remove_folder("old").unwrap(), ["old/hosting/ovh"]);
-    assert_eq!(store.lost_with("old").unwrap(), ["old/hosting/ovh"]);
-    store.bring_back("old/hosting/ovh", &version).unwrap();
+    store.remove("old/hosting/ovh").unwrap();
+    assert_eq!(
+        store.undelete("old/hosting/ovh").unwrap(),
+        ["old/hosting/ovh"]
+    );
     assert_eq!(
         read(store, "old/hosting/ovh", "Contrat signé.pdf"),
         contract
     );
+    // With their folder, too: each entry with its own.
+    store.add("old/mon site", &secret("s")).unwrap();
+    store
+        .attach("old/mon site", &[file("codes: a.txt", b"1 2 3")])
+        .unwrap();
+    let both = ["old/hosting/ovh", "old/mon site"];
+    assert_eq!(store.remove_folder("old").unwrap(), both);
+    assert_eq!(store.lost_with("old").unwrap(), both);
+    assert_eq!(store.undelete("old").unwrap(), both);
+    assert_eq!(
+        read(store, "old/hosting/ovh", "Contrat signé.pdf"),
+        contract
+    );
+    assert_eq!(read(store, "old/mon site", "codes: a.txt"), b"1 2 3");
+    let told = store.history(1, Some("old/mon site")).unwrap();
+    assert_eq!(told[0].commit.message, "Restore old/mon site");
+    store.remove("old/mon site").unwrap();
+    assert!(is_clean(&root));
+
+    // --- one file, deleted alone
+    store
+        .detach("old/hosting/ovh", "Contrat signé.pdf")
+        .unwrap();
+    assert!(names(store, "old/hosting/ovh").is_empty());
+    store
+        .undelete_attachment("old/hosting/ovh", "Contrat signé.pdf")
+        .unwrap();
+    assert_eq!(
+        last_message(&root),
+        "Add file to old/hosting/ovh: Contrat signé.pdf"
+    );
+    assert_eq!(
+        read(store, "old/hosting/ovh", "Contrat signé.pdf"),
+        contract
+    );
+    let again = store.undelete_attachment("old/hosting/ovh", "contrat signé.pdf");
+    assert!(matches!(again, Err(Error::AttachmentExists { .. })));
+    let never = store.undelete_attachment("old/hosting/ovh", "never.pdf");
+    assert!(matches!(never, Err(Error::AttachmentNotFound { .. })));
     assert!(is_clean(&root));
 
     // --- everything comes back when the change cannot be recorded

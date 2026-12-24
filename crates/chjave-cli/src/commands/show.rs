@@ -11,6 +11,7 @@ use chjave_core::dev::{Day, Expiry};
 use chjave_core::git::Commit;
 use chjave_core::otp::Totp;
 use chjave_core::secret::Secret;
+use chjave_core::space::Event;
 use chjave_core::store::Store;
 use serde::Serialize;
 
@@ -18,6 +19,7 @@ use super::{DOT, MASK, copied_line, copy};
 use crate::cli::{Field, ShowArgs};
 use crate::context::{self, Ctx};
 use crate::exit::{Exit, Failure, Outcome};
+use crate::history::Kind;
 use crate::readers::Readers;
 use crate::style::{Line, Role, clean};
 
@@ -228,6 +230,10 @@ fn filled(value: &Option<String>) -> Option<&str> {
 /// The last change of an entry in the history of the store. Nothing is
 /// decrypted: Git knows who touched the file and when.
 pub fn last_change(store: &Store, path: &str) -> Option<Commit> {
-    let last = store.history(1, Some(path)).ok()?.pop()?;
-    Some(last.commit)
+    // The day its folder got a repository of its own, it was only copied
+    // there. Who wrote it before is in the history of the store.
+    let copied = |event: &Event| event.change().kind == Kind::Opened;
+    let events = store.history(3, Some(path)).ok()?;
+    let last = events.iter().position(|event| !copied(event)).unwrap_or(0);
+    events.into_iter().nth(last).map(|event| event.commit)
 }

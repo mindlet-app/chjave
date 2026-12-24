@@ -23,6 +23,7 @@ mod questions;
 mod restore;
 mod rm;
 mod share;
+mod space;
 
 use chjave_core::expand::TemplateProblem;
 
@@ -1207,6 +1208,20 @@ impl Messages {
         }
     }
 
+    pub fn access_denied(&self) -> &'static str {
+        self.pick(
+            "The repository does not let you in.",
+            "Le dépôt ne t'ouvre pas.",
+        )
+    }
+
+    pub fn access_denied_why(&self) -> &'static str {
+        self.pick(
+            "It is gone, or you do not have access to it.",
+            "Il n'existe plus, ou tu n'y as pas accès.",
+        )
+    }
+
     pub fn not_a_store(&self) -> String {
         self.pick(
             "This repository holds no passwords.",
@@ -1302,6 +1317,11 @@ impl Messages {
 
     pub fn help_commands(&self) -> &'static str {
         self.pick("Commands", "Commandes")
+    }
+
+    /// The commands a command has: those of `chjave space`.
+    pub fn help_actions(&self) -> &'static str {
+        self.pick("Actions", "Actions")
     }
 
     pub fn help_options(&self) -> &'static str {
@@ -1466,6 +1486,9 @@ impl Messages {
             "restore" => self.restore_about(),
             "share" => self.share_about(),
             "file" => self.file_about(),
+            "space" => self.space_about(""),
+            // An action of `chjave space`: "space invite".
+            action if action.starts_with("space ") => self.space_about(&action[6..]),
             "gen" => self.pick(
                 "Make a password and print it. It is stored nowhere.",
                 "Fabriquer un mot de passe et l'afficher. Il n'est rangé nulle part.",
@@ -1587,6 +1610,8 @@ impl Messages {
             "restore" => self.restore_examples(),
             "share" => self.share_examples(),
             "file" => self.file_examples(),
+            "space" => self.space_examples(""),
+            action if action.starts_with("space ") => self.space_examples(&action[6..]),
             "gen" => vec![
                 ("chjave gen", self.pick("20 characters", "20 caractères")),
                 (
@@ -1802,6 +1827,9 @@ impl Messages {
             ("restore", argument) => self.restore_option(argument),
             ("share", argument) => self.share_option(argument),
             ("file", argument) => self.file_option(argument),
+            (action, argument) if action.starts_with("space ") => {
+                self.space_option(&action[6..], argument)
+            }
             ("run" | "env", "env_file") => self.pick(
                 "the file of references (.env.chjave by default)",
                 "le fichier de références (.env.chjave par défaut)",
@@ -1911,6 +1939,13 @@ impl Messages {
         }
     }
 
+    pub fn browser_no_extension(&self, folder: &str) -> String {
+        match self.lang {
+            Lang::En => format!("I could not put the extension in {folder}."),
+            Lang::Fr => format!("Je n'ai pas pu mettre l'extension dans {folder}."),
+        }
+    }
+
     pub fn browser_next(&self) -> &'static str {
         self.pick(
             "What is left, in the browser, once:",
@@ -1918,18 +1953,22 @@ impl Messages {
         )
     }
 
-    /// Adding the extension by hand: no program can do it.
-    pub fn browser_steps(&self, page: &str) -> [String; 3] {
+    /// Adding the extension by hand: no program can do it. `folder` is the
+    /// copy the app brought; without one, it is in the project.
+    pub fn browser_steps(&self, page: &str, folder: Option<&str>) -> [String; 3] {
+        let folder = folder.unwrap_or(self.pick(
+            "browser/extension of the project",
+            "browser/extension du projet",
+        ));
         match self.lang {
             Lang::En => [
                 format!("1. open {page} and turn on Developer mode"),
-                "2. Load unpacked, then the folder browser/extension of the project".to_string(),
+                format!("2. Load unpacked, then the folder {folder}"),
                 "3. on a sign-in page, press ⌥⇧Space".to_string(),
             ],
             Lang::Fr => [
                 format!("1. ouvre {page} et active le mode développeur"),
-                "2. Charger l'extension non empaquetée, puis le dossier browser/extension du projet"
-                    .to_string(),
+                format!("2. Charger l'extension non empaquetée, puis le dossier {folder}"),
                 "3. sur une page de connexion, appuie sur ⌥⇧Espace".to_string(),
             ],
         }
@@ -1946,6 +1985,7 @@ impl Messages {
         match kind {
             "otp" => self.pick("entries with a 2fa code", "entrées avec un code 2fa"),
             "folders" | "places" => self.pick("folders", "dossiers"),
+            "spaces" => self.pick("spaces", "espaces"),
             "with" => self.pick("dev secrets and folders", "secrets de dev et dossiers"),
             "all" => self.pick("entries and folders", "entrées et dossiers"),
             "versions" => self.pick("versions", "versions"),
@@ -1994,6 +2034,11 @@ impl Messages {
             "new" => self.pick("name of the new entry", "nom de la nouvelle entrée"),
             "number" => self.pick("a number", "un nombre"),
             "date" => self.pick("a day, 2027-03-01", "un jour, 2027-03-01"),
+            "login" => self.pick("a GitHub account", "un compte GitHub"),
+            "fingerprint" => self.pick(
+                "the fingerprint they read to you",
+                "l'empreinte qu'on te lit",
+            ),
             "text" => self.pick("text", "texte"),
             _ => self.pick("value", "valeur"),
         }

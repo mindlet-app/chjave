@@ -19,6 +19,7 @@ use crate::commands::mv::MvArgs;
 use crate::commands::restore::RestoreArgs;
 use crate::commands::rm::RmArgs;
 use crate::commands::share::ShareArgs;
+use crate::commands::space::SpaceArgs;
 use crate::messages::Messages;
 use crate::style::Line;
 
@@ -65,6 +66,7 @@ pub enum Command {
     Restore(RestoreArgs),
     Share(ShareArgs),
     File(FileArgs),
+    Space(SpaceArgs),
     Run(RunArgs),
     Env(EnvArgs),
     Hook(HookArgs),
@@ -95,6 +97,7 @@ impl Command {
             Command::Restore(_) => "restore",
             Command::Share(_) => "share",
             Command::File(args) => args.action.verb(),
+            Command::Space(_) => "space",
             Command::Run(_) => "run",
             Command::Env(_) => "env",
             Command::Hook(_) => "hook",
@@ -379,9 +382,24 @@ pub fn command(m: &Messages, overview: String) -> clap::Command {
         .mut_args(|arg| translate_arg(m, "", arg))
         .mut_subcommands(|sub| {
             let name = sub.get_name().to_string();
-            sub.about(m.command_about(&name))
-                .help_template(template(m, &name))
-                .mut_args(|arg| translate_arg(m, &name, arg))
+            translate(m, sub, &name)
+        })
+}
+
+/// `name` is what is typed to reach the command: "show", "space share".
+fn translate(m: &Messages, command: clap::Command, name: &str) -> clap::Command {
+    let command = command
+        .about(m.command_about(name))
+        .help_template(template(m, name))
+        .mut_args(|arg| translate_arg(m, name, arg));
+    if !command.has_subcommands() {
+        return command;
+    }
+    command
+        .subcommand_help_heading(m.help_actions())
+        .mut_subcommands(|sub| {
+            let name = format!("{name} {}", sub.get_name());
+            translate(m, sub, &name)
         })
 }
 
@@ -483,7 +501,10 @@ mod tests {
             let m = Messages::new(lang);
             let mut root = command(&m, String::new());
             root.build();
-            for sub in root.get_subcommands() {
+            let commands = root
+                .get_subcommands()
+                .flat_map(|sub| std::iter::once(sub).chain(sub.get_subcommands()));
+            for sub in commands {
                 let name = sub.get_name();
                 assert!(
                     sub.get_about()

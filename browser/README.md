@@ -9,7 +9,15 @@ entry in the page, for Chrome, Brave, Edge, Arc and Chromium on a Mac.
 - The other half is `chjave` itself (`crates/chjave-cli/src/browser`): the
   browser starts it for each question, and it holds the rules.
 
-## Try it
+## Install it
+
+With Chjave.app, nothing to build: Settings › Terminal & browser sets a
+browser up, then shows the folder to load. The app carries `chjave` and this
+extension, copies the extension to
+`~/Library/Application Support/Chjave/browser-extension`, and keeps that copy
+up to date.
+
+## Try it from the code
 
 ```sh
 cargo install --path crates/chjave-cli

@@ -7,6 +7,10 @@
 //! new readers, or take some away: the entry is then encrypted again. That
 //! is said before, with names, and asked. A move that changes nobody asks
 //! nothing.
+//!
+//! A shared folder has a repository of its own (`chjave space`). Going into
+//! one, or out of it, is always asked: each side keeps what it already had
+//! in its history, and no later change takes that back.
 
 use chjave_core::store::Store;
 use clap::Args;
@@ -40,6 +44,10 @@ struct Report<'a> {
     entries: Vec<Moved<'a>>,
     readers_added: Vec<&'a str>,
     readers_removed: Vec<&'a str>,
+    /// The spaces it left and entered, "/" for the store itself. The same
+    /// twice when it stayed in its repository.
+    from_space: &'a str,
+    to_space: &'a str,
     sent: bool,
 }
 
@@ -58,6 +66,7 @@ pub fn run(ctx: &Ctx, args: &MvArgs) -> Outcome {
     let is_folder =
         places::is_folder(&store, from) && (args.from.ends_with('/') || !store.contains(from));
     let to = destination(&store, from, &args.to);
+    let crossing = Crossing::of(&store, from, &to)?;
 
     if from == to {
         ctx.err.line(Line::mark("·").text(m.mv_same(from)));
@@ -68,6 +77,8 @@ pub fn run(ctx: &Ctx, args: &MvArgs) -> Outcome {
                 entries: Vec::new(),
                 readers_added: Vec::new(),
                 readers_removed: Vec::new(),
+                from_space: places::word(&crossing.from),
+                to_space: places::word(&crossing.to),
                 sent: false,
             });
         }
@@ -103,9 +114,14 @@ pub fn run(ctx: &Ctx, args: &MvArgs) -> Outcome {
     }
 
     let effect = Effect::of(&store, is_folder.then_some(from), &moves);
-    if effect.is_felt() {
-        announce(ctx, &effect, from, &to, moves.len(), is_folder);
-        if !question::confirm(ctx, &m.mv_question(&effect.gained_names()), args.yes)? {
+    let is_asked = effect.is_felt() || crossing.is_real();
+    if is_asked {
+        announce(ctx, &effect, &crossing, from, &to, moves.len(), is_folder);
+        if !question::confirm(
+            ctx,
+            &m.mv_question(&effect.gained_names(), effect.is_felt()),
+            args.yes,
+        )? {
             return Ok(Exit::Error);
         }
     }
@@ -131,6 +147,8 @@ pub fn run(ctx: &Ctx, args: &MvArgs) -> Outcome {
             entries: moves.iter().map(|(from, to)| Moved { from, to }).collect(),
             readers_added: effect.gained.iter().map(Reader::label).collect(),
             readers_removed: effect.lost.iter().map(Reader::label).collect(),
+            from_space: places::word(&crossing.from),
+            to_space: places::word(&crossing.to),
             sent: sending.sent,
         });
     }
@@ -144,7 +162,7 @@ pub fn run(ctx: &Ctx, args: &MvArgs) -> Outcome {
     if sending.sent {
         details.push_str(&format!("{DOT}{}", m.word_sent()));
     }
-    if effect.is_felt() && !args.yes {
+    if is_asked && !args.yes {
         ctx.err.blank();
     }
     let same_folder = parent(from) == parent(&to);
@@ -175,6 +193,32 @@ fn destination(store: &Store, from: &str, to: &str) -> String {
 
 fn parent(path: &str) -> &str {
     path.rsplit_once('/').map_or("", |(parent, _)| parent)
+}
+
+/// The repositories on both sides of a move, "" for the one of the store.
+struct Crossing {
+    from: String,
+    to: String,
+}
+
+impl Crossing {
+    fn of(store: &Store, from: &str, to: &str) -> Result<Self, Failure> {
+        let left = store.space_of(from)?.folder;
+        let mut entered = store.space_of(to)?.folder;
+        if !left.is_empty() && left == from {
+            // A space that gets another name on this machine: it takes its
+            // repository along.
+            entered = left.clone();
+        }
+        Ok(Self {
+            from: left,
+            to: entered,
+        })
+    }
+
+    fn is_real(&self) -> bool {
+        self.from != self.to
+    }
 }
 
 /// What a move does to who can read.
@@ -255,8 +299,17 @@ fn labels(readers: &[Reader]) -> Vec<String> {
         .collect()
 }
 
-/// Says who gains and who loses the entries, before anything moves.
-fn announce(ctx: &Ctx, effect: &Effect, from: &str, to: &str, entries: usize, is_folder: bool) {
+/// Says who gains and who loses the entries, and what stays behind, before
+/// anything moves.
+fn announce(
+    ctx: &Ctx,
+    effect: &Effect,
+    crossing: &Crossing,
+    from: &str,
+    to: &str,
+    entries: usize,
+    is_folder: bool,
+) {
     let m = &ctx.m;
     let row = |label: &str| Line::more().dim(pad_right(label, LABELS));
     let again = effect.encrypted_again;
@@ -268,6 +321,9 @@ fn announce(ctx: &Ctx, effect: &Effect, from: &str, to: &str, entries: usize, is
         lines.push(m.mv_locked_out(again));
     } else if !effect.lost.is_empty() {
         lines.push(m.mv_lost(&labels(&effect.lost), again));
+    }
+    if crossing.is_real() {
+        lines.push(m.mv_changes_repository(&crossing.from, &crossing.to, entries));
     }
     for (index, line) in lines.into_iter().enumerate() {
         let start = if index == 0 {
@@ -289,7 +345,7 @@ fn announce(ctx: &Ctx, effect: &Effect, from: &str, to: &str, entries: usize, is
                 String::new()
             }),
     );
-    if effect.is_uniform {
+    if effect.is_uniform && effect.is_felt() {
         ctx.err.line(
             row(m.label_readers())
                 .text(labels(&effect.before).join(", "))
@@ -297,7 +353,15 @@ fn announce(ctx: &Ctx, effect: &Effect, from: &str, to: &str, entries: usize, is
                 .strong(labels(&effect.after).join(", ")),
         );
     }
-    if !effect.lost.is_empty() {
+    if crossing.is_real() {
+        ctx.err.blank();
+        if !crossing.to.is_empty() {
+            let note = m.mv_name_is_seen(&crossing.to);
+            ctx.err.line(Line::more().dim(note));
+        }
+        let note = m.mv_leaves_its_past(&crossing.from, entries);
+        ctx.err.line(Line::more().dim(note));
+    } else if !effect.lost.is_empty() {
         ctx.err.blank();
         ctx.err.line(Line::more().dim(m.mv_lost_keep_the_past()));
     }

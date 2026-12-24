@@ -8,16 +8,18 @@
 use std::io::{self, Write};
 use std::time::Instant;
 
-use chjave_core::git::{Commit, SyncReport};
+use chjave_core::Error;
+use chjave_core::git::SyncReport;
+use chjave_core::space::{self, Event};
 use chjave_core::store::Store;
-use chjave_core::{Error, space};
 use serde::Serialize;
 
-use super::DOT;
+use super::log::{describe, subject};
+use super::{DOT, places};
 use crate::context::{Ctx, load_usage};
 use crate::dates::Clock;
-use crate::exit::{Exit, Outcome};
-use crate::history::{Change, Kind, remote_host, remote_label};
+use crate::exit::{Exit, Failure, Outcome};
+use crate::history::{Kind, remote_host, remote_label};
 use crate::style::{Line, Paint, pad_right};
 
 /// A change of the history, for `--json`.
@@ -26,18 +28,22 @@ pub struct CommitJson {
     id: String,
     author: String,
     date: String,
+    /// The space it was made in, "/" for the store itself: the message
+    /// names things as this space knows them.
+    space: String,
     message: String,
 }
 
 impl CommitJson {
-    pub fn list(clock: &Clock, commits: &[Commit]) -> Vec<Self> {
-        commits
+    pub fn list(clock: &Clock, events: &[Event]) -> Vec<Self> {
+        events
             .iter()
-            .map(|commit| Self {
-                id: commit.id.clone(),
-                author: commit.author.clone(),
-                date: clock.iso(commit.date),
-                message: commit.message.clone(),
+            .map(|event| Self {
+                id: event.commit.id.clone(),
+                author: event.commit.author.clone(),
+                date: clock.iso(event.commit.date),
+                space: places::word(&event.space).to_string(),
+                message: event.commit.message.clone(),
             })
             .collect()
     }
@@ -52,11 +58,17 @@ struct ReportJson {
 pub fn run(ctx: &Ctx) -> Outcome {
     let m = &ctx.m;
     let store = ctx.store()?;
-    let repository = store.repository()?;
-    let remote = repository
-        .status()?
-        .remote_url
-        .map(|url| remote_label(&url));
+    let remotes: Vec<String> = store
+        .space_statuses()?
+        .into_iter()
+        .filter_map(|(_, status)| status.remote_url)
+        .map(|url| remote_label(&url))
+        .collect();
+    let remote = match remotes.as_slice() {
+        [] => None,
+        [one] => Some(one.clone()),
+        several => Some(m.repositories(several.len())),
+    };
 
     // Said at once, so that the terminal never looks frozen while the
     // network answers. Erased as soon as the exchange is over.
@@ -84,9 +96,9 @@ pub fn run(ctx: &Ctx) -> Outcome {
     let heading = |label: String| Line::new().text("  ").strong(pad_right(&label, 12));
     if !report.received.is_empty() {
         let mut authors: Vec<&str> = Vec::new();
-        for commit in &report.received {
-            if !authors.contains(&commit.author.as_str()) {
-                authors.push(&commit.author);
+        for event in &report.received {
+            if !authors.contains(&event.commit.author.as_str()) {
+                authors.push(&event.commit.author);
             }
         }
         ctx.out
@@ -115,16 +127,69 @@ pub fn run(ctx: &Ctx) -> Outcome {
     Ok(Exit::Ok)
 }
 
+/// What a sync did, in every space, the newest first.
+#[derive(Debug, Default)]
+pub struct Synced {
+    pub received: Vec<Event>,
+    pub sent: Vec<Event>,
+}
+
+/// Why a space could not be exchanged with its remote.
+#[derive(Debug)]
+pub struct NotSynced {
+    /// Those that failed, "" for the store itself. The error is the one of
+    /// the first.
+    pub spaces: Vec<String>,
+    pub error: Error,
+    /// True when others went through.
+    pub is_partial: bool,
+}
+
+impl From<NotSynced> for Failure {
+    fn from(failed: NotSynced) -> Self {
+        // A store that shares nothing has one repository: no need to name it.
+        if failed.is_partial || failed.spaces.iter().any(|space| !space.is_empty()) {
+            Failure::InSpaces(failed)
+        } else {
+            Failure::Core(failed.error)
+        }
+    }
+}
+
+impl From<Error> for NotSynced {
+    fn from(error: Error) -> Self {
+        Self {
+            spaces: vec![String::new()],
+            error,
+            is_partial: false,
+        }
+    }
+}
+
 /// Exchanges every space with its remote, and tells it as one answer. One
 /// that fails does not keep the others waiting, but it is what is said.
-pub fn sync_all(store: &Store) -> chjave_core::Result<SyncReport> {
+pub fn sync_all(store: &Store) -> Result<Synced, NotSynced> {
     let results = store.sync()?;
     if results.is_empty() {
         return Err(match store.repository()?.exists() {
             true => Error::NoRemote,
             false => Error::NotARepository,
-        });
+        }
+        .into());
     }
+    gather(store, results)
+}
+
+/// The same for one space alone, "" for the store itself.
+pub fn sync_space(store: &Store, folder: &str) -> Result<Synced, NotSynced> {
+    let result = store.space_of(folder)?.repository.sync();
+    gather(store, vec![(folder.to_string(), result)])
+}
+
+fn gather(
+    store: &Store,
+    results: Vec<(String, chjave_core::Result<SyncReport>)>,
+) -> Result<Synced, NotSynced> {
     let received = space::received(&results);
     if !received.is_empty() {
         // What is known of an entry follows its new name.
@@ -132,41 +197,63 @@ pub fn sync_all(store: &Store) -> chjave_core::Result<SyncReport> {
         usage.follow(&received, |path| store.contains(path));
         let _ = usage.save();
     }
-    let mut whole = SyncReport::default();
-    let mut failure = None;
-    for (_, result) in results {
+    let count = results.len();
+    let mut sent = Vec::new();
+    let mut failed = Vec::new();
+    let mut first = None;
+    for (space, result) in results {
         match result {
-            Ok(report) => {
-                whole.received.extend(report.received);
-                whole.sent.extend(report.sent);
-            }
+            Ok(report) => sent.extend(report.sent.into_iter().map(|commit| Event {
+                space: space.clone(),
+                commit,
+            })),
             Err(error) => {
-                failure.get_or_insert(error);
+                failed.push(space);
+                first.get_or_insert(error);
             }
         }
     }
-    match failure {
-        Some(error) => Err(error),
-        None => Ok(whole),
+    if let Some(error) = first {
+        return Err(NotSynced {
+            is_partial: failed.len() < count,
+            spaces: failed,
+            error,
+        });
     }
+    let mut synced = Synced { received, sent };
+    for events in [&mut synced.received, &mut synced.sent] {
+        events.sort_by_key(|event| std::cmp::Reverse(event.commit.date));
+    }
+    Ok(synced)
 }
 
 /// One line per change: which entry, what happened, when. Git lists the
 /// newest change first; a person reads them in the order they happened.
-pub fn change_lines(ctx: &Ctx, commits: &[Commit]) -> Vec<Line> {
+pub fn change_lines(ctx: &Ctx, events: &[Event]) -> Vec<Line> {
     let m = &ctx.m;
-    commits
+    events
         .iter()
         .rev()
-        .map(|commit| {
-            let change = Change::read(commit);
-            let when = ctx.clock.moment(m, change.date);
+        .map(|event| {
+            let change = event.change();
+            let when = ctx.clock.moment(m, event.commit.date);
+            let what = match change.kind {
+                // With a name: who joined, who reads it now.
+                Kind::Shared | Kind::Unshared | Kind::Joined => {
+                    describe(m, &change, &event.commit.message)
+                }
+                kind => m.change_kind(kind).to_string(),
+            };
             let line = Line::new().text(" ".repeat(14));
-            match change.kind {
-                Kind::Other => line.text(format!("{}  ", change.subject)).dim(when),
-                kind => line
-                    .text(pad_right(&change.subject, 26))
-                    .dim(pad_right(m.change_kind(kind), 10))
+            match subject(m, &change) {
+                // The message is all there is.
+                empty if empty.is_empty() => {
+                    let message = describe(m, &change, &event.commit.message);
+                    line.text(format!("{message}  ")).dim(when)
+                }
+                subject => line
+                    .text(pad_right(&subject, 26))
+                    .dim(pad_right(&format!("{what}  "), 10))
                     .dim(when),
             }
         })
@@ -185,10 +272,12 @@ pub struct Sending {
 /// in the store, so nothing here can fail the command: at worst there is
 /// one line of warning (mockup 25).
 pub fn send_after_change(ctx: &Ctx, store: &Store) -> Sending {
+    told(ctx, store, sync_all(store))
+}
+
+/// Says how a sync went, after a change.
+pub fn told(ctx: &Ctx, store: &Store, result: Result<Synced, NotSynced>) -> Sending {
     let m = &ctx.m;
-    let Ok(repository) = store.repository() else {
-        return Sending::quiet();
-    };
     let later = |reason: String| {
         let pending = store.unsent().map_or(0, |events| events.len());
         Sending {
@@ -200,25 +289,32 @@ pub fn send_after_change(ctx: &Ctx, store: &Store) -> Sending {
             ),
         }
     };
-    match sync_all(store) {
-        Ok(_) => Sending {
-            sent: true,
-            warning: None,
-        },
+    let failed = match result {
+        // A shared folder without a remote keeps its changes here.
+        Ok(synced) => {
+            return Sending {
+                sent: !synced.sent.is_empty(),
+                warning: None,
+            };
+        }
+        Err(failed) => failed,
+    };
+    match failed.error {
         // A store without Git or without a remote is a choice, not a
         // problem: say nothing.
-        Err(Error::NotARepository | Error::NoRemote) => Sending::quiet(),
-        Err(Error::Offline) => {
-            let url = repository
-                .status()
+        Error::NotARepository | Error::NoRemote | Error::GitMissing => Sending::quiet(),
+        Error::Offline => {
+            let url = store
+                .space_of(&failed.spaces[0])
+                .and_then(|space| space.repository.status())
                 .ok()
                 .and_then(|status| status.remote_url)
                 .unwrap_or_default();
             let host = remote_host(&url).unwrap_or_else(|| remote_label(&url));
             later(m.not_sent_offline(&host))
         }
-        Err(Error::Conflict) => later(m.not_sent_conflict()),
-        Err(_) => later(m.not_sent_other()),
+        Error::Conflict => later(m.not_sent_conflict()),
+        _ => later(m.not_sent_other()),
     }
 }
 

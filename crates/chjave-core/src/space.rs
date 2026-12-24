@@ -102,7 +102,23 @@ pub fn received(results: &[(String, Result<SyncReport>)]) -> Vec<Event> {
 impl Event {
     /// What the change did, with the names the store uses.
     pub fn change(&self) -> Change {
-        let mut change = Change::read(&self.commit.message);
+        self.with_full_names(Change::read(&self.commit.message))
+    }
+
+    /// The same, when it is about `path`, an entry or a folder of the store:
+    /// see [`Change::read_about`].
+    pub fn change_about(&self, path: &str) -> Change {
+        let name = if self.space.is_empty() {
+            path
+        } else {
+            path.strip_prefix(&self.space)
+                .and_then(|rest| rest.strip_prefix('/'))
+                .unwrap_or("/")
+        };
+        self.with_full_names(Change::read_about(&self.commit.message, name))
+    }
+
+    fn with_full_names(&self, mut change: Change) -> Change {
         if self.space.is_empty() {
             return change;
         }
@@ -298,6 +314,13 @@ impl Store {
                 // its history.
                 if !space.is_store() {
                     add(&self.space_of("")?, Some(&file(path)))?;
+                }
+                // A folder may hold some with a repository of their own.
+                let inside = format!("{}/", path.trim_matches('/'));
+                for space in self.spaces()? {
+                    if !is_entry && space.folder.starts_with(&inside) {
+                        add(&space, None)?;
+                    }
                 }
             }
         }
@@ -702,6 +725,11 @@ mod tests {
         );
         assert_eq!(event("Settle a, b").change().path, "acme/a, acme/b");
         assert_eq!(event("Import 12 entries").change().path, "12");
+        // A name with a space, once known.
+        let added = event("Add my bank");
+        assert_eq!(added.change().kind, Kind::Other);
+        assert_eq!(added.change_about("acme/my bank").path, "acme/my bank");
+        assert_eq!(added.change_about("my bank").kind, Kind::Other);
         // The whole space is "/" for itself.
         assert_eq!(event("Share / with Nour Test").change().path, "acme");
         assert_eq!(event(FIRST_OF_SPACE).change().path, "acme");

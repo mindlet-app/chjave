@@ -189,7 +189,7 @@ impl Store {
             .touched()?
             .into_iter()
             .find(|(commit, _)| {
-                let change = Change::read(&commit.message);
+                let change = Change::read_about(&commit.message, name);
                 change.kind == Kind::Removed
                     && replace_start(name, &change.path, &change.path).is_some()
             })

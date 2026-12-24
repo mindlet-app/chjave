@@ -75,9 +75,22 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             DebugDriver.commands["settings-section"] = { name in
                 let sections: [String: SettingsWindowModel.Section] = [
                     "general": .general, "security": .security, "sync": .sync, "keys": .keys, "assistant": .assistant,
-                    "about": .about,
+                    "tools": .tools, "about": .about,
                 ]
                 if let section = sections[name] { model.section = section }
+            }
+            // The buttons of "Terminal & browser": "link", "install chrome"…
+            DebugDriver.commands["settings-tools"] = { words in
+                let words = words.split(separator: " ").map(String.init)
+                let request: ToolsModel.Request? =
+                    switch (words.first, words.count) {
+                    case ("link", 1): .link
+                    case ("unlink", 1): .unlink
+                    case ("install", 2): .install(browser: words[1])
+                    case ("uninstall", 2): .uninstall(browser: words[1])
+                    default: nil
+                    }
+                if let request { Task { await model.services.tools.ask(request) } }
             }
             DebugDriver.actions["settings-record"] = { model.toggleRecording() }
             DebugDriver.commands["accent"] = { name in Accent(rawValue: name).map { model.settings.accent = $0 } }
@@ -109,6 +122,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
                 facts["readers"] = model.readers.map(\.userId)
                 facts["keys"] = health?.usableKeys.map(\.fingerprint) ?? []
                 facts["tools"] = [health?.gpgVersion ?? "", health?.gitVersion ?? ""]
+                facts["carried"] = model.services.tools.state.map { "\($0)" } ?? ""
                 facts["version"] = model.appVersion
                 facts["exportedAt"] = model.setup.exportedAt.map { "\($0)" } ?? ""
                 facts["backupFailure"] = model.backupFailure.map { String(localized: $0.title) } ?? ""

@@ -57,7 +57,7 @@ fn overview_lines(m: &Messages) -> Vec<Line> {
     lines.push(group(m.group_past(), "log  restore"));
     lines.push(group(m.label_files(), "file"));
     lines.push(group(m.group_dev(), "run  env  hook"));
-    lines.push(group(m.group_share(), "share"));
+    lines.push(group(m.group_share(), "share  space"));
     lines.push(group(m.group_sync(), "sync  status"));
     lines.push(group(
         m.group_setup(),
