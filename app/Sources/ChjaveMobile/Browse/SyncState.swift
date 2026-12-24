@@ -34,7 +34,7 @@ struct SyncState: View {
                 SystemLabel("\(status.ahead) to send")
             } else if let last = vault.syncStatus?.lastSync {
                 TimelineView(.periodic(from: .now, by: 30)) { _ in
-                    SystemLabel("Up to date · \(Date(timeIntervalSince1970: Double(last)), format: .relative(presentation: .named, unitsStyle: .abbreviated))")
+                    SystemLabel("Up to date · \(Date(timeIntervalSince1970: Double(last)), format: .relative(presentation: .named, unitsStyle: .narrow))")
                 }
             } else {
                 SystemLabel("Up to date")

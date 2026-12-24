@@ -20,6 +20,8 @@ struct CopyBanner: View {
                         .font(.inter(13, relativeTo: .footnote))
                         .foregroundStyle(.secondaryInk)
                         .lineLimit(1)
+                        // Deep in folders, the name and the delay stay.
+                        .truncationMode(.head)
                         .monospacedDigit()
                 }
                 Spacer(minLength: 0)
