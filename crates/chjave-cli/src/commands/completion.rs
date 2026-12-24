@@ -598,7 +598,7 @@ fn names_of(arg: &Arg) -> Vec<String> {
 /// "Voir une entrée. Le mot de passe…" → "Voir une entrée".
 fn first_sentence(text: &str) -> String {
     let text = text.trim();
-    let end = text.find(". ").map_or(text.len(), |end| end);
+    let end = text.find(". ").unwrap_or(text.len());
     text[..end].trim_end_matches('.').to_string()
 }
 
