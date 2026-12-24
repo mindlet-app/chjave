@@ -42,13 +42,21 @@ async function start() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   // The browser says where the tab is; the page has no word in it.
   const { origin, host, problem } = pageOf(tab?.url);
-  byId("host").textContent = host ?? "";
+  showHost(host ?? "");
   if (problem) return tell(problem, { host });
 
   page = { tabId: tab.id, origin, host };
   if (!(await look())) return tell("unsupported");
   setKeys();
   listed = showEntries();
+}
+
+/** The name of the site, whole or by its end. */
+function showHost(host) {
+  const shown = byId("host");
+  shown.replaceChildren(element("span", "", host));
+  shown.title = host;
+  shown.classList.toggle("cut", shown.scrollWidth > shown.clientWidth);
 }
 
 /**

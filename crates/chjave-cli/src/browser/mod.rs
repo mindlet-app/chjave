@@ -87,7 +87,11 @@ mod tests {
         ] {
             assert!(manifest.get(door).is_none(), "{door}");
         }
-        assert_eq!(manifest["version"], env!("CARGO_PKG_VERSION"));
+        assert_eq!(
+            manifest["version"],
+            env!("CARGO_PKG_VERSION"),
+            "a new version of Chjave: write it in browser/extension/manifest.json too"
+        );
     }
 
     #[test]

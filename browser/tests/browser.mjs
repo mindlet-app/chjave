@@ -89,13 +89,14 @@ export async function startBrowser(store, { lang = "en-US", scheme = "light", ho
       "--disable-background-networking",
       "--disable-component-update",
       "--use-mock-keychain",
-      "--force-device-scale-factor=2",
       "--window-size=1000,800",
+      "--screen-info={1600x1200}",
       // Nothing leaves this Mac: the pages come from `pages/`, see open().
       "--host-resolver-rules=MAP * ~NOTFOUND",
-      `--lang=${lang}`,
       ...(scheme === "dark" ? ["--force-dark-mode"] : []),
-      "about:blank",
+      // The way of macOS to choose a language for one program. The second word
+      // is also taken for the page to open: it leads nowhere.
+      ...(lang === "en-US" ? ["about:blank"] : ["-AppleLanguages", `(${lang})`]),
     ],
     { env: store.env, stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] },
   );

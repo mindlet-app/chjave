@@ -184,6 +184,20 @@ live("a site that only looks like it finds nothing", async () => {
   }
 });
 
+live("a long name of site shows its end, which says whose it is", async () => {
+  const { popup } = await visit(
+    "https://github.com.sign-in.accounts.session.secure.customers.nordlys.evil.example/login.html",
+  );
+  await until("a message", () => title(popup));
+  const [end, edge] = await popup.run(`(() => {
+    const host = document.querySelector("#host");
+    return [host.firstChild, host].map((one) => Math.round(one.getBoundingClientRect().right));
+  })()`);
+  assert.equal(end, edge);
+  assert.ok(await popup.run(`document.querySelector("#host").classList.contains("cut")`));
+  await dismiss(popup);
+});
+
 live("a page without HTTPS gets nothing", async () => {
   const { popup } = await visit("http://github.com/login.html");
   await says(popup, "github.com is not a secure page.");

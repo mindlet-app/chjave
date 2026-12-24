@@ -140,7 +140,7 @@ impl<P: Into<Problem>> From<P> for Refusal {
 
 /// Whether an entry belongs to the page, as far as one knows without
 /// decrypting it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "snake_case")]
 enum Fit {
     Here,
@@ -359,14 +359,17 @@ fn matching(entries: &[Entry], usage: &Usage, page: &Page) -> Vec<Offer> {
     near.into_iter().map(|(_, offer)| offer).collect()
 }
 
-/// The entries of any site, found by name as everywhere in Chjave.
+/// The entries of any site, found by name as everywhere in Chjave. Those of
+/// this site come first, and those that would be refused last.
 fn found(mut entries: Vec<Entry>, usage: &Usage, page: &Page, query: &str) -> Vec<Offer> {
     usage.sort(&mut entries, now());
-    search(&entries, query)
+    let mut offers: Vec<Offer> = search(&entries, query)
         .into_iter()
-        .take(MAX_OFFERS)
         .map(|hit| offer(hit.entry, usage, page).1)
-        .collect()
+        .collect();
+    offers.sort_by_key(|offer| offer.fit);
+    offers.truncate(MAX_OFFERS);
+    offers
 }
 
 /// Whether what the entry says of its site allows this page.
@@ -616,22 +619,21 @@ mod tests {
 
     #[test]
     fn a_search_says_which_ones_are_for_another_site() {
-        let entries = entries(&[
-            "perso/github",
-            "perso/github.com",
-            "vela/github.example.com",
-        ]);
-        let offers = found(
-            entries,
-            &Usage::default(),
-            &page("https://github.com"),
-            "github",
+        let entries = entries(&["indigo/gitlab.com", "perso/github", "vela/github.com"]);
+        let page = page("https://github.com");
+        let offers = found(entries, &Usage::default(), &page, "git");
+        let said: Vec<_> = offers
+            .iter()
+            .map(|offer| (offer.path.as_str(), offer.fit))
+            .collect();
+        assert_eq!(
+            said,
+            [
+                ("vela/github.com", Fit::Here),
+                ("perso/github", Fit::Unknown),
+                ("indigo/gitlab.com", Fit::Elsewhere),
+            ]
         );
-        let fit = |path: &str| offers.iter().find(|offer| offer.path == path).unwrap().fit;
-        assert_eq!(offers.len(), 3);
-        assert_eq!(fit("perso/github"), Fit::Unknown);
-        assert_eq!(fit("perso/github.com"), Fit::Here);
-        assert_eq!(fit("vela/github.example.com"), Fit::Elsewhere);
     }
 
     #[test]
