@@ -26,6 +26,8 @@ mod people;
 mod restore;
 #[path = "cli/rm.rs"]
 mod rm;
+#[path = "cli/share.rs"]
+mod share;
 
 use std::fs;
 use std::io::Write;

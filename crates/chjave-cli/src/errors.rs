@@ -103,6 +103,7 @@ fn core(ctx: &Ctx, verb: &str, error: &Error) -> Vec<Line> {
         Error::RecipientUnusable { key } => vec![
             title(m.recipient_unusable(key)),
             Line::more().text(m.recipient_unusable_why()),
+            to_do(m.share_see_the_readers(), "chjave share"),
             to_do(m.to_see_what_gpg_says(), &format!("gpg --list-keys {key}")),
         ],
         Error::Gpg { message } => vec![title(m.gpg_failed()), said("gpg", message)],

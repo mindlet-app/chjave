@@ -16,6 +16,7 @@ use crate::commands::log::LogArgs;
 use crate::commands::mv::MvArgs;
 use crate::commands::restore::RestoreArgs;
 use crate::commands::rm::RmArgs;
+use crate::commands::share::ShareArgs;
 use crate::messages::Messages;
 use crate::style::Line;
 
@@ -60,6 +61,7 @@ pub enum Command {
     Rm(RmArgs),
     Log(LogArgs),
     Restore(RestoreArgs),
+    Share(ShareArgs),
     Run(RunArgs),
     Env(EnvArgs),
     Sync,
@@ -86,6 +88,7 @@ impl Command {
             Command::Rm(_) => "rm",
             Command::Log(_) => "log",
             Command::Restore(_) => "restore",
+            Command::Share(_) => "share",
             Command::Run(_) => "run",
             Command::Env(_) => "env",
             Command::Sync => "sync",

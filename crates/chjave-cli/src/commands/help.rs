@@ -56,6 +56,7 @@ fn overview_lines(m: &Messages) -> Vec<Line> {
     lines.push(group(m.group_write(), "add  gen  edit  mv  rm"));
     lines.push(group(m.group_past(), "log  restore"));
     lines.push(group(m.group_dev(), "run  env"));
+    lines.push(group(m.group_share(), "share"));
     lines.push(group(m.group_sync(), "sync  status"));
     lines.push(group(m.group_setup(), "init  doctor  mcp  completion"));
     lines.push(Line::new());

@@ -21,6 +21,7 @@ mod mv;
 mod questions;
 mod restore;
 mod rm;
+mod share;
 
 use crate::cli::Field;
 use crate::commands::add::form::Step;
@@ -1260,6 +1261,10 @@ impl Messages {
         self.pick("history", "historique")
     }
 
+    pub fn group_share(&self) -> &'static str {
+        self.pick("share", "partager")
+    }
+
     pub fn group_sync(&self) -> &'static str {
         self.pick("sync", "synchroniser")
     }
@@ -1388,6 +1393,7 @@ impl Messages {
             "rm" => self.rm_about(),
             "log" => self.log_about(),
             "restore" => self.restore_about(),
+            "share" => self.share_about(),
             "gen" => self.pick(
                 "Make a password and print it. It is stored nowhere.",
                 "Fabriquer un mot de passe et l'afficher. Il n'est rangé nulle part.",
@@ -1499,6 +1505,7 @@ impl Messages {
             "rm" => self.rm_examples(),
             "log" => self.log_examples(),
             "restore" => self.restore_examples(),
+            "share" => self.share_examples(),
             "gen" => vec![
                 ("chjave gen", self.pick("20 characters", "20 caractères")),
                 (
@@ -1672,6 +1679,7 @@ impl Messages {
             ("rm", argument) => self.rm_option(argument),
             ("log", argument) => self.log_option(argument),
             ("restore", argument) => self.restore_option(argument),
+            ("share", argument) => self.share_option(argument),
             ("run" | "env", "env_file") => self.pick(
                 "the file of references (.env.chjave by default)",
                 "le fichier de références (.env.chjave par défaut)",

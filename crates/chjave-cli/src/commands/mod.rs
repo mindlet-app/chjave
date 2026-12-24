@@ -22,6 +22,7 @@ mod question;
 pub mod restore;
 pub mod rm;
 pub mod run;
+pub mod share;
 pub mod show;
 pub mod status;
 pub mod sync;
