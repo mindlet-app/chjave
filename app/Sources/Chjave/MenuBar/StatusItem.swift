@@ -85,7 +85,7 @@ final class StatusItemController {
             updates: services.updates, expiry: services.expiry)
         menu.contentView = NSHostingView(rootView: view)
         menu.onKey = { [weak self] key in self?.handle(key) ?? false }
-        menu.onCommand = { [weak self] character in self?.model.runShortcut(character, recents: self?.recents ?? []) ?? false }
+        menu.onCommand = { [weak self] character in self?.model.runShortcut(character, entries: self?.entries ?? []) ?? false }
 
         item.button?.target = self
         item.button?.action = #selector(toggle)
@@ -113,6 +113,7 @@ final class StatusItemController {
         }
         guard let button = item.button, let window = button.window else { return }
         model.selection = 0
+        model.favoriteLimit = QuickEntries.limit(in: (window.screen ?? .main)?.visibleFrame.height ?? 0)
         Task { await services.vault.reload() }
         menu.setContentSize(menu.contentView?.fittingSize ?? .zero)
         let anchor = window.convertToScreen(button.convert(button.bounds, to: nil))
@@ -127,9 +128,9 @@ final class StatusItemController {
 
     private func handle(_ key: PanelKey) -> Bool {
         switch key {
-        case .up: model.move(by: -1, among: MenuModel.fixedRows + recents.count)
-        case .down: model.move(by: 1, among: MenuModel.fixedRows + recents.count)
-        case .confirm: model.runSelected(recents: recents)
+        case .up: model.move(by: -1, among: MenuModel.fixedRows + entries.count)
+        case .down: model.move(by: 1, among: MenuModel.fixedRows + entries.count)
+        case .confirm: model.runSelected(entries: entries)
         case .escape: menu.orderOut(nil)
         case .sync: model.run(model.actions.sync)
         case .alternate: return false
@@ -137,8 +138,9 @@ final class StatusItemController {
         return true
     }
 
-    private var recents: [Entry] {
-        services.vault.recents(limit: MenuView.recentCount)
+    /// The entries on the menu, in the order of their lines.
+    private var entries: [Entry] {
+        QuickEntries(vault: services.vault, favoriteLimit: model.favoriteLimit).all
     }
 
     /// Redraws the icon and resizes the menu when what they show changes.

@@ -7,8 +7,10 @@ extension ManagerModel {
     /// Shows the folder of the sidebar for itself, in place of an entry.
     func showFolder() {
         guard case .folder(let folder) = section, screen == .main else { return }
-        let model = folderDetail?.folder == folder ? folderDetail! : FolderModel(folder: folder, vault: vault)
+        let model = lastFolder?.folder == folder ? lastFolder! : FolderModel(folder: folder, vault: vault)
+        if model === lastFolder, let selection { model.comeBack(from: selection) }
         folderDetail = model
+        lastFolder = model
         select(nil)
         detail.show(nil)
         Task { await model.load() }

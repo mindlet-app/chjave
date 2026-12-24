@@ -2,13 +2,16 @@ import ChjaveCore
 import Foundation
 import Observation
 
-/// One line of the list column: a folder title, or an entry.
+/// One line of the list column: a title, or an entry.
 enum ListRow: Identifiable, Equatable {
+    /// The pinned entries, on top of the whole store.
+    case favorites(count: Int)
     case group(folder: String, count: Int)
     case entry(Entry)
 
     var id: String {
         switch self {
+        case .favorites: "favorites"
         case .group(let folder, _): "group:" + folder
         case .entry(let entry): entry.path
         }
@@ -130,8 +133,10 @@ final class ManagerModel {
     /// window until it is written or dropped.
     var importing: ImportModel?
     /// The folder of the sidebar, shown for itself in place of an entry:
-    /// who can decrypt it. Nil once an entry is selected.
+    /// what it holds and who can decrypt it. Nil once an entry is selected.
     var folderDetail: FolderModel?
+    /// The same, kept while one of its entries is looked at.
+    var lastFolder: FolderModel?
     var sheet: Sheet?
 
     private(set) var facts: [String: EntryFacts] = [:]
@@ -369,6 +374,7 @@ final class ManagerModel {
         form = nil
         history = nil
         folderDetail = nil
+        lastFolder = nil
         if case .folder(let folder) = section {
             revealFolder(folder)
             showFolder()
@@ -420,12 +426,17 @@ final class ManagerModel {
         } else if let top = sectionFolder {
             // One block per folder, in alphabetical order; what sits right
             // there comes first, without a title.
-            let folders = Dictionary(grouping: scoped, by: \.folder)
-            rows = folders.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }.flatMap { folder in
+            // Of the whole store, the favorites come before, and only there.
+            let pinned = section == .all ? scoped.favorites : []
+            let band: [ListRow] = pinned.isEmpty ? [] : [.favorites(count: pinned.count)] + pinned.map { .entry($0) }
+            let folders = Dictionary(grouping: pinned.isEmpty ? scoped : scoped.filter { !$0.isFavorite }, by: \.folder)
+            rows = band + folders.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }.flatMap { folder in
                 let lines = (folders[folder] ?? []).sorted(by: byName)
                 // Inside "mindlet", "mindlet/prod" is called "prod".
                 let name = top.isEmpty ? folder : String(folder.dropFirst(top.count + 1))
-                let title: [ListRow] = folder == top ? [] : [.group(folder: name, count: lines.count)]
+                // Under the favorites, the root of the store needs a title too.
+                let isBare = folder == top && pinned.isEmpty
+                let title: [ListRow] = isBare ? [] : [.group(folder: name.isEmpty ? "/" : name, count: lines.count)]
                 return title + lines.map { .entry($0) }
             }
         } else if section == .dev {
@@ -462,10 +473,12 @@ final class ManagerModel {
         let secret = try await vault.read(path)
         facts[path] = EntryFacts(username: secret.username?.nonBlank, otpUri: secret.otpUri?.nonBlank)
         // The core just learnt whether this entry has a two-factor code, a
-        // variable, an expiry: read the list again if its line said otherwise.
+        // variable, an expiry, a website: read the list again if its line said otherwise.
         let known = vault.entries.first { $0.path == path }
         let hasOtp = secret.otpUri?.nonBlank != nil
-        if known?.hasOtp != hasOtp || known?.env != secret.env?.nonBlank || known?.expires != secret.expires?.nonBlank {
+        if known?.hasOtp != hasOtp || known?.env != secret.env?.nonBlank || known?.expires != secret.expires?.nonBlank
+            || known?.site == nil
+        {
             await vault.reload()
         }
         return secret

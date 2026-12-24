@@ -68,6 +68,17 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
 - [x] Spaces: a shared folder with its own Git repository, inside each person's private
       store, as `pass` allows: the others see that folder only, not the names of the rest
 - [x] Who changed what, a notification when someone does, a clean departure
+- [x] Favorites (`⌘D`), kept on this Mac
+- [x] A folder at a glance: its dev secrets, its accounts, its last change, its people
+
+## In the browser
+
+- [x] An extension for Chrome, Brave, Edge, Arc and Chromium: username, password and 2FA
+      code filled on the right site only, loaded by hand
+- [ ] Shipped inside the app, with a button in Settings
+- [ ] The Chrome Web Store, unlisted first
+- [ ] A Safari extension inside the app
+- [ ] Health teaches the sites of all the entries at once
 
 ## Command line
 
@@ -80,8 +91,9 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
       expires, `${VAR}` expansion in `.env.chjave`
 - [x] Completion in zsh: commands, options, entries found by their letters and the most
       used first, folders, fields, dev secrets
-- [ ] Completion in bash and fish
-- [ ] `edit`, `mv`, `rm`, `log`, `restore`, `share`
+- [x] Completion in bash and fish
+- [x] `edit`, `mv`, `rm`, `log`, `restore`, `share`
+- [ ] `edit --editor`: the whole text in your editor
 - [ ] `gen --words` (needs a word list)
 
 ## iPhone
@@ -148,6 +160,7 @@ does itself; on the Mac the binaries stay, behind the same interface.
 ### Phase 2: write on the iPhone
 
 - [x] Create, edit, move and rename, delete; the generator with its recipe
+- [ ] Rename or move a whole folder (the core is ready)
 - [x] Each change a commit, pushed at once or when the network comes back
 - [x] "Sync now" finished after leaving the app, and a fetch now and then in the
       background (`BGAppRefreshTask`). A sync is a few kilobytes: the time iOS grants

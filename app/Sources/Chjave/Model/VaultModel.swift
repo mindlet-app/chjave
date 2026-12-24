@@ -119,6 +119,12 @@ final class VaultModel {
         }
     }
 
+    /// What `folder` holds, from what is known of its entries.
+    func overview(of folder: String) async throws -> FolderOverview {
+        let vault = try open()
+        return try await Self.background { try vault.folderOverview(folder: folder) }
+    }
+
     /// Who can decrypt `folder`. Asks GnuPG about each key.
     func sharing(of folder: String) async throws -> FolderSharing {
         let vault = try open()
@@ -187,6 +193,15 @@ final class VaultModel {
         guard let vault else { return }
         entries = (try? await Self.background {
             vault.markUsed(path: path)
+            return try vault.entries()
+        }) ?? entries
+    }
+
+    /// Pins an entry, or takes the pin away: on this Mac only.
+    func setFavorite(_ path: String, _ isFavorite: Bool) async {
+        guard let vault else { return }
+        entries = (try? await Self.background {
+            vault.setFavorite(path: path, favorite: isFavorite)
             return try vault.entries()
         }) ?? entries
     }

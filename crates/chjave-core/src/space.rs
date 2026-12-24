@@ -84,6 +84,20 @@ pub fn full_name(space: &str, inside: &str) -> String {
     }
 }
 
+/// What [`Store::sync`] received, the newest first in each space.
+pub fn received(results: &[(String, Result<SyncReport>)]) -> Vec<Event> {
+    results
+        .iter()
+        .filter_map(|(space, result)| Some((space, result.as_ref().ok()?)))
+        .flat_map(|(space, report)| {
+            report.received.iter().map(|commit| Event {
+                space: space.clone(),
+                commit: commit.clone(),
+            })
+        })
+        .collect()
+}
+
 impl Event {
     /// What the change did, with the names the store uses.
     pub fn change(&self) -> Change {

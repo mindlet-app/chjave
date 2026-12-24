@@ -190,6 +190,14 @@ struct FooterView: View {
             }
         } else if let folder = model.folderDetail {
             KeyHint(key: "↑↓", action: .footerBrowse)
+            switch folder.selectedLine {
+            case .entry, .change: KeyHintButton(key: "↵", label: .footerOpenEntry) { model.open(folder.selectedLine) }
+            case .place: KeyHintButton(key: "↵", label: .overviewOpenFolder) { model.open(folder.selectedLine) }
+            case .person, nil: EmptyView()
+            }
+            if let site = model.folderSite {
+                KeyHintButton(key: "⌘O", label: .overviewOpenSite) { model.openSite(of: site) }
+            }
             if folder.canBecomeSpace {
                 KeyHintButton(key: "⌘⇧E", label: .spaceMake) { model.openAddSpace(.share) }
             }
@@ -215,6 +223,7 @@ struct FooterView: View {
             KeyHintButton(key: "⌘E", label: .footerEdit) { model.beginEdit() }
             KeyHintButton(key: "⌘⌫", label: .footerDelete) { model.askDelete() }
             backToHealth
+            KeyHintButton(key: "⌘D", label: .favoritesKey) { model.toggleFavorite() }
         } else {
             KeyHintButton(key: "⌘N", label: .menuNew) { model.newEntry() }
             backToHealth
@@ -239,7 +248,7 @@ struct FooterView: View {
 
 /// A row that shows as many of its items as fit, each one whole. The
 /// others are left out, starting from the last.
-private struct WholeItems: Layout {
+struct WholeItems: Layout {
     let spacing: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {

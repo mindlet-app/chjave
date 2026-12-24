@@ -3,9 +3,12 @@
 //! This is a small JSON file kept outside the store. It holds entry names,
 //! counts and dates, never a secret. It also notes what is only known once
 //! an entry was decrypted, and says nothing about its value: whether it has
-//! a two-factor code, the host of its address, and for a secret for
-//! developers the name of its variable and its expiry. That is what lists,
-//! reminders and the browser are given without decrypting the whole store.
+//! a two-factor code, its website, and for a secret for developers the name
+//! of its variable and its expiry. That is what lists, reminders and the
+//! browser are given without decrypting the whole store.
+//!
+//! The favorites are here too: they are the choice of one person, on this
+//! Mac, and the store may be shared.
 
 use std::collections::BTreeMap;
 use std::env;
@@ -14,10 +17,12 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::change::Kind;
 use crate::dev::{Day, Expiry};
 use crate::error::Result;
+use crate::overview;
 use crate::secret::Secret;
-use crate::site::Address;
+use crate::space::Event;
 use crate::store::Entry;
 
 /// After this many days without use, an entry counts half as much.
@@ -40,10 +45,14 @@ pub struct Record {
     /// Its expiry, as written in the entry: `2027-03-01`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expires: Option<String>,
-    /// The host of its address: `github.com`. Never the whole address,
-    /// which can carry a token. `crate::site::Address` reads it.
+    /// The website it opens, `https://github.com`, and nothing after it: the
+    /// rest of an address can hold a token. Empty when the entry has none,
+    /// unknown until decrypted once.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub site: Option<String>,
+    /// Pinned by the person: shown before the others.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub favorite: bool,
 }
 
 /// A secret to renew: it expired, or will within 30 days.
@@ -104,13 +113,23 @@ impl Usage {
     }
 
     /// Notes what decrypting `path` taught: its two-factor code, its
-    /// site, its variable, its expiry. Names and dates only, never a value.
+    /// variable, its expiry, its website. Names and dates only, never a value.
     pub fn learn(&mut self, path: &str, secret: &Secret) {
         let record = self.records.entry(path.to_string()).or_default();
         record.has_otp = Some(secret.has_otp());
         record.env = secret.env().map(str::to_string);
         record.expires = secret.expires().map(str::to_string);
-        record.site = Address::in_secret(secret).map(|address| address.to_string());
+        let site = secret.url.as_deref().and_then(overview::site);
+        record.site = Some(site.unwrap_or_default());
+    }
+
+    pub fn is_favorite(&self, path: &str) -> bool {
+        self.records.get(path).is_some_and(|record| record.favorite)
+    }
+
+    /// Pins `path`, or takes the pin away.
+    pub fn set_favorite(&mut self, path: &str, favorite: bool) {
+        self.records.entry(path.to_string()).or_default().favorite = favorite;
     }
 
     /// Every entry known to be a secret for developers, by path.
@@ -154,13 +173,50 @@ impl Usage {
         self.records.remove(path);
     }
 
-    /// Puts the used entries first, most relevant first, and leaves the
-    /// others after them in the order given.
+    /// Follows what a sync brought, the newest first as Git lists it: an
+    /// entry someone else renamed, alone or with its folder, keeps what is
+    /// known of it, and one they removed is forgotten. `exists` says which
+    /// entries the store holds now.
+    pub fn follow(&mut self, received: &[Event], exists: impl Fn(&str) -> bool) {
+        for event in received.iter().rev() {
+            let change = event.change();
+            let from = match change.kind {
+                Kind::Renamed => &change.previous,
+                Kind::Removed => &change.path,
+                _ => continue,
+            };
+            let moved: Vec<(String, String)> = self
+                .records
+                .keys()
+                // A message says "clients" for the entry or for the folder:
+                // what is still in the store did not move.
+                .filter(|path| !exists(path))
+                .filter_map(|path| {
+                    let rest = path.strip_prefix(from.as_str())?;
+                    (rest.is_empty() || rest.starts_with('/'))
+                        .then(|| (path.clone(), format!("{}{rest}", change.path)))
+                })
+                .collect();
+            for (old, new) in moved {
+                match change.kind {
+                    Kind::Renamed => self.rename(&old, &new),
+                    _ => self.forget(&old),
+                }
+            }
+        }
+    }
+
+    /// Puts the favorites first, then the used entries, most relevant first
+    /// in both, and leaves the others after them in the order given. A
+    /// search keeps this order between entries that match as well.
     pub fn sort(&self, entries: &mut [Entry], now: u64) {
         // `sort_by` is stable: equal scores keep their order.
         entries.sort_by(|a, b| {
-            self.score(&b.path, now)
-                .total_cmp(&self.score(&a.path, now))
+            let favorites = self.is_favorite(&b.path).cmp(&self.is_favorite(&a.path));
+            favorites.then_with(|| {
+                self.score(&b.path, now)
+                    .total_cmp(&self.score(&a.path, now))
+            })
         });
     }
 
@@ -207,6 +263,7 @@ pub fn default_data_dir() -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::git::Commit;
 
     const DAY: u64 = 86_400;
 
@@ -322,7 +379,7 @@ mod tests {
     }
 
     #[test]
-    fn learns_the_host_of_an_address_and_nothing_more() {
+    fn learns_the_website_of_an_address_and_nothing_more() {
         let folder = tempfile::tempdir().unwrap();
         let file = folder.path().join("usage.json");
         let mut usage = Usage::load(&file);
@@ -333,11 +390,147 @@ mod tests {
         let saved = fs::read_to_string(&file).unwrap();
         assert!(!saved.contains("t0k3n"), "{saved}");
         let site = |usage: &Usage| usage.record("perso/github").unwrap().site.clone();
-        assert_eq!(site(&Usage::load(&file)).as_deref(), Some("github.com"));
+        assert_eq!(
+            site(&Usage::load(&file)).as_deref(),
+            Some("https://github.com")
+        );
 
         // An address removed from the entry is forgotten here too.
         usage.learn("perso/github", &Secret::parse("hunter2"));
-        assert_eq!(site(&usage), None);
+        assert_eq!(site(&usage).as_deref(), Some(""));
+    }
+
+    #[test]
+    fn favorites_come_before_the_most_used() {
+        let mut usage = Usage::default();
+        for _ in 0..5 {
+            usage.mark_used("often", 100 * DAY);
+        }
+        usage.mark_used("pinned-used", 100 * DAY);
+        usage.set_favorite("pinned", true);
+        usage.set_favorite("pinned-used", true);
+        let mut list = entries(&["never", "often", "pinned", "pinned-used"]);
+        usage.sort(&mut list, 100 * DAY);
+        assert_eq!(paths(&list), ["pinned-used", "pinned", "often", "never"]);
+
+        usage.set_favorite("pinned", false);
+        usage.sort(&mut list, 100 * DAY);
+        assert_eq!(paths(&list), ["pinned-used", "often", "pinned", "never"]);
+    }
+
+    #[test]
+    fn a_favorite_wins_a_tie_and_nothing_more() {
+        let mut usage = Usage::default();
+        usage.set_favorite("clients/vela/lettermint", true);
+        usage.set_favorite("clients/legit-conseil", true);
+        let mut list = entries(&[
+            "clients/indigo/lettermint",
+            "clients/legit-conseil",
+            "clients/vela/lettermint",
+            "perso/github",
+        ]);
+        usage.sort(&mut list, 0);
+        let found = |query| {
+            let hits = crate::search::search(&list, query);
+            hits.into_iter()
+                .map(|hit| hit.entry.path)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            found("letter"),
+            ["clients/vela/lettermint", "clients/indigo/lettermint"]
+        );
+        // "git" starts "github" and is lost inside "legit".
+        assert_eq!(found("git"), ["perso/github", "clients/legit-conseil"]);
+    }
+
+    #[test]
+    fn a_favorite_follows_its_entry_and_goes_with_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("usage.json");
+        let mut usage = Usage::load(&file);
+        usage.set_favorite("perso/forum", true);
+        usage.rename("perso/forum", "archive/forum");
+        usage.save().unwrap();
+        let mut usage = Usage::load(&file);
+        assert!(usage.is_favorite("archive/forum") && !usage.is_favorite("perso/forum"));
+        usage.forget("archive/forum");
+        assert!(!usage.is_favorite("archive/forum"));
+    }
+
+    #[test]
+    fn follows_what_someone_else_renamed_or_removed() {
+        let change_in = |space: &str, message: &str| Event {
+            space: space.into(),
+            commit: Commit {
+                id: String::new(),
+                author: "Camille".into(),
+                date: 0,
+                message: message.into(),
+            },
+        };
+        let commit = |message: &str| change_in("", message);
+        let mut usage = Usage::default();
+        for path in [
+            "clients",
+            "clients/indigo/ovh",
+            "clients/vela/ovh",
+            "nordlys/ovh",
+            "perso/forum",
+        ] {
+            usage.set_favorite(path, true);
+        }
+        // Newest first. The folder "clients/indigo" moved twice; the entry
+        // "clients" did not move with it.
+        let received = [
+            commit("Rename archives/indigo to archives/2026/indigo"),
+            commit("Remove perso/forum"),
+            // A shared folder says its names without its own.
+            change_in("nordlys", "Rename ovh to prod/ovh"),
+            commit("Edit clients/vela/ovh: password"),
+            commit("Rename clients/indigo to archives/indigo"),
+        ];
+        let now = [
+            "clients",
+            "clients/vela/ovh",
+            "archives/2026/indigo/ovh",
+            "nordlys/prod/ovh",
+        ];
+        usage.follow(&received, |path| now.contains(&path));
+        for path in now {
+            assert!(usage.is_favorite(path), "{path}");
+        }
+        assert_eq!(usage.records.len(), now.len());
+    }
+
+    #[test]
+    fn reads_a_file_from_before_the_favorites() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("usage.json");
+        fs::write(
+            &file,
+            r#"{"perso/github": {"count": 3, "last_used": 42, "has_otp": true}}"#,
+        )
+        .unwrap();
+        let usage = Usage::load(&file);
+        let record = usage.record("perso/github").unwrap();
+        assert_eq!((record.count, record.favorite), (3, false));
+        assert_eq!(record.site, None);
+        // What an entry does not have is not written.
+        usage.save().unwrap();
+        assert!(!fs::read_to_string(&file).unwrap().contains("favorite"));
+    }
+
+    #[test]
+    fn learns_the_website_but_not_the_rest_of_the_address() {
+        let mut usage = Usage::default();
+        let secret =
+            Secret::parse("hunter2\nurl: https://ada:s3cret@hooks.example.com/T01/B02?key=abc");
+        usage.learn("a", &secret);
+        usage.learn("b", &Secret::parse("hunter2"));
+        let site = |path| usage.record(path).unwrap().site.clone();
+        assert_eq!(site("a").as_deref(), Some("https://hooks.example.com"));
+        assert_eq!(site("b").as_deref(), Some(""));
     }
 
     #[test]

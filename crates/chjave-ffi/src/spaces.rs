@@ -3,7 +3,7 @@
 
 use chjave_core::github::{self, GitHub};
 use chjave_core::gpg::Gpg;
-use chjave_core::share;
+use chjave_core::{share, space};
 
 use crate::{Commit, KeyInfo, Result, SyncReport, SyncStatus, Vault, VaultError};
 
@@ -66,9 +66,12 @@ impl Vault {
     /// Exchanges every space with its remote. One that fails does not stop
     /// the others.
     pub fn sync_spaces(&self) -> Result<Vec<SpaceSync>> {
-        Ok(self
-            .store
-            .sync()?
+        let results = self.store.sync()?;
+        let received = space::received(&results);
+        if !received.is_empty() {
+            self.remember(|usage| usage.follow(&received, |path| self.store.contains(path)));
+        }
+        Ok(results
             .into_iter()
             .map(|(folder, result)| {
                 let (report, failure) = match result {

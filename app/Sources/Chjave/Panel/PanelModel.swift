@@ -15,7 +15,8 @@ final class PanelModel {
         }
     }
 
-    /// The entries to search in, the most used first. Set from the vault.
+    /// The entries to search in, the favorites then the most used. Set from
+    /// the vault.
     var entries: [Entry] = [] {
         didSet {
             if entries != oldValue { search() }
@@ -29,6 +30,8 @@ final class PanelModel {
 
     /// An error to show in place of the list, until the next key press.
     var failure: Failure?
+    /// A click on the star of a line.
+    @ObservationIgnored var onToggleFavorite: (Entry) -> Void = { _ in }
     /// True while an entry is being decrypted.
     var isWorking = false
 
@@ -45,6 +48,13 @@ final class PanelModel {
         selection = min(max(index, 0), max(hits.count - 1, 0))
     }
 
+    /// Takes the list again and stays on the same entry, wherever its line
+    /// went: a pin moves it.
+    func follow(_ path: String, in entries: [Entry]) {
+        self.entries = entries
+        select(hits.firstIndex { $0.entry.path == path } ?? selection)
+    }
+
     /// Empties the field for the next time the panel opens.
     func reset() {
         query = ""
@@ -58,7 +68,9 @@ final class PanelModel {
     /// under a millisecond, and staying synchronous keeps the list exactly in
     /// step with the field.
     private func search() {
-        hits = searchEntries(entries: entries, query: query)
+        // Nothing typed yet: the favorites, each at its place. Then the core
+        // ranks: a favorite only wins against an entry that matches as well.
+        hits = searchEntries(entries: query.isEmpty ? entries.favoritesFirst : entries, query: query)
         selection = 0
     }
 }
