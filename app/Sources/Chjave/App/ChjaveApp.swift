@@ -70,6 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         services.notices.onOpen = { manager.show(entry: $0) }
         services.expiry.start()
         services.team.start()
+        services.tools.repair()
 
         // ⌥Space from anywhere, or the shortcut chosen in the settings.
         services.hotKey.start { panel.toggle() }

@@ -1,5 +1,6 @@
 #!/bin/sh
-# Signs Chjave.app, from the inside out: Sparkle's pieces first, then the app.
+# Signs Chjave.app, from the inside out: Sparkle's pieces and the command first,
+# then the app.
 #
 #   scripts/sign-app.sh <Chjave.app> [identity]
 #
@@ -34,5 +35,8 @@ if [ -d "$SPARKLE" ]; then
     codesign "$@" "$SPARKLE/Versions/B/Updater.app"
     codesign "$@" "$SPARKLE"
 fi
+# The command the terminal and the browsers start. A program of its own, so it
+# needs a signature of its own: Apple checks it like the app.
+codesign "$@" --identifier app.mindlet.chjave.command "$APP/Contents/Helpers/chjave"
 codesign "$@" "$APP"
 codesign --verify --strict --deep "$APP"
