@@ -543,6 +543,10 @@ fn positional_spec(m: &Messages, name: &str, arg: &Arg) -> Option<String> {
         // `chjave run -- npm run dev`: the program completes as it would alone.
         return Some("*::command:_normal".to_string());
     }
+    if (name, id) == ("browser", "browsers") {
+        // As many as there are browsers.
+        return Some(format!("*::BROWSER:{}", action(m, name, id)));
+    }
     let index = arg.get_index()?;
     let label = arg
         .get_value_names()
@@ -565,6 +569,8 @@ fn action(m: &Messages, command: &str, id: &str) -> String {
         ("show", "field") => " _chjave_fields".to_string(),
         ("help", "topic") => " _chjave_topics".to_string(),
         ("completion", "shell") => "(zsh)".to_string(),
+        ("browser", "action") => "(status install uninstall)".to_string(),
+        ("browser", "browsers") => "(chrome brave edge arc chromium)".to_string(),
         ("init", "clone") => "_urls".to_string(),
         (_, "with") => " _chjave_ask with".to_string(),
         (_, "env_file" | "from_file" | "import_key") => "_files".to_string(),

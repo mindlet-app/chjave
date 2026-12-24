@@ -27,4 +27,5 @@ libc = "0.2.191"
 arboard = { version = "3.7.0", default-features = false }
 
 [dev-dependencies]
+data-encoding = "2.11.1"
 tempfile = "3.27.0"

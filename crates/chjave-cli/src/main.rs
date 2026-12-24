@@ -5,6 +5,7 @@
 //! an exit code. Everything a command knows how to do comes from
 //! `chjave-core`; what it says comes from `messages`.
 
+mod browser;
 mod cli;
 mod clipboard;
 mod commands;
@@ -44,6 +45,12 @@ fn main() -> ExitCode {
             Ok(()) => ExitCode::SUCCESS,
             Err(_) => ExitCode::FAILURE,
         };
+    }
+
+    // Started by a browser, for the extension: one question on the standard
+    // input, one answer, and nothing for a person to read.
+    if let Some(caller) = browser::caller(&arguments) {
+        return browser::host::run(caller);
     }
 
     let m = Messages::new(Lang::detect());
@@ -127,6 +134,7 @@ fn run(ctx: &Ctx, cli: &Cli, command: &mut clap::Command) -> Outcome {
         Some(Command::Init(args)) => commands::init::run(ctx, args),
         Some(Command::Doctor) => commands::doctor::run(ctx),
         Some(Command::Mcp) => commands::mcp::run(ctx),
+        Some(Command::Browser(args)) => commands::browser::run(ctx, args),
         Some(Command::Completion(args)) => commands::completion::run(ctx, args, command),
         Some(Command::Help(args)) => commands::help::run(ctx, args, command),
     }

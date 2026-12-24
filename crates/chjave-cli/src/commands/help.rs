@@ -58,7 +58,10 @@ fn overview_lines(m: &Messages) -> Vec<Line> {
     lines.push(group(m.group_write(), "add  gen"));
     lines.push(group(m.group_dev(), "run  env"));
     lines.push(group(m.group_sync(), "sync  status"));
-    lines.push(group(m.group_setup(), "init  doctor  mcp  completion"));
+    lines.push(group(
+        m.group_setup(),
+        "init  doctor  browser  mcp  completion",
+    ));
     lines.push(Line::new());
     lines.push(Line::new().strong(m.help_options()));
     lines.push(option("-c, --clip", m.option_help("", "clip")));

@@ -1401,6 +1401,10 @@ impl Messages {
                 "Serve the store to an assistant (MCP, on stdin and stdout). Secrets never leave this Mac.",
                 "Servir le coffre à un assistant (MCP, sur stdin et stdout). Les secrets ne quittent jamais ce Mac.",
             ),
+            "browser" => self.pick(
+                "Let the browsers of this Mac ask Chjave for a password: status, install, uninstall.",
+                "Permettre aux navigateurs de ce Mac de demander un mot de passe à Chjave : status, install, uninstall.",
+            ),
             "completion" => self.pick(
                 "Print the completion of chjave for a shell: commands, options, entries and folders.",
                 "Écrire la complétion de chjave pour un shell : commandes, options, entrées et dossiers.",
@@ -1537,6 +1541,23 @@ impl Messages {
                 "claude mcp add chjave -- chjave mcp",
                 self.pick("give it to Claude Code", "le donner à Claude Code"),
             )],
+            "browser" => vec![
+                (
+                    "chjave browser install",
+                    self.pick(
+                        "for every browser of this Mac",
+                        "pour chaque navigateur de ce Mac",
+                    ),
+                ),
+                (
+                    "chjave browser install brave",
+                    self.pick("for one browser", "pour un seul navigateur"),
+                ),
+                (
+                    "chjave browser uninstall",
+                    self.pick("take it all away", "tout retirer"),
+                ),
+            ],
             "completion" => vec![
                 (
                     "eval \"$(chjave completion zsh)\"",
@@ -1680,8 +1701,100 @@ impl Messages {
                 "une commande, ou codes pour les codes de sortie",
             ),
             ("completion", "shell") => self.pick("the shell: zsh", "le shell : zsh"),
+            ("browser", "action") => self.pick(
+                "status (the default), install or uninstall",
+                "status (par défaut), install ou uninstall",
+            ),
+            ("browser", "browsers") => self.pick(
+                "chrome, brave, edge, arc, chromium; all those found when none is named",
+                "chrome, brave, edge, arc, chromium ; tous ceux trouvés si rien n'est dit",
+            ),
             _ => "",
         }
+    }
+
+    // ------------------------------------------------------------ browser
+
+    pub fn browser_on(&self) -> &'static str {
+        self.pick("can ask Chjave", "peut demander à Chjave")
+    }
+
+    pub fn browser_off(&self) -> &'static str {
+        self.pick("not set up", "pas installé")
+    }
+
+    pub fn browser_absent(&self) -> &'static str {
+        self.pick("not on this Mac", "pas sur ce Mac")
+    }
+
+    pub fn browser_broken(&self) -> &'static str {
+        self.pick(
+            "its file no longer leads to Chjave",
+            "son fichier ne mène plus à Chjave",
+        )
+    }
+
+    pub fn browser_none(&self) -> &'static str {
+        self.pick(
+            "No browser that Chjave knows was opened on this Mac: chrome, brave, edge, arc, chromium.",
+            "Aucun navigateur que Chjave connaît n'a été ouvert sur ce Mac : chrome, brave, edge, arc, chromium.",
+        )
+    }
+
+    pub fn browser_mac_only(&self) -> &'static str {
+        self.pick(
+            "Filling in the browser only works on a Mac for now.",
+            "Remplir dans le navigateur ne marche que sur un Mac pour l'instant.",
+        )
+    }
+
+    pub fn browser_build_folder(&self) -> &'static str {
+        self.pick(
+            "This chjave is in a build folder: once it is gone, the browser finds nothing.",
+            "Ce chjave est dans un dossier de compilation : une fois effacé, le navigateur ne trouve plus rien.",
+        )
+    }
+
+    pub fn browser_passing_place(&self) -> &'static str {
+        self.pick(
+            "This chjave will not stay here. Put it in its place first (Applications for the app), then try again.",
+            "Ce chjave ne va pas rester là. Range-le d'abord à sa place (Applications pour l'app), puis recommence.",
+        )
+    }
+
+    pub fn browser_not_written(&self, browser: &str) -> String {
+        match self.lang {
+            Lang::En => format!("I could not change the file of {browser}."),
+            Lang::Fr => format!("Je n'ai pas pu changer le fichier de {browser}."),
+        }
+    }
+
+    pub fn browser_next(&self) -> &'static str {
+        self.pick(
+            "What is left, in the browser, once:",
+            "Ce qu'il reste à faire, dans le navigateur, une fois :",
+        )
+    }
+
+    /// Adding the extension by hand: no program can do it.
+    pub fn browser_steps(&self, page: &str) -> [String; 3] {
+        match self.lang {
+            Lang::En => [
+                format!("1. open {page} and turn on Developer mode"),
+                "2. Load unpacked, then the folder browser/extension of the project".to_string(),
+                "3. on a sign-in page, press ⌥⇧Space".to_string(),
+            ],
+            Lang::Fr => [
+                format!("1. ouvre {page} et active le mode développeur"),
+                "2. Charger l'extension non empaquetée, puis le dossier browser/extension du projet"
+                    .to_string(),
+                "3. sur une page de connexion, appuie sur ⌥⇧Espace".to_string(),
+            ],
+        }
+    }
+
+    pub fn browser_to_install(&self) -> &'static str {
+        self.pick("to set it up  ", "pour l'installer  ")
     }
 
     // ------------------------------------------------------------ completion
