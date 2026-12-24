@@ -129,7 +129,11 @@ fn core(ctx: &Ctx, verb: &str, error: &Error, root: &Path) -> Vec<Line> {
         // from the in-process engines of the iPhone, and are only named here.
         Error::PublicKeyMissing { key } => vec![title(m.recipient_unusable(key))],
         Error::OpenPgp { message } => vec![title(m.gpg_failed()), said("OpenPGP", message)],
-        Error::AccessDenied { detail } => vec![title(m.git_failed()), said("git", detail)],
+        Error::AccessDenied { detail } => vec![
+            title(m.access_denied()),
+            Line::more().text(m.access_denied_why()),
+            said("git", detail),
+        ],
         Error::HostKeyChanged { host } => vec![title(m.git_failed()), said("ssh", host)],
         Error::NoKeyFound => vec![title(m.no_key_found())],
         Error::LastOwnKey => vec![title(m.last_own_key())],

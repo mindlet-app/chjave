@@ -9,6 +9,7 @@ use std::io::{self, Write};
 use std::time::Instant;
 
 use chjave_core::Error;
+use chjave_core::git::SyncReport;
 use chjave_core::space::{self, Event};
 use chjave_core::store::Store;
 use serde::Serialize;
@@ -176,6 +177,19 @@ pub fn sync_all(store: &Store) -> Result<Synced, NotSynced> {
         }
         .into());
     }
+    gather(store, results)
+}
+
+/// The same for one space alone, "" for the store itself.
+pub fn sync_space(store: &Store, folder: &str) -> Result<Synced, NotSynced> {
+    let result = store.space_of(folder)?.repository.sync();
+    gather(store, vec![(folder.to_string(), result)])
+}
+
+fn gather(
+    store: &Store,
+    results: Vec<(String, chjave_core::Result<SyncReport>)>,
+) -> Result<Synced, NotSynced> {
     let received = space::received(&results);
     if !received.is_empty() {
         // What is known of an entry follows its new name.
@@ -258,6 +272,11 @@ pub struct Sending {
 /// in the store, so nothing here can fail the command: at worst there is
 /// one line of warning (mockup 25).
 pub fn send_after_change(ctx: &Ctx, store: &Store) -> Sending {
+    told(ctx, store, sync_all(store))
+}
+
+/// Says how a sync went, after a change.
+pub fn told(ctx: &Ctx, store: &Store, result: Result<Synced, NotSynced>) -> Sending {
     let m = &ctx.m;
     let later = |reason: String| {
         let pending = store.unsent().map_or(0, |events| events.len());
@@ -270,7 +289,7 @@ pub fn send_after_change(ctx: &Ctx, store: &Store) -> Sending {
             ),
         }
     };
-    let failed = match sync_all(store) {
+    let failed = match result {
         // A shared folder without a remote keeps its changes here.
         Ok(synced) => {
             return Sending {

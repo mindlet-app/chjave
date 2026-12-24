@@ -6,6 +6,9 @@
 //! the question asked is whether that was done, not whether to go on. A
 //! script cannot answer it with `--yes`: it gives the fingerprint it was
 //! told.
+//!
+//! `chjave space accept` comes here too ([`add`]): the key is then the one
+//! the person left in the shared folder, and it proves no more than a file.
 
 use std::fs;
 use std::path::Path;
@@ -36,6 +39,21 @@ struct Report<'a> {
     sent: bool,
 }
 
+/// A public key somebody gave.
+pub struct Offer<'a> {
+    pub data: &'a [u8],
+    /// Where it was found, as it is said.
+    pub origin: &'a str,
+    /// The person already has the files: they left the key there.
+    pub has_repository: bool,
+}
+
+/// What was typed to answer in advance.
+pub struct Answers<'a> {
+    pub fingerprint: Option<&'a str>,
+    pub yes: bool,
+}
+
 pub fn run(
     ctx: &Ctx,
     store: &Store,
@@ -44,13 +62,34 @@ pub fn run(
     file: &Path,
     args: &ShareArgs,
 ) -> Outcome {
-    let m = &ctx.m;
     let data = fs::read(file).map_err(|error| Failure::Message {
-        text: m.share_file_unreadable(&tilde(file)),
+        text: ctx.m.share_file_unreadable(&tilde(file)),
         detail: Some(error.to_string()),
         exit: Exit::Usage,
     })?;
-    let key = read_key(ctx, gpg, &data, file)?;
+    let offer = Offer {
+        data: &data,
+        origin: &tilde(file),
+        has_repository: false,
+    };
+    let answers = Answers {
+        fingerprint: args.fingerprint.as_deref(),
+        yes: args.yes,
+    };
+    add(ctx, store, gpg, place, &offer, &answers)
+}
+
+/// Lets the owner of a key read a folder, once its fingerprint is checked.
+pub fn add(
+    ctx: &Ctx,
+    store: &Store,
+    gpg: &Gpg,
+    place: &Place,
+    offer: &Offer,
+    answers: &Answers,
+) -> Outcome {
+    let m = &ctx.m;
+    let key = read_key(ctx, gpg, offer)?;
     let name = key.name();
     let folder = folder_name(ctx, &place.folder);
 
@@ -73,7 +112,7 @@ pub fn run(
         return Ok(Exit::Ok);
     }
 
-    show_key(ctx, &key, file);
+    show_key(ctx, &key, offer);
     let is_doubled = place.sharing.people.iter().any(|person| {
         person.key.as_ref().is_some_and(|known| {
             known.fingerprint != key.fingerprint
@@ -86,17 +125,17 @@ pub fn run(
         ctx.err
             .line(Line::warn().strong(m.share_other_key(name, &folder)));
     }
-    check_fingerprint(ctx, &key, args)?;
+    check_fingerprint(ctx, &key, answers.fingerprint)?;
 
     if listed.is_none() {
         show_effect(ctx, store, place, &key, &folder);
-        if !question::confirm(ctx, &m.share_question(&folder, name), args.yes)? {
+        if !question::confirm(ctx, &m.share_question(&folder, name), answers.yes)? {
             return Ok(Exit::Error);
         }
     }
     let encrypted = m.share_encrypting(place.entries.len());
     let count = super::while_waiting(ctx, &encrypted, || {
-        share::add(store, gpg, &place.folder, &data, &key.fingerprint)
+        share::add(store, gpg, &place.folder, offer.data, &key.fingerprint)
     })?;
     let is_new = listed.is_none();
     let sending = send_after_change(ctx, store);
@@ -104,7 +143,7 @@ pub fn run(
         report(ctx, place, &key, is_new, count, sending.sent);
     }
 
-    if !args.yes {
+    if !answers.yes {
         ctx.err.blank();
     }
     if is_new {
@@ -115,7 +154,9 @@ pub fn run(
         }
         ctx.err
             .line(Line::ok().strong(m.share_done(&folder, name)).dim(details));
-        if let Some(remote) = remote(store, &place.folder) {
+        if !offer.has_repository
+            && let Some(remote) = remote(store, &place.folder)
+        {
             // The key opens the files; somebody still has to give them.
             ctx.err
                 .line(Line::more().dim(m.share_needs_repository(name, &remote)));
@@ -142,8 +183,9 @@ fn report(ctx: &Ctx, place: &Place, key: &Key, is_new: bool, count: usize, sent:
 }
 
 /// The one public key of the file, if it can be used at all.
-fn read_key(ctx: &Ctx, gpg: &Gpg, data: &[u8], file: &Path) -> Result<Key, Failure> {
+fn read_key(ctx: &Ctx, gpg: &Gpg, offer: &Offer) -> Result<Key, Failure> {
     let m = &ctx.m;
+    let data = offer.data;
     let refuse = |text: String, detail: &str| Failure::Message {
         text,
         detail: Some(detail.to_string()),
@@ -154,7 +196,7 @@ fn read_key(ctx: &Ctx, gpg: &Gpg, data: &[u8], file: &Path) -> Result<Key, Failu
     }
     let mut keys = gpg
         .read_keys(data)
-        .map_err(|_| refuse(m.share_no_key_in(&tilde(file)), m.share_how_to_get_a_key()))?;
+        .map_err(|_| refuse(m.share_no_key_in(offer.origin), m.share_how_to_get_a_key()))?;
     if keys.len() > 1 {
         // Which one was read aloud? And the others would come along.
         return Err(refuse(m.share_several_keys(keys.len()), m.share_one_key()));
@@ -200,9 +242,9 @@ fn names_the_key(recipient: &str, key: &Key) -> bool {
         || (!key.email().is_empty() && recipient.eq_ignore_ascii_case(key.email()))
 }
 
-fn show_key(ctx: &Ctx, key: &Key, file: &Path) {
+fn show_key(ctx: &Ctx, key: &Key, offer: &Offer) {
     let m = &ctx.m;
-    ctx.err.line(Line::new().text(m.share_key_in(&tilde(file))));
+    ctx.err.line(Line::new().text(m.share_key_in(offer.origin)));
     ctx.err.blank();
     let mut line = Line::more().strong(key.name());
     if !key.email().is_empty() && key.email() != key.name() {
@@ -213,19 +255,16 @@ fn show_key(ctx: &Ctx, key: &Key, file: &Path) {
     ctx.err.blank();
     ctx.err
         .line(Line::more().text(m.share_read_it_aloud(key.name(), key.fingerprint.len())));
-    ctx.err.line(Line::more().dim(m.share_why_aloud()));
+    ctx.err
+        .line(Line::more().dim(m.share_why_aloud(offer.has_repository)));
 }
 
 /// Goes on only when the fingerprint was compared: by the person at the
 /// keyboard, or with the one a script was given.
-fn check_fingerprint(ctx: &Ctx, key: &Key, args: &ShareArgs) -> Result<(), Failure> {
+fn check_fingerprint(ctx: &Ctx, key: &Key, told: Option<&str>) -> Result<(), Failure> {
     let m = &ctx.m;
-    if let Some(told) = &args.fingerprint {
-        let told: String = told
-            .chars()
-            .filter(|c| !c.is_whitespace())
-            .collect::<String>()
-            .to_uppercase();
+    if let Some(told) = told {
+        let told = plain(told);
         if told == key.fingerprint {
             return Ok(());
         }
@@ -252,6 +291,15 @@ fn check_fingerprint(ctx: &Ctx, key: &Key, args: &ShareArgs) -> Result<(), Failu
     ctx.err
         .line(Line::new().dim(m.share_call_first(key.name())));
     Err(Failure::Quiet(Exit::Error))
+}
+
+/// A fingerprint as it was typed, without the gaps it is read with.
+pub fn plain(fingerprint: &str) -> String {
+    fingerprint
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect::<String>()
+        .to_uppercase()
 }
 
 /// What the person will read, and what they will not.
@@ -287,8 +335,17 @@ fn show_effect(ctx: &Ctx, store: &Store, place: &Place, key: &Key, folder: &str)
         ctx.err
             .line(Line::more().dim(m.share_own_list(folder, &above)));
     }
-    if remote(store, &place.folder).is_some() && !place.folder.is_empty() {
+    // The repository of a space holds that folder and nothing else.
+    let is_whole = store
+        .space_of(&place.folder)
+        .is_ok_and(|space| space.folder == place.folder);
+    if !is_whole && remote(store, &place.folder).is_some() {
         ctx.err.line(Line::more().dim(m.share_names_are_visible()));
+        ctx.err.line(
+            Line::more()
+                .dim(m.share_only_this_folder())
+                .text(format!("chjave space share {}", place.folder)),
+        );
     }
 }
 

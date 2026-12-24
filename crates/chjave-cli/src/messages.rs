@@ -1203,6 +1203,20 @@ impl Messages {
         }
     }
 
+    pub fn access_denied(&self) -> &'static str {
+        self.pick(
+            "The repository does not let you in.",
+            "Le dépôt ne t'ouvre pas.",
+        )
+    }
+
+    pub fn access_denied_why(&self) -> &'static str {
+        self.pick(
+            "It is gone, or you do not have access to it.",
+            "Il n'existe plus, ou tu n'y as pas accès.",
+        )
+    }
+
     pub fn not_a_store(&self) -> String {
         self.pick(
             "This repository holds no passwords.",
@@ -1298,6 +1312,11 @@ impl Messages {
 
     pub fn help_commands(&self) -> &'static str {
         self.pick("Commands", "Commandes")
+    }
+
+    /// The commands a command has: those of `chjave space`.
+    pub fn help_actions(&self) -> &'static str {
+        self.pick("Actions", "Actions")
     }
 
     pub fn help_options(&self) -> &'static str {
@@ -1461,6 +1480,9 @@ impl Messages {
             "log" => self.log_about(),
             "restore" => self.restore_about(),
             "share" => self.share_about(),
+            "space" => self.space_about(""),
+            // An action of `chjave space`: "space invite".
+            action if action.starts_with("space ") => self.space_about(&action[6..]),
             "gen" => self.pick(
                 "Make a password and print it. It is stored nowhere.",
                 "Fabriquer un mot de passe et l'afficher. Il n'est rangé nulle part.",
@@ -1581,6 +1603,8 @@ impl Messages {
             "log" => self.log_examples(),
             "restore" => self.restore_examples(),
             "share" => self.share_examples(),
+            "space" => self.space_examples(""),
+            action if action.starts_with("space ") => self.space_examples(&action[6..]),
             "gen" => vec![
                 ("chjave gen", self.pick("20 characters", "20 caractères")),
                 (
@@ -1795,6 +1819,9 @@ impl Messages {
             ("log", argument) => self.log_option(argument),
             ("restore", argument) => self.restore_option(argument),
             ("share", argument) => self.share_option(argument),
+            (action, argument) if action.starts_with("space ") => {
+                self.space_option(&action[6..], argument)
+            }
             ("run" | "env", "env_file") => self.pick(
                 "the file of references (.env.chjave by default)",
                 "le fichier de références (.env.chjave par défaut)",
