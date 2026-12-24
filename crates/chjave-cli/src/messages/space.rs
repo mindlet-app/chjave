@@ -9,6 +9,23 @@ impl Messages {
         self.pick("personal", "personnel")
     }
 
+    /// GnuPG cannot encrypt for someone whose key came with a space, and was
+    /// not checked with them yet.
+    pub fn space_key_unchecked(&self, space: &str, name: &str) -> String {
+        match self.lang {
+            Lang::En => format!(
+                "It is the key of {name}, who reads {space}. It came with the space: compare its fingerprint with them first."
+            ),
+            Lang::Fr => format!(
+                "C'est la clé de {name}, qui lit {space}. Elle est venue avec l'espace : compare d'abord son empreinte avec cette personne."
+            ),
+        }
+    }
+
+    pub fn to_check_it(&self) -> &'static str {
+        self.pick("To check it: ", "Pour la vérifier : ")
+    }
+
     pub fn space_here_only(&self) -> String {
         match self.lang {
             Lang::En => format!("on {} only", self.here()),

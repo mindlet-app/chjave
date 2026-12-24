@@ -94,6 +94,8 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
       used first, folders, fields, dev secrets
 - [x] Completion in bash and fish
 - [x] `edit`, `mv`, `rm`, `log`, `restore`, `share`
+- [x] Spaces from the terminal: share, join, invite, accept, leave
+- [ ] `chjave doctor` and the MCP server look at every space
 - [ ] `edit --editor`: the whole text in your editor
 - [ ] `gen --words` (needs a word list)
 

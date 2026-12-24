@@ -14,6 +14,8 @@ use std::path::Path;
 
 use chjave_core::Error;
 use chjave_core::git::Repository;
+use chjave_core::gpg::Gpg;
+use chjave_core::share;
 use chjave_core::store::Store;
 
 use crate::commands::doctor::shell_quote;
@@ -118,12 +120,24 @@ fn core(ctx: &Ctx, verb: &str, error: &Error, root: &Path) -> Vec<Line> {
             Line::more().text(m.no_recipients_why()),
             to_do(m.to_repair(), "chjave init"),
         ],
-        Error::RecipientUnusable { key } => vec![
-            title(m.recipient_unusable(key)),
-            Line::more().text(m.recipient_unusable_why()),
-            to_do(m.share_see_the_readers(), "chjave share"),
-            to_do(m.to_see_what_gpg_says(), &format!("gpg --list-keys {key}")),
-        ],
+        Error::RecipientUnusable { key } => {
+            if let Some((space, name)) = to_check(key) {
+                return vec![
+                    title(m.recipient_unusable(key)),
+                    Line::more().text(m.space_key_unchecked(&space, &name)),
+                    to_do(
+                        m.to_check_it(),
+                        &format!("chjave space accept {}", shell_quote(Path::new(&space))),
+                    ),
+                ];
+            }
+            vec![
+                title(m.recipient_unusable(key)),
+                Line::more().text(m.recipient_unusable_why()),
+                to_do(m.share_see_the_readers(), "chjave share"),
+                to_do(m.to_see_what_gpg_says(), &format!("gpg --list-keys {key}")),
+            ]
+        }
         Error::Gpg { message } => vec![title(m.gpg_failed()), said("gpg", message)],
         // The command line works with GnuPG and Git as programs: these come
         // from the in-process engines of the iPhone, and are only named here.
@@ -169,6 +183,21 @@ fn core(ctx: &Ctx, verb: &str, error: &Error, root: &Path) -> Vec<Line> {
             said(m.word_system(), &source.to_string()),
         ],
     }
+}
+
+/// The space whose repository brought `key`, and the name on that key, when
+/// it waits to be checked: whoever just joined reads, and cannot write yet.
+fn to_check(key: &str) -> Option<(String, String)> {
+    let store = Store::open(Store::default_root()).ok()?;
+    let gpg = Gpg::find().ok()?;
+    let key = key.to_ascii_uppercase();
+    store.space_folders().ok()?.into_iter().find_map(|space| {
+        let waiting = share::to_check(&store, &gpg, &space).ok()?;
+        let found = waiting
+            .into_iter()
+            .find(|request| request.key.fingerprint.ends_with(&key))?;
+        Some((space, found.key.name().to_string()))
+    })
 }
 
 /// A heading in grey, then indented lines under it.

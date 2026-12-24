@@ -34,7 +34,7 @@ one GnuPG-encrypted file per entry, in `~/.password-store`, synced with Git. Any
 | **Assistant** | Optional. Describe a new account in a sentence; a model suggests its name and fills in the fields. `⌘⇧T` proposes a tidier order, move by move. You bring the API key. |
 | **Updates** | Once a day Chjave looks for a new version, downloads it, checks its signature and installs it when it quits. |
 | **Settings** | Appearance and colour, clipboard delay, lock, shortcut, sync, keys, assistant, updates, about. |
-| **Command line** | `chjave`: a full-screen selector, plus `show`, `otp`, `ls`, `add`, `edit`, `gen`, `mv`, `rm`, `log`, `restore`, `share`, `run`, `env`, `hook`, `browser`, `sync`, `status`, `init`, `doctor`. `Tab` completes in zsh, bash and fish. |
+| **Command line** | `chjave`: a full-screen selector, plus `show`, `otp`, `ls`, `add`, `edit`, `gen`, `mv`, `rm`, `log`, `restore`, `share`, `space`, `run`, `env`, `hook`, `browser`, `sync`, `status`, `init`, `doctor`. `Tab` completes in zsh, bash and fish. |
 
 English and French. Light and dark. See [ROADMAP.md](ROADMAP.md) for what is done and what comes next.
 
@@ -57,7 +57,17 @@ Mac. Without it, or for a repository elsewhere, give an address Git can already 
 Access to the repository shows the names; a checked key opens the secrets. Taking someone
 off removes both, and lists the passwords to change: what they already read, they know.
 
-A terminal reads the same thing: a space is a folder with a `.git` and a `.gpg-id` of its
+The same from a terminal:
+
+```bash
+chjave space share clients --with nour   # you: the repository, and the invitation
+chjave space join                        # they: the names, and a fingerprint to read aloud
+chjave space accept clients              # you: once you compared it
+chjave space                             # the state of each space, and who waits
+chjave space leave clients               # takes it off this computer, the others keep it
+```
+
+`pass` reads the same thing: a space is a folder with a `.git` and a `.gpg-id` of its
 own, that the store around it ignores. The public keys of its people are in `.public-keys/`.
 
 ## In the browser
