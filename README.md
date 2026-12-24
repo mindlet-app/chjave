@@ -257,7 +257,7 @@ your `$fpath`:
   usage file once the entry was opened, beside your favorites.
 - **A file of an entry is in clear only while you look at it.** The preview is a copy that
   only you can read, out of the backups and of Spotlight, erased when it closes, when
-  Chjave locks or quits.
+  Chjave locks or quits, and at the next launch.
 - **What Git shows.** The names of the entries, and of the files kept with them, are file
   names: readable by anyone who can read the repository. Their content is not.
 - **On the iPhone,** which has no GnuPG, Chjave decrypts by itself. The key you import, still

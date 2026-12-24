@@ -97,6 +97,7 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
 - [x] Completion in bash and fish
 - [x] `edit`, `mv`, `rm`, `log`, `restore`, `share`
 - [x] `file`: the files kept with an entry
+- [ ] `file`, next: rename a file, bring back a deleted one
 - [x] Spaces from the terminal: share, join, invite, accept, leave
 - [x] `chjave doctor` and the MCP server look at every space
 - [ ] `edit --editor`: the whole text in your editor

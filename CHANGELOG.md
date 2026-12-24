@@ -6,6 +6,16 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-24
+
+Passwords for a team: a folder shared in a repository of its own, files kept with an entry,
+and sign-in pages filled in the browser.
+
+Version 0.4.0 was never published by itself, so this one brings it too: a search by several
+words, folders as a tree, and a window that fits small screens.
+
+The iPhone app described here is in the sources, not in a store yet.
+
 ### Added
 
 - **Spaces.** A folder can have its own Git repository inside your store: the people you
@@ -36,10 +46,11 @@ follow [Semantic Versioning](https://semver.org).
   and nothing is decrypted to show it.
 - **Files kept with an entry.** A contract, a `.p8` key, recovery codes: drop them on the
   entry, or `⌘⇧F`. They are encrypted for the same people, and follow the entry when it is
-  renamed, shared, deleted or brought back. Space shows one without leaving a copy in
-  clear, `⌘⇧S` writes it where you choose. The name can be read in the repository, the
-  content cannot: the sheet says it before. 25 MB at most, since Git keeps everything.
-  In the terminal, `chjave file ls`, `add`, `get` and `rm`.
+  renamed, shared, deleted or brought back. `␣` shows one, and the copy in clear is erased
+  when it closes; `⌘⇧S` writes it where you choose. The name can be read in the repository,
+  the content cannot: the sheet says it before. 25 MB at most, since Git keeps everything.
+  A file deleted by mistake comes back from the journal with `↵`. In the terminal,
+  `chjave file ls`, `add`, `get` and `rm`.
 - **Fill in the browser, on the Mac.** A small extension for Chrome, Brave, Edge, Arc and
   Chromium writes the username, the password or the 2FA code in the page. `⌥⇧Space` opens
   the entries of the site, `↵` fills. It only works on the right site, over HTTPS, and

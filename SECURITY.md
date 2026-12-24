@@ -28,6 +28,7 @@ throwaway store helps most. Never include a real password, key or passphrase in 
   asked for.
 - A web page that gets an entry of another site, or an entry nobody chose; another
   extension or program that the browser part of Chjave answers.
+- A file of an entry left in clear after its preview, or shown while Chjave is locked.
 - A folder encrypted for a key whose fingerprint nobody confirmed, or a person taken off
   a shared folder who can still read what is written after.
 - A shared space that tells its people what else is in the store of one of them.
