@@ -326,6 +326,9 @@ private struct StoreStep: View {
                     .padding(.top, 8)
                 }
             }
+            // The address of an invitation is not that of a store: copied
+            // here, the folder of others would become the whole store.
+            Banner(.setupStoreInvited)
         }
         Banner(.setupStoreNames)
             // The address takes the keyboard as soon as its option is chosen, by the arrows as by a click.

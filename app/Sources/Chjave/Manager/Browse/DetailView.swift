@@ -61,7 +61,7 @@ struct DetailView: View {
         } else if case .found = model.section {
             Message(label: .healthKicker, title: .healthFoundEmptyTitle, detail: .healthFoundEmptyDetail)
         } else {
-            Message(label: .emptyStoreLabel, title: .emptyStoreTitle, detail: .emptyStoreDetail)
+            Message(label: .emptyStoreLabel, title: .emptyStoreTitle, detail: .emptyStoreWindow)
         }
     }
 

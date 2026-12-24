@@ -111,7 +111,8 @@ follow [Semantic Versioning](https://semver.org).
 - Names with accents, or with a space, were not read back from the history.
 - Removing or renaming an entry named like a pattern (`wifi?`) could take others with it.
 - Completion could offer the same folder twice.
-- The sync state in the quick search and the count above a list are no longer cut.
+- The sync state, in the quick search and under the sidebar, and the count above a list
+  are no longer cut.
 
 ## [0.4.0] - 2026-12-24
 
