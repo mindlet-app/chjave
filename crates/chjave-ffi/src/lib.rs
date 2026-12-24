@@ -1313,6 +1313,16 @@ pub fn days_until(expires: String, unix_seconds: u64) -> Option<i64> {
     Some(day.days() - dev::Day::from_unix(unix_seconds).days())
 }
 
+/// Whether to remind someone now of a secret that expires on `expires`,
+/// `last` being when they were last reminded of it.
+#[uniffi::export]
+pub fn reminds_of_expiry(expires: String, last: Option<u64>, unix_seconds: u64) -> bool {
+    dev::Day::parse(&expires).is_some_and(|day| {
+        let last = last.map(dev::Day::from_unix);
+        dev::reminds(day, last, dev::Day::from_unix(unix_seconds))
+    })
+}
+
 /// True when `text` is a date `expires:` can hold: "2027-03-01".
 #[uniffi::export]
 pub fn is_day(text: String) -> bool {

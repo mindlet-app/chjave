@@ -59,6 +59,7 @@ final class SettingsWindowModel {
     func appear() {
         services.loginItem.refresh()
         services.assistant.refresh()
+        Task { await services.notices.refresh() }
         Task {
             await setup.refresh()
             await vault.reload()
@@ -92,6 +93,15 @@ final class SettingsWindowModel {
         else { return false }
         self.section = section
         return true
+    }
+
+    // MARK: Notices
+
+    /// The page of System Settings where macOS lets Chjave notify, or not.
+    func openNoticeSettings() {
+        let page = "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id="
+        guard let url = URL(string: page + (Bundle.main.bundleIdentifier ?? "")) else { return }
+        NSWorkspace.shared.open(url)
     }
 
     // MARK: The global shortcut

@@ -8,6 +8,7 @@ pub mod change;
 pub mod crypto;
 pub mod dev;
 pub mod error;
+pub mod expand;
 mod files;
 pub mod generate;
 pub mod git;

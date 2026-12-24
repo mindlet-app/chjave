@@ -12,6 +12,8 @@
 //! What a program reads (commands, options, `--field` names, JSON keys)
 //! is not here: it is English everywhere and never changes.
 
+use chjave_core::expand::TemplateProblem;
+
 use crate::cli::Field;
 use crate::commands::add::form::Step;
 use crate::exit::Exit;
@@ -380,6 +382,29 @@ impl Messages {
             (Lang::En, _) => format!("in {days} days"),
             (Lang::Fr, 1) => "demain".to_string(),
             (Lang::Fr, _) => format!("dans {days} jours"),
+        }
+    }
+
+    /// "2 keys expire soon", for `total` keys of which some `expired`.
+    pub fn keys_due(&self, expired: usize, total: usize) -> String {
+        let keys = self.count(total, ("key", "keys"), ("clé", "clés"));
+        match (self.lang, expired, total) {
+            (Lang::En, 0, 1) => format!("{keys} expires soon"),
+            (Lang::En, 0, _) => format!("{keys} expire soon"),
+            (Lang::Fr, 0, 1) => format!("{keys} expire bientôt"),
+            (Lang::Fr, 0, _) => format!("{keys} expirent bientôt"),
+            (Lang::En, ..) if expired == total => format!("{keys} expired"),
+            (Lang::Fr, 1, 1) => format!("{keys} a expiré"),
+            (Lang::Fr, ..) if expired == total => format!("{keys} ont expiré"),
+            (Lang::En, ..) => format!("{keys} to renew"),
+            (Lang::Fr, ..) => format!("{keys} à renouveler"),
+        }
+    }
+
+    pub fn and_more(&self, n: usize) -> String {
+        match self.lang {
+            Lang::En => format!("and {n} more"),
+            Lang::Fr => format!("et {n} de plus"),
         }
     }
 
@@ -1419,13 +1444,17 @@ impl Messages {
                 "Print the variables of chjave run as export lines, for a shell or direnv.",
                 "Écrire les variables de chjave run en lignes export, pour un shell ou direnv.",
             ),
+            "hook" => self.pick(
+                "Print what connects Chjave to direnv: a project then loads its secrets with use chjave.",
+                "Écrire ce qui relie Chjave à direnv : un projet charge alors ses secrets avec use chjave.",
+            ),
             "sync" => self.pick(
                 "Receive then send the changes of the store.",
                 "Recevoir puis envoyer les changements du coffre.",
             ),
             "status" => self.pick(
-                "Show the state of the store, the key, the remote and the sync.",
-                "Voir l'état du coffre, de la clé, du dépôt et de la synchro.",
+                "Show the state of the store, the key, the remote and the sync, and what expires soon.",
+                "Voir l'état du coffre, de la clé, du dépôt et de la synchro, et ce qui expire bientôt.",
             ),
             "init" => self.pick(
                 "Start: use the store that is there, or create one.",
@@ -1553,9 +1582,18 @@ impl Messages {
                     "eval \"$(chjave env)\"",
                     self.pick("load them in this shell", "les charger dans ce shell"),
                 ),
+            ],
+            "hook" => vec![
                 (
-                    "echo 'eval \"$(chjave env)\"' > .envrc",
-                    self.pick("with direnv", "avec direnv"),
+                    "eval \"$(chjave hook direnv)\"",
+                    self.pick(
+                        "in ~/.config/direnv/direnvrc, once",
+                        "dans ~/.config/direnv/direnvrc, une fois",
+                    ),
+                ),
+                (
+                    "echo 'use chjave' > .envrc && direnv allow",
+                    self.pick("in a project", "dans un projet"),
                 ),
             ],
             "init" => vec![
@@ -1718,6 +1756,7 @@ impl Messages {
                 "une commande, ou codes pour les codes de sortie",
             ),
             ("completion", "shell") => self.pick("the shell: zsh", "le shell : zsh"),
+            ("hook", "tool") => self.pick("the tool: direnv", "l'outil : direnv"),
             _ => "",
         }
     }
@@ -1887,6 +1926,83 @@ impl Messages {
         }
     }
 
+    /// What is wrong with a `${variable}` in the value of `name`.
+    pub fn variable_problem(&self, name: &str, variable: &str, problem: TemplateProblem) -> String {
+        match (self.lang, problem) {
+            (Lang::En, TemplateProblem::Unclosed) => {
+                format!("{name}: “${{{variable}” is not closed: a }} is missing.")
+            }
+            (Lang::Fr, TemplateProblem::Unclosed) => {
+                format!("{name} : « ${{{variable} » n'est pas fermé : il manque un }}.")
+            }
+            (Lang::En, TemplateProblem::Unsupported) => format!(
+                "{name}: only ${{{variable}}} and ${{{variable}:-default}} exist. For the text itself, use single quotes."
+            ),
+            (Lang::Fr, TemplateProblem::Unsupported) => format!(
+                "{name} : seuls ${{{variable}}} et ${{{variable}:-défaut}} existent. Pour le texte lui-même, mets des guillemets simples."
+            ),
+            (Lang::En, TemplateProblem::TooDeep) => {
+                format!("{name}: too many defaults inside each other, at {variable}.")
+            }
+            (Lang::Fr, TemplateProblem::TooDeep) => {
+                format!("{name} : trop de valeurs par défaut imbriquées, à {variable}.")
+            }
+            (Lang::En, TemplateProblem::AfterEntryName) => format!(
+                "{name}: ${{{variable}}} can only be in the name of the entry, before ? and #."
+            ),
+            (Lang::Fr, TemplateProblem::AfterEntryName) => format!(
+                "{name} : ${{{variable}}} ne peut être que dans le nom de l'entrée, avant ? et #."
+            ),
+        }
+    }
+
+    pub fn variable_missing(&self, name: &str, missing: &str) -> String {
+        match self.lang {
+            Lang::En => format!(
+                "{name} needs {missing}, which is set neither above it nor in the environment."
+            ),
+            Lang::Fr => format!(
+                "{name} a besoin de {missing}, qui n'est donnée ni plus haut ni dans l'environnement."
+            ),
+        }
+    }
+
+    pub fn variable_below(&self, name: &str, missing: &str, line: usize) -> String {
+        match self.lang {
+            Lang::En => format!(
+                "{name} needs {missing}, set below it on line {line}. A line only sees the ones above it."
+            ),
+            Lang::Fr => format!(
+                "{name} a besoin de {missing}, donnée plus bas, ligne {line}. Une ligne ne voit que celles du dessus."
+            ),
+        }
+    }
+
+    pub fn variable_key_file(&self, name: &str, file: &str) -> String {
+        match self.lang {
+            Lang::En => format!("{name}: {file} is a key file, it cannot be put in another value."),
+            Lang::Fr => format!(
+                "{name} : {file} est un fichier de clé, il ne peut pas entrer dans une autre valeur."
+            ),
+        }
+    }
+
+    pub fn variable_secret_in_name(&self, name: &str, secret: &str) -> String {
+        match self.lang {
+            Lang::En => format!("{name}: {secret} is a secret, it cannot name an entry."),
+            Lang::Fr => {
+                format!("{name} : {secret} est un secret, il ne peut pas nommer une entrée.")
+            }
+        }
+    }
+
+    pub fn variable_too_long(&self, name: &str) -> String {
+        match self.lang {
+            Lang::En => format!("{name} is too long once its variables are replaced."),
+            Lang::Fr => format!("{name} est trop longue une fois ses variables remplacées."),
+        }
+    }
+
     pub fn no_env_line(&self, path: &str) -> String {
         match self.lang {
             Lang::En => format!("{path} has no env: line: I do not know its variable."),
@@ -1965,6 +2081,32 @@ impl Messages {
             "Personne ne supprimerait le fichier ensuite. Utilise chjave run -- <programme>.",
         )
         .to_string()
+    }
+
+    pub fn env_run_by_shell(&self, name: &str) -> String {
+        match self.lang {
+            Lang::En => format!("{name} is refused: a shell runs what this variable holds."),
+            Lang::Fr => {
+                format!("{name} est refusée : un shell exécute ce que contient cette variable.")
+            }
+        }
+    }
+
+    pub fn env_run_by_shell_hint(&self) -> String {
+        self.pick(
+            "A project file never runs a command here. chjave run gives it to one program.",
+            "Un fichier de projet ne lance jamais de commande ici. chjave run la donne à un seul programme.",
+        )
+        .to_string()
+    }
+
+    pub fn variable_with_nul(&self, name: &str) -> String {
+        match self.lang {
+            Lang::En => format!("{name} holds a NUL character: no program can receive it."),
+            Lang::Fr => {
+                format!("{name} contient un caractère nul : aucun programme ne peut le recevoir.")
+            }
+        }
     }
 
     pub fn file_kept_as_is(&self) -> &'static str {
@@ -2387,6 +2529,17 @@ mod tests {
         assert_eq!(fr.entries(0), "0 entrée");
         assert_eq!(fr.entries(1), "1 entrée");
         assert_eq!(fr.entries(23), "23 entrées");
+    }
+
+    #[test]
+    fn says_what_is_to_renew() {
+        let (en, fr) = (Messages::new(Lang::En), Messages::new(Lang::Fr));
+        assert_eq!(en.keys_due(0, 1), "1 key expires soon");
+        assert_eq!(en.keys_due(2, 2), "2 keys expired");
+        assert_eq!(en.keys_due(1, 3), "3 keys to renew");
+        assert_eq!(fr.keys_due(0, 2), "2 clés expirent bientôt");
+        assert_eq!(fr.keys_due(1, 1), "1 clé a expiré");
+        assert_eq!(fr.keys_due(1, 3), "3 clés à renouveler");
     }
 
     #[test]

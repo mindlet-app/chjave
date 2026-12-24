@@ -16,8 +16,10 @@ use std::path::{Path, PathBuf};
 use std::process;
 
 use chjave_core::dev::{
-    self, Binding, ENV_FILE, EnvFileError, EnvFileProblem, Reference, ReferenceProblem, Value,
+    self, Binding, ENV_FILE, EnvFileError, EnvFileProblem, Reference, ReferenceProblem, SCHEME,
+    Value,
 };
+use chjave_core::expand::{ExpandError, Known, Origin, Scope, Template};
 use chjave_core::secret::Secret;
 use chjave_core::store::Store;
 use zeroize::Zeroizing;
@@ -35,6 +37,10 @@ pub struct Variable {
     pub value: Zeroizing<String>,
     /// The entry it comes from. `None` for a value written in the file.
     pub source: Option<Reference>,
+    /// `postgres://app:${DB_PASSWORD}@localhost`: how the file writes a
+    /// value made of others, when one of them is not in the file. It is
+    /// shown in place of the value, which may hold a secret.
+    pub template: Option<String>,
 }
 
 impl Variable {
@@ -182,8 +188,32 @@ pub fn resolve(ctx: &Ctx, source: &SourceArgs) -> Result<Vec<Variable>, Failure>
         None => None,
     };
     if let Some(file) = file {
-        for binding in read_env_file(ctx, &file, source.env_file.is_some())? {
-            variables.push(variable(ctx, &mut decrypted, &file, binding, now)?);
+        let bindings = read_env_file(ctx, &file, source.env_file.is_some())?;
+        // A variable that is not text counts as not set.
+        let mut scope = Scope::new(|name: &str| std::env::var(name).ok());
+        for binding in &bindings {
+            let at = m.at_line(&file.display().to_string(), binding.line);
+            let made = match &binding.value {
+                Value::Template(template) if template.is_reference() => template
+                    .reference(&scope)
+                    .map(|reference| Made::Entry(reference, entry_as_written(template))),
+                Value::Template(template) => template
+                    .value(&scope)
+                    .map(|known| Made::Value(known, Some(template))),
+                Value::Secret(reference) => {
+                    Ok(Made::Entry(reference.clone(), reference.path.clone()))
+                }
+                Value::Plain(value) => Ok(Made::Value(
+                    Known {
+                        value: Zeroizing::new(value.clone()),
+                        origin: Origin::File,
+                    },
+                    None,
+                )),
+            }
+            .map_err(|error| expand_failure(m, &bindings, binding, &error, &at))?;
+            let made = variable(ctx, &mut decrypted, &mut scope, binding, made, &at, now)?;
+            variables.push(made);
         }
     }
 
@@ -198,6 +228,7 @@ pub fn resolve(ctx: &Ctx, source: &SourceArgs) -> Result<Vec<Variable>, Failure>
                     name: name.to_string(),
                     value: Zeroizing::new(secret.password.clone()),
                     source: Some(Reference::password_of(&entry)),
+                    template: None,
                 }),
                 Some(name) => return Err(Failure::Usage(m.bad_variable_in(&entry, name))),
                 None if single => {
@@ -216,6 +247,13 @@ pub fn resolve(ctx: &Ctx, source: &SourceArgs) -> Result<Vec<Variable>, Failure>
     let mut seen = HashSet::new();
     if let Some(twice) = variables.iter().find(|v| !seen.insert(v.name.as_str())) {
         return Err(Failure::Usage(m.variable_twice(&twice.name)));
+    }
+    // A key file may hold any byte; a variable ends at the first NUL.
+    if let Some(cut) = variables
+        .iter()
+        .find(|v| v.file().is_none() && v.value.contains('\0'))
+    {
+        return Err(Failure::message(m.variable_with_nul(&cut.name)));
     }
     Ok(variables)
 }
@@ -249,6 +287,11 @@ fn env_file_failure(m: &Messages, file: &Path, error: &EnvFileError) -> Failure 
             ReferenceProblem::UnknownOption(option) => m.reference_unknown_option(name, option),
             ReferenceProblem::BadFileName(file) => m.reference_bad_file(name, file),
         },
+        EnvFileProblem::BadVariable {
+            name,
+            variable,
+            problem,
+        } => m.variable_problem(name, variable, *problem),
     };
     Failure::Message {
         text,
@@ -257,30 +300,91 @@ fn env_file_failure(m: &Messages, file: &Path, error: &EnvFileError) -> Failure 
     }
 }
 
-fn variable(
+/// Why a value made of others could not be. Names variables, never what
+/// they hold.
+fn expand_failure(
+    m: &Messages,
+    bindings: &[Binding],
+    binding: &Binding,
+    error: &ExpandError,
+    at: &str,
+) -> Failure {
+    let name = &binding.name;
+    let text = match error {
+        ExpandError::Missing(missing) => {
+            // Two lines that wait for each other end here too: a line only
+            // sees the ones above it.
+            match bindings
+                .iter()
+                .find(|other| other.name == *missing && other.line > binding.line)
+            {
+                Some(below) => m.variable_below(name, missing, below.line),
+                None => m.variable_missing(name, missing),
+            }
+        }
+        ExpandError::KeyFile(file) => m.variable_key_file(name, file),
+        ExpandError::SecretInName(secret) => m.variable_secret_in_name(name, secret),
+        ExpandError::TooLong => m.variable_too_long(name),
+        // The path it makes is not shown: it comes from the environment.
+        ExpandError::BadReference(_) => m.reference_bad_path(name),
+    };
+    Failure::Message {
+        text,
+        detail: Some(at.to_string()),
+        exit: Exit::Usage,
+    }
+}
+
+/// `mindlet/${STAGE}/stripe`: the entry as the file writes it, for a
+/// message. What the environment holds is never repeated.
+fn entry_as_written(template: &Template) -> String {
+    let written = template.written.trim_start_matches(SCHEME);
+    written
+        .split(['?', '#'])
+        .next()
+        .unwrap_or(written)
+        .to_string()
+}
+
+/// What a line stands for, once its variables are known.
+enum Made<'a> {
+    /// An entry to decrypt, and its name as the file writes it.
+    Entry(Reference, String),
+    Value(Known, Option<&'a Template>),
+}
+
+/// The variable of a line, decrypted if needed, and noted in `scope` for
+/// the lines under it.
+fn variable<E: Fn(&str) -> Option<String>>(
     ctx: &Ctx,
     decrypted: &mut Decrypted,
-    file: &Path,
-    binding: Binding,
+    scope: &mut Scope<E>,
+    binding: &Binding,
+    made: Made,
+    at: &str,
     now: u64,
 ) -> Result<Variable, Failure> {
     let m = &ctx.m;
-    let reference = match binding.value {
-        Value::Plain(value) => {
+    let name = binding.name.clone();
+    let (reference, written) = match made {
+        Made::Entry(reference, written) => (reference, written),
+        Made::Value(known, template) => {
+            scope.set(&name, known.clone());
             return Ok(Variable {
-                name: binding.name,
-                value: Zeroizing::new(value),
+                name,
+                value: known.value,
                 source: None,
+                template: template
+                    .filter(|_| known.origin > Origin::File)
+                    .map(|template| template.written.clone()),
             });
         }
-        Value::Secret(reference) => reference,
     };
-    let at = || m.at_line(&file.display().to_string(), binding.line);
     let text = match decrypted.text(&reference.path) {
-        Err(Failure::Core(chjave_core::Error::EntryNotFound { path })) => {
+        Err(Failure::Core(chjave_core::Error::EntryNotFound { .. })) => {
             return Err(Failure::Message {
-                text: m.reference_no_entry(&binding.name, &path),
-                detail: Some(at()),
+                text: m.reference_no_entry(&name, &written),
+                detail: Some(at.to_string()),
                 exit: Exit::NotFound,
             });
         }
@@ -288,14 +392,26 @@ fn variable(
     };
     let value = reference.value(&text, now)?.ok_or_else(|| {
         Failure::with_detail(
-            m.reference_empty(&binding.name, &reference.path, reference.part.name()),
-            at(),
+            m.reference_empty(&name, &written, reference.part.name()),
+            at,
         )
     })?;
+    if reference.file.is_some() {
+        scope.set_key_file(&name);
+    } else {
+        scope.set(
+            &name,
+            Known {
+                value: value.clone(),
+                origin: Origin::Store,
+            },
+        );
+    }
     Ok(Variable {
-        name: binding.name,
+        name,
         value,
         source: Some(reference),
+        template: None,
     })
 }
 

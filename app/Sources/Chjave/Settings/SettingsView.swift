@@ -1,5 +1,6 @@
 import ChjaveAssistant
 import ChjaveCore
+import ChjaveNotices
 import SwiftUI
 
 /// The Settings window: the sections on the left, one line per setting on
@@ -209,6 +210,7 @@ private struct GeneralSection: View {
         if let failure = loginItem.failure {
             Banner(failure).padding(.vertical, 10)
         }
+        NoticeRow(model: model, topic: .expiry, title: .settingsNoticeExpiryTitle, detail: .settingsNoticeExpiryDetail)
         SettingRow(title: .settingsAppearanceTitle, detail: Text(.settingsAppearanceDetail)) {
             Segmented(
                 options: [(.system, .settingsAppearanceSystem), (.light, .settingsAppearanceLight), (.dark, .settingsAppearanceDark)],
@@ -246,6 +248,33 @@ private struct GeneralSection: View {
         if model.isRecording { return Text(.settingsShortcutRecording) }
         if !hotKey.isFree { return Text(.settingsShortcutNotFree(shortcut: hotKey.current.label)).foregroundStyle(Color.danger) }
         return Text(.settingsShortcutDetail)
+    }
+}
+
+/// A subject of the notices, on or off. macOS is asked for permission when
+/// one is turned on, and if it refuses the line says where to change that.
+private struct NoticeRow: View {
+    let model: SettingsWindowModel
+    let topic: Topic
+    let title: LocalizedStringResource
+    let detail: LocalizedStringResource
+
+    private var notices: Notices { model.services.notices }
+
+    var body: some View {
+        SettingRow(title: title, detail: Text(notices.isBlocked ? .settingsNoticeBlocked : detail)) {
+            HStack(spacing: 12) {
+                if notices.isBlocked {
+                    ActionButton(title: .settingsLoginApprove, kind: .secondary, size: .small) {
+                        model.openNoticeSettings()
+                    }
+                }
+                Switch(
+                    isOn: Binding(
+                        get: { notices.isOn(topic) }, set: { wanted in Task { await notices.set(topic, on: wanted) } }),
+                    label: title)
+            }
+        }
     }
 }
 

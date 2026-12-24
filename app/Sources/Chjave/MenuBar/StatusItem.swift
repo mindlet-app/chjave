@@ -21,9 +21,11 @@ enum StatusIconState: Equatable {
 /// The sign is 8 units of 2 points, with a margin of 1 point: 18 points,
 /// the height macOS gives a menu bar icon.
 enum StatusIcon {
-    static func image(_ state: StatusIconState) -> NSImage {
+    /// `isMarked` adds a short line under the small square of "waiting", or
+    /// where it would be: a key to renew. It can come with any state.
+    static func image(_ state: StatusIconState, isMarked: Bool = false) -> NSImage {
         // "Waiting" adds a small square beside the sign.
-        let size = NSSize(width: state == .waiting ? 24 : 18, height: 18)
+        let size = NSSize(width: state == .waiting || isMarked ? 24 : 18, height: 18)
         let image = NSImage(size: size, flipped: true) { _ in
             let u: CGFloat = 2
             let origin = CGPoint(x: 1, y: 1)
@@ -34,6 +36,7 @@ enum StatusIcon {
             // Locked: the door is shut.
             let c = Mark.c(unit: u, origin: origin, door: state != .locked)
             NSBezierPath(cgPath: c.cgPath).fill()
+            if isMarked { NSRect(x: 20, y: 15, width: 4, height: 2).fill() }
 
             switch state {
             case .idle, .locked:
@@ -79,7 +82,7 @@ final class StatusItemController {
 
         let view = MenuView(
             model: model, vault: services.vault, lock: services.lock, hotKey: services.hotKey,
-            updates: services.updates)
+            updates: services.updates, expiry: services.expiry)
         menu.contentView = NSHostingView(rootView: view)
         menu.onKey = { [weak self] key in self?.handle(key) ?? false }
         menu.onCommand = { [weak self] character in self?.model.runShortcut(character, recents: self?.recents ?? []) ?? false }
@@ -92,6 +95,8 @@ final class StatusItemController {
         #if DEBUG
             DebugDriver.windows["menu"] = menu
             DebugDriver.actions["menu"] = { [weak self] in self?.toggle() }
+            // "icon:/a/b.png" draws the icon of the menu bar, eight times its size.
+            DebugDriver.commands["icon"] = { [weak self] in self?.drawIcon(to: $0) }
             DebugDriver.facts["menu"] = { [weak self] in
                 [
                     "visible": self?.menu.isVisible ?? false, "key": self?.menu.isKeyWindow ?? false,
@@ -144,6 +149,8 @@ final class StatusItemController {
             _ = services.lock.isLocked
             _ = services.vault.entries
             _ = services.updates.state
+            _ = services.expiry.isPressing
+            _ = services.expiry.summary
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.refreshIcon()
@@ -167,6 +174,26 @@ final class StatusItemController {
                 case .upToDate, .localOnly: .idle
                 }
             }
-        item.button?.image = StatusIcon.image(state)
+        let isMarked = services.expiry.isPressing
+        item.button?.image = StatusIcon.image(state, isMarked: isMarked)
+        // What the mark means, for the pointer and for VoiceOver.
+        let meaning = isMarked ? services.expiry.summary.map { String(localized: $0) } : nil
+        item.button?.toolTip = meaning
+        item.button?.setAccessibilityHelp(meaning)
     }
+
+    #if DEBUG
+        private func drawIcon(to path: String) {
+            guard let image = item.button?.image else { return }
+            let size = NSSize(width: image.size.width * 8, height: image.size.height * 8)
+            let large = NSImage(size: size, flipped: false) { frame in
+                NSColor.white.setFill()
+                frame.fill()
+                image.draw(in: frame)
+                return true
+            }
+            guard let data = large.tiffRepresentation, let bitmap = NSBitmapImageRep(data: data) else { return }
+            try? bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+        }
+    #endif
 }

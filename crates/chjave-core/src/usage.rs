@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::dev::{Day, Expiry};
 use crate::error::Result;
 use crate::secret::Secret;
 use crate::store::Entry;
@@ -38,6 +39,16 @@ pub struct Record {
     /// Its expiry, as written in the entry: `2027-03-01`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expires: Option<String>,
+}
+
+/// A secret to renew: it expired, or will within 30 days.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Due {
+    pub path: String,
+    pub env: Option<String>,
+    /// As written in the entry: `2027-03-01`.
+    pub expires: String,
+    pub expiry: Expiry,
 }
 
 /// The usage file, loaded in memory.
@@ -102,6 +113,28 @@ impl Usage {
             .iter()
             .filter(|(_, record)| record.env.is_some() || record.expires.is_some())
             .map(|(path, record)| (path.as_str(), record))
+    }
+
+    /// The secrets to renew among `entries`, the soonest to expire first.
+    /// Known without decrypting anything, so only for entries this machine
+    /// has opened, with the date they had then.
+    pub fn due(&self, entries: &[Entry], today: Day) -> Vec<Due> {
+        let mut due: Vec<Due> = entries
+            .iter()
+            .filter_map(|entry| {
+                let record = self.records.get(&entry.path)?;
+                let expires = record.expires.clone()?;
+                let expiry = Expiry::of(&expires, today).filter(|expiry| expiry.is_due())?;
+                Some(Due {
+                    path: entry.path.clone(),
+                    env: record.env.clone(),
+                    expires,
+                    expiry,
+                })
+            })
+            .collect();
+        due.sort_by_key(|due| due.expiry.days_left());
+        due
     }
 
     /// Carries what is known of `from` over to its new name `to`.
@@ -249,6 +282,37 @@ mod tests {
         // A line removed from the entry is forgotten here too.
         usage.learn("mindlet/dev/stripe-test", &Secret::parse("sk_test_123"));
         assert_eq!(usage.dev_secrets().count(), 0);
+    }
+
+    #[test]
+    fn lists_what_to_renew_the_soonest_first() {
+        let mut usage = Usage::default();
+        for (path, expires) in [
+            ("aurore/dev/later", "2027-03-01"),
+            ("aurore/dev/soon", "2026-12-20"),
+            ("aurore/dev/past", "2026-12-01"),
+            ("aurore/dev/unclear", "next year"),
+            ("aurore/dev/deleted", "2026-12-06"),
+        ] {
+            let text = format!("sk_test_123\nenv: KEY\nexpires: {expires}");
+            usage.learn(path, &Secret::parse(&text));
+        }
+        usage.learn("aurore/account", &Secret::parse("hunter2"));
+        let there = entries(&[
+            "aurore/account",
+            "aurore/dev/later",
+            "aurore/dev/past",
+            "aurore/dev/soon",
+            "aurore/dev/unclear",
+            "aurore/never-opened",
+        ]);
+        let due = usage.due(&there, Day::parse("2026-12-05").unwrap());
+        let found: Vec<(&str, i64)> = due
+            .iter()
+            .map(|due| (due.path.as_str(), due.expiry.days_left()))
+            .collect();
+        assert_eq!(found, [("aurore/dev/past", -4), ("aurore/dev/soon", 15)]);
+        assert_eq!(due[0].env.as_deref(), Some("KEY"));
     }
 
     #[test]

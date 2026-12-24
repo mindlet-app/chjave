@@ -1,5 +1,6 @@
 #if DEBUG
     import AppKit
+    import ChjaveNotices
 
     /// Lets a script drive the app and look at it. Debug builds only: this
     /// file is not compiled into a release.
@@ -28,6 +29,19 @@
         static var commands: [String: (String) -> Void] = [:]
         /// Extra facts for `state`, by name.
         static var facts: [String: () -> Any] = [:]
+
+        /// The notices of an automated check: "notice-click:perso/github"
+        /// acts as a click, "notice-answer:denied" as a refusal by macOS.
+        static func register(_ center: RecordingNoticeCenter) {
+            commands["notice-click"] = { center.onOpen?($0) }
+            commands["notice-answer"] = {
+                center.answer = $0 == "denied" ? .denied : .granted
+                if center.current != .notAsked { center.change(to: center.answer) }
+            }
+            facts["notices"] = {
+                ["asked": center.timesAsked, "posted": center.posted.map { [$0.title, $0.body, $0.target ?? ""] }]
+            }
+        }
 
         private static var observer: NSObjectProtocol?
 
@@ -58,6 +72,15 @@
                     "store": services.vault.storePath, "entries": services.vault.entries.count,
                     "failure": services.vault.failure.map { "\($0)" } ?? "",
                     "sync": "\(services.vault.syncBadge)", "locked": services.lock.isLocked,
+                ]
+            }
+            actions["notice-on"] = { Task { await services.notices.set(.expiry, on: true) } }
+            actions["notice-off"] = { Task { await services.notices.set(.expiry, on: false) } }
+            facts["expiry"] = {
+                [
+                    "due": services.expiry.due.map(\.path), "pressing": services.expiry.isPressing,
+                    "summary": services.expiry.summary.map { String(localized: $0) } ?? "",
+                    "on": services.notices.isOn(.expiry), "blocked": services.notices.isBlocked,
                 ]
             }
             facts["lock"] = {

@@ -8,6 +8,7 @@ struct MenuActions {
     var newEntry: () -> Void = {}
     var openApp: () -> Void = {}
     var copyPassword: (Entry) -> Void = { _ in }
+    var openEntry: (Entry) -> Void = { _ in }
     var sync: () -> Void = {}
     var lock: () -> Void = {}
     var settings: () -> Void = {}
@@ -80,6 +81,7 @@ struct MenuView: View {
     let lock: LockModel
     let hotKey: HotKeyModel
     let updates: UpdateModel
+    let expiry: ExpiryModel
 
     static let recentCount = 3
     static let width: CGFloat = 320
@@ -98,8 +100,18 @@ struct MenuView: View {
             .background(Color.surface)
             Rule(strong: true)
             if let update = updateLine {
-                UpdateStrip(text: update.text, action: update.action) {
+                NoteStrip(text: update.text, action: update.action) {
                     model.run(updates.act)
+                }
+                Rule()
+            }
+            // What to renew, and the first of them: the others follow it in the window.
+            if let summary = expiry.summary, let first = expiry.due.first, let when = first.expiry {
+                NoteStrip(
+                    text: Text(summary), detail: Text(verbatim: first.name + " · ") + Text(when.words), icon: .Icons.clock,
+                    edge: when.daysLeft < 0 ? .danger : .warning, action: .menuExpiryShow
+                ) {
+                    model.run { model.actions.openEntry(first) }
                 }
                 Rule()
             }
@@ -166,11 +178,15 @@ struct MenuView: View {
     }
 }
 
-/// "Version 0.2.0 ready · Restart": a note with a thick edge, as a banner
-/// is drawn. Not a line of the menu: the accent there means "selected", and
-/// the keyboard's path through the menu stays the same every day.
-private struct UpdateStrip: View {
+/// "Version 0.2.0 ready · Restart", "2 keys expire soon · Show": a note with
+/// a thick edge, as a banner is drawn. Not a line of the menu: the accent
+/// there means "selected", and the keyboard's path through the menu stays
+/// the same every day.
+private struct NoteStrip: View {
     let text: Text
+    var detail: Text?
+    var icon: ImageResource = .Icons.importFile
+    var edge: Color = .highlight
     let action: LocalizedStringResource
     let run: () -> Void
     @State private var isHovered = false
@@ -178,8 +194,13 @@ private struct UpdateStrip: View {
     var body: some View {
         Button(action: run) {
             HStack(spacing: 10) {
-                Icon(.Icons.importFile)
-                text.font(Theme.sans(13, weight: .medium))
+                Icon(icon)
+                VStack(alignment: .leading, spacing: 2) {
+                    text.font(Theme.sans(13, weight: .medium))
+                    if let detail {
+                        detail.font(Theme.sans(12)).foregroundStyle(Color.secondaryInk).lineLimit(1).truncationMode(.middle)
+                    }
+                }
                 Spacer()
                 Text(action)
                     .font(Theme.mono(10.5, weight: .medium))
@@ -196,7 +217,7 @@ private struct UpdateStrip: View {
             .padding(.trailing, 14)
             .padding(.vertical, 9)
             .background(Color.surface)
-            .overlay(alignment: .leading) { Rectangle().fill(Color.highlight).frame(width: 4) }
+            .overlay(alignment: .leading) { Rectangle().fill(edge).frame(width: 4) }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

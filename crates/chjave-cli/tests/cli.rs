@@ -1107,6 +1107,46 @@ fn a_secret_for_developers_has_its_variable_and_expiry() {
 }
 
 #[test]
+fn status_says_which_keys_to_renew() {
+    let Some(sandbox) = Sandbox::with_store() else {
+        return;
+    };
+    sandbox.add_dev("aurore/dev/later", "a", &["--expires", "2099-01-01"]);
+    let quiet = sandbox.run(&["status"]);
+    assert!(!quiet.out.contains("aurore"), "{}", quiet.out);
+    assert_eq!(
+        sandbox.run(&["status", "--json"]).json()["expiring"],
+        Value::Array(Vec::new())
+    );
+
+    sandbox.add_dev(
+        "aurore/dev/stripe",
+        "sk_live_1",
+        &["--env", "STRIPE_KEY", "--expires", "2001-01-01"],
+    );
+    sandbox.add_dev("aurore/dev/old", "b", &["--expires", "2000-01-01"]);
+    let status = sandbox.run_fr(&["status"]);
+    assert_eq!(status.code, 0, "{}", status.err);
+    let (old, stripe) = (
+        status.out.find("aurore/dev/old").unwrap(),
+        status.out.find("aurore/dev/stripe").unwrap(),
+    );
+    assert!(old < stripe, "{}", status.out);
+    assert!(status.out.contains("2 clés ont expiré"), "{}", status.out);
+    let expiring = &sandbox.run(&["status", "--json"]).json()["expiring"];
+    assert_eq!(expiring[1]["path"], "aurore/dev/stripe");
+    assert_eq!(expiring[1]["env"], "STRIPE_KEY");
+    assert_eq!(expiring[1]["expires"], "2001-01-01");
+    assert!(expiring[1]["days_left"].as_i64().unwrap() < -8000);
+
+    // An entry that is gone needs no renewing.
+    fs::remove_file(sandbox.path("store/aurore/dev/old.gpg")).unwrap();
+    let status = sandbox.run(&["status"]);
+    assert!(status.out.contains("1 key expired"), "{}", status.out);
+    assert!(!status.out.contains("dev/old"), "{}", status.out);
+}
+
+#[test]
 fn run_gives_the_secrets_to_the_program_alone() {
     let Some(sandbox) = Sandbox::with_store() else {
         return;
@@ -1211,6 +1251,230 @@ fn a_key_file_lives_as_long_as_the_program() {
     let env = sandbox.run_in(&project, &["env"]);
     assert_eq!(env.code, 1);
     assert!(env.err.contains("chjave run"), "{}", env.err);
+}
+
+#[test]
+fn a_value_can_be_made_of_others() {
+    let Some(sandbox) = Sandbox::with_store() else {
+        return;
+    };
+    // A password that looks like everything a shell or a template reads.
+    let hostile = "a${HOME}$(touch pwned)`touch pwned`'\"\\#";
+    sandbox.add_dev("aurore/dev/postgres", hostile, &[]);
+    sandbox.add_dev("aurore/prod/stripe", "sk_live_1", &[]);
+    let project = sandbox.project(
+        "DB_PASSWORD=chjave://aurore/dev/postgres\n\
+         DB_HOST=${DB_HOST:-localhost}\n\
+         DATABASE_URL=postgres://app:${DB_PASSWORD}@${DB_HOST}/app\n\
+         STRIPE_KEY=chjave://aurore/${STAGE}/stripe\n\
+         PRICE='${DB_PASSWORD} costs $5'\n",
+    );
+    let print = [
+        "sh",
+        "-c",
+        "printf '%s\\n' \"$DATABASE_URL\" \"$STRIPE_KEY\" \"$PRICE\"",
+    ];
+    let run = finish(
+        sandbox
+            .chjave()
+            .current_dir(&project)
+            .env("STAGE", "prod")
+            .args(["run", "--"])
+            .args(print),
+        None,
+    );
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert_eq!(
+        run.out,
+        format!("postgres://app:{hostile}@localhost/app\nsk_live_1\n${{DB_PASSWORD}} costs $5\n")
+    );
+    assert!(!project.join("pwned").exists());
+
+    // What holds a secret, or comes from the environment, is masked: the
+    // line of the file is shown instead.
+    let json = finish(
+        sandbox
+            .chjave()
+            .current_dir(&project)
+            .env("STAGE", "prod")
+            .env("DB_HOST", "db.internal")
+            .args(["env", "--json"]),
+        None,
+    );
+    assert!(!json.out.contains("touch pwned"), "{}", json.out);
+    assert!(!json.out.contains("db.internal"), "{}", json.out);
+    let json = json.json();
+    assert_eq!(
+        json[2]["template"],
+        "postgres://app:${DB_PASSWORD}@${DB_HOST}/app"
+    );
+    assert!(json[1].get("value").is_none());
+    assert_eq!(json[3]["path"], "aurore/prod/stripe");
+
+    // STAGE is not set: the variable is named, with its line.
+    let missing = sandbox.run_in(&project, &["run", "--", "true"]);
+    assert_eq!(missing.code, 2, "{}", missing.err);
+    assert!(
+        missing.err.contains("STRIPE_KEY needs STAGE") && missing.err.contains("line 4"),
+        "{}",
+        missing.err
+    );
+    // An entry that does not exist: named as the file writes it, never
+    // with what the environment holds.
+    let absent = finish(
+        sandbox
+            .chjave()
+            .current_dir(&project)
+            .env("STAGE", "s3cret")
+            .args(["run", "--", "true"]),
+        None,
+    );
+    assert_eq!(absent.code, 3, "{}", absent.err);
+    assert!(
+        absent.err.contains("aurore/${STAGE}/stripe"),
+        "{}",
+        absent.err
+    );
+    assert!(!absent.err.contains("s3cret"), "{}", absent.err);
+
+    // Two lines that wait for each other.
+    fs::write(project.join(".env.chjave"), "A=${B}\nB=${A}\n").unwrap();
+    let below = sandbox.run_in(&project, &["env"]);
+    assert_eq!(below.code, 2, "{}", below.err);
+    assert!(
+        below.err.contains("set below it on line 2"),
+        "{}",
+        below.err
+    );
+}
+
+/// Every file under `folder` that holds `text`.
+fn files_with(folder: &Path, text: &str) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    for item in fs::read_dir(folder).unwrap().flatten() {
+        let path = item.path();
+        if path.is_dir() {
+            found.extend(files_with(&path, text));
+        } else if fs::read(&path).is_ok_and(|bytes| {
+            bytes
+                .windows(text.len())
+                .any(|window| window == text.as_bytes())
+        }) {
+            found.push(path);
+        }
+    }
+    found
+}
+
+/// direnv is not needed: two functions stand in for those of its library,
+/// as it calls them, and the hook is read by bash as direnv reads it. zsh
+/// is there for `eval "$(chjave env)"`, which prints the same lines.
+#[test]
+fn a_shell_gets_hostile_values_whole_and_runs_none() {
+    let Some(sandbox) = Sandbox::with_store() else {
+        return;
+    };
+    let line = "'; touch pwned; '\"$(touch pwned)`touch pwned`${HOME}\\";
+    let text = format!("{line}\n-n * ~ !! é\t\r\n)\nEOF\n{line}\n\n");
+    fs::write(sandbox.path("hostile"), &text).unwrap();
+    let file = sandbox.path("hostile");
+    let added = sandbox.run(&[
+        "add",
+        "aurore/dev/text",
+        "--from-file",
+        file.to_str().unwrap(),
+    ]);
+    assert_eq!(added.code, 0, "{}", added.err);
+    fs::remove_file(file).unwrap();
+    sandbox.add_dev("aurore/dev/line", line, &[]);
+    let project = sandbox.project(
+        "TEXT=chjave://aurore/dev/text#all\n\
+         LINE=chjave://aurore/dev/line\n\
+         BOTH=<${LINE}|${TEXT}>\n\
+         ENV=production\n",
+    );
+    fs::write(project.join(".envrc"), "use chjave\n").unwrap();
+    fs::create_dir(sandbox.path("tmp")).unwrap();
+
+    let program = Path::new(env!("CARGO_BIN_EXE_chjave")).parent().unwrap();
+    let path = std::env::join_paths(std::iter::once(program.to_path_buf()).chain(
+        std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
+    ))
+    .unwrap();
+    // The end of `use` in direnv: what it returns is what the .envrc says.
+    let direnv = "watch_file() { printf 'watched %s\\n' \"$@\"; }\n\
+                  use() { local cmd=$1; shift; \"use_$cmd\" \"$@\"; }\n\
+                  eval \"$(chjave hook direnv)\"\n\
+                  . ./.envrc || exit 9\n";
+    let plain = "eval \"$(chjave env)\" || exit 9\n";
+    let print = "printf '%s' \"$BOTH\"; [ \"$ENV\" = production ]";
+    for (shell, options, start) in [
+        ("bash", "--norc", direnv),
+        ("bash", "--norc", plain),
+        ("zsh", "-f", plain),
+    ] {
+        if !installed(shell) {
+            continue;
+        }
+        let run = |then: &str| {
+            finish(
+                sandbox
+                    .isolated(shell)
+                    .current_dir(&project)
+                    .env("PATH", &path)
+                    .env("TMPDIR", sandbox.path("tmp"))
+                    .args([options, "-c", &format!("{start}{then}")]),
+                None,
+            )
+        };
+        let loaded = run(print);
+        assert_eq!(loaded.code, 0, "{shell}: {}", loaded.err);
+        let watched = if start == direnv {
+            "watched .env.chjave\n"
+        } else {
+            ""
+        };
+        assert_eq!(loaded.out, format!("{watched}<{line}|{text}>"), "{shell}");
+        assert!(!project.join("pwned").exists(), "{shell} ran a value");
+        assert_eq!(loaded.err, "", "{shell}");
+    }
+    // Nothing in clear was left on the disk, temporary folder included.
+    let clear = files_with(sandbox.folder.path(), "touch pwned");
+    assert!(clear.is_empty(), "{clear:?}");
+
+    // A problem: the .envrc fails, and nothing is loaded.
+    fs::write(project.join(".env.chjave"), "A=1\nB=chjave://aurore/nope\n").unwrap();
+    let failed = finish(
+        sandbox
+            .isolated("bash")
+            .current_dir(&project)
+            .env("PATH", &path)
+            .args(["--norc", "-c", &format!("{direnv}echo loaded")]),
+        None,
+    );
+    assert_eq!(failed.code, 9, "{}", failed.err);
+    assert!(!failed.out.contains("loaded"), "{}", failed.out);
+    assert!(failed.err.contains("aurore/nope"), "{}", failed.err);
+}
+
+#[test]
+fn a_project_file_never_gives_a_shell_a_command() {
+    let Some(sandbox) = Sandbox::with_store() else {
+        return;
+    };
+    for line in [
+        "PROMPT_COMMAND=touch pwned",
+        "BASH_ENV=./setup.sh",
+        "PS1='$(touch pwned) '",
+        "OPTIND='a[$(touch pwned)]'",
+    ] {
+        let project = sandbox.project(&format!("{line}\n"));
+        let refused = sandbox.run_in(&project, &["env"]);
+        assert_eq!((refused.code, refused.out.as_str()), (1, ""), "{line}");
+        assert!(!refused.err.contains("pwned"), "{}", refused.err);
+        // One program can still have it.
+        assert_eq!(sandbox.run_in(&project, &["run", "--", "true"]).code, 0);
+    }
 }
 
 #[test]

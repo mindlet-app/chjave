@@ -12,6 +12,7 @@
 //! STRIPE_MODE=test
 //! SENTRY_DSN=chjave://mindlet/dev/sentry#url
 //! APPLE_API_KEY_PATH=chjave://mindlet/dev/apple-asc?file=AuthKey.p8
+//! DATABASE_URL=postgres://app:${DB_PASSWORD}@${DB_HOST:-localhost}/app
 //! ```
 //!
 //! A reference reads `chjave://PATH`, then optionally `?file` and `#PART`:
@@ -22,8 +23,9 @@
 //!   a key file needs. Its part is then `all` unless one is named, and
 //!   `?file=AuthKey.p8` names the file.
 //!
-//! Any other value is passed as written. This module only reads and
-//! checks; `chjave run` decrypts and starts the program.
+//! Any other value is passed as written, once its `${VAR}` are replaced
+//! (see [`crate::expand`]). This module only reads and checks; `chjave run`
+//! decrypts and starts the program.
 
 use std::collections::HashSet;
 use std::fmt;
@@ -32,6 +34,7 @@ use percent_encoding::percent_decode_str;
 use zeroize::Zeroizing;
 
 use crate::error::Result;
+use crate::expand::{self, Letter, Template, TemplateProblem};
 use crate::otp::Totp;
 use crate::secret::Secret;
 
@@ -43,6 +46,9 @@ pub const ENV_FILE: &str = ".env.chjave";
 
 /// How many days before its expiry a secret is said to expire soon.
 pub const SOON_DAYS: i64 = 30;
+
+/// How many days before its expiry a secret is worth a reminder.
+pub const REMIND_DAYS: i64 = 7;
 
 // ------------------------------------------------------------------ dates
 
@@ -152,9 +158,34 @@ impl Expiry {
         })
     }
 
+    /// Days before it stops working, negative once past.
+    pub fn days_left(self) -> i64 {
+        match self {
+            Expiry::Expired { days } => -days,
+            Expiry::Soon { days } | Expiry::Later { days } => days,
+        }
+    }
+
     /// True when it needs looking at: expired, or soon.
     pub fn is_due(self) -> bool {
         !matches!(self, Expiry::Later { .. })
+    }
+}
+
+/// Whether to remind someone, today, of a secret that expires on
+/// `expires`, the last reminder being from `last`.
+///
+/// Once a day during its last week, up to the day itself. After that it is
+/// too late to prevent anything: only one more, if the machine was off when
+/// it expired, and none for what expired long ago.
+pub fn reminds(expires: Day, last: Option<Day>, today: Day) -> bool {
+    let left = expires.days() - today.days();
+    if !(-SOON_DAYS..=REMIND_DAYS).contains(&left) {
+        false
+    } else if left >= 0 {
+        last.is_none_or(|last| last < today)
+    } else {
+        last.is_none_or(|last| last < expires)
     }
 }
 
@@ -193,6 +224,27 @@ pub fn variable_for(path: &str) -> String {
 /// `eval "$(chjave env)"` and direnv read.
 pub fn export_line(name: &str, value: &str) -> String {
     format!("export {name}='{}'", value.replace('\'', r"'\''"))
+}
+
+/// True when a shell that receives this variable would run what it holds.
+///
+/// `eval "$(chjave env)"` never runs a value, but a shell gives some names
+/// a meaning: a command for each prompt, a file read by every script. The
+/// prompts and the numbers of bash are expanded, `$(…)` included: those are
+/// only refused when there is something to expand.
+///
+/// Programs have such variables too (`PATH`, `EDITOR`), and those are
+/// useful: a `.env.chjave` is to be read like the code beside it.
+pub fn is_run_by_shells(name: &str, value: &str) -> bool {
+    match name {
+        "PROMPT_COMMAND" | "BASH_ENV" | "ZDOTDIR" => true,
+        // Often just `ENV=production`. For `sh`, the file to read first.
+        "ENV" => value.contains(['$', '`', '/']),
+        "PS0" | "PS1" | "PS2" | "PS3" | "PS4" | "PROMPT" | "PROMPT2" | "PROMPT3" | "PROMPT4"
+        | "RPROMPT" | "RPROMPT2" | "RPS1" | "RPS2" | "SPROMPT" | "HISTCMD" | "LINENO"
+        | "OPTIND" | "RANDOM" | "SECONDS" | "SRANDOM" => value.contains(['$', '`']),
+        _ => false,
+    }
 }
 
 // ------------------------------------------------------------ references
@@ -370,6 +422,8 @@ pub enum Value {
     Plain(String),
     /// Decrypted from the store when the program starts.
     Secret(Reference),
+    /// Holds `${VAR}`: known once the lines above are.
+    Template(Template),
 }
 
 /// What is wrong with a `.env.chjave` file, and on which line.
@@ -393,11 +447,18 @@ pub enum EnvFileProblem {
         name: String,
         problem: ReferenceProblem,
     },
+    /// A `${variable}` in the value of `name`.
+    BadVariable {
+        name: String,
+        variable: String,
+        problem: TemplateProblem,
+    },
 }
 
 /// Reads a `.env.chjave` file: `NAME=value` per line, `#` comments, blank
 /// lines, an optional `export ` before the name, and values in single or
-/// double quotes as `.env` files write them.
+/// double quotes as `.env` files write them. `${VAR}` is kept for later,
+/// except between single quotes, where it is text.
 pub fn parse_env_file(text: &str) -> std::result::Result<Vec<Binding>, EnvFileError> {
     let mut bindings = Vec::new();
     let mut seen = HashSet::new();
@@ -419,17 +480,42 @@ pub fn parse_env_file(text: &str) -> std::result::Result<Vec<Binding>, EnvFileEr
         if !seen.insert(name.to_string()) {
             return Err(fail(EnvFileProblem::Duplicate(name.to_string())));
         }
-        let value = unquote(value.trim())
+        let (written, letters) = unquote(value.trim())
             .ok_or_else(|| fail(EnvFileProblem::Unclosed(name.to_string())))?;
-        let value = match Reference::parse(&value) {
-            Some(Ok(reference)) => Value::Secret(reference),
-            Some(Err(problem)) => {
-                return Err(fail(EnvFileProblem::BadReference {
-                    name: name.to_string(),
-                    problem,
-                }));
+        let bad_reference = |problem| {
+            fail(EnvFileProblem::BadReference {
+                name: name.to_string(),
+                problem,
+            })
+        };
+        let bad_variable = |(variable, problem)| {
+            fail(EnvFileProblem::BadVariable {
+                name: name.to_string(),
+                variable,
+                problem,
+            })
+        };
+        let value = match Template::parse(written, &letters).map_err(bad_variable)? {
+            Some(template) => {
+                if template.is_reference() {
+                    let end = template.reference_end().map_err(|variable| {
+                        bad_variable((variable, TemplateProblem::AfterEntryName))
+                    })?;
+                    // Any entry will do: only its end is checked here.
+                    if let Some(Err(problem)) = Reference::parse(&format!("{SCHEME}x{end}")) {
+                        return Err(bad_reference(problem));
+                    }
+                }
+                Value::Template(template)
             }
-            None => Value::Plain(value),
+            None => {
+                let value: String = letters.iter().map(|letter| letter.char).collect();
+                match Reference::parse(&value) {
+                    Some(Ok(reference)) => Value::Secret(reference),
+                    Some(Err(problem)) => return Err(bad_reference(problem)),
+                    None => Value::Plain(value),
+                }
+            }
         };
         bindings.push(Binding {
             name: name.to_string(),
@@ -440,25 +526,35 @@ pub fn parse_env_file(text: &str) -> std::result::Result<Vec<Binding>, EnvFileEr
     Ok(bindings)
 }
 
-/// The value as `.env` files mean it. `None` for a quote left open.
-fn unquote(value: &str) -> Option<String> {
+/// The value as `.env` files mean it: as written between its quotes, then
+/// letter by letter, those written to be taken as is marked. `None` for a
+/// quote left open.
+fn unquote(value: &str) -> Option<(&str, Vec<Letter>)> {
+    let literal = |char| Letter {
+        char,
+        is_literal: true,
+    };
+    let plain = |char| Letter {
+        char,
+        is_literal: false,
+    };
     if let Some(rest) = value.strip_prefix('\'') {
-        let end = rest.find('\'')?;
-        return Some(rest[..end].to_string());
+        let written = &rest[..rest.find('\'')?];
+        return Some((written, written.chars().map(literal).collect()));
     }
     if let Some(rest) = value.strip_prefix('"') {
-        let mut text = String::new();
-        let mut chars = rest.chars();
-        while let Some(c) = chars.next() {
-            match c {
-                '"' => return Some(text),
-                '\\' => match chars.next()? {
-                    'n' => text.push('\n'),
-                    't' => text.push('\t'),
-                    other => text.push(other),
-                },
-                other => text.push(other),
-            }
+        let mut letters = Vec::new();
+        let mut chars = rest.char_indices();
+        while let Some((at, c)) = chars.next() {
+            letters.push(match c {
+                '"' => return Some((&rest[..at], letters)),
+                '\\' => literal(match chars.next()?.1 {
+                    'n' => '\n',
+                    't' => '\t',
+                    other => other,
+                }),
+                other => plain(other),
+            });
         }
         return None;
     }
@@ -467,7 +563,19 @@ fn unquote(value: &str) -> Option<String> {
         .char_indices()
         .find(|&(i, c)| c == '#' && value[..i].ends_with(char::is_whitespace))
         .map_or(value.len(), |(i, _)| i);
-    Some(value[..end].trim_end().to_string())
+    let written = value[..end].trim_end();
+    let mut letters: Vec<Letter> = written.chars().map(plain).collect();
+    // A backslash is a letter here, as it always was, except in front of a
+    // `${VAR}`: it says to leave it alone.
+    let mut at = 0;
+    while at < letters.len() {
+        if letters[at].char == '\\' && expand::starts_variable(&letters[at + 1..]) {
+            letters.remove(at);
+            letters[at].is_literal = true;
+        }
+        at += 1;
+    }
+    Some((written, letters))
 }
 
 #[cfg(test)]
@@ -523,6 +631,35 @@ mod tests {
     }
 
     #[test]
+    fn reminds_once_a_day_during_the_last_week() {
+        let expires = day("2026-12-24");
+        let reminds = |today: &str, last: Option<&str>| reminds(expires, last.map(day), day(today));
+        assert!(!reminds("2026-12-16", None));
+        assert!(reminds("2026-12-17", None));
+        assert!(!reminds("2026-12-17", Some("2026-12-17")));
+        assert!(reminds("2026-12-18", Some("2026-12-17")));
+        assert!(reminds("2026-12-24", Some("2026-12-23")));
+        assert!(!reminds("2026-12-24", Some("2026-12-24")));
+        // Expired: once if it went unsaid, never again.
+        assert!(!reminds("2026-12-25", Some("2026-12-24")));
+        assert!(reminds("2026-12-26", Some("2026-12-22")));
+        assert!(!reminds("2026-12-27", Some("2026-12-26")));
+        assert!(reminds("2026-12-26", None));
+        assert!(!reminds("2027-02-01", None));
+        // The reminders of an older date do not count for a new one.
+        assert!(!super::reminds(
+            day("2027-12-24"),
+            Some(expires),
+            day("2026-12-25")
+        ));
+        assert!(super::reminds(
+            day("2027-12-24"),
+            Some(expires),
+            day("2027-12-20")
+        ));
+    }
+
+    #[test]
     fn names_variables() {
         assert!(is_variable_name("STRIPE_SECRET_KEY") && is_variable_name("_x1"));
         assert!(!is_variable_name("1X") && !is_variable_name("A-B") && !is_variable_name(""));
@@ -534,6 +671,18 @@ mod tests {
     fn quotes_for_the_shell() {
         assert_eq!(export_line("A", "it's"), r"export A='it'\''s'");
         assert_eq!(export_line("B", "$HOME `x`"), "export B='$HOME `x`'");
+    }
+
+    #[test]
+    fn knows_what_a_shell_would_run() {
+        assert!(is_run_by_shells("PROMPT_COMMAND", "ls"));
+        assert!(is_run_by_shells("BASH_ENV", "./setup.sh"));
+        assert!(is_run_by_shells("ENV", "./setup.sh"));
+        assert!(is_run_by_shells("PS1", "$(ls) "));
+        assert!(is_run_by_shells("OPTIND", "a[$(ls)]"));
+        assert!(!is_run_by_shells("ENV", "production"));
+        assert!(!is_run_by_shells("PROMPT", "You are a helpful assistant."));
+        assert!(!is_run_by_shells("STRIPE_KEY", "$(ls) `ls`"));
     }
 
     #[test]

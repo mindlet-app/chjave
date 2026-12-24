@@ -122,6 +122,7 @@ fn run(ctx: &Ctx, cli: &Cli, command: &mut clap::Command) -> Outcome {
         Some(Command::Gen(args)) => commands::generate::run(ctx, args),
         Some(Command::Run(args)) => commands::run::run(ctx, args),
         Some(Command::Env(args)) => commands::env::run(ctx, args),
+        Some(Command::Hook(args)) => commands::hook::run(ctx, args),
         Some(Command::Sync) => commands::sync::run(ctx),
         Some(Command::Status) => commands::status::run(ctx),
         Some(Command::Init(args)) => commands::init::run(ctx, args),
