@@ -8,17 +8,51 @@ import Security
 /// on another phone from a backup. The passphrase of the key is behind Face
 /// ID as well: the keychain itself refuses it without a face, and forgets it
 /// when the enrolled faces change.
+///
+/// AutoFill shares the key and its passphrase, nothing else: what reaches the
+/// repositories stays with the app.
 enum Keychain {
-    enum Item: String, CaseIterable {
+    enum Item: Hashable {
         /// The private OpenPGP key, as GnuPG exports it: still protected by
         /// its passphrase.
-        case secretKey = "openpgp.secret-key"
+        case secretKey
         /// The passphrase of that key, released by Face ID only.
-        case passphrase = "openpgp.passphrase"
+        case passphrase
         /// The SSH key this iPhone made for itself, to reach the remote.
-        case sshKey = "ssh.private-key"
+        case sshKey
         /// A token, for a remote reached over HTTPS.
-        case httpsToken = "git.https-token"
+        case httpsToken
+        /// The SSH key shown for the space about to be joined. It waits here
+        /// while the person adds it to the repository, even if they leave
+        /// the app to do so.
+        case newSpaceKey
+        /// The SSH key or the token of one space: see `SpaceLogin`.
+        case spaceKey(UUID)
+        case spaceToken(UUID)
+        /// The public key of someone, by its fingerprint, once checked with
+        /// them. Nothing secret, but nobody else may change it: entries are
+        /// encrypted for it.
+        case person(String)
+
+        static let people = "openpgp.person."
+
+        var account: String {
+            switch self {
+            case .secretKey: "openpgp.secret-key"
+            case .passphrase: "openpgp.passphrase"
+            case .sshKey: "ssh.private-key"
+            case .httpsToken: "git.https-token"
+            case .newSpaceKey: "ssh.new-space-key"
+            case .spaceKey(let id): "ssh.space-key." + id.uuidString
+            case .spaceToken(let id): "git.space-token." + id.uuidString
+            case .person(let fingerprint): Self.people + fingerprint
+            }
+        }
+
+        /// Whether AutoFill reads it too.
+        var isShared: Bool {
+            self == .secretKey || self == .passphrase
+        }
     }
 
     private static let service = "app.mindlet.chjave"
@@ -26,25 +60,64 @@ enum Keychain {
     /// Stores `data` as `item`, replacing what was there.
     static func save(_ data: Data, as item: Item) throws(KeychainError) {
         delete(item)
+        let status = add(data, as: item)
+        guard status == errSecSuccess else { throw .status(status) }
+    }
+
+    private static func add(_ data: Data, as item: Item) -> OSStatus {
         var query = base(item)
         query[kSecValueData as String] = data
+        // Without a group, an item stays with the app.
+        if item.isShared, AppGroup.isAvailable {
+            query[kSecAttrAccessGroup as String] = AppGroup.id
+        }
         switch item {
         case .passphrase:
             var error: Unmanaged<CFError>?
             guard let access = SecAccessControlCreateWithFlags(
                 nil, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, .biometryCurrentSet, &error
             ) else {
-                throw .status(errSecParam)
+                return errSecParam
             }
             query[kSecAttrAccessControl as String] = access
-        case .sshKey, .httpsToken:
+        case .sshKey, .httpsToken, .spaceKey, .spaceToken:
             // A sync may run while the iPhone is locked, after the first unlock.
             query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        case .secretKey:
+        case .secretKey, .newSpaceKey, .person:
             query[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         }
-        let status = SecItemAdd(query as CFDictionary, nil)
-        guard status == errSecSuccess else { throw .status(status) }
+        return SecItemAdd(query as CFDictionary, nil)
+    }
+
+    /// Hands AutoFill an item saved before it existed. `context` is one Face
+    /// ID accepted, for the passphrase. The new one is there before the old
+    /// one goes: a failure loses nothing, and the next time tries again.
+    static func share(_ item: Item, context: LAContext? = nil) {
+        guard item.isShared, AppGroup.isAvailable else { return }
+        let groups = groups(of: item, context: context)
+        let others = groups.filter { $0 != AppGroup.id }
+        guard !others.isEmpty else { return }
+        if !groups.contains(AppGroup.id) {
+            guard let data = try? read(item, context: context), add(data, as: item) == errSecSuccess else { return }
+        }
+        for group in others {
+            var query = base(item)
+            query[kSecAttrAccessGroup as String] = group
+            SecItemDelete(query as CFDictionary)
+        }
+    }
+
+    /// Who can read `item`: the app alone, or AutoFill as well.
+    private static func groups(of item: Item, context: LAContext?) -> [String] {
+        var query = base(item)
+        if let context {
+            query[kSecUseAuthenticationContext as String] = context
+        }
+        query[kSecReturnAttributes as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitAll
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess else { return [] }
+        return (result as? [[String: Any]] ?? []).compactMap { $0[kSecAttrAccessGroup as String] as? String }
     }
 
     static func save(_ text: String, as item: Item) throws(KeychainError) {
@@ -87,11 +160,32 @@ enum Keychain {
         SecItemDelete(base(item) as CFDictionary)
     }
 
+    /// Forgets everything Chjave keeps here.
+    static func deleteAll() {
+        SecItemDelete(everything as CFDictionary)
+    }
+
+    /// The people whose public key is kept here, by fingerprint.
+    static func people() -> [String] {
+        var query = everything
+        query[kSecReturnAttributes as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitAll
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess else { return [] }
+        return (result as? [[String: Any]] ?? [])
+            .compactMap { $0[kSecAttrAccount as String] as? String }
+            .filter { $0.hasPrefix(Item.people) }
+            .map { String($0.dropFirst(Item.people.count)) }
+    }
+
     private static func base(_ item: Item) -> [String: Any] {
+        everything.merging([kSecAttrAccount as String: item.account]) { _, new in new }
+    }
+
+    private static var everything: [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: item.rawValue,
             kSecAttrSynchronizable as String: false,
         ]
     }

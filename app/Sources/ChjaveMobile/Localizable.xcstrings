@@ -2154,16 +2154,6 @@
         }
       }
     },
-    "This entry is not encrypted for your key. Ask whoever shares the folder to add you, from their Mac." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cette entrée n’est pas chiffrée pour ta clé. Demande à qui partage le dossier de t’ajouter, depuis son Mac."
-          }
-        }
-      }
-    },
     "This file cannot be decrypted. It may be damaged, or written in a way Chjave does not read yet." : {
       "localizations" : {
         "fr" : {
@@ -2600,6 +2590,26 @@
         }
       }
     },
+    "%@ asks to read this space." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ demande à lire cet espace."
+          }
+        }
+      }
+    },
+    "%@ is for %@, not for %@. Chjave fills nothing here: this page may be a trap." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ est pour %2$@, pas pour %3$@. Chjave ne remplit rien ici : cette page est peut-être un piège."
+          }
+        }
+      }
+    },
     "This repository holds no passwords." : {
       "localizations" : {
         "fr" : {
@@ -2670,6 +2680,696 @@
         }
       }
     },
+    "%@ joined the space and asks to read it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a rejoint l’espace et demande à le lire."
+          }
+        }
+      }
+    },
+    "%@ names no site. Make sure that %@ is for it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ne donne pas de site. Vérifie que %2$@ est bien pour elle."
+          }
+        }
+      }
+    },
+    "%@ reads this space already. With their key, you can write in it too: nothing is encrypted again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ lit déjà cet espace. Avec sa clé, tu pourras aussi y écrire : rien n’est rechiffré."
+          }
+        }
+      }
+    },
+    "2FA codes" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codes 2FA"
+          }
+        }
+      }
+    },
+    "A message would prove nothing: only your voice does. Once they accept, sync: the space opens." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un message ne prouverait rien, ta voix si. Quand c’est accepté, synchronise : l’espace s’ouvre."
+          }
+        }
+      }
+    },
+    "About this space" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À propos de cet espace"
+          }
+        }
+      }
+    },
+    "AutoFill" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplissage automatique"
+          }
+        }
+      }
+    },
+    "Call them, or meet, and have them read these 40 characters from their own device. A message or an email proves nothing." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appelle cette personne, ou vois-la, et fais-lui lire ces 40 caractères depuis son propre appareil. Un message ou un e-mail ne prouve rien."
+          }
+        }
+      }
+    },
+    "Check their key with them first." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifie d’abord sa clé avec cette personne."
+          }
+        }
+      }
+    },
+    "Done" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminé"
+          }
+        }
+      }
+    },
+    "Fill" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplir"
+          }
+        }
+      }
+    },
+    "Fill from your vault" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplir depuis ton coffre"
+          }
+        }
+      }
+    },
+    "Fill it all the same?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplir quand même ?"
+          }
+        }
+      }
+    },
+    "Fill with Face ID" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplir avec Face ID"
+          }
+        }
+      }
+    },
+    "Fingerprint of their key" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empreinte de sa clé"
+          }
+        }
+      }
+    },
+    "Fingerprint of your key" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empreinte de ta clé"
+          }
+        }
+      }
+    },
+    "For %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour %@"
+          }
+        }
+      }
+    },
+    "git@github.com:team/pass-team.git" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "git@github.com:equipe/pass-equipe.git"
+          }
+        }
+      }
+    },
+    "Give it to the person who shares the space: they add it to the repository as a deploy key, with write access. Each space has its own: GitHub takes a key on one repository only." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Donne-la à la personne qui partage l’espace : elle l’ajoute au dépôt comme clé de déploiement, avec le droit d’écrire. Chaque espace a la sienne : GitHub n’accepte une clé que sur un seul dépôt."
+          }
+        }
+      }
+    },
+    "In Safari and in apps, Chjave fills passwords and 2FA codes after Face ID. iOS is only told the names of your entries and their sites." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans Safari et dans les apps, Chjave remplit les mots de passe et les codes 2FA après Face ID. iOS ne connaît que le nom de tes entrées et leur site."
+          }
+        }
+      }
+    },
+    "Is this really the key of %@?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Est-ce bien la clé de %@ ?"
+          }
+        }
+      }
+    },
+    "Its %lld entries leave this iPhone. The others keep them." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Its entry leaves this iPhone. The others keep it."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Its %lld entries leave this iPhone. The others keep them."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Son entrée quitte cet iPhone. Les autres la gardent."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ses %lld entrées quittent cet iPhone. Les autres les gardent."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Its name here" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son nom ici"
+          }
+        }
+      }
+    },
+    "Join" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rejoindre"
+          }
+        }
+      }
+    },
+    "Join a space" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rejoindre un espace"
+          }
+        }
+      }
+    },
+    "Join the space" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rejoindre l’espace"
+          }
+        }
+      }
+    },
+    "Keep this key" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garder cette clé"
+          }
+        }
+      }
+    },
+    "Key to check" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clé à vérifier"
+          }
+        }
+      }
+    },
+    "Let %@ read %lld entries" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Let %1$@ read %#@entries@"
+          },
+          "substitutions" : {
+            "entries" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg entry"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg entries"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laisser %1$@ lire %#@entries@"
+          },
+          "substitutions" : {
+            "entries" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg entrée"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg entrées"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "No entry is known for it. Search the vault." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune entrée connue pour ce site. Cherche dans le coffre."
+          }
+        }
+      }
+    },
+    "No vault yet" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore de coffre"
+          }
+        }
+      }
+    },
+    "Nobody knows what the repository keeps. What only this iPhone has of its %lld entries is lost." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Nobody knows what the repository keeps. If only this iPhone has its entry, it is lost."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Nobody knows what the repository keeps. What only this iPhone has of its %lld entries is lost."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Personne ne sait ce que le dépôt garde. Si cet iPhone est seul à avoir son entrée, elle est perdue."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Personne ne sait ce que le dépôt garde. Ce que cet iPhone est seul à avoir de ses %lld entrées est perdu."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Nothing found" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien trouvé"
+          }
+        }
+      }
+    },
+    "Nothing says which site %@ is for. Make sure that %@ is the right one. With an address in the entry, Chjave checks it for you." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien ne dit pour quel site est %1$@. Vérifie que %2$@ est le bon. Avec une adresse dans l’entrée, Chjave vérifie pour toi."
+          }
+        }
+      }
+    },
+    "Now, call someone who is in the space." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenant, appelle quelqu’un qui est dans l’espace."
+          }
+        }
+      }
+    },
+    "Off" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désactivé"
+          }
+        }
+      }
+    },
+    "On" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activé"
+          }
+        }
+      }
+    },
+    "On another of your devices" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur un autre de tes appareils"
+          }
+        }
+      }
+    },
+    "Once, with them. Then you can write here." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une fois, avec cette personne. Ensuite, tu peux écrire ici."
+          }
+        }
+      }
+    },
+    "Open Chjave once: it prepares the vault for AutoFill." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre Chjave une fois : il prépare le coffre pour le remplissage automatique."
+          }
+        }
+      }
+    },
+    "Open the AutoFill settings" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir les réglages du remplissage"
+          }
+        }
+      }
+    },
+    "Open the vault to search it" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir le coffre pour y chercher"
+          }
+        }
+      }
+    },
+    "Passwords" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mots de passe"
+          }
+        }
+      }
+    },
+    "Personal" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personnel"
+          }
+        }
+      }
+    },
+    "Read aloud: every character matches." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lu à voix haute : tous les caractères correspondent."
+          }
+        }
+      }
+    },
+    "Search the whole vault" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chercher dans tout le coffre"
+          }
+        }
+      }
+    },
+    "Share its SSH key" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partager sa clé SSH"
+          }
+        }
+      }
+    },
+    "Some changes of this space were not sent: they would be lost. Sync first." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Des changements de cet espace n’ont pas été envoyés : ils seraient perdus. Synchronise d’abord."
+          }
+        }
+      }
+    },
+    "Someone in the space has to check your key first: call them." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quelqu’un de l’espace doit d’abord vérifier ta clé : appelle."
+          }
+        }
+      }
+    },
+    "Someone in the space has to check your key: call them." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quelqu’un de l’espace doit vérifier ta clé : appelle."
+          }
+        }
+      }
+    },
+    "Someone shares a folder with you. It comes into your vault beside your own folders, and stays separate from them." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quelqu’un partage un dossier avec toi. Il arrive dans ton coffre, à côté de tes dossiers, sans jamais s’y mélanger."
+          }
+        }
+      }
+    },
+    "SSH key for this space" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clé SSH pour cet espace"
+          }
+        }
+      }
+    },
+    "State" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "État"
+          }
+        }
+      }
+    },
+    "Status" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "État"
+          }
+        }
+      }
+    },
+    "Take %@ off this iPhone?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer %@ de cet iPhone ?"
+          }
+        }
+      }
+    },
+    "Take it off" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer"
+          }
+        }
+      }
+    },
+    "Take it off anyway" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer quand même"
+          }
+        }
+      }
+    },
+    "Take it off this iPhone" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer de cet iPhone"
+          }
+        }
+      }
+    },
     "Taken off a device" : {
       "localizations" : {
         "fr" : {
@@ -2696,6 +3396,256 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ce nom ne peut pas servir pour un fichier."
+          }
+        }
+      }
+    },
+    "team" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "equipe"
+          }
+        }
+      }
+    },
+    "The address of this page cannot be read safely. Chjave fills nothing here." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’adresse de cette page ne se lit pas de façon sûre. Chjave ne remplit rien ici."
+          }
+        }
+      }
+    },
+    "The key of %@ is to be checked." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La clé de %@ est à vérifier."
+          }
+        }
+      }
+    },
+    "The repository refused this key. Add it there first, with write access." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dépôt a refusé cette clé. Ajoute-la d’abord au dépôt, avec le droit d’écrire."
+          }
+        }
+      }
+    },
+    "The repository refused this login or this token." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dépôt a refusé cet identifiant ou ce jeton."
+          }
+        }
+      }
+    },
+    "The space is here." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’espace est là."
+          }
+        }
+      }
+    },
+    "The space leaves this iPhone. The repository and the others keep everything, and you can join again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’espace quitte cet iPhone. Le dépôt et les autres gardent tout, et tu peux le rejoindre à nouveau."
+          }
+        }
+      }
+    },
+    "This app names no site. Make sure that %@ is for it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette app ne donne pas de site. Vérifie que %@ est bien pour elle."
+          }
+        }
+      }
+    },
+    "This entry is not encrypted for your key. Ask whoever shares the folder to add you." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette entrée n’est pas chiffrée pour ta clé. Demande à qui partage le dossier de t’ajouter."
+          }
+        }
+      }
+    },
+    "This name cannot be used for a folder." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce nom ne convient pas pour un dossier."
+          }
+        }
+      }
+    },
+    "This page is not encrypted" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette page n’est pas chiffrée"
+          }
+        }
+      }
+    },
+    "This repository is already in your vault." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce dépôt est déjà dans ton coffre."
+          }
+        }
+      }
+    },
+    "Turn AutoFill on" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer le remplissage automatique"
+          }
+        }
+      }
+    },
+    "Unknown page" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page inconnue"
+          }
+        }
+      }
+    },
+    "Waiting" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente"
+          }
+        }
+      }
+    },
+    "What is typed on it can be read on the way. Chjave fills nothing here." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce qu’on y écrit peut être lu en chemin. Chjave ne remplit rien ici."
+          }
+        }
+      }
+    },
+    "Which space do you join?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quel espace rejoins-tu ?"
+          }
+        }
+      }
+    },
+    "Who can read it" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qui peut le lire"
+          }
+        }
+      }
+    },
+    "Whoever reaches the repository sees the names of the entries. Only these people read what they hold." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qui accède au dépôt voit les noms des entrées. Seules ces personnes lisent leur contenu."
+          }
+        }
+      }
+    },
+    "You see the names, not the secrets yet." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu vois les noms, pas encore les secrets."
+          }
+        }
+      }
+    },
+    "You see the names, not the secrets yet. Your request waits in their Chjave: read them this fingerprint aloud, they compare it with what they see." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu vois les noms, pas encore les secrets. Ta demande attend dans son Chjave : lis-lui cette empreinte à voix haute, pour comparer avec ce qui s’y affiche."
+          }
+        }
+      }
+    },
+    "Your key was already in it: you can read everything it holds." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta clé y était déjà : tu peux lire tout son contenu."
+          }
+        }
+      }
+    },
+    "Your public key goes in the space. Someone who is already in it checks it with you, then you can read." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta clé publique part dans l’espace. Une personne qui y est déjà la vérifie avec toi, et tu peux lire."
+          }
+        }
+      }
+    },
+    "Your request did not leave this iPhone yet." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta demande n’a pas encore quitté cet iPhone."
+          }
+        }
+      }
+    },
+    "Your vault already uses this name." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce nom sert déjà dans ton coffre."
           }
         }
       }

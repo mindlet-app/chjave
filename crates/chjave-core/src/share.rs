@@ -14,7 +14,8 @@ use std::path::Path;
 use crate::Result;
 use crate::error::Error;
 use crate::files::write_atomically;
-use crate::gpg::{Gpg, Key};
+use crate::gpg::Key;
+use crate::keys::Keys;
 use crate::store::Store;
 
 /// Someone a folder is encrypted for.
@@ -22,7 +23,7 @@ use crate::store::Store;
 pub struct Person {
     /// As written in `.gpg-id`: a fingerprint, an id, an address.
     pub recipient: String,
-    /// What GnuPG knows of the key. None when it does not know it.
+    /// What is known here of the key. None when it is not here.
     pub key: Option<Key>,
     /// When one of your keys certified it, Unix time: the day its
     /// fingerprint was checked with its owner, on this Mac.
@@ -53,18 +54,18 @@ pub struct Sharing {
 }
 
 /// Who can decrypt `folder` ("" for the root).
-pub fn sharing(store: &Store, gpg: &Gpg, folder: &str) -> Result<Sharing> {
+pub fn sharing(store: &Store, keys: &dyn Keys, folder: &str) -> Result<Sharing> {
     let (decided_by, recipients) = store.folder_recipients(folder)?;
     let people = recipients
         .into_iter()
         .map(|recipient| {
-            let key = gpg.public_key(&recipient);
+            let key = keys.public_key(&recipient);
             let fingerprint = key
                 .as_ref()
                 .map_or(recipient.clone(), |key| key.fingerprint.clone());
             Person {
-                certified: key.as_ref().and_then(|_| gpg.certified(&fingerprint)),
-                is_mine: gpg.has_secret_key(&fingerprint),
+                certified: key.as_ref().and_then(|_| keys.certified(&fingerprint)),
+                is_mine: keys.has_secret_key(&fingerprint),
                 key,
                 recipient,
             }
@@ -78,7 +79,7 @@ pub fn sharing(store: &Store, gpg: &Gpg, folder: &str) -> Result<Sharing> {
 }
 
 /// Adds the key `fingerprint`, found in `data` (an exported public key), to
-/// the people of `folder`: GnuPG learns the key, records that you checked
+/// the people of `folder`: the key is kept here, with a note that you checked
 /// it, then every entry of the folder is encrypted again. One commit.
 /// Returns how many entries were encrypted again.
 ///
@@ -91,23 +92,20 @@ pub fn sharing(store: &Store, gpg: &Gpg, folder: &str) -> Result<Sharing> {
 /// what proves the key is theirs.
 pub fn add(
     store: &Store,
-    gpg: &Gpg,
+    keys: &dyn Keys,
     folder: &str,
     data: &[u8],
     fingerprint: &str,
 ) -> Result<usize> {
-    let offered = gpg.read_keys(data)?;
+    let offered = keys.read_keys(data)?;
     let key = offered
         .into_iter()
         .find(|key| key.fingerprint.eq_ignore_ascii_case(fingerprint))
         .ok_or(Error::NoKeyFound)?;
-    gpg.import_public(data)?;
-    if gpg.certified(&key.fingerprint).is_none() && !gpg.has_secret_key(&key.fingerprint) {
-        gpg.certify(&key.fingerprint)?;
-    }
+    keys.trust(data, &key.fingerprint)?;
     let (_, mut recipients) = store.folder_recipients(folder)?;
     let known = recipients.iter().any(|recipient| {
-        gpg.public_key(recipient)
+        keys.public_key(recipient)
             .is_some_and(|known| known.fingerprint == key.fingerprint)
     });
     if known {
@@ -120,7 +118,7 @@ pub fn add(
     if let Some(space) = space_deciding(store, folder)? {
         let file = store.space_key_file(&space, &key.fingerprint)?;
         if !file.exists() {
-            write_key(&file, &gpg.public_key_text(&key.fingerprint)?)?;
+            write_key(&file, &keys.public_key_text(&key.fingerprint)?)?;
             also.push(file);
         }
     }
@@ -136,7 +134,7 @@ pub fn add(
 /// Refuses to take off the last key whose private half is here.
 pub fn remove(
     store: &Store,
-    gpg: &Gpg,
+    keys: &dyn Keys,
     folder: &str,
     recipient: &str,
     to_change: &[String],
@@ -150,16 +148,16 @@ pub fn remove(
     if remaining.len() == recipients.len() {
         return Err(Error::NoKeyFound);
     }
-    if !remaining.iter().any(|kept| gpg.has_secret_key(kept)) {
+    if !remaining.iter().any(|kept| keys.has_secret_key(kept)) {
         return Err(Error::LastOwnKey);
     }
-    let name = gpg
+    let name = keys
         .public_key(recipient)
         .map(|key| key.name().to_string())
         .filter(|name| !name.is_empty())
         .unwrap_or_else(|| recipient.to_string());
     let mut also = Vec::new();
-    if let (Some(space), Some(key)) = (space_deciding(store, folder)?, gpg.public_key(recipient)) {
+    if let (Some(space), Some(key)) = (space_deciding(store, folder)?, keys.public_key(recipient)) {
         let file = store.space_key_file(&space, &key.fingerprint)?;
         if fs::remove_file(&file).is_ok() {
             also.push(file);
@@ -204,70 +202,70 @@ pub struct Request {
 }
 
 /// Who asks to read the shared folder `folder`.
-pub fn requests(store: &Store, gpg: &Gpg, folder: &str) -> Result<Vec<Request>> {
+pub fn requests(store: &Store, keys: &dyn Keys, folder: &str) -> Result<Vec<Request>> {
     let (_, recipients) = store.folder_recipients(folder)?;
     let known: Vec<String> = recipients
         .iter()
         .map(|recipient| {
-            gpg.public_key(recipient)
+            keys.public_key(recipient)
                 .map_or_else(|| recipient.clone(), |key| key.fingerprint)
         })
         .collect();
-    Ok(carried(store, gpg, folder)?
+    Ok(carried(store, keys, folder)?
         .into_iter()
         .filter(|request| !known.iter().any(|known| names(known, &request.key)))
         .collect())
 }
 
 /// The keys a shared folder carries for people already in its list, but
-/// that GnuPG does not have here yet: what is missing to write in it. Each
+/// that are not known here yet: what is missing to write in it. Each
 /// is to be checked with its owner, then given to [`add`].
-pub fn to_check(store: &Store, gpg: &Gpg, folder: &str) -> Result<Vec<Request>> {
+pub fn to_check(store: &Store, keys: &dyn Keys, folder: &str) -> Result<Vec<Request>> {
     let (_, recipients) = store.folder_recipients(folder)?;
-    Ok(carried(store, gpg, folder)?
+    Ok(carried(store, keys, folder)?
         .into_iter()
         .filter(|request| {
             recipients
                 .iter()
                 .any(|recipient| names(recipient, &request.key))
-                && gpg.public_key(&request.key.fingerprint).is_none()
+                && keys.public_key(&request.key.fingerprint).is_none()
         })
         .collect())
 }
 
 /// Gives `folder` its own repository, with the public keys of the people
 /// who already read it: the next ones find there what they need to write.
-pub fn open_space(store: &Store, gpg: &Gpg, folder: &str) -> Result<()> {
+pub fn open_space(store: &Store, keys: &dyn Keys, folder: &str) -> Result<()> {
     let (_, recipients) = store.folder_recipients(folder)?;
-    let mut keys = Vec::new();
-    // A key GnuPG does not have is one its owner will leave.
+    let mut carried = Vec::new();
+    // A key that is not here is one its owner will leave.
     for key in recipients
         .iter()
-        .filter_map(|recipient| gpg.public_key(recipient))
+        .filter_map(|recipient| keys.public_key(recipient))
     {
-        let text = gpg.public_key_text(&key.fingerprint)?;
-        keys.push((key.fingerprint, text));
+        let text = keys.public_key_text(&key.fingerprint)?;
+        carried.push((key.fingerprint, text));
     }
-    store.create_space(folder, &keys)
+    store.create_space(folder, &carried)
 }
 
 /// Brings the shared folder at `url`, under the name `folder`, and leaves
 /// your key in it: you see its names at once, and its secrets when one of
 /// its people adds you. Send it with a sync.
-pub fn join_space(store: &Store, gpg: &Gpg, url: &str, folder: &str) -> Result<()> {
-    let own = own_key(store, gpg)?;
+pub fn join_space(store: &Store, keys: &dyn Keys, url: &str, folder: &str) -> Result<()> {
+    let own = own_key(store, keys)?;
     store.join_space(url, folder)?;
-    leave_key(store, gpg, folder, &own)?;
+    leave_key(store, keys, folder, &own)?;
     Ok(())
 }
 
 /// The key of yours that opens the store.
-pub fn own_key(store: &Store, gpg: &Gpg) -> Result<String> {
+pub fn own_key(store: &Store, keys: &dyn Keys) -> Result<String> {
     let (_, recipients) = store.folder_recipients("")?;
     let mine = recipients
         .iter()
-        .filter(|recipient| gpg.has_secret_key(recipient))
-        .find_map(|recipient| gpg.public_key(recipient));
+        .filter(|recipient| keys.has_secret_key(recipient))
+        .find_map(|recipient| keys.public_key(recipient));
     mine.map(|key| key.fingerprint)
         .ok_or_else(|| Error::KeyMissing {
             key: recipients.first().cloned().unwrap_or_default(),
@@ -277,8 +275,8 @@ pub fn own_key(store: &Store, gpg: &Gpg) -> Result<String> {
 /// Leaves your public key in a shared folder: how you ask to read it, or,
 /// if you already do, how the others get what they need to write for you.
 /// Returns false when it was already there. Send it with a sync.
-pub fn leave_key(store: &Store, gpg: &Gpg, folder: &str, fingerprint: &str) -> Result<bool> {
-    let key = gpg
+pub fn leave_key(store: &Store, keys: &dyn Keys, folder: &str, fingerprint: &str) -> Result<bool> {
+    let key = keys
         .public_key(fingerprint)
         .ok_or_else(|| Error::KeyMissing {
             key: fingerprint.to_string(),
@@ -286,19 +284,19 @@ pub fn leave_key(store: &Store, gpg: &Gpg, folder: &str, fingerprint: &str) -> R
     if store.space_key_file(folder, &key.fingerprint)?.exists() {
         return Ok(false);
     }
-    let text = gpg.public_key_text(&key.fingerprint)?;
+    let text = keys.public_key_text(&key.fingerprint)?;
     let message = format!("Leave the public key of {}", key.name());
     store.put_space_key(folder, &key.fingerprint, &text, &message)?;
     Ok(true)
 }
 
-fn carried(store: &Store, gpg: &Gpg, folder: &str) -> Result<Vec<Request>> {
+fn carried(store: &Store, keys: &dyn Keys, folder: &str) -> Result<Vec<Request>> {
     Ok(store
         .space_keys(folder)?
         .into_iter()
         .filter_map(|data| {
             // One key per file: what cannot be read is nobody's request.
-            let [key] = <[Key; 1]>::try_from(gpg.read_keys(&data).ok()?).ok()?;
+            let [key] = <[Key; 1]>::try_from(keys.read_keys(&data).ok()?).ok()?;
             Some(Request { key, data })
         })
         .collect())

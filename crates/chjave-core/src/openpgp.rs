@@ -19,7 +19,7 @@ use std::sync::RwLock;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use pgp::composed::{
-    DecryptionOptions, Deserializable, Esk, Message, MessageBuilder, SignedPublicKey,
+    ArmorOptions, DecryptionOptions, Deserializable, Esk, Message, MessageBuilder, SignedPublicKey,
     SignedPublicSubKey, SignedSecretKey, TheRing,
 };
 use pgp::crypto::sym::SymmetricKeyAlgorithm;
@@ -33,6 +33,7 @@ use zeroize::Zeroizing;
 use crate::crypto::Crypto;
 use crate::error::{Error, Result};
 use crate::gpg::Key;
+use crate::keys::Keys;
 
 /// The keys of this device: the person's own, and those of the people a
 /// folder is shared with.
@@ -282,6 +283,68 @@ impl Crypto for Keyring {
             .map_err(openpgp)?;
         }
         builder.to_vec(&mut rng).map_err(openpgp)
+    }
+}
+
+impl Keyring {
+    /// The certificate `wanted` names, the person's own first.
+    fn find(&self, wanted: &str) -> Option<SignedPublicKey> {
+        let inner = self.read();
+        inner
+            .secret
+            .iter()
+            .map(SignedSecretKey::to_public_key)
+            .chain(inner.public.iter().cloned())
+            .find(|certificate| names(certificate, wanted))
+    }
+}
+
+/// Being in the keyring is being trusted: a key enters it once its
+/// fingerprint was read aloud, and nothing else puts one there.
+impl Keys for Keyring {
+    fn public_key(&self, key: &str) -> Option<Key> {
+        self.find(key).as_ref().map(describe)
+    }
+
+    fn has_secret_key(&self, key: &str) -> bool {
+        self.read()
+            .secret
+            .iter()
+            .any(|own| names(&own.to_public_key(), key))
+    }
+
+    fn public_key_text(&self, fingerprint: &str) -> Result<Vec<u8>> {
+        let certificate = self.find(fingerprint).ok_or_else(|| Error::KeyMissing {
+            key: fingerprint.to_string(),
+        })?;
+        certificate
+            .to_armored_bytes(ArmorOptions::default())
+            .map_err(openpgp)
+    }
+
+    fn read_keys(&self, data: &[u8]) -> Result<Vec<Key>> {
+        read_keys(data)
+    }
+
+    fn trust(&self, data: &[u8], fingerprint: &str) -> Result<()> {
+        // The one that was read aloud, not those that came along with it.
+        let checked = parse_public_keys(data)?
+            .into_iter()
+            .find(|key| describe(key).fingerprint.eq_ignore_ascii_case(fingerprint))
+            .ok_or(Error::NoKeyFound)?;
+        let mut inner = self.write();
+        let same = |known: &SignedPublicKey| known.fingerprint() == checked.fingerprint();
+        if inner.secret.iter().any(|own| same(&own.to_public_key())) {
+            return Ok(());
+        }
+        inner.public.retain(|known| !same(known));
+        inner.public.push(checked);
+        Ok(())
+    }
+
+    /// The keyring keeps no dates.
+    fn certified(&self, _key: &str) -> Option<u64> {
+        None
     }
 }
 

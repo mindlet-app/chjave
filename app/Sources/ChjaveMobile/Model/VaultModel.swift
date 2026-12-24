@@ -1,6 +1,5 @@
 import ChjaveCore
 import Foundation
-import LocalAuthentication
 import Observation
 import UIKit
 
@@ -26,9 +25,16 @@ final class VaultModel {
     private(set) var entries: [Entry] = []
     /// The next update of the list sorts it by use again.
     private var sortsByUse = true
-    /// Where the store stands against its remote.
-    private(set) var syncStatus: SyncStatus?
-    private(set) var syncActivity: SyncActivity = .idle
+    /// The store itself, then its spaces by name: the folders with their
+    /// own repository, shared with other people. See `VaultSpaces.swift`.
+    private(set) var spaces: [Space] = []
+    /// How the last sync of each space went, by folder.
+    private(set) var activities: [String: SyncActivity] = [:]
+    private(set) var isSyncing = false
+    /// For each shared space, the keys it holds that ask for something.
+    private(set) var spaceKeys: [String: SpaceKeys] = [:]
+    /// The spaces the person has on another device and not here.
+    private(set) var absentSpaces: [String] = []
     /// The banner after a copy.
     var notice: CopyNotice?
     /// The person's key, as imported.
@@ -46,31 +52,29 @@ final class VaultModel {
     init() {
         let ready = Places.hasStore && Keychain.contains(.secretKey)
         stage = ready ? .locked : .setup
-        if ready { loadKey() }
+        if ready {
+            loadKey()
+            Keychain.share(.secretKey)
+        }
     }
 
     // MARK: Locking
 
     var canUseFaceID: Bool {
-        Preferences.faceID && Keychain.contains(.passphrase)
+        FaceID.isOn
     }
 
     /// Face ID, then the passphrase it releases, then the key.
     func unlockWithFaceID() async throws {
-        let context = LAContext()
-        context.localizedFallbackTitle = String(localized: "Enter the passphrase")
-        try await context.evaluatePolicy(
-            .deviceOwnerAuthenticationWithBiometrics,
-            localizedReason: String(localized: "Open your vault")
-        )
-        guard let passphrase = try Keychain.text(.passphrase, context: context) else {
-            throw UnlockError.noSavedPassphrase
-        }
+        let passphrase = try await FaceID.passphrase(reason: String(localized: "Open your vault"))
         try await unlock(passphrase: passphrase)
     }
 
     func unlock(passphrase: String) async throws {
         let keyring = keyring
+        // iOS started the app in the background, behind the locked screen:
+        // the keychain did not give the keys then.
+        if keyring.secretKeys().isEmpty { loadKey() }
         try await Self.background { try keyring.unlock(passphrase: passphrase) }
         try open()
     }
@@ -88,8 +92,10 @@ final class VaultModel {
         vault = nil
         entries = []
         notice = nil
-        syncStatus = nil
-        syncActivity = .idle
+        spaces = []
+        activities = [:]
+        spaceKeys = [:]
+        absentSpaces = []
         stage = .locked
     }
 
@@ -116,11 +122,12 @@ final class VaultModel {
     func eraseEverything() {
         lock()
         keyring.clear()
-        for item in Keychain.Item.allCases { Keychain.delete(item) }
+        Keychain.deleteAll()
         Places.erase()
         Preferences.reset()
         key = nil
         stage = .setup
+        Task { await AutoFill.forget() }
     }
 
     // MARK: Reading
@@ -128,7 +135,21 @@ final class VaultModel {
     func reload() async {
         guard let vault else { return }
         show((try? await Self.background { try vault.entries() }) ?? [])
-        syncStatus = try? await Self.background { try vault.syncStatus() }
+        await refreshSpaces()
+    }
+
+    /// Reads where each space stands, and what waits in it. No network, and
+    /// nothing is decrypted.
+    private func refreshSpaces() async {
+        guard let vault else { return }
+        spaces = (try? await Self.background { try vault.spaces() }) ?? []
+        absentSpaces = (try? await Self.background { try vault.absentSpaces() }) ?? []
+        let folders = sharedSpaces
+        spaceKeys = (try? await Self.background {
+            Dictionary(uniqueKeysWithValues: folders.compactMap { folder in
+                (try? vault.spaceKeys(folder: folder)).map { (folder, $0) }
+            })
+        }) ?? [:]
     }
 
     /// Puts the entries in the list. Sorted by use only when the vault
@@ -169,13 +190,18 @@ final class VaultModel {
 
     /// Every folder by its full path, those above others included.
     var folders: [String] {
-        Set(entries.flatMap { FolderTree.lineage(of: $0.folder) })
+        Set(entries.flatMap { FolderTree.lineage(of: $0.folder) } + sharedSpaces)
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 
-    /// The entries of a folder, those of its subfolders included.
+    /// The entries of a folder, those of its subfolders included. "" is the
+    /// store itself. A folder ends where a space begins: the space has its
+    /// own block.
     func entries(in folder: String) -> [Entry] {
-        entries.filter { FolderTree.contains(folder, $0.folder) }
+        let space = space(of: folder)
+        return entries.filter {
+            (folder.isEmpty || FolderTree.contains(folder, $0.folder)) && self.space(of: $0.folder) == space
+        }
     }
 
     // MARK: Copying
@@ -207,38 +233,58 @@ final class VaultModel {
 
     // MARK: Syncing
 
-    /// Receives what the remote has, then sends what it lacks. Started in
-    /// the app, it finishes even if the person leaves it: iOS gives the time
-    /// a push needs.
+    /// Works on the repositories with no sync beside it: joining and leaving
+    /// a space change them.
+    func alone<Result>(_ work: () async throws -> Result) async rethrows -> Result {
+        while isSyncing { try? await Task.sleep(for: .milliseconds(50)) }
+        isSyncing = true
+        defer { isSyncing = false }
+        return try await work()
+    }
+
+    /// Every space in turn receives what its remote has, then sends what it
+    /// lacks. One that fails does not stop the others. Started in the app,
+    /// it finishes even if the person leaves it: iOS gives the time a push
+    /// needs.
     func synchronize() async {
-        guard let vault else { return }
-        guard syncActivity != .syncing else {
+        guard vault != nil else { return }
+        guard !isSyncing else {
             syncAgain = true
             return
         }
+        isSyncing = true
         let assertion = UIApplication.shared.beginBackgroundTask(withName: "sync")
-        defer { UIApplication.shared.endBackgroundTask(assertion) }
+        defer {
+            isSyncing = false
+            UIApplication.shared.endBackgroundTask(assertion)
+        }
         repeat {
             syncAgain = false
-            syncActivity = .syncing
+            guard let vault else { return }
+            var hasNews = false
+            var changed: [String] = []
             do {
-                let report = try await Self.background { try vault.sync() }
-                syncActivity = .idle
-                if !report.received.isEmpty || !report.sent.isEmpty || sortsByUse,
-                   let fresh = try? await Self.background({ try vault.entries() }) {
-                    show(fresh)
+                let results = try await Self.background { try vault.syncSpaces() }
+                changed = results.changedEntries
+                for result in results {
+                    activities[result.folder] = result.failure.map(SyncActivity.failed) ?? .idle
+                    if let report = result.report, !report.received.isEmpty || !report.sent.isEmpty { hasNews = true }
                 }
-            } catch let error as VaultError {
-                syncActivity = .failed(error)
             } catch {
-                syncActivity = .failed(.Io(message: error.localizedDescription))
+                activities[""] = .failed(error as? VaultError ?? .Io(message: error.localizedDescription))
             }
-            syncStatus = try? await Self.background { try vault.syncStatus() }
-        } while syncAgain && syncActivity == .idle
-    }
-
-    var hasConflict: Bool {
-        if case .failed(.Conflict) = syncActivity { true } else { false }
+            // Locked while the network answered, and maybe opened again: what
+            // is known is of the vault before.
+            guard self.vault === vault else {
+                syncAgain = true
+                continue
+            }
+            if hasNews || sortsByUse, let fresh = try? await Self.background({ try vault.entries() }) {
+                show(fresh)
+            }
+            await refreshSpaces()
+            Task { [changed] in await AutoFill.update(from: vault, changed: changed, isOpen: true) }
+        } while syncAgain
     }
 
     /// While the vault is locked, in the background: receives and sends
@@ -251,15 +297,17 @@ final class VaultModel {
         }
         guard stage == .locked else { return }
         let access = access()
-        _ = try? await Self.background { [keyring] in
+        guard let vault = try? await Self.background({ [keyring] in
             let vault = try Vault.openNative(
                 storePath: Places.path(Places.store),
                 dataDir: Places.path(Places.data),
                 keyring: keyring,
                 access: access
             )
-            return try vault.sync()
-        }
+            _ = try vault.syncSpaces()
+            return vault
+        }) else { return }
+        await AutoFill.update(from: vault, changed: [], isOpen: false)
     }
 
     // MARK: Writing
@@ -297,7 +345,7 @@ final class VaultModel {
         vault?.contains(path: path) ?? false
     }
 
-    private func didChange() async {
+    func didChange() async {
         await reload()
         Task { await synchronize() }
     }
@@ -349,13 +397,14 @@ final class VaultModel {
     func settle(_ settlements: [Settlement]) async throws {
         let vault = try opened()
         try await Self.background { try vault.settle(settlements: settlements) }
-        syncActivity = .idle
+        activities = activities.filter { $0.value != .failed(.Conflict) }
         await didChange()
     }
 
     // MARK: The setup's tools
 
-    /// How the store reaches its remote, from the keychain and the settings.
+    /// How the store and its spaces reach their remotes, from the keychain
+    /// and the settings.
     func access() -> GitAccess {
         let author = key.map { Self.author(of: $0.userId) }
         let sshKey = try? Keychain.text(.sshKey)
@@ -366,13 +415,26 @@ final class VaultModel {
             httpsToken: try? Keychain.text(.httpsToken),
             knownHosts: Places.path(Places.knownHosts),
             authorName: author?.name,
-            authorEmail: author?.email
+            authorEmail: author?.email,
+            remotes: Preferences.spaceLogins.map(\.access)
         )
     }
 
     // MARK: Private
 
     private func open() throws {
+        try reopen()
+        stage = .open
+        sortsByUse = true
+        Task {
+            await reload()
+            if !entries.isEmpty { Places.forgetOwn() }
+            await synchronize()
+        }
+    }
+
+    /// Opens the vault with the logins of now: they changed with the spaces.
+    func reopen() throws {
         try Places.prepare()
         vault = try Vault.openNative(
             storePath: Places.path(Places.store),
@@ -380,15 +442,9 @@ final class VaultModel {
             keyring: keyring,
             access: access()
         )
-        stage = .open
-        sortsByUse = true
-        Task {
-            await reload()
-            await synchronize()
-        }
     }
 
-    private func opened() throws -> Vault {
+    func opened() throws -> Vault {
         guard let vault else { throw VaultError.KeyLocked(detail: "the vault is locked") }
         return vault
     }
@@ -397,6 +453,10 @@ final class VaultModel {
     private func loadKey() {
         guard let data = try? Keychain.read(.secretKey) else { return }
         key = (try? keyring.importSecretKeys(data: data))?.first
+        for fingerprint in Keychain.people() {
+            guard let person = try? Keychain.read(.person(fingerprint)) else { continue }
+            _ = try? keyring.importPublicKeys(data: person)
+        }
     }
 
     /// "Ada Example <ada@example.com>" → ("Ada Example", "ada@example.com").
@@ -433,9 +493,4 @@ enum SyncActivity: Equatable {
         default: false
         }
     }
-}
-
-enum UnlockError: Error {
-    /// Face ID is on, but the keychain lost the passphrase (new faces).
-    case noSavedPassphrase
 }

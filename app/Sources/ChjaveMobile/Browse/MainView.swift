@@ -8,13 +8,10 @@ struct MainView: View {
     var body: some View {
         TabView {
             Tab("All", image: "Icons/menu") {
-                NavigationStack {
-                    EntryListView()
-                        .routed()
-                }
+                VaultStack { EntryListView() }
             }
             Tab("Folders", image: "Icons/folder") {
-                FoldersView()
+                VaultStack { FoldersView() }
             }
             Tab("Settings", image: "Icons/sliders") {
                 NavigationStack {

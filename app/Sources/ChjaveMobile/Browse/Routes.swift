@@ -3,7 +3,7 @@ import SwiftUI
 /// Where a link leads. One type for the whole stack: it can then be read
 /// back, to leave a folder that no longer exists.
 enum Route: Hashable {
-    /// The full path: "clients/aurore".
+    /// The full path: "clients/aurore". "" is the store without its spaces.
     case folder(String)
     case entry(String)
     /// The versions of an entry.

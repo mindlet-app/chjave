@@ -6,12 +6,28 @@ enum Preferences {
     static let remoteKey = "remote.url"
     /// The login, for a remote reached over HTTPS.
     static let httpsUserKey = "remote.httpsUser"
-    /// Whether Face ID opens the vault.
+    /// How each space is reached: see `SpaceLogin`.
+    static let spaceLoginsKey = "spaces.logins"
+    /// Whether Face ID opens the vault, and AutoFill: in `shared`.
     static let faceIDKey = "lock.faceID"
     /// Seconds outside the app before the vault locks.
     static let lockDelayKey = "lock.delay"
     /// Seconds before iOS empties the clipboard after a copy.
     static let clipboardDelayKey = "clipboard.delay"
+    /// The entries someone else edited since the keys were last open: what is
+    /// known of their site may be old.
+    static let toLearnKey = "autofill.toLearn"
+
+    /// What AutoFill reads as well. What was chosen before it existed is
+    /// copied there once. Unsafe in name only: Apple documents UserDefaults as
+    /// safe from any thread.
+    nonisolated(unsafe) static let shared: UserDefaults = {
+        guard AppGroup.isAvailable, let shared = UserDefaults(suiteName: AppGroup.id) else { return .standard }
+        if shared.object(forKey: faceIDKey) == nil, let chosen = UserDefaults.standard.object(forKey: faceIDKey) {
+            shared.set(chosen, forKey: faceIDKey)
+        }
+        return shared
+    }()
 
     static let lockDelays = [0, 60, 300, 900]
     static let clipboardDelays = [30, 60, 90, 180]
@@ -27,8 +43,13 @@ enum Preferences {
     }
 
     static var faceID: Bool {
-        get { UserDefaults.standard.bool(forKey: faceIDKey) }
-        set { UserDefaults.standard.set(newValue, forKey: faceIDKey) }
+        get { shared.bool(forKey: faceIDKey) }
+        set { shared.set(newValue, forKey: faceIDKey) }
+    }
+
+    static var toLearn: [String] {
+        get { UserDefaults.standard.stringArray(forKey: toLearnKey) ?? [] }
+        set { UserDefaults.standard.set(newValue, forKey: toLearnKey) }
     }
 
     static var lockDelay: Int {
@@ -40,8 +61,9 @@ enum Preferences {
     }
 
     static func reset() {
-        for key in [remoteKey, httpsUserKey, faceIDKey, lockDelayKey, clipboardDelayKey] {
+        for key in [remoteKey, httpsUserKey, spaceLoginsKey, faceIDKey, lockDelayKey, clipboardDelayKey, toLearnKey] {
             UserDefaults.standard.removeObject(forKey: key)
         }
+        shared.removeObject(forKey: faceIDKey)
     }
 }

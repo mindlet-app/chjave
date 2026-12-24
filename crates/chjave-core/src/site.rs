@@ -172,6 +172,20 @@ impl Page {
         })
     }
 
+    /// Reads what an iPhone says is asking for a password: the whole address
+    /// of a page (`https://github.com/login?next=…`), or a domain alone
+    /// (`github.com`), which iOS checked to be the one of an app. What
+    /// follows the host is dropped, the host is read as strictly.
+    pub fn asking(text: &str) -> Result<Self, Refused> {
+        let Some((scheme, rest)) = text.split_once("://") else {
+            let host = to_browser_form(text).ok_or(Refused::Malformed)?;
+            return Self::parse(&format!("https://{host}"));
+        };
+        let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+        let origin = format!("{scheme}://{}", &rest[..end]);
+        Self::parse(&origin.to_ascii_lowercase())
+    }
+
     /// The host, to show: `gist.github.com`.
     pub fn host(&self) -> String {
         self.host.to_string()
@@ -429,6 +443,39 @@ mod tests {
             .unwrap_or_else(|| panic!("{address} is no address"))
             .nearness(&page(origin))
             .is_some()
+    }
+
+    #[test]
+    fn an_iphone_names_a_whole_address_or_a_domain() {
+        let asking = |text: &str| Page::asking(text).map(|page| page.host());
+        for (text, host) in [
+            ("github.com", "github.com"),
+            ("GitHub.com", "github.com"),
+            ("caf\u{e9}.example", "xn--caf-dma.example"),
+            ("https://github.com", "github.com"),
+            (
+                "https://github.com/login?next=https://evil.example",
+                "github.com",
+            ),
+            ("HTTPS://GitHub.com:8443#top", "github.com"),
+            ("http://localhost:8080/login", "localhost"),
+        ] {
+            assert_eq!(asking(text).as_deref(), Ok(host), "{text}");
+        }
+        for text in [
+            "",
+            "https://",
+            "https:///login",
+            "https://github.com@evil.example/",
+            "https://evil.example\\@github.com",
+            "github.com/login",
+            "me@github.com",
+            "app.mindlet.chjave://open",
+            "file:///etc/hosts",
+        ] {
+            assert_eq!(asking(text), Err(Refused::Malformed), "{text}");
+        }
+        assert_eq!(asking("http://github.com/login"), Err(Refused::Insecure));
     }
 
     #[test]
