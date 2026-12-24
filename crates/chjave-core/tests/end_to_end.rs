@@ -677,6 +677,102 @@ fn a_store_from_creation_to_sync() {
     copy.update("imported/one", &one, &["password"]).unwrap();
     assert!(audit::audit(&copy, now).unwrap().to_change.is_empty());
 
+    // --- a folder moved whole: one commit, histories followed
+    let one = copy.read("imported/one").unwrap();
+    let inside: Vec<String> = copy
+        .entries()
+        .unwrap()
+        .into_iter()
+        .filter(|entry| entry.path.starts_with("imported/"))
+        .map(|entry| entry.path)
+        .collect();
+    let versions = copy.versions("imported/one").unwrap().len();
+    fs::write(copy.root().join("imported/.DS_Store"), "x").unwrap();
+    let commits = git(copy.root(), &["rev-list", "--count", "HEAD"]);
+    let moved = copy
+        .rename_folder("imported", "societe/clients/imported")
+        .unwrap();
+    assert_eq!(moved.len(), inside.len());
+    assert!(!copy.root().join("imported").exists());
+    assert_eq!(copy.read("societe/clients/imported/one").unwrap(), one);
+    assert_eq!(
+        copy.versions("societe/clients/imported/one").unwrap().len(),
+        versions + 1
+    );
+    let after: u32 = git(copy.root(), &["rev-list", "--count", "HEAD"])
+        .trim()
+        .parse()
+        .unwrap();
+    assert_eq!(after, commits.trim().parse::<u32>().unwrap() + 1);
+    // Not inside itself, not over an entry that exists; nothing moves then.
+    assert!(matches!(
+        copy.rename_folder("societe", "societe/clients"),
+        Err(Error::InvalidName { .. })
+    ));
+    copy.add("autre/imported/one", &one).unwrap();
+    assert!(matches!(
+        copy.rename_folder("autre", "societe/clients"),
+        Err(Error::EntryExists { .. })
+    ));
+    assert!(copy.contains("autre/imported/one"));
+
+    // Into a folder shared with someone: encrypted for them too.
+    share::add(
+        &copy,
+        &gpg,
+        "societe",
+        camille_key.as_bytes(),
+        &offered[0].fingerprint,
+    )
+    .unwrap();
+    copy.rename_folder("autre", "societe/autre").unwrap();
+    assert_eq!(copy.read("societe/autre/imported/one").unwrap(), one);
+    let packets = run(Command::new("gpg")
+        .args(["--batch", "--list-packets"])
+        .arg(copy.root().join("societe/autre/imported/one.gpg")));
+    assert_eq!(packets.matches(":pubkey enc packet:").count(), 2);
+
+    // --- the other side: Camille receives the store
+    let ada_key = here.join("ada-public.asc");
+    gpg.export_public_key(&fingerprint, &ada_key).unwrap();
+    assert!(gpg.export_public_key("0000000000000000", &ada_key).is_err());
+    let theirs = here.join("camille-store");
+    git(
+        here,
+        &[
+            "clone",
+            "-q",
+            copy.root().to_str().unwrap(),
+            theirs.to_str().unwrap(),
+        ],
+    );
+    let theirs = Store::open(theirs).unwrap();
+    // SAFETY: as above.
+    unsafe { env::set_var("GNUPGHOME", &camille_home.0) };
+    // Their key opens one folder, not the root: it has its place all the same.
+    let report = health::inspect(theirs.root());
+    assert_eq!(report.usable_keys.len(), 1);
+    assert_eq!(theirs.read("societe/autre/imported/one").unwrap(), one);
+    // They read, but cannot write before they have Ada's public key.
+    let new = Secret::parse("p2");
+    assert!(matches!(
+        theirs.add("societe/new", &new),
+        Err(Error::RecipientUnusable { .. })
+    ));
+    let count = share::add(
+        &theirs,
+        &gpg,
+        "societe",
+        &fs::read(&ada_key).unwrap(),
+        &fingerprint,
+    )
+    .unwrap();
+    assert_eq!(count, 0, "nothing to encrypt again");
+    theirs.add("societe/new", &new).unwrap();
+    // SAFETY: as above.
+    unsafe { env::set_var("GNUPGHOME", &stranger.0) };
+    assert_eq!(theirs.read("societe/new").unwrap().password, "p2");
+
     // --- a key made by Chjave
     let key = gpg
         .generate_key("Grace Example", "grace@example.com", Protection::None)

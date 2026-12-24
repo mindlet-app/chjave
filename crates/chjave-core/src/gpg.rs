@@ -334,6 +334,30 @@ impl Gpg {
         Ok(())
     }
 
+    /// Writes the public key `fingerprint` to `file`, as text. It opens
+    /// nothing: it is what someone needs to share a folder with its owner.
+    pub fn export_public_key(&self, fingerprint: &str, file: &Path) -> Result<()> {
+        let output = self
+            .command()
+            .args([
+                "--batch",
+                "--armor",
+                "--status-fd",
+                "2",
+                "--export",
+                fingerprint,
+            ])
+            .output()?;
+        // GnuPG says all is well for a key it does not have, and gives nothing.
+        if !output.status.success() || output.stdout.is_empty() {
+            return Err(Error::KeyMissing {
+                key: fingerprint.to_string(),
+            });
+        }
+        fs::write(file, &output.stdout)?;
+        Ok(())
+    }
+
     /// Reads keys from a backup file into GnuPG. Returns the key pairs it
     /// brought whose private half is now here, marked as the person's own.
     pub fn import_keys(&self, file: &Path) -> Result<Vec<Key>> {

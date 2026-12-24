@@ -78,6 +78,11 @@ pub fn sharing(store: &Store, gpg: &Gpg, folder: &str) -> Result<Sharing> {
 /// it, then every entry of the folder is encrypted again. One commit.
 /// Returns how many entries were encrypted again.
 ///
+/// Someone already in the list, whose key this Mac does not have: the key
+/// is learned, nothing is encrypted again. That is the case of whoever
+/// receives a shared folder: they read it at once, but cannot write in it
+/// before they have the keys of the others.
+///
 /// Call it only once the fingerprint was read aloud by its owner: that is
 /// what proves the key is theirs.
 pub fn add(
@@ -101,9 +106,10 @@ pub fn add(
         gpg.public_key(recipient)
             .is_some_and(|known| known.fingerprint == key.fingerprint)
     });
-    if !known {
-        recipients.push(key.fingerprint.clone());
+    if known {
+        return Ok(0);
     }
+    recipients.push(key.fingerprint.clone());
     let message = format!("Share {} with {}", folder_word(folder), key.name());
     store.reencrypt(folder, &recipients, &message)
 }

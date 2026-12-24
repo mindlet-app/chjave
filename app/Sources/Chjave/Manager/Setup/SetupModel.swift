@@ -344,6 +344,22 @@ final class SetupModel {
         save()
     }
 
+    /// Asks where to save the public key. The name of the file says whose it is.
+    func askPublicKeyFile() -> URL? {
+        guard let key = backupKey else { return nil }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue =
+            Formats.name(of: key.userId).lowercased().replacing(" ", with: "-") + "-public.asc"
+        panel.allowedContentTypes = [UTType(filenameExtension: "asc") ?? .data]
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+
+    func writePublicKey(to file: URL) async throws {
+        guard let fingerprint = backupKey?.fingerprint else { return }
+        let path = file.path(percentEncoded: false)
+        try await Self.background { try exportPublicKey(fingerprint: fingerprint, file: path) }
+    }
+
     // MARK: The Mac
 
     /// Adds Chjave to the apps macOS opens at login, or removes it.

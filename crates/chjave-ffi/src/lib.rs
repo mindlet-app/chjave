@@ -1298,6 +1298,13 @@ pub fn export_secret_key(fingerprint: String, file: String) -> Result<()> {
     Ok(Gpg::find()?.export_secret_key(&fingerprint, Path::new(&file))?)
 }
 
+/// Writes a public key to `file`: what someone needs to share a folder with
+/// its owner. It opens nothing.
+#[uniffi::export]
+pub fn export_public_key(fingerprint: String, file: String) -> Result<()> {
+    Ok(Gpg::find()?.export_public_key(&fingerprint, Path::new(&file))?)
+}
+
 /// Reads a key backup into GnuPG. Returns the key pairs it brought.
 #[uniffi::export]
 pub fn import_keys(file: String) -> Result<Vec<KeyInfo>> {

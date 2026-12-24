@@ -26,7 +26,8 @@ pub struct Health {
     pub recipients: Vec<String>,
     /// Every key pair whose private half is on this machine.
     pub secret_keys: Vec<Key>,
-    /// Those of `secret_keys` that can open the store.
+    /// Those of `secret_keys` that can open the store, or a folder of it:
+    /// someone a folder was shared with has their place in the store too.
     pub usable_keys: Vec<Key>,
 
     pub sync: SyncStatus,
@@ -45,21 +46,24 @@ pub fn inspect(store_path: &Path) -> Health {
         health.secret_keys = gpg.secret_keys().unwrap_or_default();
     }
 
+    let mut readers = Vec::new();
     if let Ok(store) = Store::open(store_path) {
         health.store_exists = true;
         health.entry_count = store.entries().map_or(0, |entries| entries.len());
         // A name that cannot exist as an entry: this reads the root `.gpg-id`.
         health.recipients = store.recipients("x").unwrap_or_default();
+        for (folder, _) in store.id_files().unwrap_or_default() {
+            readers.extend(
+                store
+                    .folder_recipients(&folder)
+                    .map_or(Vec::new(), |(_, keys)| keys),
+            );
+        }
     }
     health.usable_keys = health
         .secret_keys
         .iter()
-        .filter(|key| {
-            health
-                .recipients
-                .iter()
-                .any(|recipient| names(recipient, key))
-        })
+        .filter(|key| readers.iter().any(|recipient| names(recipient, key)))
         .cloned()
         .collect();
 

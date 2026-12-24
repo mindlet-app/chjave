@@ -53,7 +53,7 @@ struct AddPersonSheet: View {
     }
 
     private var confirmTitle: LocalizedStringResource {
-        .shareAddConfirm(count: add.entryCount, keys: add.people.count + 1)
+        add.isMissingKey ? .shareAddLearn : .shareAddConfirm(count: add.entryCount, keys: add.people.count + 1)
     }
 
     // MARK: Steps
@@ -178,6 +178,7 @@ struct AddPersonSheet: View {
 
     /// "6 entries of clients/ encrypted again for 3 keys, one commit, sent to Anthony."
     private var then: String {
+        if add.isMissingKey { return String(localized: .shareAddLearnThen) }
         let count = add.entryCount
         let keys = add.people.count + 1
         let others = add.others

@@ -377,6 +377,12 @@ private struct KeysSection: View {
                 }
             }
         }
+        SettingRow(title: .settingsPublicKeyTitle, detail: Text(.settingsPublicKeyDetail)) {
+            ActionButton(title: .settingsPublicKeySave, kind: .secondary, size: .small, icon: .Icons.exportFile) {
+                model.savePublicKey()
+            }
+            .disabled(setup.backupKey == nil)
+        }
         SettingRow(title: .settingsBackupTitle, detail: Text(backupDetail), isLast: model.backupFailure == nil) {
             ActionButton(title: .settingsBackupSave, kind: .secondary, size: .small, icon: .Icons.exportFile) {
                 model.saveBackup()

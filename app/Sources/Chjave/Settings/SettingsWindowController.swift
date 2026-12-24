@@ -85,6 +85,9 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             DebugDriver.commands["settings-export"] = { path in
                 Task { await model.writeBackup(to: URL(fileURLWithPath: path)) }
             }
+            DebugDriver.commands["settings-public-key"] = { path in
+                Task { await model.writePublicKey(to: URL(fileURLWithPath: path)) }
+            }
             DebugDriver.facts["settings"] = {
                 let settings = model.settings
                 let hotKey = model.services.hotKey

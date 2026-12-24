@@ -35,6 +35,9 @@ final class FolderModel {
 
     var people: [Person] { sharing?.people ?? [] }
     var isShared: Bool { people.count > 1 }
+    /// How many people GnuPG has no key for. Until it does, the folder can
+    /// be read here, not written in.
+    var missingKeys: Int { people.count { $0.key == nil } }
     /// False while the folder follows the list of a folder above it.
     var hasOwnList: Bool { sharing?.decidedBy == folder }
     var entryCount: Int { vault.entries(decidedBy: folder).count }
@@ -95,7 +98,17 @@ final class AddPersonModel {
     /// Already one of the people of the folder.
     var isAlreadyThere: Bool {
         guard let key else { return false }
-        return people.contains { $0.key?.fingerprint == key.fingerprint || $0.recipient == key.fingerprint }
+        return people.contains { $0.key?.fingerprint == key.fingerprint }
+    }
+
+    /// In the list of the folder already, but this Mac did not have the key:
+    /// it is learned, and nothing is encrypted again.
+    var isMissingKey: Bool {
+        guard let key, !isAlreadyThere else { return false }
+        return people.contains { person in
+            person.key == nil && person.recipient.count >= 16
+                && key.fingerprint.hasSuffix(person.recipient.uppercased().replacing(/^0X/, with: ""))
+        }
     }
 
     /// The others who will receive the change: the people who are not you.

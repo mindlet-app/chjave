@@ -142,6 +142,24 @@ final class SettingsWindowModel {
         Task { await vault.synchronize() }
     }
 
+    // MARK: The public key
+
+    /// Asks where, then writes the public key there: what someone needs to
+    /// share a folder with you. Nothing secret in it, so nothing to unlock.
+    func savePublicKey() {
+        guard let file = setup.askPublicKeyFile() else { return }
+        Task { await writePublicKey(to: file) }
+    }
+
+    func writePublicKey(to file: URL) async {
+        backupFailure = nil
+        do {
+            try await setup.writePublicKey(to: file)
+        } catch {
+            backupFailure = Failure(error)
+        }
+    }
+
     // MARK: The backup of the key
 
     /// Asks where, then writes the private key there. Chjave has to be
