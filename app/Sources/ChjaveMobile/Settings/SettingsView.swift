@@ -4,7 +4,7 @@ import SwiftUI
 /// Lock, clipboard, the key, the repository, and the way out.
 struct SettingsView: View {
     @Environment(VaultModel.self) private var vault
-    @AppStorage(Preferences.faceIDKey) private var faceID = false
+    @AppStorage(Preferences.faceIDKey, store: Preferences.shared) private var faceID = false
     @AppStorage(Preferences.lockDelayKey) private var lockDelay = 60
     @AppStorage(Preferences.clipboardDelayKey) private var clipboardDelay = 60
     @State private var sshKey: SshKeyPair?
@@ -28,6 +28,8 @@ struct SettingsView: View {
                     Text("To turn Face ID on, lock, then unlock once with the passphrase from the setup.")
                 }
             }
+
+            if AppGroup.isAvailable { AutoFillSection() }
 
             Section {
                 Picker("Clear the clipboard after", selection: $clipboardDelay) {

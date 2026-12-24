@@ -2544,6 +2544,16 @@
         }
       }
     },
+    "%@ is for %@, not for %@. Chjave fills nothing here: this page may be a trap." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ est pour %2$@, pas pour %3$@. Chjave ne remplit rien ici : cette page est peut-être un piège."
+          }
+        }
+      }
+    },
     "This repository holds no passwords." : {
       "localizations" : {
         "fr" : {
@@ -2614,12 +2624,32 @@
         }
       }
     },
+    "%@ names no site. Make sure that %@ is for it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ne donne pas de site. Vérifie que %2$@ est bien pour elle."
+          }
+        }
+      }
+    },
     "%@ reads this space already. With their key, you can write in it too: nothing is encrypted again." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ lit déjà cet espace. Avec sa clé, tu pourras aussi y écrire : rien n’est rechiffré."
+          }
+        }
+      }
+    },
+    "2FA codes" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codes 2FA"
           }
         }
       }
@@ -2640,6 +2670,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "À propos de cet espace"
+          }
+        }
+      }
+    },
+    "AutoFill" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplissage automatique"
           }
         }
       }
@@ -2674,6 +2714,46 @@
         }
       }
     },
+    "Fill" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplir"
+          }
+        }
+      }
+    },
+    "Fill from your vault" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplir depuis ton coffre"
+          }
+        }
+      }
+    },
+    "Fill it all the same?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplir quand même ?"
+          }
+        }
+      }
+    },
+    "Fill with Face ID" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplir avec Face ID"
+          }
+        }
+      }
+    },
     "Fingerprint of their key" : {
       "localizations" : {
         "fr" : {
@@ -2694,6 +2774,16 @@
         }
       }
     },
+    "For %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour %@"
+          }
+        }
+      }
+    },
     "git@github.com:team/pass-team.git" : {
       "localizations" : {
         "fr" : {
@@ -2710,6 +2800,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Donne-la à la personne qui partage l’espace : elle l’ajoute au dépôt comme clé de déploiement, avec le droit d’écrire. Chaque espace a la sienne : GitHub n’accepte une clé que sur un seul dépôt."
+          }
+        }
+      }
+    },
+    "In Safari and in apps, Chjave fills passwords and 2FA codes after Face ID. iOS is only told the names of your entries and their sites." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans Safari et dans les apps, Chjave remplit les mots de passe et les codes 2FA après Face ID. iOS ne connaît que le nom de tes entrées et leur site."
           }
         }
       }
@@ -2884,6 +2984,26 @@
         }
       }
     },
+    "No entry is known for it. Search the vault." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune entrée connue pour ce site. Cherche dans le coffre."
+          }
+        }
+      }
+    },
+    "No vault yet" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore de coffre"
+          }
+        }
+      }
+    },
     "Nobody knows what the repository keeps. What only this iPhone has of its %lld entries is lost." : {
       "localizations" : {
         "en" : {
@@ -2924,12 +3044,52 @@
         }
       }
     },
+    "Nothing found" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien trouvé"
+          }
+        }
+      }
+    },
+    "Nothing says which site %@ is for. Make sure that %@ is the right one. With an address in the entry, Chjave checks it for you." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien ne dit pour quel site est %1$@. Vérifie que %2$@ est le bon. Avec une adresse dans l’entrée, Chjave vérifie pour toi."
+          }
+        }
+      }
+    },
     "Now, call someone who is in the space." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Maintenant, appelle quelqu’un qui est dans l’espace."
+          }
+        }
+      }
+    },
+    "Off" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désactivé"
+          }
+        }
+      }
+    },
+    "On" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activé"
           }
         }
       }
@@ -2954,6 +3114,46 @@
         }
       }
     },
+    "Open Chjave once: it prepares the vault for AutoFill." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre Chjave une fois : il prépare le coffre pour le remplissage automatique."
+          }
+        }
+      }
+    },
+    "Open the AutoFill settings" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir les réglages du remplissage"
+          }
+        }
+      }
+    },
+    "Open the vault to search it" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir le coffre pour y chercher"
+          }
+        }
+      }
+    },
+    "Passwords" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mots de passe"
+          }
+        }
+      }
+    },
     "Personal" : {
       "localizations" : {
         "fr" : {
@@ -2970,6 +3170,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lu à voix haute : tous les caractères correspondent."
+          }
+        }
+      }
+    },
+    "Search the whole vault" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chercher dans tout le coffre"
           }
         }
       }
@@ -3044,6 +3254,16 @@
         }
       }
     },
+    "Status" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "État"
+          }
+        }
+      }
+    },
     "Take %@ off this iPhone?" : {
       "localizations" : {
         "fr" : {
@@ -3104,6 +3324,16 @@
         }
       }
     },
+    "The address of this page cannot be read safely. Chjave fills nothing here." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’adresse de cette page ne se lit pas de façon sûre. Chjave ne remplit rien ici."
+          }
+        }
+      }
+    },
     "The key of %@ is to be checked." : {
       "localizations" : {
         "fr" : {
@@ -3154,6 +3384,16 @@
         }
       }
     },
+    "This app names no site. Make sure that %@ is for it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette app ne donne pas de site. Vérifie que %@ est bien pour elle."
+          }
+        }
+      }
+    },
     "This entry is not encrypted for your key. Ask whoever shares the folder to add you." : {
       "localizations" : {
         "fr" : {
@@ -3174,6 +3414,16 @@
         }
       }
     },
+    "This page is not encrypted" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette page n’est pas chiffrée"
+          }
+        }
+      }
+    },
     "This repository is already in your vault." : {
       "localizations" : {
         "fr" : {
@@ -3184,12 +3434,42 @@
         }
       }
     },
+    "Turn AutoFill on" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer le remplissage automatique"
+          }
+        }
+      }
+    },
+    "Unknown page" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page inconnue"
+          }
+        }
+      }
+    },
     "Waiting" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "En attente"
+          }
+        }
+      }
+    },
+    "What is typed on it can be read on the way. Chjave fills nothing here." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce qu’on y écrit peut être lu en chemin. Chjave ne remplit rien ici."
           }
         }
       }

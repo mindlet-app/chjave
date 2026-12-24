@@ -34,6 +34,16 @@ struct SpaceLogin: Codable, Equatable {
     }
 }
 
+extension Preferences {
+    static var spaceLogins: [SpaceLogin] {
+        get {
+            UserDefaults.standard.data(forKey: spaceLoginsKey)
+                .flatMap { try? JSONDecoder().decode([SpaceLogin].self, from: $0) } ?? []
+        }
+        set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: spaceLoginsKey) }
+    }
+}
+
 /// The spaces of the vault: the folders shared through their own repository.
 extension VaultModel {
     // MARK: Reading

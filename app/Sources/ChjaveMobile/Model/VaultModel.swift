@@ -1,6 +1,5 @@
 import ChjaveCore
 import Foundation
-import LocalAuthentication
 import Observation
 import UIKit
 
@@ -53,26 +52,21 @@ final class VaultModel {
     init() {
         let ready = Places.hasStore && Keychain.contains(.secretKey)
         stage = ready ? .locked : .setup
-        if ready { loadKey() }
+        if ready {
+            loadKey()
+            Keychain.share(.secretKey)
+        }
     }
 
     // MARK: Locking
 
     var canUseFaceID: Bool {
-        Preferences.faceID && Keychain.contains(.passphrase)
+        FaceID.isOn
     }
 
     /// Face ID, then the passphrase it releases, then the key.
     func unlockWithFaceID() async throws {
-        let context = LAContext()
-        context.localizedFallbackTitle = String(localized: "Enter the passphrase")
-        try await context.evaluatePolicy(
-            .deviceOwnerAuthenticationWithBiometrics,
-            localizedReason: String(localized: "Open your vault")
-        )
-        guard let passphrase = try Keychain.text(.passphrase, context: context) else {
-            throw UnlockError.noSavedPassphrase
-        }
+        let passphrase = try await FaceID.passphrase(reason: String(localized: "Open your vault"))
         try await unlock(passphrase: passphrase)
     }
 
@@ -133,6 +127,7 @@ final class VaultModel {
         Preferences.reset()
         key = nil
         stage = .setup
+        Task { await AutoFill.forget() }
     }
 
     // MARK: Reading
@@ -267,8 +262,11 @@ final class VaultModel {
             syncAgain = false
             guard let vault else { return }
             var hasNews = false
+            var changed: [String] = []
             do {
-                for result in try await Self.background({ try vault.syncSpaces() }) {
+                let results = try await Self.background { try vault.syncSpaces() }
+                changed = results.changedEntries
+                for result in results {
                     activities[result.folder] = result.failure.map(SyncActivity.failed) ?? .idle
                     if let report = result.report, !report.received.isEmpty || !report.sent.isEmpty { hasNews = true }
                 }
@@ -285,6 +283,7 @@ final class VaultModel {
                 show(fresh)
             }
             await refreshSpaces()
+            Task { [changed] in await AutoFill.update(from: vault, changed: changed, isOpen: true) }
         } while syncAgain
     }
 
@@ -298,15 +297,17 @@ final class VaultModel {
         }
         guard stage == .locked else { return }
         let access = access()
-        _ = try? await Self.background { [keyring] in
+        guard let vault = try? await Self.background({ [keyring] in
             let vault = try Vault.openNative(
                 storePath: Places.path(Places.store),
                 dataDir: Places.path(Places.data),
                 keyring: keyring,
                 access: access
             )
-            return try vault.syncSpaces()
-        }
+            _ = try vault.syncSpaces()
+            return vault
+        }) else { return }
+        await AutoFill.update(from: vault, changed: [], isOpen: false)
     }
 
     // MARK: Writing
@@ -427,6 +428,7 @@ final class VaultModel {
         sortsByUse = true
         Task {
             await reload()
+            if !entries.isEmpty { Places.forgetOwn() }
             await synchronize()
         }
     }
@@ -491,9 +493,4 @@ enum SyncActivity: Equatable {
         default: false
         }
     }
-}
-
-enum UnlockError: Error {
-    /// Face ID is on, but the keychain lost the passphrase (new faces).
-    case noSavedPassphrase
 }

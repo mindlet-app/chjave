@@ -8,6 +8,9 @@ import Security
 /// on another phone from a backup. The passphrase of the key is behind Face
 /// ID as well: the keychain itself refuses it without a face, and forgets it
 /// when the enrolled faces change.
+///
+/// AutoFill shares the key and its passphrase, nothing else: what reaches the
+/// repositories stays with the app.
 enum Keychain {
     enum Item: Hashable {
         /// The private OpenPGP key, as GnuPG exports it: still protected by
@@ -45,6 +48,11 @@ enum Keychain {
             case .person(let fingerprint): Self.people + fingerprint
             }
         }
+
+        /// Whether AutoFill reads it too.
+        var isShared: Bool {
+            self == .secretKey || self == .passphrase
+        }
     }
 
     private static let service = "app.mindlet.chjave"
@@ -52,15 +60,24 @@ enum Keychain {
     /// Stores `data` as `item`, replacing what was there.
     static func save(_ data: Data, as item: Item) throws(KeychainError) {
         delete(item)
+        let status = add(data, as: item)
+        guard status == errSecSuccess else { throw .status(status) }
+    }
+
+    private static func add(_ data: Data, as item: Item) -> OSStatus {
         var query = base(item)
         query[kSecValueData as String] = data
+        // Without a group, an item stays with the app.
+        if item.isShared, AppGroup.isAvailable {
+            query[kSecAttrAccessGroup as String] = AppGroup.id
+        }
         switch item {
         case .passphrase:
             var error: Unmanaged<CFError>?
             guard let access = SecAccessControlCreateWithFlags(
                 nil, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, .biometryCurrentSet, &error
             ) else {
-                throw .status(errSecParam)
+                return errSecParam
             }
             query[kSecAttrAccessControl as String] = access
         case .sshKey, .httpsToken, .spaceKey, .spaceToken:
@@ -69,8 +86,38 @@ enum Keychain {
         case .secretKey, .newSpaceKey, .person:
             query[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         }
-        let status = SecItemAdd(query as CFDictionary, nil)
-        guard status == errSecSuccess else { throw .status(status) }
+        return SecItemAdd(query as CFDictionary, nil)
+    }
+
+    /// Hands AutoFill an item saved before it existed. `context` is one Face
+    /// ID accepted, for the passphrase. The new one is there before the old
+    /// one goes: a failure loses nothing, and the next time tries again.
+    static func share(_ item: Item, context: LAContext? = nil) {
+        guard item.isShared, AppGroup.isAvailable else { return }
+        let groups = groups(of: item, context: context)
+        let others = groups.filter { $0 != AppGroup.id }
+        guard !others.isEmpty else { return }
+        if !groups.contains(AppGroup.id) {
+            guard let data = try? read(item, context: context), add(data, as: item) == errSecSuccess else { return }
+        }
+        for group in others {
+            var query = base(item)
+            query[kSecAttrAccessGroup as String] = group
+            SecItemDelete(query as CFDictionary)
+        }
+    }
+
+    /// Who can read `item`: the app alone, or AutoFill as well.
+    private static func groups(of item: Item, context: LAContext?) -> [String] {
+        var query = base(item)
+        if let context {
+            query[kSecUseAuthenticationContext as String] = context
+        }
+        query[kSecReturnAttributes as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitAll
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess else { return [] }
+        return (result as? [[String: Any]] ?? []).compactMap { $0[kSecAttrAccessGroup as String] as? String }
     }
 
     static func save(_ text: String, as item: Item) throws(KeychainError) {

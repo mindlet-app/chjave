@@ -105,10 +105,13 @@ targets:
         buildPhase: resources
     dependencies:
       - package: ChjaveCore
+      - target: ChjaveAutoFill
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.mindlet.chjave
         PRODUCT_NAME: Chjave
+        # What it shares with AutoFill. docs/ios.md says what to register.
+        CODE_SIGN_ENTITLEMENTS: Sources/ChjaveMobile/ChjaveMobile.entitlements
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
         # The keys Xcode has no setting for: the fonts shipped in the app.
@@ -125,5 +128,42 @@ targets:
         LOCALIZATION_PREFERS_STRING_CATALOGS: YES
         SWIFT_EMIT_LOC_STRINGS: YES
         # Signed by Mindlet's team, so that it runs on an iPhone.
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: H852PCKRZ7
+
+  # AutoFill: iOS starts it when a page or an app wants a password or a code.
+  # It opens the same store as the app, never syncs, and keeps nothing.
+  ChjaveAutoFill:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Sources/ChjaveAutoFill
+      - Sources/Shared
+      - Sources/ChjaveMobile/DesignSystem
+      # The store, the keychain and the words for an error, as in the app.
+      - path: Sources/ChjaveMobile/Model
+        includes: [AppGroup.swift, FaceID.swift, Keychain.swift, Migration.swift, Places.swift, Preferences.swift, Wording.swift]
+      - path: Sources/ChjaveMobile/Localizable.xcstrings
+      - path: Sources/ChjaveMobile/InfoPlist.xcstrings
+      - path: Sources/Chjave/Assets.xcassets
+      - path: Sources/Chjave/Fonts
+        buildPhase: resources
+    dependencies:
+      - package: ChjaveCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.mindlet.chjave.autofill
+        PRODUCT_NAME: ChjaveAutoFill
+        CODE_SIGN_ENTITLEMENTS: Sources/ChjaveAutoFill/ChjaveAutoFill.entitlements
+        TARGETED_DEVICE_FAMILY: "1"
+        APPLICATION_EXTENSION_API_ONLY: YES
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Sources/ChjaveAutoFill/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: Chjave
+        INFOPLIST_KEY_NSHumanReadableCopyright: "© 2026 SAS Mindlet"
+        INFOPLIST_KEY_NSFaceIDUsageDescription: "Face ID opens your vault without typing the passphrase of your key."
+        ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+        SWIFT_EMIT_LOC_STRINGS: YES
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: H852PCKRZ7
