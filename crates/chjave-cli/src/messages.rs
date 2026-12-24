@@ -1966,6 +1966,7 @@ impl Messages {
         match kind {
             "otp" => self.pick("entries with a 2fa code", "entrées avec un code 2fa"),
             "folders" | "places" => self.pick("folders", "dossiers"),
+            "spaces" => self.pick("spaces", "espaces"),
             "with" => self.pick("dev secrets and folders", "secrets de dev et dossiers"),
             "all" => self.pick("entries and folders", "entrées et dossiers"),
             "versions" => self.pick("versions", "versions"),
@@ -2013,6 +2014,11 @@ impl Messages {
             "new" => self.pick("name of the new entry", "nom de la nouvelle entrée"),
             "number" => self.pick("a number", "un nombre"),
             "date" => self.pick("a day, 2027-03-01", "un jour, 2027-03-01"),
+            "login" => self.pick("a GitHub account", "un compte GitHub"),
+            "fingerprint" => self.pick(
+                "the fingerprint they read to you",
+                "l'empreinte qu'on te lit",
+            ),
             "text" => self.pick("text", "texte"),
             _ => self.pick("value", "valeur"),
         }

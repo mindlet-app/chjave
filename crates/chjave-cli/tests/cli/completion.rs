@@ -88,6 +88,27 @@ fn bash_completes_commands_entries_and_folders() {
 }
 
 #[test]
+fn the_spaces_are_offered_to_the_commands_that_take_one() {
+    let Some(sandbox) = Sandbox::with_store() else {
+        return;
+    };
+    sandbox.add_entry("clients/ovh");
+    sandbox.add_entry("perso/forum");
+    sandbox.own_repository("clients");
+    let offered = |line: &str| fish(&sandbox, line).out;
+    let spaces = offered("chjave space leave ");
+    assert_eq!(spaces, "words\nclients\t1 entry\n");
+    assert!(offered("chjave space share ").contains("perso\t"));
+    assert!(offered("chjave space acc").starts_with("words\naccept\t"));
+    let zsh = sandbox.run(&["__complete", "spaces", "--", "cl"]);
+    assert_eq!(zsh.out, "spaces\nclients\tclients  1 entry\n");
+    if is_installed("bash") {
+        assert_eq!(bash(&sandbox, "chjave space inv"), ["invite "]);
+        assert_eq!(bash(&sandbox, "chjave space invite cl"), ["clients "]);
+    }
+}
+
+#[test]
 fn versions_and_people_come_from_the_rest_of_the_line() {
     let Some(sandbox) = Sandbox::with_store() else {
         return;

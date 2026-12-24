@@ -68,6 +68,8 @@ pub enum Kind {
     Otp,
     /// The folders, for `ls`.
     Folders,
+    /// The folders with a repository of their own: `space leave`.
+    Spaces,
     /// The folders, ending with `/`, where a new entry may go: `add`.
     Places,
     /// What `--with` takes: the dev secrets, and the folders.
@@ -86,6 +88,7 @@ impl Kind {
             "entries" => Kind::Entries,
             "otp" => Kind::Otp,
             "folders" => Kind::Folders,
+            "spaces" => Kind::Spaces,
             "places" => Kind::Places,
             "with" => Kind::With,
             "all" => Kind::All,
@@ -100,6 +103,7 @@ impl Kind {
             Kind::Entries => "entries",
             Kind::Otp => "otp",
             Kind::Folders => "folders",
+            Kind::Spaces => "spaces",
             Kind::Places => "places",
             Kind::With => "with",
             Kind::All => "all",
@@ -260,6 +264,12 @@ pub fn candidates(
                 .collect()
         }
         Kind::Folders | Kind::Places => folders(m, store, word, kind == Kind::Places),
+        Kind::Spaces => {
+            let spaces = store.space_folders().unwrap_or_default();
+            let mut found = folders(m, store, word, false);
+            found.retain(|folder| spaces.contains(&folder.value));
+            found
+        }
         Kind::All => {
             let mut found = candidates(m, clock, store, usage, Kind::Entries, word);
             // With its slash, a folder is never taken for an entry.
@@ -505,6 +515,14 @@ fn commands(root: &clap::Command) -> Vec<Candidate> {
         .collect()
 }
 
+/// The name of a command inside another, `space share`: what `action` and
+/// the messages know it by.
+fn nested(outer: &str, command: &clap::Command) -> String {
+    format!("{outer} {}", command.get_name())
+        .trim_start()
+        .to_string()
+}
+
 // ------------------------------------------------------------ zsh
 
 /// The whole script: a completion function, `_chjave`, that works both
@@ -547,6 +565,27 @@ fn zsh(m: &Messages, root: &clap::Command) -> String {
         );
     }
 
+    // The commands inside a command: `space share`.
+    for sub in root.get_subcommands().filter(|sub| sub.has_subcommands()) {
+        let name = sub.get_name();
+        let _ = writeln!(
+            script,
+            "_chjave_{name}_commands() {{\n  local -a commands=("
+        );
+        for command in commands(sub) {
+            let _ = writeln!(
+                script,
+                "    {}",
+                quote(&format!("{}:{}", command.value, command.about))
+            );
+        }
+        let _ = write!(
+            script,
+            "  )\n  _describe -t commands {} commands\n}}\n\n",
+            quote(m.completion_group("commands"))
+        );
+    }
+
     // The command line itself.
     script.push_str("_chjave() {\n");
     script.push_str("  local curcontext=\"$curcontext\" state line ret=1\n");
@@ -567,25 +606,55 @@ fn zsh(m: &Messages, root: &clap::Command) -> String {
     script.push_str("      curcontext=\"${curcontext%:*:*}:chjave-$words[1]:\"\n");
     script.push_str("      case $words[1] in\n");
     for sub in root.get_subcommands() {
-        let name = sub.get_name();
-        let _ = writeln!(script, "        ({name})");
-        script.push_str("          _arguments -s -S \\\n");
-        for arg in sub.get_arguments().filter(|arg| !arg.is_hide_set()) {
-            let specs = if arg.is_positional() {
-                positional_spec(m, name, arg).into_iter().collect()
-            } else {
-                option_specs(m, sub, name, arg)
-            };
-            for spec in specs {
-                let _ = writeln!(script, "            {} \\", quote(&spec));
-            }
-        }
-        script.push_str("            && ret=0 ;;\n");
+        zsh_command(&mut script, m, "", sub, 8);
     }
     script.push_str("        (*) _chjave_ask entries && ret=0 ;;\n");
     script.push_str("      esac ;;\n  esac\n  return ret\n}\n\n");
     script.push_str(ZSH_TAIL);
     script
+}
+
+/// The case of one command, and of those inside it.
+fn zsh_command(
+    script: &mut String,
+    m: &Messages,
+    outer: &str,
+    command: &clap::Command,
+    indent: usize,
+) {
+    let name = nested(outer, command);
+    let has_more = command.has_subcommands();
+    let pad = " ".repeat(indent);
+    let _ = writeln!(script, "{pad}({})", command.get_name());
+    let how = if has_more { "-C -s -S" } else { "-s -S" };
+    let _ = writeln!(script, "{pad}  _arguments {how} \\");
+    for arg in command.get_arguments().filter(|arg| !arg.is_hide_set()) {
+        let specs = if arg.is_positional() {
+            positional_spec(m, &name, arg).into_iter().collect()
+        } else {
+            option_specs(m, command, &name, arg)
+        };
+        for spec in specs {
+            let _ = writeln!(script, "{pad}    {} \\", quote(&spec));
+        }
+    }
+    if !has_more {
+        let _ = writeln!(script, "{pad}    && ret=0 ;;");
+        return;
+    }
+    let _ = write!(
+        script,
+        "{pad}    '1: :->inner' \\\n{pad}    '*:: :->rest' && ret=0\n\
+         {pad}  case $state in\n\
+         {pad}    inner) _chjave_{name}_commands && ret=0 ;;\n\
+         {pad}    rest)\n\
+         {pad}      curcontext=\"${{curcontext%:*:*}}:chjave-{name}-$words[1]:\"\n\
+         {pad}      case $words[1] in\n"
+    );
+    for inner in command.get_subcommands() {
+        zsh_command(script, m, &name, inner, indent + 8);
+    }
+    let _ = writeln!(script, "{pad}      esac ;;\n{pad}  esac ;;");
 }
 
 /// The part of the script that does not depend on the commands: asking
@@ -777,6 +846,13 @@ fn action(command: &str, id: &str) -> Action {
         ("restore", "to") => Action::Ask(Kind::Versions),
         ("share", "revoke") => Action::Ask(Kind::People),
         ("share", "with" | "export_key") => Action::Files,
+        ("space share", "folder") => Action::Ask(Kind::Folders),
+        ("space invite" | "space accept" | "space leave", "space") => Action::Ask(Kind::Spaces),
+        ("space share", "with") | ("space invite", "login") => Action::Say("login"),
+        ("space share", "url") | ("space join", "address") => Action::Address,
+        // Never offered, though it is known: it is read aloud, or it proves
+        // nothing.
+        ("space accept", "fingerprint") => Action::Say("fingerprint"),
         ("show" | "restore", "field") => Action::Fields,
         ("help", "topic") => Action::Topics,
         ("completion", "shell") => Action::Words("zsh bash fish"),
@@ -870,7 +946,7 @@ mod tests {
         let text = script(Lang::Fr);
         for name in [
             "show", "otp", "ls", "add", "edit", "gen", "mv", "rm", "log", "restore", "share",
-            "run", "env", "hook", "sync", "status", "init", "doctor", "browser", "mcp",
+            "space", "run", "env", "hook", "sync", "status", "init", "doctor", "browser", "mcp",
         ] {
             assert!(text.contains(&format!("    '{name}:")), "{name} missing");
         }
@@ -908,6 +984,18 @@ mod tests {
         assert!(text.contains(":PERSON: _chjave_ask people'"));
         assert!(text.contains("'1:SHELL:(zsh bash fish)'"));
         assert!(text.contains("--username=["));
+    }
+
+    #[test]
+    fn the_commands_of_space_have_their_own_arguments() {
+        let text = script(Lang::En);
+        for name in ["list", "share", "join", "invite", "accept", "leave"] {
+            assert!(text.contains(&format!("    '{name}:")), "{name} missing");
+            assert!(text.contains(&format!("({name})\n")), "{name} missing");
+        }
+        assert!(text.contains("'1: :->inner'"));
+        assert!(text.contains("'1:SPACE: _chjave_ask spaces'"), "{text}");
+        assert!(text.contains("the fingerprint they read to you"), "{text}");
     }
 
     #[test]
