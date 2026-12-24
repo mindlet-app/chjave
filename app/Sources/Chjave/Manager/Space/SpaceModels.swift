@@ -151,7 +151,9 @@ final class AddSpaceModel {
             if state.account == nil { place = .address }
             guard state.account != nil else { return }
             invitations = (try? await vault.gitHubInvitations()) ?? []
-            if invitation == nil, address.isEmpty { choose(invitations.first) }
+            // Accepting has an effect on GitHub: only what is known to be a
+            // space is chosen beforehand.
+            if invitation == nil, address.isEmpty { choose(invitations.first(where: \.isSpace)) }
         } catch {
             // Offline, most likely: an address can still be given.
             gitHub = GitHubState(isInstalled: true, account: nil, owners: [])

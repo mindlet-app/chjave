@@ -207,6 +207,8 @@ pub struct GitHubInvitation {
     pub repository: String,
     /// The login of who sent it.
     pub from: String,
+    /// Chjave made the repository, as far as one can tell from outside.
+    pub is_space: bool,
 }
 
 /// Someone who can reach the repository of a space.
@@ -285,6 +287,7 @@ pub fn github_invitations() -> Result<Vec<GitHubInvitation>> {
             id: invitation.id,
             repository: invitation.repository,
             from: invitation.from,
+            is_space: invitation.is_space,
         })
         .collect())
 }
