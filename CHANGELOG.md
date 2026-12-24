@@ -39,6 +39,11 @@ follow [Semantic Versioning](https://semver.org).
   the entries of the site, `↵` fills. It only works on the right site, over HTTPS, and
   never sends the form. `chjave browser install`, `status` and `uninstall` let the
   browsers of this Mac ask Chjave, or stop it.
+- **The command and the extension come with the app.** Settings › Terminal & browser
+  installs `chjave` for the terminal, as a link that follows the updates of the app, and
+  sets up each browser, then shows the extension to load. Nothing is installed without a
+  click, no administrator password is asked, and a `chjave` you already have is never
+  replaced. When the app moves, what it had set up is put right at the next start.
 - **The whole store from the terminal.** `edit` changes an entry on a card or with
   options; `mv` renames or moves an entry or a folder, and says when other people will
   read it; `rm` deletes after a yes, or after the name of the folder.

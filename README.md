@@ -62,12 +62,12 @@ own, that the store around it ignores. The public keys of its people are in `.pu
 
 ## In the browser
 
-```bash
-chjave browser install
-```
+In the app, Settings › Terminal & browser: *Install* next to your browser, then *Show the
+Extension in Finder*. In `chrome://extensions`, turn on *Developer mode* and drop that
+folder on the page. Chjave keeps it up to date.
 
-lets the browsers of this Mac ask Chjave. Then, in `chrome://extensions`, turn on
-*Developer mode* and choose *Load unpacked* with the folder `browser/extension`.
+The same screen installs the `chjave` command. From the code, `chjave browser install`
+does the browser part, and the folder to load is `browser/extension`.
 
 On a sign-in page, `⌥⇧Space` shows the entries of that site and `↵` fills the username,
 the password or the 2FA code. Chjave never sends the form. An entry belongs to a site by

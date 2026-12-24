@@ -76,7 +76,7 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
 
 - [x] An extension for Chrome, Brave, Edge, Arc and Chromium: username, password and 2FA
       code filled on the right site only, loaded by hand
-- [ ] Shipped inside the app, with a button in Settings
+- [x] Shipped inside the app with the `chjave` command, set up from Settings
 - [ ] The Chrome Web Store, unlisted first
 - [ ] A Safari extension inside the app
 - [ ] Health teaches the sites of all the entries at once
