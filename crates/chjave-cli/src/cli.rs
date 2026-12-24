@@ -300,7 +300,8 @@ pub struct InitArgs {
 
 #[derive(Args, Debug)]
 pub struct CompletionArgs {
-    #[arg(value_enum, value_name = "SHELL")]
+    // The shells are listed in the translated help, not by `clap`.
+    #[arg(value_enum, value_name = "SHELL", hide_possible_values = true)]
     pub shell: Shell,
 }
 
@@ -308,6 +309,8 @@ pub struct CompletionArgs {
 #[derive(ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Shell {
     Zsh,
+    Bash,
+    Fish,
 }
 
 #[derive(Args, Debug)]

@@ -14,6 +14,8 @@
 //!
 //! The newer commands have their tests in `cli/`, one file per command.
 
+#[path = "cli/completion.rs"]
+mod completion;
 #[path = "cli/edit.rs"]
 mod edit;
 #[path = "cli/log.rs"]

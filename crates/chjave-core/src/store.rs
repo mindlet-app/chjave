@@ -190,6 +190,9 @@ impl Store {
             .map(|entry| entry.folder)
             .filter(|folder| !folder.is_empty())
             .collect();
+        // The entries of a folder are not all next to each other: those of
+        // the folders inside come between them.
+        folders.sort();
         folders.dedup();
         Ok(folders)
     }

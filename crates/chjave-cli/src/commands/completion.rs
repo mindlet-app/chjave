@@ -1,30 +1,42 @@
-//! `chjave completion zsh`: the completion of the command line, for zsh.
+//! `chjave completion`: the completion of the command line, for zsh, bash
+//! and fish.
 //!
-//! The script is written from the definition of the commands, in the
-//! language of the person: it never drifts from what `chjave` accepts, and
-//! the descriptions read like the rest of the help.
+//! The descriptions come from the definition of the commands, in the
+//! language of the person: they never drift from what `chjave` accepts, and
+//! they read like the rest of the help.
+//!
+//! For zsh the whole grammar is written in the script. bash and fish have
+//! nothing to read one with: their scripts are a few lines that send the
+//! line being typed, and `line.rs` says what comes next.
 //!
 //! What only the store knows (the entries, the folders) is asked while
 //! completing, by `chjave __complete <kind> -- <word>`. That answer is made
-//! of names and of the usage notes: nothing is decrypted, GnuPG is never
-//! called, and it takes a few milliseconds. The search is the one of the
-//! selector: `chjave show gthb<TAB>` finds `mindlet/github`, the most used
-//! entries first.
+//! of names and of the usage notes: nothing is decrypted, and it takes a
+//! few milliseconds. GnuPG is only asked for the names of the people a
+//! folder is shared with. The search is the one of the selector: `chjave
+//! show gthb<TAB>` finds `mindlet/github`, the most used entries first.
+
+mod bash;
+mod fish;
+mod line;
 
 use std::fmt::Write as _;
 
+use chjave_core::gpg::{Gpg, Key};
 use chjave_core::search;
 use chjave_core::store::{Entry, Store};
 use chjave_core::usage::{Record, Usage};
 use clap::{Arg, ArgAction};
 use unicode_width::UnicodeWidthStr;
 
-use crate::cli::{CompletionArgs, Field, Shell};
+use self::line::Line;
+use super::{DOT, log};
+use crate::cli::{self, CompletionArgs, Field, Shell};
 use crate::context::{self, Ctx};
 use crate::dates::Clock;
 use crate::exit::{Exit, Outcome};
 use crate::messages::Messages;
-use crate::style::pad_right;
+use crate::style::{clean, is_hidden, pad_right};
 
 /// The hidden command a shell runs to learn the entries and folders.
 pub const ASK_COMMAND: &str = "__complete";
@@ -39,6 +51,8 @@ pub fn run(ctx: &Ctx, args: &CompletionArgs, command: &mut clap::Command) -> Out
             command.build();
             ctx.out.raw(&zsh(&ctx.m, command));
         }
+        Shell::Bash => ctx.out.raw(bash::SCRIPT.trim_end()),
+        Shell::Fish => ctx.out.raw(fish::SCRIPT.trim_end()),
     }
     Ok(Exit::Ok)
 }
@@ -60,6 +74,10 @@ pub enum Kind {
     With,
     /// The entries, then the folders: what `mv` and `rm` take.
     All,
+    /// The old versions of the entry already on the line: `restore --to`.
+    Versions,
+    /// Those who read the folder already on the line: `share --revoke`.
+    People,
 }
 
 impl Kind {
@@ -71,6 +89,8 @@ impl Kind {
             "places" => Kind::Places,
             "with" => Kind::With,
             "all" => Kind::All,
+            "versions" => Kind::Versions,
+            "people" => Kind::People,
             _ => return None,
         })
     }
@@ -83,6 +103,8 @@ impl Kind {
             Kind::Places => "places",
             Kind::With => "with",
             Kind::All => "all",
+            Kind::Versions => "versions",
+            Kind::People => "people",
         }
     }
 }
@@ -94,23 +116,85 @@ pub struct Candidate {
     pub about: String,
 }
 
-/// Answers `chjave __complete <kind> [--] <word>`: the heading of the
-/// group on the first line, then one candidate per line, the word and what
-/// to show for it, separated by a tab. Without a store, nothing: a shell
-/// shows nothing rather than an error in the middle of a line.
+/// What the questions of a shell are answered from.
+pub struct Sources<'a> {
+    m: &'a Messages,
+    clock: Clock,
+    /// Without a store there is nothing to offer: a shell shows nothing
+    /// rather than an error in the middle of a line.
+    store: Option<Store>,
+    usage: Usage,
+}
+
+impl<'a> Sources<'a> {
+    fn new(m: &'a Messages) -> Self {
+        Self {
+            m,
+            clock: Clock::system(),
+            store: Store::open(Store::default_root()).ok(),
+            usage: context::load_usage(),
+        }
+    }
+
+    #[cfg(test)]
+    fn without_store(m: &'a Messages) -> Self {
+        Self {
+            m,
+            clock: Clock::system(),
+            store: None,
+            usage: Usage::load("/nonexistent"),
+        }
+    }
+
+    /// The candidates for `word`. `line` is what the person already wrote:
+    /// the versions depend on the entry.
+    fn ask(&self, kind: Kind, word: &str, line: &Line) -> Vec<Candidate> {
+        let Some(store) = &self.store else {
+            return Vec::new();
+        };
+        match kind {
+            Kind::Versions => line
+                .positional("path")
+                .map(|path| versions(self.m, &self.clock, store, path, word))
+                .unwrap_or_default(),
+            Kind::People => line
+                .positional("folder")
+                .map(|folder| people(self.m, store, folder, word))
+                .unwrap_or_default(),
+            _ => candidates(self.m, &self.clock, store, &self.usage, kind, word),
+        }
+    }
+}
+
+/// Answers a shell. For zsh, `chjave __complete <kind> -- <word> [others]`:
+/// the heading of the group on the first line, then one candidate per line,
+/// the word and what to show for it, separated by a tab. `others` are the
+/// other words of the line. For bash and fish, see their files.
 pub fn answer(m: &Messages, arguments: &[String]) {
-    let mut words = arguments.iter().filter(|word| *word != "--");
-    let Some(kind) = words.next().and_then(|word| Kind::parse(word)) else {
+    let Some((asked, rest)) = arguments.split_first() else {
         return;
     };
-    let word = words.next().map(String::as_str).unwrap_or_default();
-    let Ok(store) = Store::open(Store::default_root()) else {
-        return;
+    let sources = Sources::new(m);
+    let mut root = cli::command(m, String::new());
+    root.build();
+    let text = match (asked.as_str(), Kind::parse(asked)) {
+        ("bash", _) => bash::answer(&sources, &root, &bash::Typed::from_env(rest)),
+        ("fish", _) => {
+            let line = std::env::var("COMP_LINE").unwrap_or_default();
+            fish::answer(&sources, &root, &line)
+        }
+        (_, Some(kind)) => {
+            let rest = rest.strip_prefix(&["--".to_string()]).unwrap_or(rest);
+            let word = rest.first().map(String::as_str).unwrap_or_default();
+            let mut others: Vec<&str> = rest.iter().skip(1).map(String::as_str).collect();
+            others.push("");
+            let found = sources.ask(kind, word, &Line::read(&root, &others));
+            render(m, kind, &found)
+        }
+        _ => return,
     };
-    let usage = context::load_usage();
-    let found = candidates(m, &Clock::system(), &store, &usage, kind, word);
     // A shell that stops reading early (`| head`) is not an error.
-    let _ = std::io::Write::write_all(&mut std::io::stdout(), render(m, kind, &found).as_bytes());
+    let _ = std::io::Write::write_all(&mut std::io::stdout(), text.as_bytes());
 }
 
 /// The answer as the zsh script reads it.
@@ -132,11 +216,14 @@ fn render(m: &Messages, kind: Kind, found: &[Candidate]) -> String {
                 candidate.about
             )
         };
-        // A tab or a line break in a name would break the answer.
-        let clean = |text: &str| text.replace(['\t', '\n'], " ");
-        let _ = writeln!(text, "{}\t{}", clean(&candidate.value), clean(&shown));
+        let _ = writeln!(text, "{}\t{}", one_line(&candidate.value), one_line(&shown));
     }
     text
+}
+
+/// A tab or a line break in a name would break an answer.
+fn one_line(text: &str) -> String {
+    text.replace(['\t', '\n'], " ")
 }
 
 /// The candidates for `word`, best first.
@@ -195,7 +282,94 @@ pub fn candidates(
             found.extend(folders(m, store, word, false));
             found
         }
+        // They need more than a word: see `Sources::ask`.
+        Kind::Versions | Kind::People => Vec::new(),
     }
+}
+
+/// The versions of an entry one can go back to, newest first: when, by
+/// whom, and what changed. The current one is left out, unless the entry
+/// was deleted.
+fn versions(m: &Messages, clock: &Clock, store: &Store, path: &str, word: &str) -> Vec<Candidate> {
+    let path = path.trim_matches('/');
+    let versions = store.history(path).unwrap_or_default();
+    let count = versions.len();
+    versions
+        .iter()
+        .enumerate()
+        .skip(usize::from(store.contains(path)))
+        .map(|(index, version)| Candidate {
+            value: format!("v{}", count - index),
+            about: [
+                clock.moment(m, version.commit.date),
+                clean(&version.commit.author),
+                log::describe(m, &version.commit, Some(&version.path)),
+            ]
+            .join(DOT),
+        })
+        // `--to 3` means v3 too.
+        .filter(|candidate| {
+            candidate
+                .value
+                .trim_start_matches('v')
+                .starts_with(word.trim_start_matches('v'))
+        })
+        .collect()
+}
+
+/// Those who read a folder, you left out, by their address: it has no
+/// space and is meant for one person. Their key when it is not so.
+fn people(m: &Messages, store: &Store, folder: &str, word: &str) -> Vec<Candidate> {
+    let Ok(gpg) = Gpg::find() else {
+        return Vec::new();
+    };
+    let folder = folder.trim_matches('/');
+    let (_, recipients) = store.folder_recipients(folder).unwrap_or_default();
+    let mine = gpg.secret_keys().unwrap_or_default();
+    let keys: Vec<_> = recipients
+        .into_iter()
+        .map(|recipient| {
+            let key = gpg.public_key(&recipient);
+            (recipient, key)
+        })
+        .collect();
+    let is_alone = |email: &str| {
+        let same = |(_, key): &&(String, Option<Key>)| {
+            key.as_ref()
+                .is_some_and(|key| key.email().eq_ignore_ascii_case(email))
+        };
+        keys.iter().filter(same).count() == 1
+    };
+    let typed = word.to_lowercase();
+    keys.iter()
+        .filter(|(_, key)| {
+            !key.as_ref()
+                .is_some_and(|key| mine.iter().any(|own| own.fingerprint == key.fingerprint))
+        })
+        .map(|(recipient, key)| match key {
+            Some(key) => {
+                let email = key.email();
+                let is_plain =
+                    !email.is_empty() && !email.chars().any(|c| is_hidden(c) || c.is_whitespace());
+                Candidate {
+                    value: if is_plain && is_alone(email) {
+                        email.to_string()
+                    } else {
+                        recipient.clone()
+                    },
+                    about: clean(key.name()),
+                }
+            }
+            None => Candidate {
+                value: recipient.clone(),
+                about: m.share_unknown_key().to_string(),
+            },
+        })
+        .filter(|person| {
+            person.value.to_lowercase().starts_with(&typed)
+                || person.about.to_lowercase().contains(&typed)
+        })
+        .collect()
 }
 
 fn record<'a>(usage: &'a Usage, entry: &Entry) -> Option<&'a Record> {
@@ -291,6 +465,46 @@ fn folders(m: &Messages, store: &Store, word: &str, with_slash: bool) -> Vec<Can
         .collect()
 }
 
+/// The fields `--field` takes, as they are called on screen.
+fn field_names(m: &Messages) -> Vec<Candidate> {
+    [
+        (Field::Password, m.label_password()),
+        (Field::Username, m.label_username()),
+        (Field::Url, m.label_url()),
+        (Field::Otp, m.label_otp()),
+        (Field::Notes, m.label_notes()),
+        (Field::Env, m.label_env()),
+        (Field::Expires, m.label_expires()),
+    ]
+    .into_iter()
+    .map(|(field, label)| Candidate {
+        value: field.name().to_string(),
+        about: label.to_string(),
+    })
+    .collect()
+}
+
+/// What `chjave help` takes: a command, or `codes`.
+fn topics(m: &Messages, root: &clap::Command) -> Vec<Candidate> {
+    let mut found = commands(root);
+    found.retain(|command| command.value != "help");
+    found.push(Candidate {
+        value: "codes".to_string(),
+        about: m.completion_exit_codes().to_string(),
+    });
+    found
+}
+
+/// The commands, each with the first sentence of its description.
+fn commands(root: &clap::Command) -> Vec<Candidate> {
+    root.get_subcommands()
+        .map(|sub| Candidate {
+            value: sub.get_name().to_string(),
+            about: first_sentence(&sub.get_about().map(ToString::to_string).unwrap_or_default()),
+        })
+        .collect()
+}
+
 // ------------------------------------------------------------ zsh
 
 /// The whole script: a completion function, `_chjave`, that works both
@@ -298,14 +512,12 @@ fn folders(m: &Messages, store: &Store, word: &str, with_slash: bool) -> Vec<Can
 fn zsh(m: &Messages, root: &clap::Command) -> String {
     let mut script = String::from(ZSH_HEAD);
 
-    // The commands, each with the first sentence of its description.
     script.push_str("_chjave_commands() {\n  local -a commands=(\n");
-    for sub in root.get_subcommands() {
-        let about = sub.get_about().map(ToString::to_string).unwrap_or_default();
+    for command in commands(root) {
         let _ = writeln!(
             script,
             "    {}",
-            quote(&format!("{}:{}", sub.get_name(), first_sentence(&about)))
+            quote(&format!("{}:{}", command.value, command.about))
         );
     }
     script.push_str("  )\n");
@@ -317,61 +529,23 @@ fn zsh(m: &Messages, root: &clap::Command) -> String {
     script.push_str("  # Not a command: the words of chjave alone search the entries.\n");
     script.push_str("  _chjave_ask entries\n}\n\n");
 
-    // The fields `show --field` prints alone.
-    script.push_str("_chjave_fields() {\n  local -a fields=(\n");
-    for field in [
-        Field::Password,
-        Field::Username,
-        Field::Url,
-        Field::Otp,
-        Field::Notes,
-        Field::Env,
-        Field::Expires,
-    ] {
-        let label = match field {
-            Field::Password => m.label_password(),
-            Field::Username => m.label_username(),
-            Field::Url => m.label_url(),
-            Field::Otp => m.label_otp(),
-            Field::Notes => m.label_notes(),
-            Field::Env => m.label_env(),
-            Field::Expires => m.label_expires(),
-        };
-        let _ = writeln!(
+    // The fields `show --field` prints alone; `help` takes a command, or
+    // `codes`.
+    for (name, words) in [("fields", field_names(m)), ("topics", topics(m, root))] {
+        let _ = writeln!(script, "_chjave_{name}() {{\n  local -a {name}=(");
+        for word in words {
+            let _ = writeln!(
+                script,
+                "    {}",
+                quote(&format!("{}:{}", word.value, word.about))
+            );
+        }
+        let _ = write!(
             script,
-            "    {}",
-            quote(&format!("{}:{label}", field.name()))
+            "  )\n  _describe -t {name} {} {name}\n}}\n\n",
+            quote(m.completion_group(name))
         );
     }
-    let _ = write!(
-        script,
-        "  )\n  _describe -t fields {} fields\n}}\n\n",
-        quote(m.completion_group("fields"))
-    );
-
-    // `help` takes a command, or `codes`.
-    script.push_str("_chjave_topics() {\n  local -a topics=(\n");
-    for sub in root
-        .get_subcommands()
-        .filter(|sub| sub.get_name() != "help")
-    {
-        let about = sub.get_about().map(ToString::to_string).unwrap_or_default();
-        let _ = writeln!(
-            script,
-            "    {}",
-            quote(&format!("{}:{}", sub.get_name(), first_sentence(&about)))
-        );
-    }
-    let _ = writeln!(
-        script,
-        "    {}",
-        quote(&format!("codes:{}", m.completion_exit_codes()))
-    );
-    let _ = write!(
-        script,
-        "  )\n  _describe -t topics {} topics\n}}\n\n",
-        quote(m.completion_group("topics"))
-    );
 
     // The command line itself.
     script.push_str("_chjave() {\n");
@@ -433,14 +607,17 @@ const ZSH_HEAD: &str = r#"#compdef chjave
 # and the menu opens on the best one.
 _chjave_ask() {
   local kind=$1 word=$PREFIX$SUFFIX heading line value fuzzy=0
-  local -a lines values shown expl
+  local -a lines values shown expl others
   # An option is being typed: the options are offered, not the entries.
   [[ $word == -* ]] && return 1
   # zsh runs it with LANG=C: it is told the person's own language.
   local -a locale=(LANG=${(q)LANG})
   [[ -n $LC_MESSAGES ]] && locale+=(LC_MESSAGES=${(q)LC_MESSAGES})
   [[ -n $LC_ALL ]] && locale+=(LC_ALL=${(q)LC_ALL})
-  lines=("${(@f)$(_call_program chjave-$kind $locale chjave __complete $kind -- ${(q)word} 2>/dev/null)}")
+  # The versions of which entry, the people of which folder.
+  [[ $kind == (versions|people) ]] &&
+    others=("${(@Q)words[1,CURRENT-1]}" "${(@Q)words[CURRENT+1,-1]}")
+  lines=("${(@f)$(_call_program chjave-$kind $locale chjave __complete $kind -- ${(q)word} ${(q)others} 2>/dev/null)}")
   heading=${lines[1]}
   for line in "${(@)lines[2,-1]}"; do
     [[ -n $line ]] || continue
@@ -484,27 +661,10 @@ fn option_specs(m: &Messages, command: &clap::Command, name: &str, arg: &Arg) ->
         return Vec::new();
     }
     let repeated = matches!(arg.get_action(), ArgAction::Append | ArgAction::Count);
-    let mut excluded: Vec<String> = if repeated { Vec::new() } else { names.clone() };
-    if command
-        .get_arguments()
-        .any(|other| other.get_id() == arg.get_id())
-    {
-        // clap keeps a conflict on the side that declared it: both sides
-        // are read, so that `--length` also puts `--pin` away.
-        for other in command.get_arg_conflicts_with(arg) {
-            excluded.extend(names_of(other));
-        }
-        for other in command.get_arguments() {
-            if other.get_id() != arg.get_id()
-                && command
-                    .get_arg_conflicts_with(other)
-                    .iter()
-                    .any(|conflict| conflict.get_id() == arg.get_id())
-            {
-                excluded.extend(names_of(other));
-            }
-        }
-    }
+    let mut excluded: Vec<String> = excluded_by(command, arg)
+        .into_iter()
+        .flat_map(names_of)
+        .collect();
     let mut seen = std::collections::HashSet::new();
     excluded.retain(|name| seen.insert(name.clone()));
     let help = escape_brackets(&arg.get_help().map(ToString::to_string).unwrap_or_default());
@@ -517,7 +677,7 @@ fn option_specs(m: &Messages, command: &clap::Command, name: &str, arg: &Arg) ->
             .get_value_names()
             .and_then(|names| names.first().map(ToString::to_string))
             .unwrap_or_default();
-        let action = action(m, name, arg.get_id().as_str());
+        let action = zsh_action(m, action(name, arg.get_id().as_str()));
         let separator = if optional { "::" } else { ":" };
         format!("{separator}{label}:{action}")
     });
@@ -546,6 +706,31 @@ fn option_specs(m: &Messages, command: &clap::Command, name: &str, arg: &Arg) ->
         .collect()
 }
 
+/// The options that make no sense once `arg` is there: itself, unless it
+/// can be repeated, and those it conflicts with.
+fn excluded_by<'a>(command: &'a clap::Command, arg: &'a Arg) -> Vec<&'a Arg> {
+    let mut excluded = Vec::new();
+    if !matches!(arg.get_action(), ArgAction::Append | ArgAction::Count) {
+        excluded.push(arg);
+    }
+    let is_here = command
+        .get_arguments()
+        .any(|other| other.get_id() == arg.get_id());
+    if is_here {
+        // clap keeps a conflict on the side that declared it: both sides
+        // are read, so that `--length` also puts `--pin` away.
+        excluded.extend(command.get_arg_conflicts_with(arg));
+        excluded.extend(command.get_arguments().filter(|other| {
+            other.get_id() != arg.get_id()
+                && command
+                    .get_arg_conflicts_with(other)
+                    .iter()
+                    .any(|conflict| conflict.get_id() == arg.get_id())
+        }));
+    }
+    excluded
+}
+
 /// The `_arguments` line of an argument without a dash.
 fn positional_spec(m: &Messages, name: &str, arg: &Arg) -> Option<String> {
     let id = arg.get_id().as_str();
@@ -559,31 +744,58 @@ fn positional_spec(m: &Messages, name: &str, arg: &Arg) -> Option<String> {
         .and_then(|names| names.first().map(ToString::to_string))
         .unwrap_or_else(|| id.to_uppercase());
     let separator = if arg.is_required_set() { ":" } else { "::" };
-    Some(format!("{index}{separator}{label}:{}", action(m, name, id)))
+    let action = zsh_action(m, action(name, id));
+    Some(format!("{index}{separator}{label}:{action}"))
 }
 
-/// How the value of an argument completes. A leading space tells
-/// `_arguments` to run our functions as written, without slipping its own
-/// options in front of their first word.
-fn action(m: &Messages, command: &str, id: &str) -> String {
-    let say = |what: &str| format!(" _message -r {}", shell_word(m.completion_message(what)));
+/// How the value of an argument completes, in every shell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Action {
+    Ask(Kind),
+    Fields,
+    Topics,
+    Shells,
+    Files,
+    /// The address of a repository.
+    Address,
+    /// Nothing to offer, only what is expected: a number, a day.
+    Say(&'static str),
+}
+
+fn action(command: &str, id: &str) -> Action {
     match (command, id) {
-        ("show" | "edit" | "restore", "path") => " _chjave_ask entries".to_string(),
-        ("otp", "path") => " _chjave_ask otp".to_string(),
-        ("mv", "from") | ("rm" | "log", "path") => " _chjave_ask all".to_string(),
-        ("mv", "to") => " _chjave_ask places".to_string(),
-        ("ls" | "share", "folder") => " _chjave_ask folders".to_string(),
-        ("share", "with" | "export_key") => "_files".to_string(),
-        ("add", "path") => " _chjave_ask places".to_string(),
-        ("show" | "restore", "field") => " _chjave_fields".to_string(),
-        ("help", "topic") => " _chjave_topics".to_string(),
-        ("completion", "shell") => "(zsh)".to_string(),
-        ("init", "clone") => "_urls".to_string(),
-        (_, "with") => " _chjave_ask with".to_string(),
-        (_, "env_file" | "from_file" | "import_key") => "_files".to_string(),
-        (_, "length" | "pin" | "limit") => say("number"),
-        (_, "expires") => say("date"),
-        _ => say("text"),
+        ("show" | "edit" | "restore", "path") => Action::Ask(Kind::Entries),
+        ("otp", "path") => Action::Ask(Kind::Otp),
+        ("mv", "from") | ("rm" | "log", "path") => Action::Ask(Kind::All),
+        ("mv", "to") | ("add", "path") => Action::Ask(Kind::Places),
+        ("ls" | "share", "folder") => Action::Ask(Kind::Folders),
+        ("restore", "to") => Action::Ask(Kind::Versions),
+        ("share", "revoke") => Action::Ask(Kind::People),
+        ("share", "with" | "export_key") => Action::Files,
+        ("show" | "restore", "field") => Action::Fields,
+        ("help", "topic") => Action::Topics,
+        ("completion", "shell") => Action::Shells,
+        ("init", "clone") => Action::Address,
+        (_, "with") => Action::Ask(Kind::With),
+        (_, "env_file" | "from_file" | "import_key") => Action::Files,
+        (_, "length" | "pin" | "limit") => Action::Say("number"),
+        (_, "expires") => Action::Say("date"),
+        _ => Action::Say("text"),
+    }
+}
+
+/// An action as `_arguments` reads it. A leading space tells it to run our
+/// functions as written, without slipping its own options in front of
+/// their first word.
+fn zsh_action(m: &Messages, action: Action) -> String {
+    match action {
+        Action::Ask(kind) => format!(" _chjave_ask {}", kind.name()),
+        Action::Fields => " _chjave_fields".to_string(),
+        Action::Topics => " _chjave_topics".to_string(),
+        Action::Shells => "(zsh bash fish)".to_string(),
+        Action::Files => "_files".to_string(),
+        Action::Address => "_urls".to_string(),
+        Action::Say(what) => format!(" _message -r {}", shell_word(m.completion_message(what))),
     }
 }
 
@@ -649,8 +861,8 @@ mod tests {
     fn every_command_is_offered_with_its_description() {
         let text = script(Lang::Fr);
         for name in [
-            "show", "otp", "ls", "add", "gen", "run", "env", "sync", "status", "init", "doctor",
-            "mcp",
+            "show", "otp", "ls", "add", "edit", "gen", "mv", "rm", "log", "restore", "share",
+            "run", "env", "sync", "status", "init", "doctor", "mcp",
         ] {
             assert!(text.contains(&format!("    '{name}:")), "{name} missing");
         }
@@ -684,6 +896,9 @@ mod tests {
         // `--with` may be given several times.
         assert!(text.contains("'*--with=["), "{text}");
         assert!(text.contains("'*::command:_normal'"));
+        assert!(text.contains(":VERSION: _chjave_ask versions'"));
+        assert!(text.contains(":PERSON: _chjave_ask people'"));
+        assert!(text.contains("'1:SHELL:(zsh bash fish)'"));
         assert!(text.contains("--username=["));
     }
 
@@ -727,7 +942,7 @@ mod tests {
             std::fs::write(file, b"").unwrap();
         }
         std::fs::write(root.join(".gpg-id"), "ME\n").unwrap();
-        std::fs::write(root.join("mindlet/.gpg-id"), "ME\nANTHONY\n").unwrap();
+        std::fs::write(root.join("mindlet/.gpg-id"), "ME\nCAMILLE\n").unwrap();
         let store = Store::open(&root).unwrap();
         let mut usage = Usage::load(directory.path().join("usage.json"));
         usage.mark_used("perso/github", 1_000_000);
@@ -785,6 +1000,12 @@ mod tests {
         assert_eq!(found[0].about, "3 entrées · partagé, 2 clés");
         let found = candidates(&m, &clock(), &store, &usage, Kind::Folders, "dev");
         assert_eq!(values(&found), ["mindlet/dev"]);
+        // Once each, even with the entries of another folder in between.
+        let found = candidates(&m, &clock(), &store, &usage, Kind::Folders, "");
+        assert_eq!(
+            values(&found),
+            ["banque", "mindlet", "mindlet/dev", "perso"]
+        );
     }
 
     #[test]
