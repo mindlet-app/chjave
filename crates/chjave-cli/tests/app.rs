@@ -157,6 +157,8 @@ fn nothing_is_written_until_asked_and_nothing_stays_after() {
     assert_eq!(mac.files(), before);
 }
 
+// `chjave browser` knows the browsers of a Mac only.
+#[cfg(target_os = "macos")]
 #[test]
 fn the_terminal_sets_a_browser_up_the_same_way() {
     let mac = Mac::new();
