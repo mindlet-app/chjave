@@ -76,7 +76,7 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
 
 - [x] An extension for Chrome, Brave, Edge, Arc and Chromium: username, password and 2FA
       code filled on the right site only, loaded by hand
-- [ ] Shipped inside the app, with a button in Settings
+- [x] Shipped inside the app with the `chjave` command, set up from Settings
 - [ ] The Chrome Web Store, unlisted first
 - [ ] A Safari extension inside the app
 - [ ] Health teaches the sites of all the entries at once
@@ -94,6 +94,8 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
       used first, folders, fields, dev secrets
 - [x] Completion in bash and fish
 - [x] `edit`, `mv`, `rm`, `log`, `restore`, `share`
+- [x] Spaces from the terminal: share, join, invite, accept, leave
+- [ ] `chjave doctor` and the MCP server look at every space
 - [ ] `edit --editor`: the whole text in your editor
 - [ ] `gen --words` (needs a word list)
 

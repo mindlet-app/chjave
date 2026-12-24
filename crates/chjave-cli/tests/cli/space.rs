@@ -193,6 +193,11 @@ fn space_goes_from_one_person_to_the_other() {
     // To write, Camille checks Ada's key, the same way.
     let refused = world.camille(&["add", "work/clients/new", "--gen"]);
     assert_eq!(refused.code, 4, "{}", refused.err);
+    assert!(
+        refused.err.contains("chjave space accept work/clients"),
+        "{}",
+        refused.err
+    );
     let ada = sandbox.key.clone();
     let checked = world.camille(&["space", "accept", "work/clients", "--fingerprint", &ada]);
     assert_eq!(checked.code, 0, "{}", checked.err);
