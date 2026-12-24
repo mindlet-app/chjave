@@ -37,6 +37,8 @@ pub struct Audit {
     /// Passwords to change since someone was taken off their folder, and
     /// not changed yet.
     pub to_change: Vec<ToChange>,
+    /// Files whose entry is gone. They are not decrypted.
+    pub orphans: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -100,6 +102,11 @@ pub fn audit(store: &Store, now: u64) -> Result<Audit> {
                     folders.push(entry.folder.clone());
                 }
             }
+        }
+        // Probably a contract or a key: nothing a password check can say.
+        if store.is_orphan(&entry.path) {
+            audit.orphans.push(entry.path.clone());
+            continue;
         }
         let Ok(secret) = store.read(&entry.path) else {
             audit.unreadable.push(entry.path.clone());
@@ -224,6 +231,10 @@ fn password_changed(touched: &[(crate::git::Commit, Vec<String>)], path: &str) -
                 | Kind::Opened
                 | Kind::Joined
                 | Kind::Left
+                | Kind::FileAdded
+                | Kind::FileReplaced
+                | Kind::FileRemoved
+                | Kind::FileRenamed
                 | Kind::Other => false,
             };
             password.then_some(commit.date)

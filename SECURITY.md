@@ -26,9 +26,20 @@ throwaway store helps most. Never include a real password, key or passphrase in 
   anywhere but the keychain and the request to the provider chosen.
 - A reply of `chjave mcp` that carries a password, a 2FA secret or code, or notes not
   asked for.
+- A web page that gets an entry of another site, or an entry nobody chose; another
+  extension or program that the browser part of Chjave answers.
+- A folder encrypted for a key whose fingerprint nobody confirmed, or a person taken off
+  a shared folder who can still read what is written after.
+- A shared space that tells its people what else is in the store of one of them.
 
 ## What Chjave relies on
 
-Chjave does not do cryptography itself. It asks GnuPG to encrypt and decrypt, and Git to
-sync. A weakness in those tools should be reported to them. The private key and its
-passphrase stay with `gpg-agent`; Chjave never reads either.
+On the Mac, Chjave does not do cryptography itself. It asks GnuPG to encrypt and decrypt,
+and Git to sync. A weakness in those tools should be reported to them. The private key and
+its passphrase stay with `gpg-agent`; Chjave never reads either.
+
+iOS starts no other program. There, Chjave uses libraries: [rPGP](https://github.com/rpgp/rpgp)
+for OpenPGP and [libgit2](https://libgit2.org) for Git. The private key you import, still
+protected by its passphrase, is in the keychain of the iPhone, and so is the passphrase if
+you turn on Face ID: neither leaves the device, nor goes into a backup that another device
+could read.

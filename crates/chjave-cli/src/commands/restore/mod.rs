@@ -458,7 +458,11 @@ fn origin(versions: &[Version], index: usize, field: &str) -> usize {
             | Kind::Unshared
             | Kind::Removed
             | Kind::Joined
-            | Kind::Left => false,
+            | Kind::Left
+            | Kind::FileAdded
+            | Kind::FileReplaced
+            | Kind::FileRemoved
+            | Kind::FileRenamed => false,
             Kind::Added | Kind::Imported | Kind::Settled | Kind::Opened | Kind::Other => true,
         }
     };

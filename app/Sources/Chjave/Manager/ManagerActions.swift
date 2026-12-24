@@ -401,6 +401,7 @@ extension ManagerModel {
     /// Shows the entry a line of the journal talks about, if it still exists.
     func openJournalSelection() {
         if let path = journal.deleted { return undelete(path) }
+        if let file = journal.deletedFile { return undeleteFile(file.name, of: file.path) }
         guard let change = journal.selectedLine?.change, ![.imported, .shared, .unshared].contains(change.kind),
             vault.entries.contains(where: { $0.path == change.path })
         else {

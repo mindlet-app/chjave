@@ -19,9 +19,14 @@ struct DetailView: View {
                 }
                 switch detail.state {
                 case .loaded(let secret):
-                    ScrollView { fields(secret, entry: entry) }
-                        .scrollIndicators(.never)
-                        .scrollBounceBehavior(.basedOnSize)
+                    ScrollViewReader { scroll in
+                        ScrollView { fields(secret, entry: entry) }
+                            .scrollIndicators(.never)
+                            .scrollBounceBehavior(.basedOnSize)
+                            .onChange(of: model.files.selection) { _, name in
+                                if let name { scroll.scrollTo(name) }
+                            }
+                    }
                     MetaBlock(entry: entry, detail: detail, ownKeys: model.setup.health?.secretKeys ?? []) {
                         model.openHistory()
                     }
@@ -37,6 +42,8 @@ struct DetailView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .contentShape(Rectangle())
+        .takesFiles(model)
     }
 
     /// What the column says when no entry is selected.
@@ -61,7 +68,7 @@ struct DetailView: View {
         } else if case .found = model.section {
             Message(label: .healthKicker, title: .healthFoundEmptyTitle, detail: .healthFoundEmptyDetail)
         } else {
-            Message(label: .emptyStoreLabel, title: .emptyStoreTitle, detail: .emptyStoreDetail)
+            Message(label: .emptyStoreLabel, title: .emptyStoreTitle, detail: .emptyStoreWindow)
         }
     }
 
@@ -92,6 +99,8 @@ struct DetailView: View {
             } actions: {
                 EmptyView()
             }
+            Rule()
+            FilesSection(model: model, path: entry.path)
         }
         .padding(.leading, 28)
         .padding(.trailing, 24)
@@ -413,7 +422,7 @@ private struct MetaBlock: View {
 
     @ViewBuilder
     private var modified: some View {
-        if let last = detail.versions.first {
+        if let last = detail.lastChange {
             column(.detailModified) {
                 let isMine = last.author == detail.author
                 Avatar(name: last.author, solid: isMine)

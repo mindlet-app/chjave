@@ -34,7 +34,7 @@ one GnuPG-encrypted file per entry, in `~/.password-store`, synced with Git. Any
 | **Assistant** | Optional. Describe a new account in a sentence; a model suggests its name and fills in the fields. `⌘⇧T` proposes a tidier order, move by move. You bring the API key. |
 | **Updates** | Once a day Chjave looks for a new version, downloads it, checks its signature and installs it when it quits. |
 | **Settings** | Appearance and colour, clipboard delay, lock, shortcut, sync, keys, assistant, updates, about. |
-| **Command line** | `chjave`: a full-screen selector, plus `show`, `otp`, `ls`, `add`, `edit`, `gen`, `mv`, `rm`, `log`, `restore`, `share`, `run`, `env`, `hook`, `browser`, `sync`, `status`, `init`, `doctor`. `Tab` completes in zsh, bash and fish. |
+| **Command line** | `chjave`: a full-screen selector, plus `show`, `otp`, `ls`, `add`, `edit`, `gen`, `mv`, `rm`, `log`, `restore`, `share`, `space`, `run`, `env`, `hook`, `browser`, `sync`, `status`, `init`, `doctor`. `Tab` completes in zsh, bash and fish. |
 
 English and French. Light and dark. See [ROADMAP.md](ROADMAP.md) for what is done and what comes next.
 
@@ -57,17 +57,27 @@ Mac. Without it, or for a repository elsewhere, give an address Git can already 
 Access to the repository shows the names; a checked key opens the secrets. Taking someone
 off removes both, and lists the passwords to change: what they already read, they know.
 
-A terminal reads the same thing: a space is a folder with a `.git` and a `.gpg-id` of its
+The same from a terminal:
+
+```bash
+chjave space share clients --with nour   # you: the repository, and the invitation
+chjave space join                        # they: the names, and a fingerprint to read aloud
+chjave space accept clients              # you: once you compared it
+chjave space                             # the state of each space, and who waits
+chjave space leave clients               # takes it off this computer, the others keep it
+```
+
+`pass` reads the same thing: a space is a folder with a `.git` and a `.gpg-id` of its
 own, that the store around it ignores. The public keys of its people are in `.public-keys/`.
 
 ## In the browser
 
-```bash
-chjave browser install
-```
+In the app, Settings › Terminal & browser: *Install* next to your browser, then *Show the
+Extension in Finder*. In `chrome://extensions`, turn on *Developer mode* and drop that
+folder on the page. Chjave keeps it up to date.
 
-lets the browsers of this Mac ask Chjave. Then, in `chrome://extensions`, turn on
-*Developer mode* and choose *Load unpacked* with the folder `browser/extension`.
+The same screen installs the `chjave` command. From the code, `chjave browser install`
+does the browser part, and the folder to load is `browser/extension`.
 
 On a sign-in page, `⌥⇧Space` shows the entries of that site and `↵` fills the username,
 the password or the 2FA code. Chjave never sends the form. An entry belongs to a site by
@@ -246,6 +256,8 @@ your `$fpath`:
   usage file once the entry was opened, beside your favorites.
 - **What Git shows.** Entry names are file names: readable by anyone who can read the
   repository. Their content is not.
+- **On the iPhone,** which has no GnuPG, Chjave decrypts by itself. The key you import, still
+  under its passphrase, stays in the keychain of that iPhone.
 - **The lock.** The window and the panel lock when the Mac sleeps or after a delay, and
   open again with Touch ID. This lock guards the interface. The guard of the secrets
   themselves is your GnuPG key.

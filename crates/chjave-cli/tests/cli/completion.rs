@@ -44,7 +44,7 @@ fn bash(sandbox: &Sandbox, line: &str) -> Vec<String> {
         .collect()
 }
 
-fn fish(sandbox: &Sandbox, line: &str) -> Run {
+pub fn fish(sandbox: &Sandbox, line: &str) -> Run {
     finish(
         sandbox
             .chjave()

@@ -447,6 +447,9 @@ pub fn describe(m: &Messages, change: &Change, message: &str) -> String {
         Kind::Unshared => m.log_unshared(&clean(&change.previous)),
         Kind::Joined if !change.previous.is_empty() => m.log_joined(&clean(&change.previous)),
         Kind::Restored if change.fields.is_empty() => m.log_brought_back().to_string(),
+        Kind::FileAdded | Kind::FileReplaced | Kind::FileRemoved | Kind::FileRenamed => {
+            m.log_files(change.kind, &change.fields, &change.previous)
+        }
         kind if change.fields.is_empty() => m.change_kind(kind).to_string(),
         kind => {
             let fields: Vec<&str> = change
@@ -498,6 +501,10 @@ pub fn action(kind: Kind) -> &'static str {
         Kind::Opened => "opened",
         Kind::Joined => "joined",
         Kind::Left => "left",
+        Kind::FileAdded => "file_added",
+        Kind::FileReplaced => "file_replaced",
+        Kind::FileRemoved => "file_removed",
+        Kind::FileRenamed => "file_renamed",
         Kind::Other => "other",
     }
 }

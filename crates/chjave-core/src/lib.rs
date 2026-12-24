@@ -2,6 +2,7 @@
 //!
 //! The command line and the apps are thin layers over this crate.
 
+pub mod attachment;
 pub mod audit;
 pub mod backend;
 pub mod change;

@@ -16,6 +16,7 @@ use std::process::{Command, Stdio};
 use std::sync::Arc;
 
 use chjave_core::Error;
+use chjave_core::attachment::NewFile;
 use chjave_core::backend::Backend;
 use chjave_core::crypto::Crypto;
 use chjave_core::git::{Access, Repository};
@@ -472,6 +473,75 @@ fn a_mac_and_an_iphone_share_a_store() {
         mac.versions("archives/banque/qonto").unwrap()[1].path,
         "banque/qonto"
     );
+
+    // --- a file kept with an entry: hidden from the lists of the iPhone,
+    // it goes where the entry goes
+    let key: Vec<u8> = (0..200_000u32).map(|i| (i % 251) as u8).collect();
+    let new_file = |name: &str, content: &[u8]| NewFile {
+        name: name.to_string(),
+        content: content.to_vec().into(),
+        quarantine: None,
+        replace: true,
+    };
+    let bank = "archives/banque/qonto";
+    mac.attach(bank, &[new_file("clé \"prod\".p8", &key)])
+        .unwrap();
+    mac_git.sync().unwrap();
+    let everything = phone.entries().unwrap();
+    phone_git.sync().unwrap();
+    assert_eq!(phone.entries().unwrap(), everything);
+    let name = phone.attachments(bank).unwrap().remove(0).name;
+    assert_eq!(name, "clé \"prod\".p8");
+    assert_eq!(*phone.read_attachment(bank, &name).unwrap(), key);
+    let change = phone.attachment_change(bank, &name).unwrap().unwrap();
+    assert_eq!(change.author, "Ada on the Mac");
+
+    let before = phone_git.unsent().unwrap().len();
+    phone.rename(bank, "shared/qonto").unwrap();
+    assert_eq!(phone_git.unsent().unwrap().len(), before + 1);
+    assert!(!phone_root.join("archives/banque").exists());
+    assert_eq!(*phone.read_attachment("shared/qonto", &name).unwrap(), key);
+    let encrypted = phone_root.join(format!("shared/qonto.files/{name}.gpg"));
+    let packets = list_packets(&encrypted);
+    assert_eq!(packets.matches(":pubkey enc packet:").count(), 2);
+
+    // Only the list written by hand above.
+    let left = git(&phone_root, &["status", "--porcelain"]);
+    assert_eq!(left.trim(), "?? shared/.gpg-id");
+    let version = phone.versions("shared/qonto").unwrap().remove(0);
+    phone.remove("shared/qonto").unwrap();
+    assert!(!phone_root.join("shared/qonto.files").exists());
+    assert_eq!(git(&phone_root, &["status", "--porcelain"]), left);
+    phone.bring_back("shared/qonto", &version).unwrap();
+    assert_eq!(*phone.read_attachment("shared/qonto", &name).unwrap(), key);
+    assert_eq!(git(&phone_root, &["status", "--porcelain"]), left);
+
+    // Both sides replace it: both are kept, and nobody is asked.
+    phone_git.sync().unwrap();
+    mac_git.sync().unwrap();
+    mac.attach("shared/qonto", &[new_file(&name, b"mac")])
+        .unwrap();
+    mac_git.sync().unwrap();
+    phone
+        .attach("shared/qonto", &[new_file(&name, b"phone")])
+        .unwrap();
+    for (_, result) in phone.sync().unwrap() {
+        result.unwrap();
+    }
+    assert_eq!(
+        **phone.read_attachment("shared/qonto", &name).unwrap(),
+        *b"mac"
+    );
+    let second = "clé \"prod\" (2).p8";
+    assert_eq!(
+        **phone.read_attachment("shared/qonto", second).unwrap(),
+        *b"phone"
+    );
+    phone.detach("shared/qonto", second).unwrap();
+    assert_eq!(phone.attachments("shared/qonto").unwrap().len(), 1);
+    phone_git.sync().unwrap();
+    mac_git.sync().unwrap();
+    assert_eq!(mac.attachments("shared/qonto").unwrap().len(), 1);
 
     // --- locked again: nothing reads, and the copy without passphrase is gone
     keyring.lock();

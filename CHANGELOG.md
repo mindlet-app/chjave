@@ -39,16 +39,30 @@ follow [Semantic Versioning](https://semver.org).
   the entries of the site, `↵` fills. It only works on the right site, over HTTPS, and
   never sends the form. `chjave browser install`, `status` and `uninstall` let the
   browsers of this Mac ask Chjave, or stop it.
+- **The command and the extension come with the app.** Settings › Terminal & browser
+  installs `chjave` for the terminal, as a link that follows the updates of the app, and
+  sets up each browser, then shows the extension to load. Nothing is installed without a
+  click, no administrator password is asked, and a `chjave` you already have is never
+  replaced. When the app moves, what it had set up is put right at the next start.
 - **The whole store from the terminal.** `edit` changes an entry on a card or with
   options; `mv` renames or moves an entry or a folder, and says when other people will
   read it; `rm` deletes after a yes, or after the name of the folder.
+- **Spaces from the terminal.** `chjave space` lists the shared folders, what is left to
+  send and who asks to read. `space share` gives a folder its private repository on
+  GitHub, or an empty one elsewhere, and invites someone; `space join` answers the
+  invitation and shows the fingerprint to read aloud; `space accept` lets them read once
+  it was compared, never with `--yes` alone; `space leave` asks the repository first, and
+  `--force` is the way out when it is gone. `chjave doctor` checks each space.
+- **Every command knows the spaces.** `log`, `status`, `sync` and `show` say which
+  repository a change belongs to. `mv` between two of them says who will read, and that
+  the old name stays in the first history. `rm -r` never deletes a space.
 - **The past of an entry, in the terminal.** `log` says what happened; `restore` brings
-  back a version, or an entry that was deleted.
+  back a version, an entry that was deleted, or a whole folder: `chjave restore clients`.
 - **Sharing from the terminal.** `share` says who reads a folder, adds a person once their
   fingerprint was read aloud, takes one off with the passwords to change, and gives your
   public key.
 - **Completion in bash and fish**, as in zsh. `restore --to` offers the versions, `share
-  --revoke` the people.
+  --revoke` the people, `space leave` the spaces.
 - **Variables in `.env.chjave`.** A value can be made of others:
   `DATABASE_URL=postgres://app:${DB_PASSWORD}@localhost/app`. `${NAME}` is a line above,
   else the environment; `${NAME:-default}` gives a default. A missing variable is an error
@@ -94,10 +108,11 @@ follow [Semantic Versioning](https://semver.org).
 
 ### Fixed
 
-- Names with accents were not read back from the history.
+- Names with accents, or with a space, were not read back from the history.
 - Removing or renaming an entry named like a pattern (`wifi?`) could take others with it.
 - Completion could offer the same folder twice.
-- The sync state in the quick search and the count above a list are no longer cut.
+- The sync state, in the quick search and under the sidebar, and the count above a list
+  are no longer cut.
 
 ## [0.4.0] - 2026-12-24
 

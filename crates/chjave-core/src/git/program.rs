@@ -290,7 +290,7 @@ impl Program {
             .filter_map(|record| {
                 let mut lines = record.lines().filter(|line| !line.is_empty());
                 let commit = parse_log(lines.next()?).pop()?;
-                Some((commit, lines.map(str::to_string).collect()))
+                Some((commit, lines.map(unquoted).collect()))
             })
             .collect())
     }
@@ -347,7 +347,7 @@ impl Program {
             let output = check(self.run(&["diff", "--name-only", "--no-renames", &base, tip])?)?;
             Ok(String::from_utf8_lossy(&output.stdout)
                 .lines()
-                .map(str::to_string)
+                .map(unquoted)
                 .collect())
         };
         let theirs_changed = changed(&theirs)?;
@@ -553,10 +553,49 @@ fn parse_versions(text: &str) -> Vec<Version> {
             if status.starts_with('D') {
                 return None;
             }
-            let file = status.rsplit('\t').next()?.to_string();
+            let file = unquoted(status.rsplit('\t').next()?);
             Some(Version { commit, file })
         })
         .collect()
+}
+
+/// Git writes a name that holds a quote or a backslash between quotes:
+/// `"a \"b\".txt.gpg"`. The name as it is.
+fn unquoted(name: &str) -> String {
+    let Some(inside) = name
+        .strip_prefix('"')
+        .and_then(|name| name.strip_suffix('"'))
+    else {
+        return name.to_string();
+    };
+    let mut bytes = Vec::with_capacity(inside.len());
+    let mut rest = inside.bytes();
+    while let Some(byte) = rest.next() {
+        if byte != b'\\' {
+            bytes.push(byte);
+            continue;
+        }
+        bytes.push(match rest.next() {
+            Some(b'a') => 7,
+            Some(b'b') => 8,
+            Some(b't') => b'\t',
+            Some(b'n') => b'\n',
+            Some(b'v') => 11,
+            Some(b'f') => 12,
+            Some(b'r') => b'\r',
+            // Three digits in base eight.
+            Some(digit @ b'0'..=b'3') => {
+                let mut value = digit - b'0';
+                for digit in rest.by_ref().take(2) {
+                    value = value.wrapping_mul(8).wrapping_add(digit.wrapping_sub(b'0'));
+                }
+                value
+            }
+            Some(other) => other,
+            None => b'\\',
+        });
+    }
+    String::from_utf8_lossy(&bytes).into_owned()
 }
 
 /// The number in "git version 2.39.5 (Apple Git-154)": Apple adds its own
@@ -724,6 +763,17 @@ mod tests {
         let address = source.root.to_string_lossy().into_owned();
         let copy = Program::clone_from(&address, folder.path().join("copy")).unwrap();
         assert!(!copy.settle_branch().unwrap());
+    }
+
+    #[test]
+    fn reads_a_name_between_quotes() {
+        for (written, name) in [
+            ("a/b.gpg", "a/b.gpg"),
+            (r#""a/\"b\".txt.gpg""#, r#"a/"b".txt.gpg"#),
+            (r#""a\\b\tc\001é""#, "a\\b\tc\u{1}é"),
+        ] {
+            assert_eq!(unquoted(written), name);
+        }
     }
 
     #[test]

@@ -109,8 +109,8 @@ pub type Outcome = Result<Exit, Failure>;
 /// The family of a core error.
 fn family(error: &Error) -> Exit {
     match error {
-        Error::EntryNotFound { .. } => Exit::NotFound,
-        Error::InvalidName { .. } => Exit::Usage,
+        Error::EntryNotFound { .. } | Error::AttachmentNotFound { .. } => Exit::NotFound,
+        Error::InvalidName { .. } | Error::InvalidAttachmentName { .. } => Exit::Usage,
         Error::KeyMissing { .. }
         | Error::KeyLocked { .. }
         | Error::NoRecipients
@@ -128,6 +128,8 @@ fn family(error: &Error) -> Exit {
         Error::StoreMissing { .. }
         | Error::StoreUnreadable { .. }
         | Error::EntryExists { .. }
+        | Error::AttachmentExists { .. }
+        | Error::AttachmentTooBig { .. }
         | Error::GpgMissing
         | Error::Gpg { .. }
         | Error::OpenPgp { .. }

@@ -22,6 +22,17 @@ pub enum Error {
     #[error("{path} is not a valid entry name")]
     InvalidName { path: String },
 
+    // --- the files of an entry
+    #[error("no file is named {name}")]
+    AttachmentNotFound { name: String },
+    #[error("a file named {name} is already there")]
+    AttachmentExists { name: String },
+    #[error("{name:?} is not a valid file name")]
+    InvalidAttachmentName { name: String },
+    /// Git would keep it for ever, for everybody.
+    #[error("the file is too big: {size} bytes")]
+    AttachmentTooBig { size: u64 },
+
     // --- shared folders
     /// A folder with its own repository cannot hold another, nor be in one.
     #[error("{path} overlaps a folder with its own repository")]

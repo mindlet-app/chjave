@@ -145,6 +145,40 @@ fn status_and_sync_go_through_every_space() {
 }
 
 #[test]
+fn doctor_looks_at_every_space() {
+    let Some(sandbox) = with_a_space() else {
+        return;
+    };
+    let space = |sandbox: &Sandbox| {
+        let checks = sandbox.run(&["doctor", "--json"]).json()["checks"].clone();
+        let is_it = |check: &&Value| check["id"] == "space";
+        checks.as_array().unwrap().iter().find(is_it).cloned()
+    };
+    let fine = space(&sandbox).unwrap();
+    assert_eq!(fine["folder"], "clients");
+    assert_eq!(fine["status"], "ok", "{fine}");
+
+    // The server for assistants tells them too.
+    let status = &super::mcp(&sandbox, &[super::tool(1, "status", json!({}))])[0];
+    let told = status["result"].to_string();
+    assert!(told.contains("clients"), "{told}");
+
+    // Written with Git alone, so that nothing is sent yet.
+    let clients = sandbox.path("store/clients");
+    sandbox.git(&clients, &["commit", "-q", "--allow-empty", "-m", "Hello"]);
+    let waiting = space(&sandbox).unwrap();
+    assert_eq!(waiting["status"], "warning");
+    assert_eq!(waiting["fix"], "chjave sync");
+
+    sandbox.git(&clients, &["remote", "remove", "origin"]);
+    let alone = space(&sandbox).unwrap();
+    assert_eq!(alone["status"], "warning");
+    assert_eq!(alone["fix"], "chjave space share clients");
+    let told = sandbox.run_fr(&["doctor"]);
+    assert!(told.out.contains("clients est sur"), "{}", told.out);
+}
+
+#[test]
 fn mv_says_what_changes_repository() {
     let Some(sandbox) = with_a_space() else {
         return;

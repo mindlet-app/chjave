@@ -37,6 +37,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         services.settings.applyAppearance()
+        // What a preview left in clear, had Chjave stopped without a word.
+        PreviewFolder.eraseAll()
         let panel = PanelController(services: services)
         let manager = ManagerWindowController(services: services)
         let settings = SettingsWindowController(services: services, setup: manager.setup)
@@ -105,5 +107,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// A secret never outlives the app in the clipboard.
     func applicationWillTerminate(_ notification: Notification) {
         services.clipboard.clearIfOurs()
+        PreviewFolder.eraseAll()
     }
 }

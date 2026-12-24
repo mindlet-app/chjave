@@ -138,6 +138,7 @@ fn run(ctx: &Ctx, cli: &Cli, command: &mut clap::Command) -> Outcome {
         Some(Command::Log(args)) => commands::log::run(ctx, args),
         Some(Command::Restore(args)) => commands::restore::run(ctx, args),
         Some(Command::Share(args)) => commands::share::run(ctx, args),
+        Some(Command::File(args)) => commands::file::run(ctx, args),
         Some(Command::Space(args)) => commands::space::run(ctx, args),
         Some(Command::Gen(args)) => commands::generate::run(ctx, args),
         Some(Command::Run(args)) => commands::run::run(ctx, args),

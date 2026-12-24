@@ -6,7 +6,9 @@
     /// file is not compiled into a release.
     ///
     /// A command is a distributed notification named `app.mindlet.chjave.debug`
-    /// whose object is a line of text:
+    /// whose object is a line of text. With `CHJAVE_DEBUG_CHANNEL=ada`, the
+    /// app answers to `app.mindlet.chjave.debug.ada` alone: two copies can
+    /// be driven at once.
     ///
     ///     show | hide | toggle          the search panel
     ///     type:git                      real key presses, to the key window
@@ -44,6 +46,12 @@
         }
 
         private static var observer: NSObjectProtocol?
+
+        /// What this copy of the app listens to. Its test pasteboard too.
+        nonisolated static let channel: String = {
+            let own = ProcessInfo.processInfo.environment["CHJAVE_DEBUG_CHANNEL"]
+            return "app.mindlet.chjave.debug" + (own.map { "." + $0 } ?? "")
+        }()
 
         static func start(panel: PanelController, island: IslandController?, manager: ManagerWindowController, services: Services) {
             windows["panel"] = panel.panel
@@ -106,7 +114,7 @@
             facts["clipboard"] = {
                 // The content is only reported for the private test clipboard.
                 let isPrivate = ProcessInfo.processInfo.environment["CHJAVE_PRIVATE_CLIPBOARD"] == "1"
-                let pasteboard = NSPasteboard(name: .init("app.mindlet.chjave.debug"))
+                let pasteboard = NSPasteboard(name: .init(channel))
                 return [
                     "banner": services.clipboard.banner.map { "\($0)" } ?? "",
                     "content": isPrivate ? (pasteboard.string(forType: .string) ?? "") : "<not reported>",
@@ -115,7 +123,7 @@
             }
 
             observer = DistributedNotificationCenter.default().addObserver(
-                forName: Notification.Name("app.mindlet.chjave.debug"), object: nil, queue: .main
+                forName: Notification.Name(channel), object: nil, queue: .main
             ) { notification in
                 guard let command = notification.object as? String else { return }
                 MainActor.assumeIsolated { run(command, panel: panel) }

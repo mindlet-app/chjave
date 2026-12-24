@@ -19,6 +19,11 @@ struct DeleteSheet: View {
                 .foregroundStyle(Color.ink)
                 .lineSpacing(4)
                 .fixedSize(horizontal: false, vertical: true)
+            if model.files.entry == entry.path, !model.files.files.isEmpty {
+                Text(.filesDeletedWith(count: model.files.files.count))
+                    .font(Theme.sans(14, weight: .medium))
+                    .foregroundStyle(Color.ink)
+            }
             VStack(alignment: .leading, spacing: 14) {
                 if hasHistory {
                     Fact(icon: .Icons.history, title: .deleteRecoverTitle, text: .deleteRecoverDetail)
@@ -49,7 +54,7 @@ struct DeleteSheet: View {
 }
 
 /// A fact to know before deciding: an icon, a title, a sentence.
-private struct Fact: View {
+struct Fact: View {
     let icon: ImageResource
     let title: LocalizedStringResource
     let text: LocalizedStringResource

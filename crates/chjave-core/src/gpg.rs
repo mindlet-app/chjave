@@ -433,11 +433,22 @@ pub(crate) fn run_with_input(command: &mut Command, input: &[u8]) -> std::io::Re
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
-    // Dropping the handle closes the pipe: the program sees the end of input.
-    if let Some(mut stdin) = child.stdin.take() {
-        stdin.write_all(input)?;
-    }
-    child.wait_with_output()
+    let stdin = child.stdin.take();
+    std::thread::scope(|scope| {
+        // Written while the answer is read: a program that answers before
+        // the end of a big input would otherwise wait for us, and we for it.
+        // Dropping the handle closes the pipe: it sees the end of input.
+        let written = scope.spawn(move || match stdin {
+            Some(mut stdin) => stdin.write_all(input),
+            None => Ok(()),
+        });
+        let output = child.wait_with_output()?;
+        match written.join() {
+            // It may stop reading early, and say why in its output.
+            Ok(Err(error)) if error.kind() != std::io::ErrorKind::BrokenPipe => Err(error),
+            _ => Ok(output),
+        }
+    })
 }
 
 /// What GnuPG reported, split into its two languages.

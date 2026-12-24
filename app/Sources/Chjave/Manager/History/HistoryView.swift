@@ -135,7 +135,8 @@ enum VersionWords {
         case .imported: return String(localized: .historyImported)
         case .shared: return String(localized: .historyShared(person: change.previous))
         case .unshared: return String(localized: .historyUnshared(person: change.previous))
-        case .removed, .opened, .joined, .left, .other: return version.commit.message
+        case .removed, .opened, .joined, .left, .other, .fileAdded, .fileReplaced, .fileRemoved, .fileRenamed:
+            return version.commit.message
         }
     }
 
