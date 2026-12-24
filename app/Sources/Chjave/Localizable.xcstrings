@@ -796,13 +796,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The encrypted file stays in the history of the store. Chjave cannot restore it yet: you will have to use Git."
+            "value": "The history keeps it. In Synchronization, select the line of this deletion: ↵ puts the entry back, with its files."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le fichier chiffré reste dans l’historique du coffre. Chjave ne sait pas encore le restaurer : il faudra passer par Git."
+            "value": "L’historique la garde. Dans Synchronisation, sélectionne la ligne de cette suppression : ↵ remet l’entrée, avec ses fichiers."
           }
         }
       }
@@ -813,13 +813,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recoverable with Git"
+            "value": "It can come back"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Récupérable avec Git"
+            "value": "Elle peut revenir"
           }
         }
       }
@@ -19389,6 +19389,1030 @@
           "stringUnit": {
             "state": "translated",
             "value": "Terminal et web"
+          }
+        }
+      }
+    },
+    "files.label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "files"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fichiers"
+          }
+        }
+      }
+    },
+    "files.none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None. Drop a contract, a key or recovery codes here."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun. Dépose ici un contrat, une clé ou des codes de secours."
+          }
+        }
+      }
+    },
+    "files.add": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter"
+          }
+        }
+      }
+    },
+    "files.adding": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encrypting…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiffrement…"
+          }
+        }
+      }
+    },
+    "files.open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aperçu"
+          }
+        }
+      }
+    },
+    "files.save": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save As"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer sous"
+          }
+        }
+      }
+    },
+    "files.rename": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renommer"
+          }
+        }
+      }
+    },
+    "files.choose": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisir"
+          }
+        }
+      }
+    },
+    "files.drop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to %(path)@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter à %(path)@"
+          }
+        }
+      }
+    },
+    "files.saveMessage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The file will be in clear where you put it."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier sera en clair là où tu le mets."
+          }
+        }
+      }
+    },
+    "files.saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In clear, in %(place)@. Delete it once it has served."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En clair, dans %(place)@. Supprime-le quand il aura servi."
+          }
+        }
+      }
+    },
+    "files.showInFinder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show in Finder"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Montrer dans le Finder"
+          }
+        }
+      }
+    },
+    "files.add.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Add %(count)lld file to %(path)@?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Add %(count)lld files to %(path)@?"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ajouter %(count)lld fichier à %(path)@ ?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ajouter %(count)lld fichiers à %(path)@ ?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "files.add.names": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The content is encrypted, not the name: whoever sees the Git repository can read it, and the history keeps it. If it says too much, change it now."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le contenu est chiffré, pas le nom : qui voit le dépôt Git peut le lire, et l’historique le garde. S’il en dit trop, change-le maintenant."
+          }
+        }
+      }
+    },
+    "files.add.reminder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The original stays where it is, in clear."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’original reste où il est, en clair."
+          }
+        }
+      }
+    },
+    "files.name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "name, readable in Git"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "nom, lisible dans Git"
+          }
+        }
+      }
+    },
+    "files.name.invalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A name without “/”, that does not start with a dot."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un nom sans « / », qui ne commence pas par un point."
+          }
+        }
+      }
+    },
+    "files.leaveOut": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave this file out"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laisser ce fichier de côté"
+          }
+        }
+      }
+    },
+    "files.folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is a folder. Compress it first, then add the archive."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "C’est un dossier. Compresse-le d’abord, puis ajoute l’archive."
+          }
+        }
+      }
+    },
+    "files.tooBig": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(size)@: too big, the limit is %(limit)@. Git keeps every file for ever, and everyone who syncs downloads it."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(size)@ : trop gros, la limite est de %(limit)@. Git garde chaque fichier pour toujours, et chaque personne qui synchronise le télécharge."
+          }
+        }
+      }
+    },
+    "files.heavy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(size)@ is a lot for this: Git keeps every file for ever, even deleted, and everyone who syncs downloads it."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(size)@, c’est beaucoup ici : Git garde chaque fichier pour toujours, même supprimé, et chaque personne qui synchronise le télécharge."
+          }
+        }
+      }
+    },
+    "files.sameName": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Two of these files have the same name. Change one."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deux de ces fichiers ont le même nom. Change l’un des deux."
+          }
+        }
+      }
+    },
+    "files.taken": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ is already there."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ est déjà là."
+          }
+        }
+      }
+    },
+    "files.keepBoth": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep both"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Garder les deux"
+          }
+        }
+      }
+    },
+    "files.replace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remplacer"
+          }
+        }
+      }
+    },
+    "files.keepBoth.help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This one will be called %(name)@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Celui-ci s’appellera %(name)@."
+          }
+        }
+      }
+    },
+    "files.replace.help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The one that is there stays in the history."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Celui qui est là reste dans l’historique."
+          }
+        }
+      }
+    },
+    "files.rename.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename %(name)@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renommer %(name)@"
+          }
+        }
+      }
+    },
+    "files.rename.help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The old name stays in the history."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’ancien nom reste dans l’historique."
+          }
+        }
+      }
+    },
+    "files.delete.lead": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The file leaves %(path)@, here and for everyone who shares the repository, at the next send."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier quitte %(path)@, chez toi et chez tous ceux qui partagent le dépôt, dès le prochain envoi."
+          }
+        }
+      }
+    },
+    "files.delete.recover.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It can come back"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il peut revenir"
+          }
+        }
+      }
+    },
+    "files.delete.recover.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The history keeps it. In Synchronization, select the line of this deletion: ↵ puts the file back."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’historique le garde. Dans Synchronisation, sélectionne la ligne de cette suppression : ↵ remet le fichier."
+          }
+        }
+      }
+    },
+    "files.delete.kept.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Never quite erased"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jamais tout à fait effacé"
+          }
+        }
+      }
+    },
+    "files.delete.kept.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It stays encrypted in the Git history, for everyone who has the repository. If it holds a key or codes that must not be used any more, revoke them too."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il reste chiffré dans l’historique Git, chez tous ceux qui ont le dépôt. S’il contient une clé ou des codes qui ne doivent plus servir, révoque-les aussi."
+          }
+        }
+      }
+    },
+    "files.delete.final": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This store has no Git history: once deleted, the file cannot be recovered."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce coffre n’a pas d’historique Git : une fois supprimé, le fichier ne peut pas être récupéré."
+          }
+        }
+      }
+    },
+    "files.deletedWith": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "It takes %(count)lld file with it."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "It takes %(count)lld files with it."
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Elle emporte %(count)lld fichier."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Elle emporte %(count)lld fichiers."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "menuBar.addFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Files…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter des fichiers…"
+          }
+        }
+      }
+    },
+    "error.label.file": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "file"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fichier"
+          }
+        }
+      }
+    },
+    "error.fileNotFound.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ is gone."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ n’existe plus."
+          }
+        }
+      }
+    },
+    "error.fileNotFound.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It was deleted or renamed, here or by someone else."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il a été supprimé ou renommé, ici ou par quelqu’un d’autre."
+          }
+        }
+      }
+    },
+    "error.fileExists.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ already exists."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ existe déjà."
+          }
+        }
+      }
+    },
+    "error.fileExists.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick another name, or replace the file."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisis un autre nom, ou remplace le fichier."
+          }
+        }
+      }
+    },
+    "error.fileName.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This name cannot be used for a file."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce nom ne peut pas servir pour un fichier."
+          }
+        }
+      }
+    },
+    "error.fileTooBig.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(size)@ is too big."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(size)@, c’est trop gros."
+          }
+        }
+      }
+    },
+    "error.fileTooBig.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Git keeps every file for ever, and everyone who syncs downloads it."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Git garde chaque fichier pour toujours, et chaque personne qui synchronise le télécharge."
+          }
+        }
+      }
+    },
+    "health.orphans.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld file has lost its entry"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld files have lost their entry"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld fichier a perdu son entrée"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld fichiers ont perdu leur entrée"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "health.orphans.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(names)@. The entry was deleted without Chjave. Create one with the same name: its files come back to it."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(names)@. L’entrée a été supprimée sans Chjave. Crée-en une du même nom : ses fichiers y reviennent."
+          }
+        }
+      }
+    },
+    "health.orphans.list": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files without an entry"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fichiers sans entrée"
+          }
+        }
+      }
+    },
+    "journal.you.file.added": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You added %(files)@ to %(path)@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu as ajouté %(files)@ à %(path)@"
+          }
+        }
+      }
+    },
+    "journal.other.file.added": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ added %(files)@ to %(path)@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ a ajouté %(files)@ à %(path)@"
+          }
+        }
+      }
+    },
+    "journal.you.file.replaced": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You replaced %(files)@ in %(path)@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu as remplacé %(files)@ dans %(path)@"
+          }
+        }
+      }
+    },
+    "journal.other.file.replaced": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ replaced %(files)@ in %(path)@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ a remplacé %(files)@ dans %(path)@"
+          }
+        }
+      }
+    },
+    "journal.you.file.removed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You deleted %(files)@ from %(path)@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu as supprimé %(files)@ de %(path)@"
+          }
+        }
+      }
+    },
+    "journal.other.file.removed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ deleted %(files)@ from %(path)@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ a supprimé %(files)@ de %(path)@"
+          }
+        }
+      }
+    },
+    "journal.you.file.renamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You renamed %(previous)@ to %(file)@ in %(path)@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu as renommé %(previous)@ en %(file)@ dans %(path)@"
+          }
+        }
+      }
+    },
+    "journal.other.file.renamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ renamed %(previous)@ to %(file)@ in %(path)@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(name)@ a renommé %(previous)@ en %(file)@ dans %(path)@"
           }
         }
       }

@@ -86,6 +86,7 @@ extension ManagerModel {
             case .addSpace(let add): handleAddSpace(stroke, add)
             case .invite(let invite): handleInvite(stroke, invite)
             case .leaveSpace(let leave): handleLeaveSpace(stroke, leave)
+            case .file(let file): handleFileSheet(stroke, file)
             case nil:
                 if let importing { handleImport(stroke, importing) } else if form != nil { handleForm(stroke) } else { handleMain(stroke) }
             }
@@ -301,6 +302,7 @@ extension ManagerModel {
 
     private func handleBrowse(_ stroke: KeyStroke) -> Bool {
         if let folderDetail, !isFiltering, filter.isEmpty, handleFolder(stroke, folderDetail) { return true }
+        if handleFiles(stroke) { return true }
         // In a folder, ←→ walk the tree of the sidebar. In the filter they
         // move the caret.
         if case .folder = section, !isFiltering {
@@ -402,7 +404,7 @@ enum ManagerCommand: CaseIterable {
     case showAll, showDev, showOtp, showRecents, showHealth, showSync
     // The list, and the selected entry.
     case addPerson, tidy, addSpace
-    case filter, edit, favorite, reveal, history, restoreVersion, copyPassword, copyUsername, copyCode, copyExport, copyReference, openAddress, delete
+    case filter, edit, addFile, favorite, reveal, history, restoreVersion, copyPassword, copyUsername, copyCode, copyExport, copyReference, openAddress, delete
 
     /// False for what only makes sense with the main window in front.
     var worksFromAnywhere: Bool {
@@ -456,7 +458,10 @@ extension ManagerModel {
         case .clearClipboard: return services.clipboard.holdsSecret
         case .showAll, .showDev, .showOtp, .showRecents, .showHealth, .showSync: return screen == .main
         case .filter: return isBrowsing
-        case .edit, .reveal: return isBrowsing && detail.secret != nil
+        // On a file, ⌘E and ⌘⌫ are for the file.
+        case .edit: return isBrowsing && detail.secret != nil && activeFile == nil
+        case .reveal: return isBrowsing && detail.secret != nil
+        case .addFile: return isBrowsing && canAddFiles
         case .history: return isBrowsing && canOpenHistory
         case .restoreVersion: return false
         case .copyPassword, .favorite: return isBrowsing && selectedEntry != nil
@@ -469,7 +474,7 @@ extension ManagerModel {
         case .copyExport, .copyReference: return isBrowsing && detail.secret?.env?.nonBlank != nil
         case .openAddress: return isBrowsing && (detail.secret?.url?.nonBlank != nil || folderSite != nil)
         // In the filter field, ⌘⌫ erases what was typed, as everywhere.
-        case .delete: return isBrowsing && selectedEntry != nil && !isFiltering
+        case .delete: return isBrowsing && selectedEntry != nil && !isFiltering && activeFile == nil
         }
     }
 
@@ -487,6 +492,7 @@ extension ManagerModel {
         case .showAll, .showDev, .showOtp, .showRecents, .showHealth, .showSync: command.section.map { section = $0 }
         case .filter: isFiltering = true
         case .edit: beginEdit()
+        case .addFile: chooseFiles()
         case .favorite: toggleFavorite()
         case .reveal: if let history { history.toggleReveal() } else { detail.toggleReveal() }
         case .history: openHistory()

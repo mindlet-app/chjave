@@ -399,6 +399,16 @@
         }
       }
     },
+    "Added %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajout de %@"
+          }
+        }
+      }
+    },
     "Address" : {
       "localizations" : {
         "fr" : {
@@ -765,6 +775,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Supprimée"
+          }
+        }
+      }
+    },
+    "Deleted %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suppression de %@"
           }
         }
       }
@@ -1355,6 +1375,16 @@
         }
       }
     },
+    "No file is named %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun fichier ne s’appelle %@."
+          }
+        }
+      }
+    },
     "No folder" : {
       "localizations" : {
         "fr" : {
@@ -1705,6 +1735,22 @@
         }
       }
     },
+    "Renamed %@ to %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Renamed %1$@ to %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renommage de %1$@ en %2$@"
+          }
+        }
+      }
+    },
     "Renamed from %@" : {
       "localizations" : {
         "fr" : {
@@ -1721,6 +1767,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remplacer"
+          }
+        }
+      }
+    },
+    "Replaced %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacement de %@"
           }
         }
       }
@@ -2604,12 +2660,42 @@
         }
       }
     },
+    "A file named %@ is already there." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un fichier nommé %@ est déjà là."
+          }
+        }
+      }
+    },
     "Taken off a device" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Retiré d’un appareil"
+          }
+        }
+      }
+    },
+    "This file is too big: the store keeps every file for ever." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce fichier est trop gros : le coffre garde chaque fichier pour toujours."
+          }
+        }
+      }
+    },
+    "This name cannot be used for a file." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce nom ne peut pas servir pour un fichier."
           }
         }
       }

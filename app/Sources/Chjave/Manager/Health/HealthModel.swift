@@ -167,6 +167,14 @@ final class HealthModel {
                         action: .show(title: String(localized: .healthWeakList), paths: audit.weak.map(\.path))))
             }
         }
+        if let audit, !audit.orphans.isEmpty {
+            points.append(
+                Point(
+                    id: "orphans", severity: .todo, title: String(localized: .healthOrphansTitle(count: audit.orphans.count)),
+                    detail: String(localized: .healthOrphansDetail(names: Self.names(audit.orphans))),
+                    button: .healthShow(count: audit.orphans.count),
+                    action: .show(title: String(localized: .healthOrphansList), paths: audit.orphans)))
+        }
         let due = vault.entries.filter { $0.expiry?.isDue == true }
         if !due.isEmpty {
             points.append(

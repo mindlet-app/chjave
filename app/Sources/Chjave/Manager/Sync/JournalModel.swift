@@ -65,6 +65,21 @@ final class JournalModel {
         return isThere ? nil : change.path
     }
 
+    /// The same for a file of an entry that is there. A newer line may say
+    /// that it already came back.
+    var deletedFile: (path: String, name: String)? {
+        guard let line = selectedLine, line.change.kind == .fileRemoved, let name = line.change.fields.first,
+            vault.entries.contains(where: { $0.path == line.change.path })
+        else { return nil }
+        let isBack = lines.prefix { $0.id != line.id }.contains {
+            $0.change.path == line.change.path && [.fileAdded, .fileRenamed].contains($0.change.kind)
+                && $0.change.fields.contains(name)
+        }
+        return isBack ? nil : (line.change.path, name)
+    }
+
+    var canPutBack: Bool { deleted != nil || deletedFile != nil }
+
     /// True while something comes back.
     private(set) var isRestoring = false
     /// Why the last one did not.
@@ -79,6 +94,19 @@ final class JournalModel {
         } catch {
             restoreFailure = Failure(error)
             return nil
+        }
+    }
+
+    func undeleteFile(_ name: String, of path: String) async -> Bool {
+        isRestoring = true
+        restoreFailure = nil
+        defer { isRestoring = false }
+        do {
+            try await vault.undeleteFile(name, of: path)
+            return true
+        } catch {
+            restoreFailure = Failure(error)
+            return false
         }
     }
 

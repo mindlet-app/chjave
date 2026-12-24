@@ -128,6 +128,11 @@ enum Formats {
         return tilde(text)
     }
 
+    /// The weight of a file: "2.1 MB".
+    static func size(_ bytes: UInt64) -> String {
+        Int64(clamping: bytes).formatted(.byteCount(style: .file))
+    }
+
     /// A path with `~` for the home folder.
     static func tilde(_ path: String) -> String {
         (path as NSString).abbreviatingWithTildeInPath

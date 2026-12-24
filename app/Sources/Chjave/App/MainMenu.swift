@@ -145,6 +145,7 @@ final class MainMenuController: NSObject, NSMenuItemValidation {
         edit.addItem(item(.menuBarFilter, .filter, key: "f"))
         edit.addItem(.separator())
         edit.addItem(item(.menuBarEditEntry, .edit, key: "e"))
+        edit.addItem(item(.menuBarAddFile, .addFile, key: "f", [.command, .shift]))
         edit.addItem(item(.favoritesAdd, .favorite, key: "d"))
         edit.addItem(item(.menuBarReveal, .reveal, key: "r"))
         edit.addItem(item(.menuBarHistory, .history, key: "y"))

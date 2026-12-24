@@ -78,6 +78,14 @@ private func describe(_ error: VaultError) -> String {
         String(localized: "GitHub refused: \(message)")
     case .Git(let message):
         String(localized: "Git failed: \(message)")
+    case .FileNotFound(let name):
+        String(localized: "No file is named \(name).")
+    case .FileExists(let name):
+        String(localized: "A file named \(name) is already there.")
+    case .InvalidFileName:
+        String(localized: "This name cannot be used for a file.")
+    case .FileTooBig:
+        String(localized: "This file is too big: the store keeps every file for ever.")
     case .Io(let message):
         message
     }

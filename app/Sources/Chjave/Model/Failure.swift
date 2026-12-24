@@ -76,6 +76,15 @@ struct Failure: Equatable {
         case .GitHub(let message):
             self.init(label: .errorLabelSpace, title: .errorGithubTitle, detail: .errorGithubDetail)
             technical = message
+        case .FileNotFound(let name):
+            self.init(label: .errorLabelFile, title: .errorFileNotFoundTitle(name: name), detail: .errorFileNotFoundDetail)
+        case .FileExists(let name):
+            self.init(label: .errorLabelFile, title: .errorFileExistsTitle(name: name), detail: .errorFileExistsDetail)
+        case .InvalidFileName:
+            self.init(label: .errorLabelFile, title: .errorFileNameTitle, detail: .filesNameInvalid)
+        case .FileTooBig(let size):
+            self.init(
+                label: .errorLabelFile, title: .errorFileTooBigTitle(size: Formats.size(size)), detail: .errorFileTooBigDetail)
         case .Io(let message):
             self.init(label: .errorLabelGeneric, title: .errorUnknownTitle, detail: .errorUnknownDetail)
             technical = message

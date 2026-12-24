@@ -102,6 +102,7 @@ struct MainView: View {
         case .addSpace(let add): AddSpaceSheet(model: model, add: add)
         case .invite(let invite): InviteSheet(model: model, invite: invite)
         case .leaveSpace(let leave): LeaveSpaceSheet(model: model, leave: leave)
+        case .file(let file): FileSheetView(model: model, file: file)
         }
     }
 
@@ -113,7 +114,8 @@ struct MainView: View {
         case .new, .conflict, .addPerson, .tidy, .addSpace: 62
         case .imported, .removePerson: 90
         case .restore: 110
-        case .delete, .moveFolder, .invite, .leaveSpace: 150
+        case .file(.add): 90
+        case .delete, .moveFolder, .invite, .leaveSpace, .file: 150
         }
     }
 
@@ -137,7 +139,7 @@ struct FooterView: View {
                 // The first hints matter most: in a narrow window the last
                 // ones go, whole, rather than each one being cut.
                 WholeItems(spacing: 16) { hints }.clipped()
-                if model.detail.state == .loading || model.isLoadingCodes || model.history?.state == .loading
+                if model.detail.state == .loading || model.files.isWorking || model.isLoadingCodes || model.history?.state == .loading
                     || model.history?.isLoading == true
                 {
                     SystemLabel(.panelWorking, color: .ink)
@@ -182,7 +184,7 @@ struct FooterView: View {
             KeyHintButton(key: "⌘R", label: .footerHealthAnalyze) { Task { await model.health.analyze() } }
         } else if model.section == .sync {
             KeyHint(key: "↑↓", action: .footerBrowse)
-            KeyHintButton(key: "↵", label: model.journal.deleted == nil ? .footerOpenEntry : .footerPutBack) { model.openJournalSelection() }
+            KeyHintButton(key: "↵", label: model.journal.canPutBack ? .footerPutBack : .footerOpenEntry) { model.openJournalSelection() }
             if model.vault.syncBadge != .localOnly {
                 KeyHintButton(key: "⌘S", label: model.vault.syncBadge == .conflict ? .footerSettle : isOffline ? .footerRetry : .footerSync) {
                     model.synchronize()
@@ -213,6 +215,8 @@ struct FooterView: View {
             if !model.entryRows.isEmpty {
                 KeyHintButton(key: "⇥", label: .shareFolderEntries) { model.moveSelection(by: 1) }
             }
+        } else if let file = model.activeFile {
+            FileHints(model: model, file: file)
         } else if let entry = model.selectedEntry {
             KeyHint(key: "↑↓", action: .footerBrowse)
             if model.section == .otp {
@@ -224,6 +228,7 @@ struct FooterView: View {
             }
             KeyHintButton(key: "⌘E", label: .footerEdit) { model.beginEdit() }
             KeyHintButton(key: "⌘⌫", label: .footerDelete) { model.askDelete() }
+            FilesHint(model: model)
             backToHealth
             KeyHintButton(key: "⌘D", label: .favoritesKey) { model.toggleFavorite() }
         } else {

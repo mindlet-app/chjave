@@ -8,6 +8,7 @@ enum ChangeSentence {
     static func text(of commit: Commit, change: Change, isMine: Bool) -> String {
         let name = Formats.name(of: commit.author)
         let fields = ListFormatter.localizedString(byJoining: change.fields.compactMap(Self.field))
+        let files = ListFormatter.localizedString(byJoining: change.fields)
         let resource: LocalizedStringResource
         switch (change.kind, isMine) {
         case (.added, true): resource = .journalYouAdded(path: change.path)
@@ -45,6 +46,16 @@ enum ChangeSentence {
         case (.joined, false): resource = .journalOtherJoined(name: name, folder: change.path)
         case (.left, true): resource = .journalYouLeft(folder: change.path)
         case (.left, false): resource = .journalOtherLeft(name: name, folder: change.path)
+        case (.fileAdded, true): resource = .journalYouFileAdded(files: files, path: change.path)
+        case (.fileAdded, false): resource = .journalOtherFileAdded(name: name, files: files, path: change.path)
+        case (.fileReplaced, true): resource = .journalYouFileReplaced(files: files, path: change.path)
+        case (.fileReplaced, false): resource = .journalOtherFileReplaced(name: name, files: files, path: change.path)
+        case (.fileRemoved, true): resource = .journalYouFileRemoved(files: files, path: change.path)
+        case (.fileRemoved, false): resource = .journalOtherFileRemoved(name: name, files: files, path: change.path)
+        case (.fileRenamed, true):
+            resource = .journalYouFileRenamed(previous: change.previous, file: files, path: change.path)
+        case (.fileRenamed, false):
+            resource = .journalOtherFileRenamed(name: name, previous: change.previous, file: files, path: change.path)
         case (.other, _): return commit.message.split(separator: "\n").first.map(String.init) ?? ""
         }
         return String(localized: resource)
@@ -66,5 +77,12 @@ enum ChangeSentence {
         case "expires": String(localized: .journalFieldExpires)
         default: nil
         }
+    }
+}
+
+extension Change {
+    /// True when a file of the entry changed, and not the entry.
+    var isAboutFiles: Bool {
+        [.fileAdded, .fileReplaced, .fileRemoved, .fileRenamed].contains(kind)
     }
 }

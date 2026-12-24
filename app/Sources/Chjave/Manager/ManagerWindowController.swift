@@ -108,6 +108,7 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
         // A picture of a QR code, pasted into a form.
         window.onRawKey = { [model] event in model.pasteQrKey(event) }
         window.contentView = NSHostingView(rootView: ManagerView(model: model))
+        model.files.previewer.join(window)
         window.setContentSize(NSSize(width: 1180, height: 721))
         window.center()
         window.setFrameAutosaveName("manager")
@@ -145,6 +146,7 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         services.clipboard.isShownInWindow = false
         model.keyChanged(false)
+        model.files.closePreview()
         if let window { Foreground.closed(window) }
     }
 
@@ -154,6 +156,7 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
         private func registerForDebug(_ window: NSWindow) {
             let model = model
             DebugDriver.windows["manager"] = window
+            FilesDebug.register(model)
             DebugDriver.commands["select"] = { model.select($0) }
             // The name field of the entry being edited: the driver cannot type "/" in it.
             DebugDriver.commands["form-path"] = { model.form?.path = $0 }

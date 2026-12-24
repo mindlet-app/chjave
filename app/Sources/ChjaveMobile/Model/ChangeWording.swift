@@ -34,9 +34,22 @@ func sentence(for commit: Commit) -> String {
         return String(localized: "\(change.previous.isEmpty ? commit.author : change.previous) joined")
     case .left:
         return String(localized: "Taken off a device")
+    case .fileAdded:
+        return String(localized: "Added \(names(of: change))")
+    case .fileReplaced:
+        return String(localized: "Replaced \(names(of: change))")
+    case .fileRemoved:
+        return String(localized: "Deleted \(names(of: change))")
+    case .fileRenamed:
+        return String(localized: "Renamed \(change.previous) to \(names(of: change))")
     case .other:
         return commit.message.split(separator: "\n").first.map(String.init) ?? ""
     }
+}
+
+/// The files a change is about: "contract.pdf and codes.txt".
+private func names(of change: Change) -> String {
+    change.fields.formatted(.list(type: .and))
 }
 
 /// The entry a change is about, when the sentence needs it said.

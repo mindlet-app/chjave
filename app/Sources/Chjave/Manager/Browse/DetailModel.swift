@@ -19,6 +19,8 @@ final class DetailModel {
     /// The changes of this entry, newest first. Their count is its number
     /// of versions.
     private(set) var versions: [Commit] = []
+    /// The last change of the entry or of its files.
+    private(set) var lastChange: Commit?
     /// The people the entry is encrypted for.
     private(set) var readers: [KeyInfo] = []
     /// The name Git gives your own changes, to write "you" in their place.
@@ -54,6 +56,7 @@ final class DetailModel {
         hide()
         if entry?.path != self.entry?.path {
             versions = []
+            lastChange = nil
             readers = []
         }
         self.entry = entry
@@ -78,11 +81,13 @@ final class DetailModel {
                 guard !Task.isCancelled else { return }
                 state = .failed(Failure(error))
             }
-            let versions = await vault.history(limit: 500, path: entry.path)
+            let changes = await vault.history(limit: 500, path: entry.path)
             let readers = await vault.readers(of: entry.path)
             let author = await vault.author()
             guard !Task.isCancelled else { return }
-            self.versions = versions
+            // A file that comes or goes is not a version of the entry.
+            versions = changes.filter { !describeChange(commit: $0).isAboutFiles }
+            lastChange = changes.first
             self.readers = readers
             self.author = author
         }

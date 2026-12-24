@@ -83,10 +83,12 @@ final class ManagerModel {
         case addSpace(AddSpaceModel)
         case invite(InviteModel)
         case leaveSpace(LeaveSpaceModel)
+        case file(FileSheet)
     }
 
     let services: Services
     let detail: DetailModel
+    let files: FilesModel
     let journal: JournalModel
     let setup: SetupModel
     let health: HealthModel
@@ -158,6 +160,7 @@ final class ManagerModel {
         health = HealthModel(vault: services.vault, setup: setup) { [services] in
             await services.lock.ensureUnlocked()
         }
+        files = FilesModel(vault: services.vault) { [services] in await services.lock.ensureUnlocked() }
         detail = DetailModel(vault: services.vault, settings: services.settings)
         // The detail decrypts through `read`, so what it learns is shared.
         detail.read = { [weak self] path in
@@ -265,6 +268,7 @@ final class ManagerModel {
         facts = [:]
         codesFailure = nil
         detail.show(nil)
+        files.forget()
         form = nil
         history = nil
         importing = nil
