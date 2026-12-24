@@ -4,6 +4,8 @@
 //! who each folder is encrypted for. If the folder is a Git repository,
 //! every change is committed.
 
+mod removal;
+
 use std::env;
 use std::fs;
 use std::io;

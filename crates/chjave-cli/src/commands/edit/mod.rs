@@ -141,9 +141,7 @@ pub fn run(ctx: &Ctx, args: &EditArgs) -> Outcome {
     let mut sent = false;
     let mut warning = None;
     if changed.is_empty() {
-        if !ctx.json {
-            ctx.err.line(Line::mark("·").text(m.edit_same(&args.path)));
-        }
+        ctx.err.line(Line::mark("·").text(m.edit_same(&args.path)));
     } else {
         store.update(&args.path, &new, &changed)?;
         ctx.remember(&args.path, &new, false);

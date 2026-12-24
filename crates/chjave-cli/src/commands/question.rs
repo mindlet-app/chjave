@@ -1,12 +1,32 @@
 //! One question at a time, in the flow of the terminal.
 //!
-//! Call these only when `Ctx::can_ask` says somebody is there to answer.
+//! Call these only when `Ctx::can_ask` says somebody is there to answer:
+//! [`confirm`] checks it by itself, and says what a script can do instead.
 
 use std::io::{self, BufRead, Write};
 
 use crate::context::Ctx;
 use crate::exit::{Exit, Failure};
 use crate::style::{Line, Paint, Role};
+
+/// Asks for a yes before something that cannot be taken lightly; no is the
+/// default. `yes` is the `--yes` of a script, which answers in advance.
+/// With nobody to answer and no `--yes`, nothing is done and the error says
+/// which option would.
+pub fn confirm(ctx: &Ctx, question: &str, yes: bool) -> Result<bool, Failure> {
+    if yes {
+        return Ok(true);
+    }
+    if !ctx.can_ask() {
+        return Err(Failure::Usage(ctx.m.needs_yes()));
+    }
+    ctx.err.blank();
+    let answer = ask_yes(ctx, question, false)?;
+    if !answer {
+        ctx.err.line(Line::new().dim(ctx.m.nothing_changed()));
+    }
+    Ok(answer)
+}
 
 /// Asks a yes-or-no question on the terminal. Enter alone takes the
 /// default, shown in capital in "[Y/n]".

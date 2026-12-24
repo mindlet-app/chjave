@@ -58,6 +58,8 @@ pub enum Kind {
     Places,
     /// What `--with` takes: the dev secrets, and the folders.
     With,
+    /// The entries, then the folders: what `mv` and `rm` take.
+    All,
 }
 
 impl Kind {
@@ -68,6 +70,7 @@ impl Kind {
             "folders" => Kind::Folders,
             "places" => Kind::Places,
             "with" => Kind::With,
+            "all" => Kind::All,
             _ => return None,
         })
     }
@@ -79,6 +82,7 @@ impl Kind {
             Kind::Folders => "folders",
             Kind::Places => "places",
             Kind::With => "with",
+            Kind::All => "all",
         }
     }
 }
@@ -169,6 +173,12 @@ pub fn candidates(
                 .collect()
         }
         Kind::Folders | Kind::Places => folders(m, store, word, kind == Kind::Places),
+        Kind::All => {
+            let mut found = candidates(m, clock, store, usage, Kind::Entries, word);
+            // With its slash, a folder is never taken for an entry.
+            found.extend(folders(m, store, word, true));
+            found
+        }
         Kind::With => {
             let entries = store.entries().unwrap_or_default();
             let dev: Vec<Entry> = entries
@@ -560,6 +570,8 @@ fn action(m: &Messages, command: &str, id: &str) -> String {
     match (command, id) {
         ("show" | "edit", "path") => " _chjave_ask entries".to_string(),
         ("otp", "path") => " _chjave_ask otp".to_string(),
+        ("mv", "from") | ("rm", "path") => " _chjave_ask all".to_string(),
+        ("mv", "to") => " _chjave_ask places".to_string(),
         ("ls", "folder") => " _chjave_ask folders".to_string(),
         ("add", "path") => " _chjave_ask places".to_string(),
         ("show", "field") => " _chjave_fields".to_string(),

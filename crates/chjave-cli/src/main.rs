@@ -120,6 +120,8 @@ fn run(ctx: &Ctx, cli: &Cli, command: &mut clap::Command) -> Outcome {
         Some(Command::Ls(args)) => commands::ls::run(ctx, args),
         Some(Command::Add(args)) => commands::add::run(ctx, args),
         Some(Command::Edit(args)) => commands::edit::run(ctx, args),
+        Some(Command::Mv(args)) => commands::mv::run(ctx, args),
+        Some(Command::Rm(args)) => commands::rm::run(ctx, args),
         Some(Command::Gen(args)) => commands::generate::run(ctx, args),
         Some(Command::Run(args)) => commands::run::run(ctx, args),
         Some(Command::Env(args)) => commands::env::run(ctx, args),

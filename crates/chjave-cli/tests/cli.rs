@@ -16,6 +16,12 @@
 
 #[path = "cli/edit.rs"]
 mod edit;
+#[path = "cli/mv.rs"]
+mod mv;
+#[path = "cli/people.rs"]
+mod people;
+#[path = "cli/rm.rs"]
+mod rm;
 
 use std::fs;
 use std::io::Write;
@@ -227,12 +233,14 @@ impl Sandbox {
 impl Drop for Sandbox {
     fn drop(&mut self) {
         // Each GnuPG home starts its own agent: stop it with the sandbox.
-        let _ = Command::new("gpgconf")
-            .arg("--homedir")
-            .arg(self.path("gnupg"))
-            .args(["--kill", "all"])
-            .stderr(Stdio::null())
-            .status();
+        for home in ["gnupg", people::HOME] {
+            let _ = Command::new("gpgconf")
+                .arg("--homedir")
+                .arg(self.path(home))
+                .args(["--kill", "all"])
+                .stderr(Stdio::null())
+                .status();
+        }
     }
 }
 
