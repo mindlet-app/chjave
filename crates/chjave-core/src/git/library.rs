@@ -295,9 +295,11 @@ impl Library {
             } else if on_disk.exists() {
                 index.add_path(&relative).map_err(git)?;
             } else {
-                // Gone: removed from the index, if it was ever there.
+                // Gone: removed from the index, if it was ever there, a file
+                // or a folder. By its exact name: a pattern ("wifi?.gpg")
+                // would take others with it.
                 let _ = index.remove_path(&relative);
-                let _ = index.remove_all([&relative], None);
+                let _ = index.remove_dir(&relative, 0);
             }
         }
         index.write().map_err(git)?;

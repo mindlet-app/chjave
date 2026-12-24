@@ -16,7 +16,7 @@ struct HistoryView: View {
         List {
             Section {
                 ForEach(Array(versions.enumerated()), id: \.element.commit.id) { index, version in
-                    NavigationLink(value: VersionRoute(path: path, version: version, number: versions.count - index, isCurrent: index == 0)) {
+                    NavigationLink(value: Route.version(VersionRoute(path: path, version: version, number: versions.count - index, isCurrent: index == 0))) {
                         row(version, number: versions.count - index, isCurrent: index == 0)
                     }
                     .listRowBackground(Color.paper)
@@ -53,9 +53,6 @@ struct HistoryView: View {
         }
         .navigationTitle("History")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(for: VersionRoute.self) { route in
-            VersionView(route: route)
-        }
         .task { await load() }
         .refreshable { await load() }
     }

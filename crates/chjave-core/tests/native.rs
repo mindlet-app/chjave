@@ -43,6 +43,9 @@ impl GpgHome {
             "pinentry-program /usr/bin/false\n",
         )
         .unwrap();
+        // Some Linux builds of GnuPG leave OCB packets off for new keys. They
+        // are the hard case for the iPhone: always tested.
+        fs::write(folder.join("gpg.conf"), "force-ocb\n").unwrap();
         Self(folder.to_path_buf())
     }
 
@@ -421,6 +424,22 @@ fn a_mac_and_an_iphone_share_a_store() {
     );
     assert_eq!(phone.read("archives/banque/qonto").unwrap(), qonto);
     assert!(!phone_root.join("banque").exists());
+
+    // --- a name that reads as a pattern takes nothing else with it
+    for name in ["wifi?", "wifi1", "wifi2"] {
+        let path = format!("archives/{name}");
+        phone.add(&path, &Secret::parse(name)).unwrap();
+    }
+    phone.remove("archives/wifi?").unwrap();
+    let tracked = git(&phone_root, &["ls-files", "archives"]);
+    assert_eq!(
+        tracked.lines().collect::<Vec<_>>(),
+        [
+            "archives/banque/qonto.gpg",
+            "archives/wifi1.gpg",
+            "archives/wifi2.gpg"
+        ]
+    );
 
     // --- moved into the shared folder: encrypted again for both readers.
     // Locked, it cannot be, and nothing moves.

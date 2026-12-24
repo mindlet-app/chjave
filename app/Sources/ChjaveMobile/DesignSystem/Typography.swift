@@ -28,6 +28,11 @@ struct SystemLabel: View {
         self.color = color
     }
 
+    init(text: Text, color: Color = .secondaryInk) {
+        self.text = text
+        self.color = color
+    }
+
     var body: some View {
         text
             .font(.mono(11))

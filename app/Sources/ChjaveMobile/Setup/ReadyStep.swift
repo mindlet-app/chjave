@@ -21,7 +21,7 @@ struct ReadyStep: View {
                 title: "Face ID",
                 detail: setup.faceIDSaved ? "Opens the vault." : "Off: the passphrase opens the vault."
             )
-            line(done: false, title: "Your key lives in two places", detail: "This Mac and this iPhone. Keep an offline backup all the same.")
+            line(done: false, title: "Your key lives in two places", detail: "Your Mac and this iPhone. Keep an offline backup all the same.")
         }
         Button("Open the vault", action: setup.finish)
             .buttonStyle(.chjave)

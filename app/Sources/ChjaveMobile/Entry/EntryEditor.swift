@@ -278,7 +278,7 @@ struct EntryEditor: View {
     /// The store's folders, and the one just named with « New folder… »,
     /// which exists only once the entry is saved.
     private var folderChoices: [String] {
-        let folders = vault.folders.map(\.name)
+        let folders = vault.folders
         guard !draft.folder.isEmpty, !folders.contains(draft.folder) else { return folders }
         return (folders + [draft.folder]).sorted()
     }

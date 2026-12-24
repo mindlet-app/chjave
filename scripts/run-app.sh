@@ -9,7 +9,7 @@ set -eu
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
-"$ROOT/scripts/build-core.sh"
+"$ROOT/scripts/build-core.sh" --mac
 
 cd "$ROOT/app"
 echo "Xcode project"

@@ -1,26 +1,30 @@
 import ChjaveCore
 import SwiftUI
 
-/// One line of the list: the name, the letters found underlined, the folder
-/// in mono capitals, 2FA when the entry has a code. A long press copies
-/// without opening; a swipe copies the password or the code.
+/// One line of the list: the name, the whole folder in mono capitals, 2FA
+/// when the entry has a code. The letters found by the search are underlined
+/// in both: ten entries can have the same name, the folder says which is
+/// which. A long press copies without opening; a swipe copies the password
+/// or the code.
 struct EntryRow: View {
     @Environment(VaultModel.self) private var vault
     @State private var failure: String?
     @State private var showsFailure = false
-    let entry: Entry
-    var positions: [UInt32] = []
+    let hit: SearchHit
     var showsFolder = true
+
+    private var entry: Entry { hit.entry }
 
     var body: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
-                name
+                marked(entry.name, found: hit.namePositions)
                     .font(.inter(17, weight: .semibold))
                     .foregroundStyle(.ink)
                     .lineLimit(1)
                 if showsFolder, !entry.folder.isEmpty {
-                    SystemLabel(verbatim: entry.folder)
+                    SystemLabel(text: marked(entry.folder, found: hit.folderPositions))
+                        .truncationMode(.head)
                 }
             }
             Spacer(minLength: 8)
@@ -52,13 +56,14 @@ struct EntryRow: View {
         }
     }
 
-    /// The name, with the letters the search found underlined.
-    private var name: Text {
-        guard !positions.isEmpty else { return Text(verbatim: entry.name) }
-        var styled = AttributedString(entry.name)
-        let found = Set(positions.map(Int.init))
-        for (offset, index) in styled.characters.indices.enumerated() where found.contains(offset) {
-            let next = styled.characters.index(after: index)
+    /// `text`, with the letters the search found underlined. The core counts
+    /// positions in Unicode scalars, hence `unicodeScalars`.
+    private func marked(_ text: String, found: [UInt32]) -> Text {
+        guard !found.isEmpty else { return Text(verbatim: text) }
+        let found = Set(found.map(Int.init))
+        var styled = AttributedString(text)
+        for (offset, index) in styled.unicodeScalars.indices.enumerated() where found.contains(offset) {
+            let next = styled.unicodeScalars.index(after: index)
             styled[index..<next].underlineStyle = .single
         }
         return Text(styled)
