@@ -38,7 +38,7 @@ final class Services {
         #if DEBUG
             // Automated checks copy into a private clipboard, not yours.
             if ProcessInfo.processInfo.environment["CHJAVE_PRIVATE_CLIPBOARD"] == "1" {
-                clipboard = ClipboardModel(pasteboard: NSPasteboard(name: .init("app.mindlet.chjave.debug")))
+                clipboard = ClipboardModel(pasteboard: NSPasteboard(name: .init(DebugDriver.channel)))
                 return
             }
         #endif

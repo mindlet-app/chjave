@@ -20416,6 +20416,57 @@
           }
         }
       }
+    },
+    "setup.store.invited": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Someone invited you to a shared folder? Create a new store: only you can open it. You join the folder right after, with “Add a space”."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On t’a invité dans un dossier partagé ? Crée un coffre neuf : personne d’autre ne peut l’ouvrir. Tu rejoins le dossier juste après, avec « Ajouter un espace »."
+          }
+        }
+      }
+    },
+    "empty.store.window": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add an entry, or join the folder someone shares with you: “Add a space”, on the left."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoute une entrée, ou rejoins le dossier qu’on te partage : « Ajouter un espace », à gauche."
+          }
+        }
+      }
+    },
+    "sidebar.sync.thisMac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "on this Mac"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sur ce Mac"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

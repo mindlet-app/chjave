@@ -2452,8 +2452,8 @@ impl Messages {
 
     pub fn doctor_never_sent(&self) -> &'static str {
         self.pick(
-            "The store was never sent to its remote.",
-            "Le coffre n'a jamais été envoyé vers son dépôt distant.",
+            "Never sent to its remote.",
+            "Jamais envoyé vers son dépôt distant.",
         )
     }
 

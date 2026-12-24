@@ -52,7 +52,7 @@ follow [Semantic Versioning](https://semver.org).
   GitHub, or an empty one elsewhere, and invites someone; `space join` answers the
   invitation and shows the fingerprint to read aloud; `space accept` lets them read once
   it was compared, never with `--yes` alone; `space leave` asks the repository first, and
-  `--force` is the way out when it is gone.
+  `--force` is the way out when it is gone. `chjave doctor` checks each space.
 - **Every command knows the spaces.** `log`, `status`, `sync` and `show` say which
   repository a change belongs to. `mv` between two of them says who will read, and that
   the old name stays in the first history. `rm -r` never deletes a space.
@@ -111,7 +111,8 @@ follow [Semantic Versioning](https://semver.org).
 - Names with accents, or with a space, were not read back from the history.
 - Removing or renaming an entry named like a pattern (`wifi?`) could take others with it.
 - Completion could offer the same folder twice.
-- The sync state in the quick search and the count above a list are no longer cut.
+- The sync state, in the quick search and under the sidebar, and the count above a list
+  are no longer cut.
 
 ## [0.4.0] - 2026-12-24
 

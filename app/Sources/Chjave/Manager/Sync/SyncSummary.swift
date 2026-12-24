@@ -16,7 +16,7 @@ struct SyncSummary {
         case .offline: .syncOffline
         case .conflict: .syncConflict
         case .failed: .syncFailed
-        case .localOnly: .syncLocalOnly
+        case .localOnly: .sidebarSyncThisMac
         }
     }
 
