@@ -11,6 +11,7 @@ pub mod error;
 mod files;
 pub mod generate;
 pub mod git;
+pub mod github;
 pub mod gpg;
 pub mod health;
 pub mod import;
@@ -20,6 +21,7 @@ pub mod otp;
 pub mod search;
 pub mod secret;
 pub mod share;
+pub mod space;
 #[cfg(feature = "native")]
 pub mod ssh;
 pub mod store;

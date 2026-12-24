@@ -14,6 +14,7 @@ use crate::error::{Error, Result};
 use crate::files::write_atomically;
 use crate::git::{Commit, Repository, Side};
 use crate::secret::Secret;
+use crate::space::{Space, full_name};
 use zeroize::Zeroizing;
 
 /// The keys a `.gpg-id` lists, without comments. None when there is no
@@ -102,7 +103,7 @@ fn walk(root: &Path, dir: &Path, entries: &mut Vec<String>) -> io::Result<()> {
 }
 
 /// Every file under `folder`, `.gpg-id` included, sorted. Skips `.git`.
-fn files_in(folder: &Path) -> io::Result<Vec<PathBuf>> {
+pub(crate) fn files_in(folder: &Path) -> io::Result<Vec<PathBuf>> {
     let mut files = Vec::new();
     let mut folders = vec![folder.to_path_buf()];
     while let Some(folder) = folders.pop() {
@@ -243,7 +244,7 @@ impl Store {
                 path: path.to_string(),
             });
         }
-        self.write(path, secret, &format!("Add {path}"))
+        self.write(path, secret, |name| format!("Add {name}"))
     }
 
     /// Adds many entries in one change: what an import from another
@@ -279,15 +280,19 @@ impl Store {
             }
         }
         let paths: Vec<&Path> = files.iter().map(PathBuf::as_path).collect();
-        let message = match entries.len() {
-            1 => format!("Add {}", entries[0].0),
-            count => format!("Import {count} entries"),
-        };
-        match self.repository() {
-            Ok(repository) => repository.commit(&paths, &message),
-            Err(Error::GitMissing) => Ok(()),
-            Err(error) => Err(error),
-        }
+        self.record(&paths, |space| match entries {
+            [(path, _)] => format!("Add {}", space.inside(path)),
+            _ => {
+                let here = entries.iter().filter(|(path, _)| space.owns(self, path));
+                match here.clone().count() {
+                    1 => {
+                        let path = here.map(|(path, _)| path.as_str()).next();
+                        format!("Add {}", space.inside(path.unwrap_or_default()))
+                    }
+                    count => format!("Import {count} entries"),
+                }
+            }
+        })
     }
 
     /// Adds a new entry whose text is kept exactly as given: a key file, a
@@ -298,7 +303,7 @@ impl Store {
                 path: path.to_string(),
             });
         }
-        self.write_text(path, text, &format!("Add {path}"))
+        self.write_text(path, text, |name| format!("Add {name}"))
     }
 
     /// Replaces the content of an entry. `changed` names the fields that
@@ -310,39 +315,27 @@ impl Store {
                 path: path.to_string(),
             });
         }
-        let message = if changed.is_empty() {
-            format!("Edit {path}")
-        } else {
-            format!("Edit {path}: {}", changed.join(", "))
-        };
-        self.write(path, secret, &message)
+        self.write(path, secret, |name| {
+            if changed.is_empty() {
+                format!("Edit {name}")
+            } else {
+                format!("Edit {name}: {}", changed.join(", "))
+            }
+        })
     }
 
     /// The versions of an entry, newest first: one per change, across its
     /// renames. Empty when the store has no history.
     pub fn versions(&self, path: &str) -> Result<Vec<Version>> {
-        let file = self.file(path)?;
-        let relative = file.strip_prefix(&self.root).unwrap_or(&file);
-        Ok(self
-            .repository()?
-            .versions(relative)?
-            .into_iter()
-            .map(|version| Version {
-                path: version
-                    .file
-                    .strip_suffix(".gpg")
-                    .unwrap_or(&version.file)
-                    .to_string(),
-                commit: version.commit,
-            })
-            .collect())
+        self.file(path)?;
+        self.versions_across(path)
     }
 
     /// Decrypts an entry as it was in a version. `path` is its name then.
     pub fn read_version(&self, path: &str, commit: &str) -> Result<Secret> {
         // Checks the name as for any entry: no way out of the store.
         self.file(path)?;
-        let encrypted = self.repository()?.file_at(commit, &format!("{path}.gpg"))?;
+        let encrypted = self.file_in_version(path, commit)?;
         let plaintext = self.backend.crypto.decrypt(&encrypted)?;
         Ok(Secret::parse(&String::from_utf8_lossy(&plaintext)))
     }
@@ -374,11 +367,9 @@ impl Store {
         }
         let changed = restored.changed_fields(&current);
         if !changed.is_empty() {
-            self.write(
-                path,
-                &restored,
-                &format!("Restore {path}: {}", changed.join(", ")),
-            )?;
+            self.write(path, &restored, |name| {
+                format!("Restore {name}: {}", changed.join(", "))
+            })?;
         }
         Ok(changed)
     }
@@ -386,28 +377,48 @@ impl Store {
     /// The entries this Mac and the remote both changed since the last
     /// sync, after a sync stopped on a conflict.
     pub fn conflicts(&self) -> Result<Vec<Conflict>> {
-        Ok(self
-            .repository()?
-            .conflicts()?
-            .into_iter()
-            .filter_map(|conflict| {
-                let path = conflict.file.strip_suffix(".gpg")?.to_string();
+        let mut found = Vec::new();
+        for space in self.spaces()? {
+            let conflicts = match space.repository.conflicts() {
+                // Nobody to disagree with.
+                Err(Error::NoRemote) => continue,
+                conflicts => conflicts?,
+            };
+            found.extend(conflicts.into_iter().filter_map(|conflict| {
+                let inside = conflict.file.strip_suffix(".gpg")?;
                 Some(Conflict {
-                    path,
+                    path: full_name(&space.folder, inside),
                     mine: conflict.mine,
                     theirs: conflict.theirs,
                     base: conflict.base,
                 })
-            })
-            .collect())
+            }));
+        }
+        Ok(found)
     }
 
     /// Settles a conflict: merges the remote's history with this Mac's,
     /// each conflicting entry written as chosen (None removes it), in one
     /// commit. The sync can then send it. Nothing is lost: both sides stay
     /// in the history. If anything is left unsettled, nothing changes.
+    ///
+    /// Each space is settled on its own: a choice about one does not wait
+    /// for another.
     pub fn settle(&self, choices: &[(String, Option<Secret>)]) -> Result<()> {
-        let repository = self.repository()?;
+        for space in self.spaces()? {
+            let here: Vec<&(String, Option<Secret>)> = choices
+                .iter()
+                .filter(|(path, _)| space.owns(self, path))
+                .collect();
+            if !here.is_empty() {
+                self.settle_in(&space, &here)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn settle_in(&self, space: &Space, choices: &[&(String, Option<Secret>)]) -> Result<()> {
+        let repository = &space.repository;
         repository.begin_merge()?;
         let settled = (|| {
             for (path, secret) in choices {
@@ -427,7 +438,7 @@ impl Store {
                     }
                 }
             }
-            let names: Vec<&str> = choices.iter().map(|(path, _)| path.as_str()).collect();
+            let names: Vec<&str> = choices.iter().map(|(path, _)| space.inside(path)).collect();
             repository.finish_merge(&format!("Settle {}", names.join(", ")))
         })();
         if settled.is_err() {
@@ -446,7 +457,7 @@ impl Store {
         }
         fs::remove_file(&file)?;
         self.prune(&file);
-        self.commit(&file, &format!("Remove {path}"))
+        self.record(&[&file], |space| format!("Remove {}", space.inside(path)))
     }
 
     /// Gives an entry another name, in the same folder or another one, as
@@ -484,12 +495,20 @@ impl Store {
             fs::remove_file(&source)?;
         }
         self.prune(&source);
-        // The message `pass mv` writes, without its final dot.
-        let message = format!("Rename {from} to {to}");
-        match self.repository() {
-            Ok(repository) => repository.commit(&[&source, &target], &message),
-            Err(Error::GitMissing) => Ok(()),
-            Err(error) => Err(error),
+        self.record(&[&source, &target], |space| {
+            self.rename_message(space, from, to)
+        })
+    }
+
+    /// The message `pass mv` writes, without its final dot. When a name
+    /// leaves a space for another, each says only what it sees: a shared
+    /// folder never learns where an entry came from.
+    fn rename_message(&self, space: &Space, from: &str, to: &str) -> String {
+        let (before, after) = (space.inside(from), space.inside(to));
+        match (space.owns(self, from), space.owns(self, to)) {
+            (true, false) => format!("Remove {before}"),
+            (false, true) => format!("Add {after}"),
+            _ => format!("Rename {before} to {after}"),
         }
     }
 
@@ -524,6 +543,28 @@ impl Store {
         // A folder cannot go inside itself.
         if target.starts_with(&source) {
             return Err(invalid(to));
+        }
+        let spaces = self.space_folders()?;
+        if spaces.iter().any(|space| space == from) {
+            // A shared folder moves with its repository. What it holds
+            // keeps its names there, and its readers.
+            let entries = self.entries()?;
+            self.move_space(from, to)?;
+            return Ok(entries
+                .into_iter()
+                .filter_map(|entry| {
+                    let inside = entry.path.strip_prefix(from)?.strip_prefix('/')?;
+                    Some((entry.path.clone(), format!("{to}/{inside}")))
+                })
+                .collect());
+        }
+        if spaces
+            .iter()
+            .any(|space| space.starts_with(&format!("{from}/")))
+        {
+            return Err(Error::SpaceOverlap {
+                path: from.to_string(),
+            });
         }
 
         // What moves: every file, `.gpg-id` included, and for an entry whose
@@ -628,12 +669,7 @@ impl Store {
             .filter(|step| step.is_kept)
             .flat_map(|step| [step.before.as_path(), step.after.as_path()])
             .collect();
-        // The message `pass mv` writes for a folder, without its final dot.
-        let committed = match self.repository() {
-            Ok(repository) => repository.commit(&paths, &format!("Rename {from} to {to}")),
-            Err(Error::GitMissing) => Ok(()),
-            Err(error) => Err(error),
-        };
+        let committed = self.record(&paths, |space| self.rename_message(space, from, to));
         if let Err(error) = committed {
             undo(moves.len());
             return Err(error);
@@ -643,7 +679,7 @@ impl Store {
 
     /// Removes the folders a deleted or moved `file` left empty, up to the
     /// root. A folder that still holds anything, `.gpg-id` included, stays.
-    fn prune(&self, file: &Path) {
+    pub(crate) fn prune(&self, file: &Path) {
         let mut folder = file.parent();
         while let Some(current) = folder
             && current != self.root
@@ -700,7 +736,15 @@ impl Store {
     /// Everything is decrypted in memory first: if one entry cannot be,
     /// nothing changes. If writing fails halfway, the previous files come
     /// back.
-    pub fn reencrypt(&self, folder: &str, recipients: &[String], message: &str) -> Result<usize> {
+    ///
+    /// `also` are files changed for the same reason, recorded with the rest.
+    pub(crate) fn reencrypt(
+        &self,
+        folder: &str,
+        recipients: &[String],
+        also: &[PathBuf],
+        message: impl Fn(&Space) -> String,
+    ) -> Result<usize> {
         if recipients.is_empty() {
             return Err(Error::NoRecipients);
         }
@@ -755,11 +799,8 @@ impl Store {
         }
         let mut paths: Vec<&Path> = vec![id_file.as_path()];
         paths.extend(affected.iter().map(|(file, _, _)| file.as_path()));
-        let committed = match self.repository() {
-            Ok(repository) => repository.commit(&paths, message),
-            Err(Error::GitMissing) => Ok(()),
-            Err(error) => Err(error),
-        };
+        paths.extend(also.iter().map(PathBuf::as_path));
+        let committed = self.record(&paths, message);
         if let Err(error) = committed {
             restore(affected.len());
             return Err(error);
@@ -793,6 +834,31 @@ impl Store {
         Ok(file.with_extension(""))
     }
 
+    /// The folder `folder` of the store on disk, its name checked. "" is
+    /// refused: the store is not one of its folders.
+    pub(crate) fn checked_directory(&self, folder: &str) -> Result<PathBuf> {
+        if folder.trim_matches('/').is_empty() {
+            return Err(Error::InvalidName {
+                path: folder.to_string(),
+            });
+        }
+        self.folder_path(folder)
+    }
+
+    /// The same for a folder already known to be in the store.
+    pub(crate) fn directory(&self, folder: &str) -> PathBuf {
+        if folder.is_empty() {
+            self.root.clone()
+        } else {
+            self.root.join(folder)
+        }
+    }
+
+    /// Where `file` is in the store: "acme/clients/ovh.gpg".
+    pub(crate) fn name_of(&self, file: &Path) -> String {
+        self.relative(file)
+    }
+
     fn relative(&self, folder: &Path) -> String {
         folder
             .strip_prefix(&self.root)
@@ -800,7 +866,8 @@ impl Store {
             .unwrap_or_default()
     }
 
-    /// The Git side of the store.
+    /// The repository of the store itself. Its folders may have their own:
+    /// see [`Store::space_of`].
     pub fn repository(&self) -> Result<Repository> {
         self.backend.repository(&self.root)
     }
@@ -817,28 +884,19 @@ impl Store {
         write_atomically(file, &ciphertext)
     }
 
-    fn write(&self, path: &str, secret: &Secret, message: &str) -> Result<()> {
+    /// `message` is given the name of the entry in its own repository.
+    fn write(&self, path: &str, secret: &Secret, message: impl Fn(&str) -> String) -> Result<()> {
         self.write_text(path, &secret.to_text(), message)
     }
 
-    fn write_text(&self, path: &str, text: &str, message: &str) -> Result<()> {
+    fn write_text(&self, path: &str, text: &str, message: impl Fn(&str) -> String) -> Result<()> {
         let file = self.file(path)?;
         let recipients = self.recipients(path)?;
         if let Some(folder) = file.parent() {
             fs::create_dir_all(folder)?;
         }
         self.encrypt_to(&file, text.as_bytes(), &recipients)?;
-        self.commit(&file, message)
-    }
-
-    /// Commits a change, when the store is a repository and Git is there.
-    /// A store without Git is still a store.
-    fn commit(&self, file: &Path, message: &str) -> Result<()> {
-        match self.repository() {
-            Ok(repository) => repository.commit(&[file], message),
-            Err(Error::GitMissing) => Ok(()),
-            Err(error) => Err(error),
-        }
+        self.record(&[&file], |space| message(space.inside(path)))
     }
 
     /// The file that holds `path`, after checking the name cannot escape

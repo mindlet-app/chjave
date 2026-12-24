@@ -12,6 +12,7 @@ use crate::Result;
 use crate::change::{Change, Kind};
 use crate::generate::estimate_entropy;
 use crate::gpg::{Gpg, Key};
+use crate::space::full_name;
 use crate::store::Store;
 
 /// Two years: past that, a password is "old". Only a tip: changing a good
@@ -141,35 +142,53 @@ pub fn audit(store: &Store, now: u64) -> Result<Audit> {
         .reused
         .sort_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
 
-    if let Ok(repository) = store.repository()
-        && let Ok(touched) = repository.touched()
-    {
-        // Newest first: a path named twice keeps the latest removal.
-        for (commit, paths) in repository.unshared().unwrap_or_default() {
-            let person = Change::read(&commit.message).previous;
-            for path in paths {
-                let changed_since =
-                    password_changed(&touched, &path).is_some_and(|date| date > commit.date);
-                let known = audit.to_change.iter().any(|item| item.path == path);
-                if !changed_since && !known && entries.iter().any(|entry| entry.path == path) {
-                    audit.to_change.push(ToChange {
-                        path,
-                        person: person.clone(),
-                        since: commit.date,
-                    });
-                }
-            }
-        }
-        audit.to_change.sort_by(|a, b| a.path.cmp(&b.path));
-        for path in dated {
-            if let Some(since) = password_changed(&touched, &path)
-                && now.saturating_sub(since) > OLD_AFTER
-            {
-                audit.old.push(Aged { path, since });
-            }
-        }
-        audit.old.sort_by_key(|aged| aged.since);
+    // One time line for every repository, with the names the store uses: an
+    // entry may have been written in the store, then in a shared folder.
+    let mut touched = Vec::new();
+    let mut unshared = Vec::new();
+    for space in store.spaces().unwrap_or_default() {
+        let named = |paths: Vec<String>| -> Vec<String> {
+            paths
+                .iter()
+                .map(|path| full_name(&space.folder, path))
+                .collect()
+        };
+        let of_space = |events: Vec<(crate::git::Commit, Vec<String>)>| {
+            events
+                .into_iter()
+                .map(|(commit, paths)| (commit, named(paths)))
+                .collect::<Vec<_>>()
+        };
+        touched.extend(of_space(space.repository.touched().unwrap_or_default()));
+        unshared.extend(of_space(space.repository.unshared().unwrap_or_default()));
     }
+    // Newest first: a path named twice keeps the latest removal.
+    touched.sort_by_key(|(commit, _)| std::cmp::Reverse(commit.date));
+    unshared.sort_by_key(|(commit, _)| std::cmp::Reverse(commit.date));
+    for (commit, paths) in unshared {
+        let person = Change::read(&commit.message).previous;
+        for path in paths {
+            let changed_since =
+                password_changed(&touched, &path).is_some_and(|date| date > commit.date);
+            let known = audit.to_change.iter().any(|item| item.path == path);
+            if !changed_since && !known && entries.iter().any(|entry| entry.path == path) {
+                audit.to_change.push(ToChange {
+                    path,
+                    person: person.clone(),
+                    since: commit.date,
+                });
+            }
+        }
+    }
+    for path in dated {
+        if let Some(since) = password_changed(&touched, &path)
+            && now.saturating_sub(since) > OLD_AFTER
+        {
+            audit.old.push(Aged { path, since });
+        }
+    }
+    audit.to_change.sort_by(|a, b| a.path.cmp(&b.path));
+    audit.old.sort_by_key(|aged| aged.since);
 
     let gpg = Gpg::find().ok();
     audit.keys = recipients

@@ -188,6 +188,23 @@ impl Repository {
         dispatch!(self.commit(paths, message))
     }
 
+    /// Stops following `folder`, whose files stay on disk, and records it
+    /// with the changes of `paths` in one commit.
+    pub fn forget(&self, folder: &str, paths: &[&Path], message: &str) -> Result<()> {
+        dispatch!(self.forget(folder, paths, message))
+    }
+
+    /// Links the repository to the empty one at `url`, and sends everything
+    /// there. If that fails, it is not linked.
+    pub fn connect(&self, url: &str) -> Result<()> {
+        dispatch!(self.connect(url))
+    }
+
+    /// Keeps a setting in this repository alone: "credential.helper".
+    pub fn configure(&self, name: &str, value: &str) -> Result<()> {
+        dispatch!(self.configure(name, value))
+    }
+
     /// Receives what the remote has, then sends what it lacks.
     pub fn sync(&self) -> Result<SyncReport> {
         dispatch!(self.sync())

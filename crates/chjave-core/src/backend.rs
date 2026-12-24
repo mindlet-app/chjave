@@ -56,6 +56,19 @@ impl Backend {
     }
 }
 
+impl Backend {
+    /// Copies the repository at `url` into `destination`.
+    pub fn clone_repository(&self, url: &str, destination: &Path) -> Result<Repository> {
+        match &self.git {
+            GitEngine::Program => Repository::clone_from(url, destination),
+            #[cfg(feature = "native")]
+            GitEngine::Library(access) => {
+                Repository::clone_with(url, destination, Arc::clone(access))
+            }
+        }
+    }
+}
+
 impl Default for Backend {
     fn default() -> Self {
         Self::programs()

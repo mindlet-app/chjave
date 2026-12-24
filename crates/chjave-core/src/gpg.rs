@@ -340,6 +340,12 @@ impl Gpg {
     /// Writes the public key `fingerprint` to `file`, as text. It opens
     /// nothing: it is what someone needs to share a folder with its owner.
     pub fn export_public_key(&self, fingerprint: &str, file: &Path) -> Result<()> {
+        fs::write(file, self.public_key_text(fingerprint)?)?;
+        Ok(())
+    }
+
+    /// The public key `fingerprint`, as text.
+    pub fn public_key_text(&self, fingerprint: &str) -> Result<Vec<u8>> {
         let output = self
             .command()
             .args([
@@ -357,8 +363,7 @@ impl Gpg {
                 key: fingerprint.to_string(),
             });
         }
-        fs::write(file, &output.stdout)?;
-        Ok(())
+        Ok(output.stdout)
     }
 
     /// Reads keys from a backup file into GnuPG. Returns the key pairs it

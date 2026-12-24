@@ -219,6 +219,66 @@ impl Library {
         Ok(status)
     }
 
+    pub fn forget(&self, folder: &str, paths: &[&Path], message: &str) -> Result<()> {
+        let repository = self.open()?;
+        let mut index = repository.index().map_err(git)?;
+        index.remove_dir(Path::new(folder), 0).map_err(git)?;
+        index.write().map_err(git)?;
+        self.commit(paths, message)
+    }
+
+    pub fn connect(&self, url: &str) -> Result<()> {
+        let repository = self.open()?;
+        let branch = branch_name(&repository).unwrap_or_else(|| "main".to_string());
+        let before = repository
+            .find_remote("origin")
+            .ok()
+            .and_then(|remote| remote.url().ok().map(str::to_string));
+        let _ = repository.remote_delete("origin");
+        repository.remote("origin", url).map_err(git)?;
+        let linked = (|| {
+            self.fetch(&repository)?;
+            let has_branch = repository
+                .branches(Some(BranchType::Remote))
+                .map_err(git)?
+                .next()
+                .is_some();
+            if has_branch {
+                return Err(Error::RemoteNotEmpty);
+            }
+            let mut config = repository.config().map_err(git)?;
+            let merge = format!("refs/heads/{branch}");
+            config
+                .set_str(&format!("branch.{branch}.remote"), "origin")
+                .map_err(git)?;
+            config
+                .set_str(&format!("branch.{branch}.merge"), &merge)
+                .map_err(git)?;
+            let tracked = Upstream {
+                short: format!("origin/{branch}"),
+                reference: format!("refs/remotes/origin/{branch}"),
+                merge,
+                target: None,
+            };
+            self.push(&repository, &tracked)?;
+            self.fetch(&repository)
+        })();
+        if linked.is_err() {
+            let _ = repository.remote_delete("origin");
+            if let Some(before) = before {
+                let _ = repository.remote("origin", &before);
+            }
+        }
+        linked
+    }
+
+    pub fn configure(&self, name: &str, value: &str) -> Result<()> {
+        self.open()?
+            .config()
+            .and_then(|mut config| config.set_str(name, value))
+            .map_err(git)
+    }
+
     pub fn commit(&self, paths: &[&Path], message: &str) -> Result<()> {
         if !self.exists() {
             return Ok(());

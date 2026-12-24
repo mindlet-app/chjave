@@ -8,8 +8,12 @@
 //! takes them off names the passwords to change, and the health check
 //! follows them until they are.
 
+use std::fs;
+use std::path::Path;
+
 use crate::Result;
 use crate::error::Error;
+use crate::files::write_atomically;
 use crate::gpg::{Gpg, Key};
 use crate::store::Store;
 
@@ -110,8 +114,20 @@ pub fn add(
         return Ok(0);
     }
     recipients.push(key.fingerprint.clone());
-    let message = format!("Share {} with {}", folder_word(folder), key.name());
-    store.reencrypt(folder, &recipients, &message)
+    // In a folder with its own repository, the key goes with it: the others
+    // need it to write, and find it there.
+    let mut also = Vec::new();
+    if let Some(space) = space_deciding(store, folder)? {
+        let file = store.space_key_file(&space, &key.fingerprint)?;
+        if !file.exists() {
+            write_key(&file, &gpg.public_key_text(&key.fingerprint)?)?;
+            also.push(file);
+        }
+    }
+    store.reencrypt(folder, &recipients, &also, |space| {
+        let folder = folder_word(space.inside(folder.trim_matches('/')));
+        format!("Share {folder} with {}", key.name())
+    })
 }
 
 /// Takes `recipient` (as written in `.gpg-id`) off `folder`, then encrypts
@@ -142,16 +158,120 @@ pub fn remove(
         .map(|key| key.name().to_string())
         .filter(|name| !name.is_empty())
         .unwrap_or_else(|| recipient.to_string());
-    let mut message = format!("Unshare {} from {name}", folder_word(folder));
-    if !to_change.is_empty() {
-        message.push_str("\n\n");
-        let lines: Vec<String> = to_change
-            .iter()
-            .map(|path| format!("Change {path}"))
-            .collect();
-        message.push_str(&lines.join("\n"));
+    let mut also = Vec::new();
+    if let (Some(space), Some(key)) = (space_deciding(store, folder)?, gpg.public_key(recipient)) {
+        let file = store.space_key_file(&space, &key.fingerprint)?;
+        if fs::remove_file(&file).is_ok() {
+            also.push(file);
+        }
     }
-    store.reencrypt(folder, &remaining, &message)
+    store.reencrypt(folder, &remaining, &also, |space| {
+        let folder = folder_word(space.inside(folder.trim_matches('/')));
+        let mut message = format!("Unshare {folder} from {name}");
+        if !to_change.is_empty() {
+            message.push('\n');
+        }
+        for path in to_change {
+            message.push_str(&format!("\nChange {}", space.inside(path)));
+        }
+        message
+    })
+}
+
+/// The folder with its own repository that `folder` is, if it is one. A
+/// folder inside it may have other readers: its keys are not everyone's.
+fn space_deciding(store: &Store, folder: &str) -> Result<Option<String>> {
+    let folder = folder.trim_matches('/');
+    let space = store.space_of(folder)?;
+    Ok((!space.is_store() && space.folder == folder).then_some(space.folder))
+}
+
+fn write_key(file: &Path, key: &[u8]) -> Result<()> {
+    if let Some(parent) = file.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    write_atomically(file, key)
+}
+
+/// A key found in a shared folder that its list does not name: someone who
+/// joined it and asks to read it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Request {
+    pub key: Key,
+    /// The exported key, to give to [`add`] once its fingerprint is read
+    /// aloud by its owner.
+    pub data: Vec<u8>,
+}
+
+/// Who asks to read the shared folder `folder`.
+pub fn requests(store: &Store, gpg: &Gpg, folder: &str) -> Result<Vec<Request>> {
+    let (_, recipients) = store.folder_recipients(folder)?;
+    let known: Vec<String> = recipients
+        .iter()
+        .map(|recipient| {
+            gpg.public_key(recipient)
+                .map_or_else(|| recipient.clone(), |key| key.fingerprint)
+        })
+        .collect();
+    Ok(carried(store, gpg, folder)?
+        .into_iter()
+        .filter(|request| !known.iter().any(|known| names(known, &request.key)))
+        .collect())
+}
+
+/// The keys a shared folder carries for people already in its list, but
+/// that GnuPG does not have here yet: what is missing to write in it. Each
+/// is to be checked with its owner, then given to [`add`].
+pub fn to_check(store: &Store, gpg: &Gpg, folder: &str) -> Result<Vec<Request>> {
+    let (_, recipients) = store.folder_recipients(folder)?;
+    Ok(carried(store, gpg, folder)?
+        .into_iter()
+        .filter(|request| {
+            recipients
+                .iter()
+                .any(|recipient| names(recipient, &request.key))
+                && gpg.public_key(&request.key.fingerprint).is_none()
+        })
+        .collect())
+}
+
+/// Leaves your public key in a shared folder: how you ask to read it, or,
+/// if you already do, how the others get what they need to write for you.
+/// Returns false when it was already there. Send it with a sync.
+pub fn leave_key(store: &Store, gpg: &Gpg, folder: &str, fingerprint: &str) -> Result<bool> {
+    if store.space_key_file(folder, fingerprint)?.exists() {
+        return Ok(false);
+    }
+    let key = gpg
+        .public_key(fingerprint)
+        .ok_or_else(|| Error::KeyMissing {
+            key: fingerprint.to_string(),
+        })?;
+    let text = gpg.public_key_text(&key.fingerprint)?;
+    let message = format!("Leave the public key of {}", key.name());
+    store.put_space_key(folder, &key.fingerprint, &text, &message)?;
+    Ok(true)
+}
+
+fn carried(store: &Store, gpg: &Gpg, folder: &str) -> Result<Vec<Request>> {
+    Ok(store
+        .space_keys(folder)?
+        .into_iter()
+        .filter_map(|data| {
+            // One key per file: what cannot be read is nobody's request.
+            let [key] = <[Key; 1]>::try_from(gpg.read_keys(&data).ok()?).ok()?;
+            Some(Request { key, data })
+        })
+        .collect())
+}
+
+/// Whether `recipient`, as written in `.gpg-id`, is this key: a fingerprint
+/// or the end of one, or its address.
+fn names(recipient: &str, key: &Key) -> bool {
+    let id = recipient.trim_start_matches("0x").to_uppercase();
+    let is_id = id.len() >= 16 && id.chars().all(|c| c.is_ascii_hexdigit());
+    (is_id && key.fingerprint.to_uppercase().ends_with(&id))
+        || (!key.email().is_empty() && key.email().eq_ignore_ascii_case(recipient))
 }
 
 /// How a folder is written in a commit message: "/" for the root.

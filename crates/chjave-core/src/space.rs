@@ -1,0 +1,653 @@
+//! Spaces: several Git repositories in one store.
+//!
+//! `pass` lets a folder of the store be a repository of its own: what
+//! changes under it is committed there, and nowhere else. Chjave calls such
+//! a folder a space. It is how a team shares `acme/` while each person
+//! keeps the rest to themselves: whoever reaches the repository of a space
+//! sees the names in that folder, not those of the store around it.
+//!
+//! The store itself is the first space, named "". The others are folders
+//! that hold a `.git`; the repository of the store ignores them. A space
+//! knows its entries by their name inside it ("clients/ovh"), because each
+//! person may have put it in another folder: its commits are written that
+//! way, and read back with the folder in front.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use crate::change::{Change, Kind};
+use crate::error::{Error, Result};
+use crate::files::write_atomically;
+use crate::git::{Commit, Repository, SyncReport, SyncStatus};
+use crate::store::{Store, files_in};
+
+/// The message of the first commit of a space. Its content is the one the
+/// store had: the history of an entry skips it.
+const FIRST_MESSAGE: &str = "Create the shared folder";
+
+/// Where a space keeps the public keys of its people, so that nobody has to
+/// send a file: hidden, so `pass` does not take it for a folder of entries.
+const KEYS_FOLDER: &str = ".public-keys";
+
+/// A repository of the store.
+#[derive(Debug, Clone)]
+pub struct Space {
+    /// The folder: "acme". "" is the store itself.
+    pub folder: String,
+    pub repository: Repository,
+}
+
+/// A change, and the space it was made in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Event {
+    pub space: String,
+    pub commit: Commit,
+}
+
+impl Space {
+    /// The store itself, not one of its folders.
+    pub fn is_store(&self) -> bool {
+        self.folder.is_empty()
+    }
+
+    /// The name this space knows `path` by: "clients/ovh" for
+    /// "acme/clients/ovh". "" for the folder of the space.
+    pub fn inside<'a>(&self, path: &'a str) -> &'a str {
+        if self.is_store() {
+            return path;
+        }
+        path.strip_prefix(&self.folder)
+            .map_or(path, |rest| rest.trim_start_matches('/'))
+    }
+
+    /// True when `path` is kept in the history of this space, and not in
+    /// that of a folder further in.
+    pub(crate) fn owns(&self, store: &Store, path: &str) -> bool {
+        store
+            .space_of(path)
+            .is_ok_and(|space| space.folder == self.folder)
+    }
+
+    /// True when `path`, an entry or a folder, belongs to the folder of
+    /// this space.
+    fn holds(&self, path: &str) -> bool {
+        self.is_store()
+            || path
+                .strip_prefix(&self.folder)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    }
+}
+
+/// The name in the store of what `space` calls `inside`.
+pub fn full_name(space: &str, inside: &str) -> String {
+    match (space.is_empty(), inside.is_empty() || inside == "/") {
+        (true, _) => inside.to_string(),
+        (false, true) => space.to_string(),
+        (false, false) => format!("{space}/{inside}"),
+    }
+}
+
+impl Event {
+    /// What the change did, with the names the store uses.
+    pub fn change(&self) -> Change {
+        let mut change = Change::read(&self.commit.message);
+        if self.space.is_empty() {
+            return change;
+        }
+        match change.kind {
+            // A number, or nothing.
+            Kind::Imported | Kind::Other => {}
+            Kind::Settled => {
+                let names: Vec<String> = change
+                    .path
+                    .split(", ")
+                    .map(|path| full_name(&self.space, path))
+                    .collect();
+                change.path = names.join(", ");
+            }
+            Kind::Renamed => {
+                change.path = full_name(&self.space, &change.path);
+                change.previous = full_name(&self.space, &change.previous);
+            }
+            Kind::Added
+            | Kind::Edited
+            | Kind::Removed
+            | Kind::Restored
+            | Kind::Shared
+            | Kind::Unshared => change.path = full_name(&self.space, &change.path),
+        }
+        change
+    }
+}
+
+impl Store {
+    /// Every space: the store, then its folders with a repository, sorted.
+    pub fn spaces(&self) -> Result<Vec<Space>> {
+        let mut folders = vec![String::new()];
+        folders.extend(self.space_folders()?);
+        folders
+            .into_iter()
+            .map(|folder| {
+                Ok(Space {
+                    repository: self.backend().repository(&self.directory(&folder))?,
+                    folder,
+                })
+            })
+            .collect()
+    }
+
+    /// The folders with a repository of their own, sorted. Reads folders
+    /// only: Git is not needed.
+    pub fn space_folders(&self) -> Result<Vec<String>> {
+        let mut found = Vec::new();
+        let mut folders = vec![String::new()];
+        while let Some(folder) = folders.pop() {
+            for item in fs::read_dir(self.directory(&folder))?.flatten() {
+                let name = item.file_name().to_string_lossy().into_owned();
+                if name.starts_with('.') || !item.path().is_dir() {
+                    continue;
+                }
+                let inside = full_name(&folder, &name);
+                if item.path().join(".git").exists() {
+                    // `pass` goes to the innermost repository; one level of
+                    // sharing is what a person can follow.
+                    found.push(inside);
+                } else {
+                    folders.push(inside);
+                }
+            }
+        }
+        found.sort();
+        Ok(found)
+    }
+
+    /// The space an entry or a folder belongs to, whether it exists yet or
+    /// not.
+    pub fn space_of(&self, path: &str) -> Result<Space> {
+        let path = path.trim_matches('/');
+        let mut found = String::new();
+        let mut current = String::new();
+        for part in path.split('/').filter(|part| !part.is_empty()) {
+            if !current.is_empty() {
+                current.push('/');
+            }
+            current.push_str(part);
+            if self.directory(&current).join(".git").exists() {
+                found.clone_from(&current);
+                break;
+            }
+        }
+        Ok(Space {
+            repository: self.backend().repository(&self.directory(&found))?,
+            folder: found,
+        })
+    }
+
+    /// Commits `files` in the space each belongs to. `message` is asked for
+    /// each space, to name things as that space knows them. A store without
+    /// Git is still a store: nothing happens.
+    pub(crate) fn record(&self, files: &[&Path], message: impl Fn(&Space) -> String) -> Result<()> {
+        let spaces = match self.spaces() {
+            Ok(spaces) => spaces,
+            Err(Error::GitMissing) => return Ok(()),
+            Err(error) => return Err(error),
+        };
+        let mut by_space: BTreeMap<usize, Vec<&Path>> = BTreeMap::new();
+        for file in files {
+            let name = self.name_of(file);
+            // The store holds everything: the folder that holds it too wins.
+            let index = spaces
+                .iter()
+                .enumerate()
+                .skip(1)
+                .find(|(_, space)| space.holds(&name))
+                .map_or(0, |(index, _)| index);
+            by_space.entry(index).or_default().push(file);
+        }
+        // The spaces first, the store last: when an entry leaves the store
+        // for a space, it is safe there before it is gone from here.
+        for (index, files) in by_space.into_iter().rev() {
+            let space = &spaces[index];
+            space.repository.commit(&files, &message(space))?;
+        }
+        Ok(())
+    }
+
+    /// Exchanges every space with its remote. One that fails does not keep
+    /// the others waiting: each has its own result. Those without a remote
+    /// are left out.
+    pub fn sync(&self) -> Result<Vec<(String, Result<SyncReport>)>> {
+        Ok(self
+            .spaces()?
+            .into_iter()
+            .filter_map(|space| match space.repository.sync() {
+                Err(Error::NoRemote | Error::NotARepository) => None,
+                result => Some((space.folder, result)),
+            })
+            .collect())
+    }
+
+    /// Where every space stands against its remote. No network.
+    pub fn space_statuses(&self) -> Result<Vec<(String, SyncStatus)>> {
+        self.spaces()?
+            .into_iter()
+            .map(|space| Ok((space.folder, space.repository.status()?)))
+            .collect()
+    }
+
+    /// The last `limit` changes, newest first: those of every space, or with
+    /// `path`, those of one entry or folder.
+    pub fn history(&self, limit: usize, path: Option<&str>) -> Result<Vec<Event>> {
+        let mut events = Vec::new();
+        let mut add = |space: &Space, file: Option<&Path>| -> Result<()> {
+            let commits = space.repository.log(limit, file)?;
+            events.extend(commits.into_iter().map(|commit| Event {
+                space: space.folder.clone(),
+                commit,
+            }));
+            Ok(())
+        };
+        match path {
+            None => {
+                for space in self.spaces()? {
+                    add(&space, None)?;
+                }
+            }
+            Some(path) => {
+                let space = self.space_of(path)?;
+                let is_entry = self.contains(path);
+                let file = |name: &str| match (is_entry, name.is_empty()) {
+                    (true, _) => PathBuf::from(format!("{name}.gpg")),
+                    (false, true) => PathBuf::from("."),
+                    (false, false) => PathBuf::from(name),
+                };
+                add(&space, Some(&file(space.inside(path))))?;
+                // Before the folder had its own repository, the store kept
+                // its history.
+                if !space.is_store() {
+                    add(&self.space_of("")?, Some(&file(path)))?;
+                }
+            }
+        }
+        events.sort_by_key(|event| std::cmp::Reverse(event.commit.date));
+        events.truncate(limit);
+        Ok(events)
+    }
+
+    /// The changes waiting to be sent, newest first.
+    pub fn unsent(&self) -> Result<Vec<Event>> {
+        let mut events = Vec::new();
+        for space in self.spaces()? {
+            events.extend(space.repository.unsent()?.into_iter().map(|commit| Event {
+                space: space.folder.clone(),
+                commit,
+            }));
+        }
+        events.sort_by_key(|event| std::cmp::Reverse(event.commit.date));
+        Ok(events)
+    }
+
+    /// Gives `folder` a repository of its own, so that it can be shared
+    /// without the rest of the store. Its people stay the same. The folder
+    /// is created if it does not exist.
+    ///
+    /// The new repository starts today: the names and old versions the
+    /// store kept until now stay in the store, which stops following the
+    /// folder. If anything fails, everything is put back.
+    pub fn create_space(&self, folder: &str) -> Result<()> {
+        let folder = folder.trim_matches('/');
+        let directory = self.checked_directory(folder)?;
+        self.refuse_overlap(folder)?;
+        let (_, keys) = self.folder_recipients(folder)?;
+        let was_there = directory.is_dir();
+        fs::create_dir_all(&directory)?;
+        let list = directory.join(".gpg-id");
+        let had_list = list.is_file();
+        let repository = self.backend().repository(&directory)?;
+        let created = (|| {
+            if !had_list {
+                write_atomically(&list, (keys.join("\n") + "\n").as_bytes())?;
+            }
+            // Only what belongs to the store: not a stray ".DS_Store".
+            let files: Vec<PathBuf> = files_in(&directory)?
+                .into_iter()
+                .filter(|file| is_kept(file))
+                .collect();
+            let files: Vec<&Path> = files.iter().map(PathBuf::as_path).collect();
+            repository.init()?;
+            repository.commit(&files, FIRST_MESSAGE)?;
+            self.ignore(folder, &format!("Give {folder} its own repository"))
+        })();
+        if created.is_err() {
+            // The folder had no repository when we came: this one is ours.
+            let _ = fs::remove_dir_all(directory.join(".git"));
+            if !had_list {
+                let _ = fs::remove_file(&list);
+            }
+            if !was_there {
+                let _ = fs::remove_dir(&directory);
+            }
+        }
+        created
+    }
+
+    /// Links a space to an empty remote repository, and sends it there.
+    pub fn connect_space(&self, folder: &str, url: &str) -> Result<()> {
+        let space = self.space_of(folder)?;
+        if space.folder != folder.trim_matches('/') {
+            return Err(Error::NotARepository);
+        }
+        space.repository.connect(url)
+    }
+
+    /// Brings a shared folder someone else created: the repository at `url`
+    /// becomes the space `folder`, a name nothing uses yet.
+    pub fn join_space(&self, url: &str, folder: &str) -> Result<()> {
+        let folder = folder.trim_matches('/');
+        let directory = self.checked_directory(folder)?;
+        self.refuse_overlap(folder)?;
+        if directory.exists() {
+            return Err(Error::EntryExists {
+                path: folder.to_string(),
+            });
+        }
+        // Beside its final place, under a hidden name: nothing shows until
+        // it is known to be a store.
+        let arriving = self
+            .root()
+            .join(format!(".chjave-joining-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&arriving);
+        let joined = (|| {
+            let repository = self.backend().clone_repository(url, &arriving)?;
+            repository.settle_branch()?;
+            if !arriving.join(".gpg-id").is_file() {
+                return Err(Error::NotAStore);
+            }
+            if let Some(parent) = directory.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            fs::rename(&arriving, &directory)?;
+            self.ignore(folder, &format!("Join {folder}"))
+        })();
+        if joined.is_err() {
+            let _ = fs::remove_dir_all(&arriving);
+        }
+        joined
+    }
+
+    /// Takes a space off this machine. Its remote keeps everything, and the
+    /// others too: refused while something here was not sent.
+    pub fn leave_space(&self, folder: &str) -> Result<()> {
+        let folder = folder.trim_matches('/');
+        let space = self.space_of(folder)?;
+        if folder.is_empty() || space.folder != folder {
+            return Err(Error::NotARepository);
+        }
+        let status = space.repository.status()?;
+        if status.upstream.is_none() || status.ahead > 0 || status.uncommitted > 0 {
+            return Err(Error::Unsent);
+        }
+        let directory = self.checked_directory(folder)?;
+        fs::remove_dir_all(&directory)?;
+        self.prune(&directory);
+        self.stop_ignoring(folder, &format!("Leave {folder}"))
+    }
+
+    /// Gives the folder of a space another name, on this machine only: the
+    /// others keep theirs.
+    pub(crate) fn move_space(&self, from: &str, to: &str) -> Result<()> {
+        let source = self.checked_directory(from)?;
+        let target = self.checked_directory(to)?;
+        self.refuse_overlap(to)?;
+        if target.exists() {
+            return Err(Error::EntryExists {
+                path: to.to_string(),
+            });
+        }
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::rename(&source, &target)?;
+        self.prune(&source);
+        let text = self.ignored_text()?;
+        let old = ignore_line(from);
+        let new = ignore_line(to);
+        let mut lines: Vec<&str> = text.lines().filter(|line| *line != old).collect();
+        lines.push(&new);
+        self.write_ignored(&(lines.join("\n") + "\n"))?;
+        self.commit_ignored(&format!("Rename {from} to {to}"))
+    }
+
+    /// A space cannot hold another, nor be inside one.
+    fn refuse_overlap(&self, folder: &str) -> Result<()> {
+        let overlaps = self.space_folders()?.into_iter().any(|space| {
+            space == folder
+                || space.starts_with(&format!("{folder}/"))
+                || folder.starts_with(&format!("{space}/"))
+        });
+        if overlaps {
+            return Err(Error::SpaceOverlap {
+                path: folder.to_string(),
+            });
+        }
+        Ok(())
+    }
+
+    // ------------------------------------------------ what the store ignores
+
+    /// The repository of the store stops following `folder`.
+    fn ignore(&self, folder: &str, message: &str) -> Result<()> {
+        let before = self.ignored_text()?;
+        let line = ignore_line(folder);
+        if !before.lines().any(|known| known == line) {
+            let mut after = before.clone();
+            if !after.is_empty() && !after.ends_with('\n') {
+                after.push('\n');
+            }
+            after.push_str(&line);
+            after.push('\n');
+            self.write_ignored(&after)?;
+        }
+        let store = self.repository()?;
+        if !store.exists() {
+            return Ok(());
+        }
+        let forgotten = store.forget(folder, &[Path::new(".gitignore")], message);
+        if forgotten.is_err() {
+            let _ = self.write_ignored(&before);
+        }
+        forgotten
+    }
+
+    fn stop_ignoring(&self, folder: &str, message: &str) -> Result<()> {
+        let line = ignore_line(folder);
+        let kept: Vec<String> = self
+            .ignored_text()?
+            .lines()
+            .filter(|known| *known != line)
+            .map(|known| format!("{known}\n"))
+            .collect();
+        self.write_ignored(&kept.concat())?;
+        self.commit_ignored(message)
+    }
+
+    fn commit_ignored(&self, message: &str) -> Result<()> {
+        self.repository()?
+            .commit(&[Path::new(".gitignore")], message)
+    }
+
+    fn ignored_text(&self) -> Result<String> {
+        match fs::read_to_string(self.root().join(".gitignore")) {
+            Ok(text) => Ok(text),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    fn write_ignored(&self, text: &str) -> Result<()> {
+        let file = self.root().join(".gitignore");
+        if text.is_empty() {
+            return match fs::remove_file(&file) {
+                Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.into()),
+                _ => Ok(()),
+            };
+        }
+        write_atomically(&file, text.as_bytes())
+    }
+
+    // ------------------------------------------ the public keys of a space
+
+    /// The public keys a space carries, each as an exported key. Whoever is
+    /// in the folder, and whoever asks to be.
+    pub fn space_keys(&self, folder: &str) -> Result<Vec<Vec<u8>>> {
+        let keys = self.directory(folder.trim_matches('/')).join(KEYS_FOLDER);
+        let mut files: Vec<PathBuf> = match fs::read_dir(keys) {
+            Ok(items) => items.flatten().map(|item| item.path()).collect(),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) => return Err(error.into()),
+        };
+        files.retain(|file| file.extension().is_some_and(|extension| extension == "asc"));
+        files.sort();
+        files.into_iter().map(|file| Ok(fs::read(file)?)).collect()
+    }
+
+    /// Puts a public key in a space, for the others to find. `message` says
+    /// why. Nothing is encrypted for it yet: that is a person's decision.
+    pub fn put_space_key(
+        &self,
+        folder: &str,
+        fingerprint: &str,
+        key: &[u8],
+        message: &str,
+    ) -> Result<()> {
+        let file = self.space_key_file(folder, fingerprint)?;
+        if let Some(parent) = file.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        write_atomically(&file, key)?;
+        self.space_of(folder)?.repository.commit(&[&file], message)
+    }
+
+    /// Where a space keeps the key `fingerprint`.
+    pub(crate) fn space_key_file(&self, folder: &str, fingerprint: &str) -> Result<PathBuf> {
+        let valid = !fingerprint.is_empty() && fingerprint.chars().all(|c| c.is_ascii_hexdigit());
+        if !valid {
+            return Err(Error::NoKeyFound);
+        }
+        Ok(self
+            .directory(folder.trim_matches('/'))
+            .join(KEYS_FOLDER)
+            .join(format!("{}.asc", fingerprint.to_uppercase())))
+    }
+}
+
+/// A file `pass` or Chjave put in the store.
+pub(crate) fn is_kept(file: &Path) -> bool {
+    let is_list = file.file_name().is_some_and(|name| name == ".gpg-id");
+    is_list
+        || file
+            .extension()
+            .is_some_and(|extension| extension == "gpg" || extension == "asc")
+}
+
+/// The line of `.gitignore` for a folder of the store, and for nothing else:
+/// the first "/" ties it to the root, and what Git reads as a pattern is
+/// escaped.
+fn ignore_line(folder: &str) -> String {
+    let mut line = String::from("/");
+    for character in folder.chars() {
+        if matches!(character, '*' | '?' | '[' | '\\') {
+            line.push('\\');
+        }
+        line.push(character);
+    }
+    line.push('/');
+    line
+}
+
+/// The versions of an entry kept by its space, then those the store kept
+/// before the folder had its own repository.
+impl Store {
+    pub(crate) fn versions_across(&self, path: &str) -> Result<Vec<crate::store::Version>> {
+        let space = self.space_of(path)?;
+        let read = |space: &Space, name: &str| -> Result<Vec<crate::store::Version>> {
+            Ok(space
+                .repository
+                .versions(Path::new(&format!("{name}.gpg")))?
+                .into_iter()
+                .map(|version| {
+                    let inside = version.file.strip_suffix(".gpg").unwrap_or(&version.file);
+                    crate::store::Version {
+                        path: full_name(&space.folder, inside),
+                        commit: version.commit,
+                    }
+                })
+                .collect())
+        };
+        let mut versions = read(&space, space.inside(path))?;
+        if !space.is_store() {
+            let older = read(&self.space_of("")?, path)?;
+            if !older.is_empty()
+                && versions
+                    .last()
+                    .is_some_and(|version| version.commit.message == FIRST_MESSAGE)
+            {
+                // The same content, copied when the space was made.
+                versions.pop();
+            }
+            versions.extend(older);
+        }
+        Ok(versions)
+    }
+
+    /// The encrypted file `path` had in `commit`, whichever repository of
+    /// the store knows that commit.
+    pub(crate) fn file_in_version(&self, path: &str, commit: &str) -> Result<Vec<u8>> {
+        let space = self.space_of(path)?;
+        let found = space
+            .repository
+            .file_at(commit, &format!("{}.gpg", space.inside(path)));
+        match found {
+            Err(Error::Git { .. }) if !space.is_store() => {
+                self.repository()?.file_at(commit, &format!("{path}.gpg"))
+            }
+            found => found,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_change_of_a_space_is_said_with_the_names_of_the_store() {
+        let event = |message: &str| Event {
+            space: "acme".to_string(),
+            commit: Commit {
+                id: String::new(),
+                author: String::new(),
+                date: 0,
+                message: message.to_string(),
+            },
+        };
+        assert_eq!(event("Add clients/ovh").change().path, "acme/clients/ovh");
+        let renamed = event("Rename a to b/c").change();
+        assert_eq!(
+            (renamed.previous.as_str(), renamed.path.as_str()),
+            ("acme/a", "acme/b/c")
+        );
+        assert_eq!(event("Settle a, b").change().path, "acme/a, acme/b");
+        assert_eq!(event("Import 12 entries").change().path, "12");
+        // The whole space is "/" for itself.
+        assert_eq!(event("Share / with Nour Test").change().path, "acme");
+        assert_eq!(event(FIRST_MESSAGE).change().path, "");
+    }
+
+    #[test]
+    fn only_the_folder_meant_is_ignored() {
+        assert_eq!(ignore_line("acme"), "/acme/");
+        assert_eq!(ignore_line("a/b*[c]"), "/a/b\\*\\[c]/");
+    }
+}

@@ -129,7 +129,60 @@ impl Program {
         let mut add = self.command();
         add.args(["add", "--all", "--"]).args(paths);
         check(add.output()?)?;
+        self.commit_staged(message)
+    }
 
+    /// Stops following `folder`, whose files stay on disk.
+    pub fn forget(&self, folder: &str, paths: &[&Path], message: &str) -> Result<()> {
+        check(self.run(&[
+            "rm",
+            "-r",
+            "--cached",
+            "--quiet",
+            "--ignore-unmatch",
+            "--",
+            folder,
+        ])?)?;
+        let recorded = self.commit(paths, message);
+        if recorded.is_err() {
+            // Follow it again, as before.
+            let _ = self.run(&["reset", "--quiet"]);
+        }
+        recorded
+    }
+
+    /// Links the repository to the empty one at `url`, and sends everything.
+    pub fn connect(&self, url: &str) -> Result<()> {
+        // An address is never read as an option, nor as a command to run.
+        if url.trim().is_empty() || url.starts_with('-') || url.contains("::") {
+            return Err(Error::Git {
+                message: "not an address".to_string(),
+            });
+        }
+        let listed = check_network(self.run(&["ls-remote", "--heads", "--", url])?)?;
+        if !listed.stdout.iter().all(u8::is_ascii_whitespace) {
+            return Err(Error::RemoteNotEmpty);
+        }
+        let _ = self.run(&["remote", "remove", "origin"]);
+        check(self.run(&["remote", "add", "--", "origin", url])?)?;
+        let sent = self
+            .run(&["push", "--quiet", "--set-upstream", "origin", "HEAD"])
+            .and_then(check_network);
+        if let Err(error) = sent {
+            let _ = self.run(&["remote", "remove", "origin"]);
+            return Err(error);
+        }
+        // `FETCH_HEAD` dates the last exchange: this was one.
+        let _ = self.run(&["fetch", "--quiet"]);
+        Ok(())
+    }
+
+    pub fn configure(&self, name: &str, value: &str) -> Result<()> {
+        check(self.run(&["config", "--local", name, value])?)?;
+        Ok(())
+    }
+
+    fn commit_staged(&self, message: &str) -> Result<()> {
         // Nothing staged: nothing to commit, and that is fine.
         let unchanged = self
             .command()

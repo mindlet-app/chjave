@@ -22,6 +22,22 @@ pub enum Error {
     #[error("{path} is not a valid entry name")]
     InvalidName { path: String },
 
+    // --- shared folders
+    /// A folder with its own repository cannot hold another, nor be in one.
+    #[error("{path} overlaps a folder with its own repository")]
+    SpaceOverlap { path: String },
+    /// A repository without a `.gpg-id`: it holds no password folder.
+    #[error("this repository is not a password store")]
+    NotAStore,
+    /// The remote already holds something: linking it would mix two histories.
+    #[error("the remote repository is not empty")]
+    RemoteNotEmpty,
+    /// Leaving a folder would lose changes nobody else has.
+    #[error("some changes were not sent yet")]
+    Unsent,
+    #[error("GitHub refused: {message}")]
+    GitHub { message: String },
+
     // --- GnuPG
     #[error("GnuPG is not installed")]
     GpgMissing,
