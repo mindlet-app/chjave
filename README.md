@@ -22,6 +22,7 @@ one GnuPG-encrypted file per entry, in `~/.password-store`, synced with Git. Any
 | **Window** | Browse the folders as a tree; create, edit, move and delete entries; move or rename a folder; password generator; sync journal; first-launch setup. |
 | **Favorites** | `⌘D` pins the entries of every day: first in the list, in the quick search and in the menu. Kept on this Mac. |
 | **Folder overview** | What a folder holds without decrypting it: dev secrets and their expiry, accounts and their sites, its last change, its people. |
+| **Files** | A contract, a `.p8` key or recovery codes, encrypted and kept with an entry: drop them on it, `␣` to look, `⌘⇧S` to write one out. |
 | **2FA codes** | Paste a capture of the QR code a site shows (`⌃⇧⌘4`, then `⌘V`), drop the picture, or paste the secret key: read on the Mac, with the code of the moment shown at once. |
 | **History** | Every version of an entry (`⌘Y`), compared with today field by field; restore the fields you choose. |
 | **Conflicts** | When two Macs changed the same entry, both versions side by side, chosen field by field. |
@@ -34,7 +35,7 @@ one GnuPG-encrypted file per entry, in `~/.password-store`, synced with Git. Any
 | **Assistant** | Optional. Describe a new account in a sentence; a model suggests its name and fills in the fields. `⌘⇧T` proposes a tidier order, move by move. You bring the API key. |
 | **Updates** | Once a day Chjave looks for a new version, downloads it, checks its signature and installs it when it quits. |
 | **Settings** | Appearance and colour, clipboard delay, lock, shortcut, sync, keys, assistant, updates, about. |
-| **Command line** | `chjave`: a full-screen selector, plus `show`, `otp`, `ls`, `add`, `edit`, `gen`, `mv`, `rm`, `log`, `restore`, `share`, `space`, `run`, `env`, `hook`, `browser`, `sync`, `status`, `init`, `doctor`. `Tab` completes in zsh, bash and fish. |
+| **Command line** | `chjave`: a full-screen selector, plus `show`, `otp`, `ls`, `add`, `edit`, `gen`, `mv`, `rm`, `log`, `restore`, `file`, `share`, `space`, `run`, `env`, `hook`, `browser`, `sync`, `status`, `init`, `doctor`. `Tab` completes in zsh, bash and fish. |
 
 English and French. Light and dark. See [ROADMAP.md](ROADMAP.md) for what is done and what comes next.
 
@@ -254,8 +255,11 @@ your `$fpath`:
   gives an entry only to its own site, over HTTPS, and one at a time. To find it without
   decrypting, the site of an entry (`github.com`, nothing after it) is remembered in the
   usage file once the entry was opened, beside your favorites.
-- **What Git shows.** Entry names are file names: readable by anyone who can read the
-  repository. Their content is not.
+- **A file of an entry is in clear only while you look at it.** The preview is a copy that
+  only you can read, out of the backups and of Spotlight, erased when it closes, when
+  Chjave locks or quits.
+- **What Git shows.** The names of the entries, and of the files kept with them, are file
+  names: readable by anyone who can read the repository. Their content is not.
 - **On the iPhone,** which has no GnuPG, Chjave decrypts by itself. The key you import, still
   under its passphrase, stays in the keychain of that iPhone.
 - **The lock.** The window and the panel lock when the Mac sleeps or after a delay, and

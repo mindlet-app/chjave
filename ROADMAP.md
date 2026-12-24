@@ -71,6 +71,8 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
 - [x] A deletion undone from the journal
 - [x] Favorites (`⌘D`), kept on this Mac
 - [x] A folder at a glance: its dev secrets, its accounts, its last change, its people
+- [x] Files kept with an entry (`a/b.files/name.gpg`), previewed and written out
+- [ ] The files of an entry on the iPhone
 
 ## In the browser
 
@@ -94,6 +96,7 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
       used first, folders, fields, dev secrets
 - [x] Completion in bash and fish
 - [x] `edit`, `mv`, `rm`, `log`, `restore`, `share`
+- [x] `file`: the files kept with an entry
 - [x] Spaces from the terminal: share, join, invite, accept, leave
 - [x] `chjave doctor` and the MCP server look at every space
 - [ ] `edit --editor`: the whole text in your editor

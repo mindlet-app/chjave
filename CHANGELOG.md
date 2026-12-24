@@ -34,6 +34,12 @@ follow [Semantic Versioning](https://semver.org).
   first to expire on top; its accounts by subfolder, with their 2FA and website; its last
   change and who made it. Then who can decrypt it. Every line opens with the keyboard,
   and nothing is decrypted to show it.
+- **Files kept with an entry.** A contract, a `.p8` key, recovery codes: drop them on the
+  entry, or `⌘⇧F`. They are encrypted for the same people, and follow the entry when it is
+  renamed, shared, deleted or brought back. Space shows one without leaving a copy in
+  clear, `⌘⇧S` writes it where you choose. The name can be read in the repository, the
+  content cannot: the sheet says it before. 25 MB at most, since Git keeps everything.
+  In the terminal, `chjave file ls`, `add`, `get` and `rm`.
 - **Fill in the browser, on the Mac.** A small extension for Chrome, Brave, Edge, Arc and
   Chromium writes the username, the password or the 2FA code in the page. `⌥⇧Space` opens
   the entries of the site, `↵` fills. It only works on the right site, over HTTPS, and
