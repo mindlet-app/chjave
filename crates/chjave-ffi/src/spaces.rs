@@ -152,9 +152,16 @@ impl Vault {
         )?)
     }
 
-    /// Takes a space off this Mac. Refused while something was not sent.
+    /// Takes a space off this Mac, once its remote answered that it has
+    /// everything.
     pub fn leave_space(&self, folder: String) -> Result<()> {
         self.store.leave_space(&folder)?;
+        Ok(())
+    }
+
+    /// The same without asking the remote. What only this Mac had is lost.
+    pub fn drop_space(&self, folder: String) -> Result<()> {
+        self.store.drop_space(&folder)?;
         Ok(())
     }
 

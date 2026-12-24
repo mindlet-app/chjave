@@ -24,7 +24,7 @@ struct FolderView: View {
                     ActionButton(title: .folderMove, kind: .secondary, size: .small, key: "⌘E") { model.openMoveFolder() }
                     if folder.canBecomeSpace {
                         ActionButton(title: .spaceMake, kind: .secondary, size: .small, key: "⌘⇧E") { model.openAddSpace(.share) }
-                    } else {
+                    } else if folder.canAddPerson {
                         ActionButton(
                             title: folder.repository == nil ? .shareAddPerson : .spaceInvite, kind: .secondary, size: .small, key: "⌘⇧A"
                         ) { model.openAddPerson() }
@@ -212,7 +212,7 @@ private struct PersonRow: View {
     private var status: String {
         if person.isMine { return String(localized: .shareYourKey) }
         if person.key == nil { return String(localized: .shareUnknownKey) }
-        if let certified = person.certified { return String(localized: .shareCheckedOn(day: Formats.day(certified))) }
+        if let certified = person.certified { return String(localized: .shareCheckedOn(day: Formats.shortDay(certified))) }
         return String(localized: .shareNotChecked)
     }
 

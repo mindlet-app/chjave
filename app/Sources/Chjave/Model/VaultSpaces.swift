@@ -45,9 +45,10 @@ extension VaultModel {
         await synchronize()
     }
 
-    /// Takes a space off this Mac.
-    func leaveSpace(_ folder: String) async throws {
-        try await withVault { try $0.leaveSpace(folder: folder) }
+    /// Takes a space off this Mac, once its repository said it has
+    /// everything. `anyway` does not ask it.
+    func leaveSpace(_ folder: String, anyway: Bool) async throws {
+        try await withVault { anyway ? try $0.dropSpace(folder: folder) : try $0.leaveSpace(folder: folder) }
         await reload()
         await synchronize()
     }

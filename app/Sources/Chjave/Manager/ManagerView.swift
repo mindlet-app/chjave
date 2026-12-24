@@ -182,7 +182,7 @@ struct FooterView: View {
             KeyHintButton(key: "⌘R", label: .footerHealthAnalyze) { Task { await model.health.analyze() } }
         } else if model.section == .sync {
             KeyHint(key: "↑↓", action: .footerBrowse)
-            KeyHintButton(key: "↵", label: .footerOpenEntry) { model.openJournalSelection() }
+            KeyHintButton(key: "↵", label: model.journal.deleted == nil ? .footerOpenEntry : .footerPutBack) { model.openJournalSelection() }
             if model.vault.syncBadge != .localOnly {
                 KeyHintButton(key: "⌘S", label: model.vault.syncBadge == .conflict ? .footerSettle : isOffline ? .footerRetry : .footerSync) {
                     model.synchronize()
@@ -201,8 +201,10 @@ struct FooterView: View {
             if folder.canBecomeSpace {
                 KeyHintButton(key: "⌘⇧E", label: .spaceMake) { model.openAddSpace(.share) }
             }
-            if !folder.folder.isEmpty {
+            if folder.canAddPerson {
                 KeyHintButton(key: "⌘⇧A", label: folder.repository == nil ? .shareAddPerson : .spaceInvite) { model.openAddPerson() }
+            }
+            if !folder.folder.isEmpty {
                 KeyHintButton(key: "⌘E", label: .folderMove) { model.openMoveFolder() }
             }
             if let person = folder.selectedPerson, folder.canRemove(person) {
