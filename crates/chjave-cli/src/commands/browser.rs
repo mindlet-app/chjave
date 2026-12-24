@@ -169,14 +169,10 @@ fn print(ctx: &Ctx, action: BrowserAction, support: &Path, states: &[(Browser, S
         (BrowserAction::Install, Some((browser, _))) => {
             ctx.out.blank();
             ctx.out.line(Line::more().dim(m.browser_next()));
-            // The copy of the one the app brought, else the one of the project.
-            let folder = extension::folder();
-            let folder = if folder.is_dir() {
-                context::tilde(&folder)
-            } else {
-                "browser/extension".to_string()
-            };
-            for step in m.browser_steps(browser.extensions_page(), &folder) {
+            let copy = Some(extension::folder())
+                .filter(|folder| folder.is_dir())
+                .map(|folder| context::tilde(&folder));
+            for step in m.browser_steps(browser.extensions_page(), copy.as_deref()) {
                 ctx.out.line(Line::more().text(format!("  {step}")));
             }
         }

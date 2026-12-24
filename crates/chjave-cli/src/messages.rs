@@ -1917,8 +1917,13 @@ impl Messages {
         )
     }
 
-    /// Adding the extension by hand: no program can do it.
-    pub fn browser_steps(&self, page: &str, folder: &str) -> [String; 3] {
+    /// Adding the extension by hand: no program can do it. `folder` is the
+    /// copy the app brought; without one, it is in the project.
+    pub fn browser_steps(&self, page: &str, folder: Option<&str>) -> [String; 3] {
+        let folder = folder.unwrap_or(self.pick(
+            "browser/extension of the project",
+            "browser/extension du projet",
+        ));
         match self.lang {
             Lang::En => [
                 format!("1. open {page} and turn on Developer mode"),

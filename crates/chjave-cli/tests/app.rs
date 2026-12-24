@@ -158,6 +158,29 @@ fn nothing_is_written_until_asked_and_nothing_stays_after() {
 }
 
 #[test]
+fn the_terminal_sets_a_browser_up_the_same_way() {
+    let mac = Mac::new();
+    let app = mac.app("Applications");
+    fs::create_dir_all(mac.at(CHROME)).unwrap();
+    let before = mac.files();
+    // By the link, as the person types it: the file names the app.
+    mac.ask(&app, &["link"]);
+    let link = mac.at("homebrew/bin/chjave");
+    let (code, said) = mac.run(&link, &["browser", "install"]);
+    assert_eq!(code, 0);
+    let folder = mac.at("data/browser-extension");
+    assert!(said.contains(folder.to_str().unwrap()), "{said}");
+    assert!(folder.join("manifest.json").is_file());
+    let state = mac.ask(&app, &["status"]);
+    assert_eq!(state["browsers"][0]["state"], "on");
+    assert_eq!(state["browsers"][0]["other"], Value::Null);
+
+    assert_eq!(mac.run(&link, &["browser", "uninstall"]).0, 0);
+    mac.ask(&app, &["unlink"]);
+    assert_eq!(mac.files(), before);
+}
+
+#[test]
 fn an_app_that_moved_puts_its_things_right() {
     let mac = Mac::new();
     let app = mac.app("Downloads");
