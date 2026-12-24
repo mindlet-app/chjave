@@ -1,24 +1,31 @@
 //! `chjave status`: the store, the key, the remote, the sync, at a glance.
 //!
 //! No network is used: what is shown about the remote is what the last
-//! sync learned. Nothing is decrypted either.
+//! sync learned. Nothing is decrypted either: the keys to renew are those
+//! this machine has already opened.
 
 use std::path::Path;
 
 use chjave_core::Error;
+use chjave_core::dev::Day;
 use chjave_core::health::{self, Health};
+use chjave_core::usage::Due;
 use serde::Serialize;
 
 use super::DOT;
+use super::show::expiry_line;
 use super::sync::{CommitJson, change_lines};
 use crate::context::{self, Ctx};
 use crate::exit::{Exit, Outcome};
 use crate::history::remote_label;
 use crate::readers::{key_id, person_name};
-use crate::style::{Line, Role};
+use crate::style::{Line, Role, pad_right};
 
 /// The width of the column of labels.
 const LABELS: usize = 12;
+
+/// How many keys to renew are listed. `--json` gives them all.
+const DUE_SHOWN: usize = 5;
 
 #[derive(Serialize)]
 struct StatusJson {
@@ -31,6 +38,17 @@ struct StatusJson {
     uncommitted: u32,
     last_sync: Option<String>,
     unsent: Vec<CommitJson>,
+    expiring: Vec<DueJson>,
+}
+
+#[derive(Serialize)]
+struct DueJson {
+    path: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    env: Option<String>,
+    expires: String,
+    /// Negative once expired.
+    days_left: i64,
 }
 
 #[derive(Serialize)]
@@ -53,6 +71,8 @@ pub fn run(ctx: &Ctx) -> Outcome {
         Err(Error::GitMissing) => Vec::new(),
         Err(error) => return Err(error.into()),
     };
+    let today = Day::from_unix(context::now());
+    let due = context::load_usage().due(&store.entries()?, today);
 
     if ctx.json {
         ctx.print_json(&StatusJson {
@@ -71,6 +91,15 @@ pub fn run(ctx: &Ctx) -> Outcome {
             uncommitted: health.sync.uncommitted,
             last_sync: health.sync.last_sync.map(|date| ctx.clock.iso(date)),
             unsent: CommitJson::list(&ctx.clock, &unsent),
+            expiring: due
+                .into_iter()
+                .map(|due| DueJson {
+                    days_left: due.expiry.days_left(),
+                    path: due.path,
+                    env: due.env,
+                    expires: due.expires,
+                })
+                .collect(),
         });
         return Ok(Exit::Ok);
     }
@@ -103,7 +132,41 @@ pub fn run(ctx: &Ctx) -> Outcome {
                 .text("chjave sync"),
         );
     }
+    if !due.is_empty() {
+        out.blank();
+        for line in due_lines(ctx, &due) {
+            out.line(line);
+        }
+    }
     Ok(Exit::Ok)
+}
+
+/// "2 keys expire soon", then each one with its date, the soonest first.
+fn due_lines(ctx: &Ctx, due: &[Due]) -> Vec<Line> {
+    let m = &ctx.m;
+    // The last day still works: it is not called expired yet.
+    let expired = due.iter().filter(|due| due.expiry.days_left() < 0).count();
+    let mut lines = vec![Line::new().text("  ").dim(m.keys_due(expired, due.len()))];
+    let shown = &due[..due.len().min(DUE_SHOWN)];
+    let width = shown
+        .iter()
+        .map(|due| due.path.chars().count())
+        .max()
+        .unwrap_or(0);
+    for due in shown {
+        let path = Line::new()
+            .text("    ")
+            .text(pad_right(&due.path, width + 3));
+        lines.push(expiry_line(ctx, path, &due.expires));
+    }
+    if due.len() > shown.len() {
+        lines.push(
+            Line::new()
+                .text("    ")
+                .dim(m.and_more(due.len() - shown.len())),
+        );
+    }
+    lines
 }
 
 /// Which key opens the store: its short identifier and the name in it.

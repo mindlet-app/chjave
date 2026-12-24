@@ -155,6 +155,14 @@ impl Expiry {
         })
     }
 
+    /// Days before it stops working, negative once past.
+    pub fn days_left(self) -> i64 {
+        match self {
+            Expiry::Expired { days } => -days,
+            Expiry::Soon { days } | Expiry::Later { days } => days,
+        }
+    }
+
     /// True when it needs looking at: expired, or soon.
     pub fn is_due(self) -> bool {
         !matches!(self, Expiry::Later { .. })

@@ -385,6 +385,29 @@ impl Messages {
         }
     }
 
+    /// "2 keys expire soon", for `total` keys of which some `expired`.
+    pub fn keys_due(&self, expired: usize, total: usize) -> String {
+        let keys = self.count(total, ("key", "keys"), ("clé", "clés"));
+        match (self.lang, expired, total) {
+            (Lang::En, 0, 1) => format!("{keys} expires soon"),
+            (Lang::En, 0, _) => format!("{keys} expire soon"),
+            (Lang::Fr, 0, 1) => format!("{keys} expire bientôt"),
+            (Lang::Fr, 0, _) => format!("{keys} expirent bientôt"),
+            (Lang::En, ..) if expired == total => format!("{keys} expired"),
+            (Lang::Fr, 1, 1) => format!("{keys} a expiré"),
+            (Lang::Fr, ..) if expired == total => format!("{keys} ont expiré"),
+            (Lang::En, ..) => format!("{keys} to renew"),
+            (Lang::Fr, ..) => format!("{keys} à renouveler"),
+        }
+    }
+
+    pub fn and_more(&self, n: usize) -> String {
+        match self.lang {
+            Lang::En => format!("and {n} more"),
+            Lang::Fr => format!("et {n} de plus"),
+        }
+    }
+
     /// "expired today", "expired 4 days ago".
     pub fn expired_ago(&self, days: i64) -> String {
         match (self.lang, days) {
@@ -1392,8 +1415,8 @@ impl Messages {
                 "Recevoir puis envoyer les changements du coffre.",
             ),
             "status" => self.pick(
-                "Show the state of the store, the key, the remote and the sync.",
-                "Voir l'état du coffre, de la clé, du dépôt et de la synchro.",
+                "Show the state of the store, the key, the remote and the sync, and what expires soon.",
+                "Voir l'état du coffre, de la clé, du dépôt et de la synchro, et ce qui expire bientôt.",
             ),
             "init" => self.pick(
                 "Start: use the store that is there, or create one.",
@@ -2468,6 +2491,17 @@ mod tests {
         assert_eq!(fr.entries(0), "0 entrée");
         assert_eq!(fr.entries(1), "1 entrée");
         assert_eq!(fr.entries(23), "23 entrées");
+    }
+
+    #[test]
+    fn says_what_is_to_renew() {
+        let (en, fr) = (Messages::new(Lang::En), Messages::new(Lang::Fr));
+        assert_eq!(en.keys_due(0, 1), "1 key expires soon");
+        assert_eq!(en.keys_due(2, 2), "2 keys expired");
+        assert_eq!(en.keys_due(1, 3), "3 keys to renew");
+        assert_eq!(fr.keys_due(0, 2), "2 clés expirent bientôt");
+        assert_eq!(fr.keys_due(1, 1), "1 clé a expiré");
+        assert_eq!(fr.keys_due(1, 3), "3 clés à renouveler");
     }
 
     #[test]

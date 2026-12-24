@@ -1107,6 +1107,46 @@ fn a_secret_for_developers_has_its_variable_and_expiry() {
 }
 
 #[test]
+fn status_says_which_keys_to_renew() {
+    let Some(sandbox) = Sandbox::with_store() else {
+        return;
+    };
+    sandbox.add_dev("aurore/dev/later", "a", &["--expires", "2099-01-01"]);
+    let quiet = sandbox.run(&["status"]);
+    assert!(!quiet.out.contains("aurore"), "{}", quiet.out);
+    assert_eq!(
+        sandbox.run(&["status", "--json"]).json()["expiring"],
+        Value::Array(Vec::new())
+    );
+
+    sandbox.add_dev(
+        "aurore/dev/stripe",
+        "sk_live_1",
+        &["--env", "STRIPE_KEY", "--expires", "2001-01-01"],
+    );
+    sandbox.add_dev("aurore/dev/old", "b", &["--expires", "2000-01-01"]);
+    let status = sandbox.run_fr(&["status"]);
+    assert_eq!(status.code, 0, "{}", status.err);
+    let (old, stripe) = (
+        status.out.find("aurore/dev/old").unwrap(),
+        status.out.find("aurore/dev/stripe").unwrap(),
+    );
+    assert!(old < stripe, "{}", status.out);
+    assert!(status.out.contains("2 clés ont expiré"), "{}", status.out);
+    let expiring = &sandbox.run(&["status", "--json"]).json()["expiring"];
+    assert_eq!(expiring[1]["path"], "aurore/dev/stripe");
+    assert_eq!(expiring[1]["env"], "STRIPE_KEY");
+    assert_eq!(expiring[1]["expires"], "2001-01-01");
+    assert!(expiring[1]["days_left"].as_i64().unwrap() < -8000);
+
+    // An entry that is gone needs no renewing.
+    fs::remove_file(sandbox.path("store/aurore/dev/old.gpg")).unwrap();
+    let status = sandbox.run(&["status"]);
+    assert!(status.out.contains("1 key expired"), "{}", status.out);
+    assert!(!status.out.contains("dev/old"), "{}", status.out);
+}
+
+#[test]
 fn run_gives_the_secrets_to_the_program_alone() {
     let Some(sandbox) = Sandbox::with_store() else {
         return;
