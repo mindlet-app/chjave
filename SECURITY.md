@@ -42,4 +42,5 @@ iOS starts no other program. There, Chjave uses libraries: [rPGP](https://github
 for OpenPGP and [libgit2](https://libgit2.org) for Git. The private key you import, still
 protected by its passphrase, is in the keychain of the iPhone, and so is the passphrase if
 you turn on Face ID: neither leaves the device, nor goes into a backup that another device
-could read.
+could read. The AutoFill extension reads the same store and these two items, through an App
+Group only Chjave can use. SSH keys and tokens stay with the app alone.

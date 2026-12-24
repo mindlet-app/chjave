@@ -15,6 +15,8 @@ struct SpaceView: View {
     /// The repository did not say it has everything. The person was told
     /// what that means, and may still leave.
     @State private var canLeaveAnyway = false
+    /// Some changes are on this iPhone only, and Chjave knows it.
+    @State private var isUnsent = false
 
     var body: some View {
         NavigationStack {
@@ -93,9 +95,13 @@ struct SpaceView: View {
             .confirmationDialog("Take \(space) off this iPhone?", isPresented: $isConfirmingLeave, titleVisibility: .visible) {
                 Button(canLeaveAnyway ? "Take it off anyway" : "Take it off", role: .destructive) { Task { await leave() } }
             } message: {
-                Text(canLeaveAnyway
-                    ? "Nobody knows what the repository keeps. What only this iPhone has of its \(vault.entryCount(in: space)) entries is lost."
-                    : "Its \(vault.entryCount(in: space)) entries leave this iPhone. The others keep them.")
+                if isUnsent {
+                    Text("The changes that were not sent are on this iPhone only: they are lost.")
+                } else if canLeaveAnyway {
+                    Text("Nobody knows what the repository keeps. What only this iPhone has of its \(vault.entryCount(in: space)) entries is lost.")
+                } else {
+                    Text("Its \(vault.entryCount(in: space)) entries leave this iPhone. The others keep them.")
+                }
             }
         }
         .interactiveDismissDisabled(isLeaving)
@@ -110,11 +116,12 @@ struct SpaceView: View {
             try await vault.leaveSpace(space, anyway: canLeaveAnyway)
             dismiss()
         } catch {
-            failure = switch error {
-            case VaultError.Unsent:
-                String(localized: "Some changes of this space were not sent: they would be lost. Sync first.")
-            default:
-                describe(error)
+            if case VaultError.Unsent = error {
+                isUnsent = true
+                failure = String(localized: "Some changes of this space were not sent: they would be lost. Sync first.")
+            } else {
+                isUnsent = false
+                failure = describe(error)
             }
             canLeaveAnyway = true
         }

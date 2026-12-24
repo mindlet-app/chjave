@@ -99,6 +99,14 @@ follow [Semantic Versioning](https://semver.org).
   decrypts and encrypts with rPGP and syncs with libgit2, in its own process: what iOS
   requires. It reads what GnuPG writes, OCB packets included. The Mac and the command
   line keep the programs.
+- **Spaces on the iPhone.** The home screen shows *Personal*, then each space with its
+  state, and the search covers them all. Join one from its Git address, with an SSH key
+  made for it or a token, then read your fingerprint aloud. You can also check who asks to
+  read, and leave a space: its repository is asked first whether it has everything.
+- **AutoFill on the iPhone.** Chjave fills passwords and 2FA codes in Safari and the apps,
+  after Face ID. It lists the entries of the site and searches the whole store. An entry of
+  another site is refused, one without an address asks first, and a page without encryption
+  gets nothing. iOS learns the names and the sites, never a password or a username.
 - **The iPhone's folders, one level at a time.** Short names, subfolders first, and a
   search that looks in all of them, with the several words and the forgiven slips of the
   Mac.
@@ -109,6 +117,8 @@ follow [Semantic Versioning](https://semver.org).
   `'${NAME}'` or `\${NAME}`. `$NAME`, `$(…)` and backticks are still plain text.
 - `chjave env` refuses variables that a shell runs by itself, such as `PROMPT_COMMAND`.
 - `chjave sync` syncs every space.
+- On the iPhone, the store moves to a folder shared with the AutoFill extension. It is
+  copied and compared first; the old one goes once the store opened from the new place.
 - Chjave remembers the site of an entry once it was decrypted, to find it without
   decrypting it again: the host only, never the full address.
 

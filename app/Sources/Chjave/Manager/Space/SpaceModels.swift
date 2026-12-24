@@ -244,6 +244,9 @@ final class LeaveSpaceModel {
     /// The repository did not say it has everything. The person was told what
     /// that means, and may still leave.
     private(set) var canLeaveAnyway = false
+    /// Chjave knows that some changes are on this Mac only. The failure says
+    /// it: there is no doubt to explain.
+    private(set) var isUnsent = false
 
     private let vault: VaultModel
 
@@ -264,6 +267,7 @@ final class LeaveSpaceModel {
         } catch {
             failure = Failure(error)
             canLeaveAnyway = true
+            if case VaultError.Unsent = error { isUnsent = true } else { isUnsent = false }
             return false
         }
     }

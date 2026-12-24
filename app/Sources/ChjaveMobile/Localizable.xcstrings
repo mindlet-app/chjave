@@ -1994,6 +1994,16 @@
     "TOTP" : {
       "shouldTranslate" : false
     },
+    "The changes that were not sent are on this iPhone only: they are lost." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les changements non envoyés n’existent que sur cet iPhone : ils sont perdus."
+          }
+        }
+      }
+    },
     "The entry" : {
       "localizations" : {
         "fr" : {

@@ -261,7 +261,8 @@ your `$fpath`:
 - **What Git shows.** The names of the entries, and of the files kept with them, are file
   names: readable by anyone who can read the repository. Their content is not.
 - **On the iPhone,** which has no GnuPG, Chjave decrypts by itself. The key you import, still
-  under its passphrase, stays in the keychain of that iPhone.
+  under its passphrase, stays in the keychain of that iPhone. AutoFill gives an entry only
+  to its own site, after Face ID.
 - **The lock.** The window and the panel lock when the Mac sleeps or after a delay, and
   open again with Touch ID. This lock guards the interface. The guard of the secrets
   themselves is your GnuPG key.

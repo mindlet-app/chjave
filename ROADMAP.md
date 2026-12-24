@@ -138,8 +138,7 @@ does itself; on the Mac the binaries stay, behind the same interface.
 
 - [x] The Xcode project: the `ChjaveMobile` target, the mark, the accents and the
       fonts shared with the Mac (`Sources/Shared`)
-- [ ] The App Group and the keychain group shared with the extensions: with AutoFill,
-      in phase 3
+- [x] The App Group and the keychain group shared with the AutoFill extension
 - [x] First launch: the store cloned from a Git address, the key, Face ID. The steps of
       the Mac, shaped for a phone
 - [ ] The store from a folder in Files
@@ -181,12 +180,12 @@ does itself; on the Mac the binaries stay, behind the same interface.
 The extension decrypts in its own process, with a small memory budget (about 120 MB):
 the core must stay lean there.
 
-- [ ] Passwords suggested above the keyboard in Safari and apps. In `pass` the
-      username and address are inside the encrypted file: an index of the names,
-      usernames and addresses, never the passwords, is built by the app and given to
-      iOS (`ASCredentialIdentityStore`), refreshed after every sync
-- [ ] The full list from the keyboard, with search, when no suggestion fits
-- [ ] 2FA codes filled in the code field (iOS 18)
+- [ ] (Written, to verify on a device.) Passwords suggested above the keyboard in Safari
+      and apps. In `pass` the username and address are inside the encrypted file: the app
+      learns the site of each entry, and gives iOS the names and the sites, never the
+      passwords nor the usernames (`ASCredentialIdentityStore`), after every sync
+- [x] The full list from the keyboard, with search, when no suggestion fits
+- [ ] (Written, to verify on a device.) 2FA codes filled in the code field (iOS 18)
 - [ ] Any field: "AutoFill › Chjave" inserts a username, an address, a note (iOS 18)
 - [ ] Save a new password: after a sign-up or a sign-in in Safari or an app, iOS asks
       Chjave to save it; the person chooses the folder (iOS 26.2)
@@ -194,7 +193,7 @@ the core must stay lean there.
       `passwordrules` and Apple's list of quirks): strong, alphanumeric or words
       (iOS 26.2)
 - [ ] Codes received by SMS or email, offered with the person's consent (iOS 27)
-- [ ] In the app, a button that turns Chjave on as an AutoFill app (iOS 18), and an
+- [x] In the app, a button that turns Chjave on as an AutoFill app (iOS 18), and an
       explanation when it is off
 
 ### Phase 4: passkeys
@@ -238,6 +237,7 @@ store, encrypted like a password, synced by Git, readable by any Mac of the pers
 - [ ] Import a CSV (Apple Passwords, Bitwarden, 1Password, Chrome, Firefox), the file
       erased after
 - [ ] Sharing a folder: who can decrypt it, add a person by fingerprint, take one off
+      (accepting a request to read a space is done)
 - [ ] Dev secrets: list, copy, a notification before a key expires
 - [ ] The assistant: Anthropic as on the Mac, and Apple's on-device model, where
       nothing leaves the iPhone

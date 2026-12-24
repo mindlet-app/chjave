@@ -267,7 +267,7 @@ struct LeaveSpaceSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let failure = leave.failure { Banner(failure) }
-            if leave.canLeaveAnyway {
+            if leave.canLeaveAnyway, !leave.isUnsent {
                 Text(.spaceLeaveAnywayDetail(count: leave.entryCount))
                     .font(Theme.sans(14.5, weight: .semibold))
                     .foregroundStyle(Color.ink)
