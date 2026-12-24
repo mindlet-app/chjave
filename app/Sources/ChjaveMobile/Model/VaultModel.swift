@@ -238,6 +238,15 @@ final class VaultModel {
 
     // MARK: Syncing
 
+    /// Works on the repositories with no sync beside it: joining and leaving
+    /// a space change them.
+    func alone<Result>(_ work: () async throws -> Result) async rethrows -> Result {
+        while isSyncing { try? await Task.sleep(for: .milliseconds(50)) }
+        isSyncing = true
+        defer { isSyncing = false }
+        return try await work()
+    }
+
     /// Every space in turn receives what its remote has, then sends what it
     /// lacks. One that fails does not stop the others. Started in the app,
     /// it finishes even if the person leaves it: iOS gives the time a push

@@ -2884,6 +2884,46 @@
         }
       }
     },
+    "Nobody knows what the repository keeps. What only this iPhone has of its %lld entries is lost." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Nobody knows what the repository keeps. If only this iPhone has its entry, it is lost."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Nobody knows what the repository keeps. What only this iPhone has of its %lld entries is lost."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Personne ne sait ce que le dépôt garde. Si cet iPhone est seul à avoir son entrée, elle est perdue."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Personne ne sait ce que le dépôt garde. Ce que cet iPhone est seul à avoir de ses %lld entrées est perdu."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Now, call someone who is in the space." : {
       "localizations" : {
         "fr" : {
@@ -3020,6 +3060,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Retirer"
+          }
+        }
+      }
+    },
+    "Take it off anyway" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer quand même"
           }
         }
       }

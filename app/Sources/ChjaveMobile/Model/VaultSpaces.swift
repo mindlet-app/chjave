@@ -115,7 +115,7 @@ extension VaultModel {
     /// the private SSH key made for this space, or a token.
     func joinSpace(at url: String, as folder: String, user: String?, secret: Keychain.SpaceSecret) async throws {
         // The store first: another device may already have this space.
-        await synchronizeAlone()
+        await synchronize()
         let login = SpaceLogin(id: UUID(), url: url, user: user)
         do {
             switch secret {
@@ -126,7 +126,7 @@ extension VaultModel {
             Preferences.spaceLogins.append(login)
             try reopen()
             let vault = try opened()
-            try await Self.background { try vault.joinSpace(url: url, folder: folder) }
+            try await alone { try await Self.background { try vault.joinSpace(url: url, folder: folder) } }
         } catch {
             forget(login)
             throw error
@@ -137,22 +137,17 @@ extension VaultModel {
         await synchronize()
     }
 
-    /// Syncs, then leaves the repositories to the caller: joining and
-    /// leaving change them, and no sync may be at work in the meantime.
-    private func synchronizeAlone() async {
-        repeat {
-            while isSyncing { try? await Task.sleep(for: .milliseconds(50)) }
-            await synchronize()
-        } while isSyncing
-    }
-
-    /// Takes a space off this iPhone, once what waits was sent. The core
-    /// refuses while something is left.
-    func leaveSpace(_ folder: String) async throws {
-        await synchronizeAlone()
+    /// Takes a space off this iPhone, once its repository said it has
+    /// everything. `anyway` does not ask it: the repository is gone, or no
+    /// longer lets this person in.
+    func leaveSpace(_ folder: String, anyway: Bool) async throws {
         let vault = try opened()
         let login = login(of: folder)
-        try await Self.background { try vault.leaveSpace(folder: folder) }
+        try await alone {
+            try await Self.background {
+                anyway ? try vault.dropSpace(folder: folder) : try vault.leaveSpace(folder: folder)
+            }
+        }
         if let login { forget(login) }
         await didChange()
     }

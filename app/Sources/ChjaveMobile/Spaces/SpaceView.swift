@@ -12,6 +12,9 @@ struct SpaceView: View {
     @State private var isConfirmingLeave = false
     @State private var isLeaving = false
     @State private var failure: String?
+    /// The repository did not say it has everything. The person was told
+    /// what that means, and may still leave.
+    @State private var canLeaveAnyway = false
 
     var body: some View {
         NavigationStack {
@@ -57,13 +60,21 @@ struct SpaceView: View {
                 }
 
                 Section {
-                    Button("Take it off this iPhone", role: .destructive) { isConfirmingLeave = true }
-                        .disabled(isLeaving)
                     if let failure {
                         Text(failure)
                             .font(.inter(14))
                             .foregroundStyle(.danger)
                     }
+                    Button(role: .destructive) {
+                        isConfirmingLeave = true
+                    } label: {
+                        if isLeaving {
+                            ProgressView()
+                        } else {
+                            Text(canLeaveAnyway ? "Take it off anyway" : "Take it off this iPhone")
+                        }
+                    }
+                    .disabled(isLeaving)
                 } footer: {
                     Text("The space leaves this iPhone. The repository and the others keep everything, and you can join again.")
                 }
@@ -80,9 +91,11 @@ struct SpaceView: View {
                 }
             }
             .confirmationDialog("Take \(space) off this iPhone?", isPresented: $isConfirmingLeave, titleVisibility: .visible) {
-                Button("Take it off", role: .destructive) { Task { await leave() } }
+                Button(canLeaveAnyway ? "Take it off anyway" : "Take it off", role: .destructive) { Task { await leave() } }
             } message: {
-                Text("Its \(vault.entryCount(in: space)) entries leave this iPhone. The others keep them.")
+                Text(canLeaveAnyway
+                    ? "Nobody knows what the repository keeps. What only this iPhone has of its \(vault.entryCount(in: space)) entries is lost."
+                    : "Its \(vault.entryCount(in: space)) entries leave this iPhone. The others keep them.")
             }
         }
         .interactiveDismissDisabled(isLeaving)
@@ -94,7 +107,7 @@ struct SpaceView: View {
         isLeaving = true
         defer { isLeaving = false }
         do {
-            try await vault.leaveSpace(space)
+            try await vault.leaveSpace(space, anyway: canLeaveAnyway)
             dismiss()
         } catch {
             failure = switch error {
@@ -103,6 +116,7 @@ struct SpaceView: View {
             default:
                 describe(error)
             }
+            canLeaveAnyway = true
         }
     }
 }
