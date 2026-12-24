@@ -81,6 +81,7 @@ extension ManagerModel {
             case .imported(let done): handleImported(stroke, done)
             case .addPerson(let add): handleAddPerson(stroke, add)
             case .removePerson(let remove): handleRemovePerson(stroke, remove)
+            case .moveFolder: handleMoveFolder(stroke)
             case .tidy(let tidy): handleTidy(stroke, tidy)
             case nil:
                 if let importing { handleImport(stroke, importing) } else if form != nil { handleForm(stroke) } else { handleMain(stroke) }
@@ -238,6 +239,18 @@ extension ManagerModel {
         return true
     }
 
+    /// Where a folder goes: `⇥` takes the folder offered first.
+    private func handleMoveFolder(_ stroke: KeyStroke) -> Bool {
+        guard case .moveFolder(let move) = sheet else { return false }
+        switch stroke {
+        case KeyStroke(key: .escape): if !move.isWorking { closeSheet() }
+        case KeyStroke(key: .enter), KeyStroke(key: .enter, command: true): confirmMoveFolder()
+        case KeyStroke(key: .tab): if let first = move.completions.first { move.complete(with: first) }
+        default: return false
+        }
+        return true
+    }
+
     /// A folder shown for itself: its people.
     private func handleFolder(_ stroke: KeyStroke, _ folder: FolderModel) -> Bool {
         switch stroke {
@@ -246,6 +259,7 @@ extension ManagerModel {
         // To the entries of the folder.
         case KeyStroke(key: .tab): moveSelection(by: 1)
         case KeyStroke(key: .delete, command: true): askRemovePerson()
+        case .command("e"): openMoveFolder()
         default: return false
         }
         return true
@@ -253,6 +267,12 @@ extension ManagerModel {
 
     private func handleBrowse(_ stroke: KeyStroke) -> Bool {
         if let folderDetail, !isFiltering, filter.isEmpty, handleFolder(stroke, folderDetail) { return true }
+        // In a folder, ←→ walk the tree of the sidebar. In the filter they
+        // move the caret.
+        if case .folder = section, !isFiltering {
+            if stroke == KeyStroke(key: .right) { stepIntoFolder(); return true }
+            if stroke == KeyStroke(key: .left) { stepOutOfFolder(); return true }
+        }
         switch stroke {
         case KeyStroke(key: .up): moveSelection(by: -1)
         case KeyStroke(key: .down): moveSelection(by: 1)

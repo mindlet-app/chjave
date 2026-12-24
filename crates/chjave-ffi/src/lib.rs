@@ -771,6 +771,18 @@ impl Vault {
         Ok(())
     }
 
+    /// Gives a folder another name or place, with everything in it. What
+    /// Chjave knows of each entry follows it. Returns how many moved.
+    pub fn rename_folder(&self, from: String, to: String) -> Result<u32> {
+        let renamed = self.store.rename_folder(&from, &to)?;
+        self.remember(|usage| {
+            for (from, to) in &renamed {
+                usage.rename(from, to);
+            }
+        });
+        Ok(renamed.len() as u32)
+    }
+
     /// Who an entry is, or would be, encrypted for.
     pub fn recipients(&self, path: String) -> Result<Vec<String>> {
         Ok(self.store.recipients(&path)?)

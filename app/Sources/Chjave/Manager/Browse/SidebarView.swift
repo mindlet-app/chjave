@@ -27,22 +27,14 @@ struct SidebarView: View {
                     row(.otp, icon: .Icons.clock, title: Text(.sidebarOtp), key: "⌘3")
                     row(.recents, icon: .Icons.history, title: Text(.sidebarRecents), key: "⌘4")
 
-                    let folders = model.vault.folders
+                    let folders = model.folderLines
                     if !folders.isEmpty {
                         SystemLabel(.sidebarFolders)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.leading, 16)
                             .padding(.top, 18)
                             .padding(.bottom, 6)
-                        ForEach(folders, id: \.self) { folder in
-                            let people = model.vault.keyCount(of: folder)
-                            SidebarRow(
-                                icon: .Icons.folder, title: Text(verbatim: folder), count: model.count(in: folder),
-                                people: people > 1 ? people : nil, isOn: model.section == .folder(folder)
-                            ) {
-                                model.section = .folder(folder)
-                            }
-                        }
+                        ForEach(folders) { folder in folderRow(folder) }
                     }
 
                     SystemLabel(.sidebarCare)
@@ -93,6 +85,42 @@ struct SidebarView: View {
         ) {
             model.section = .health
         }
+    }
+
+    /// A folder of the tree. A click shows it; a click on its arrow, or a
+    /// second one on its name, folds or unfolds it.
+    private func folderRow(_ folder: FolderNode) -> some View {
+        let people = model.vault.keyCount(of: folder.path)
+        // Said once, on the folder that is shared, not on each one inside.
+        let isSharedHere = people > 1 && model.vault.listFolder(of: folder.path) == folder.path
+        let isOn = model.section == .folder(folder.path)
+        let isOpen = model.openFolders.contains(folder.path)
+        return SidebarRow(
+            icon: .Icons.folder, title: Text(verbatim: folder.name), count: folder.count,
+            people: isSharedHere ? people : nil, depth: folder.depth, isOn: isOn
+        ) {
+            if isOn, folder.hasChildren {
+                model.setFolder(folder.path, open: !isOpen)
+            } else {
+                model.section = .folder(folder.path)
+            }
+        }
+        .overlay(alignment: .leading) {
+            if folder.hasChildren {
+                Button {
+                    model.setFolder(folder.path, open: !isOpen)
+                } label: {
+                    Icon(isOpen ? .Icons.down : .Icons.right, size: 10)
+                        .foregroundStyle(Color.secondaryInk)
+                        .frame(width: 16, height: 30)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressedStyle())
+                .padding(.leading, 2 + SidebarRow.indent * CGFloat(folder.depth))
+                .accessibilityLabel(Text(isOpen ? .sidebarFold(folder: folder.name) : .sidebarUnfold(folder: folder.name)))
+            }
+        }
+        .help(folder.path)
     }
 
     private func row(

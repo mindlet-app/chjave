@@ -21,7 +21,8 @@ struct ManagerView: View {
                 }
             }
         }
-        .frame(minWidth: 1040, minHeight: 640)
+        // Small enough for half a screen: sheets and columns scroll.
+        .frame(minWidth: 960, minHeight: 480)
         .background(Color.paper)
         // The model keeps its own list: it follows the vault's.
         .onChange(of: model.vault.entries, initial: true) { model.entriesChanged() }
@@ -33,6 +34,9 @@ struct ManagerView: View {
 /// about one entry. A footer says what the keyboard does right now.
 struct MainView: View {
     let model: ManagerModel
+
+    /// In a narrow window the list gives way first: the detail keeps its share.
+    @State private var isNarrow = false
 
     var body: some View {
         HStack(spacing: 0) {
@@ -62,25 +66,50 @@ struct MainView: View {
                 FooterView(model: model)
             }
         }
+        .onGeometryChange(for: Bool.self) { $0.size.width < 1040 } action: { isNarrow = $0 }
+        .environment(\.listWidth, isNarrow ? 250 : 320)
         // Under a sheet the window is only a backdrop.
         .allowsHitTesting(model.sheet == nil)
         .accessibilityHidden(model.sheet != nil)
         .overlay {
             if let sheet = model.sheet {
-                ZStack(alignment: .top) {
-                    backdrop
-                    switch sheet {
-                    case .new(let new): NewEntrySheet(model: model, new: new).padding(.top, 62)
-                    case .delete(let entry): DeleteSheet(model: model, entry: entry).padding(.top, 150)
-                    case .restore(let history): RestoreSheet(model: model, history: history).padding(.top, 110)
-                    case .conflict(let conflict): ConflictSheet(model: model, conflict: conflict).padding(.top, 62)
-                    case .imported(let done): ImportDoneSheet(model: model, done: done).padding(.top, 90)
-                    case .addPerson(let add): AddPersonSheet(model: model, add: add).padding(.top, 62)
-                    case .removePerson(let remove): RemovePersonSheet(model: model, remove: remove).padding(.top, 90)
-                    case .tidy(let tidy): TidySheet(model: model, tidy: tidy).padding(.top, 62)
+                GeometryReader { window in
+                    ZStack(alignment: .top) {
+                        backdrop
+                        content(of: sheet)
+                            .padding(.top, top(of: sheet, in: window.size.height))
+                            .padding([.horizontal, .bottom], 24)
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func content(of sheet: ManagerModel.Sheet) -> some View {
+        switch sheet {
+        case .new(let new): NewEntrySheet(model: model, new: new)
+        case .delete(let entry): DeleteSheet(model: model, entry: entry)
+        case .restore(let history): RestoreSheet(model: model, history: history)
+        case .conflict(let conflict): ConflictSheet(model: model, conflict: conflict)
+        case .imported(let done): ImportDoneSheet(model: model, done: done)
+        case .addPerson(let add): AddPersonSheet(model: model, add: add)
+        case .removePerson(let remove): RemovePersonSheet(model: model, remove: remove)
+        case .moveFolder(let move): MoveFolderSheet(model: model, move: move)
+        case .tidy(let tidy): TidySheet(model: model, tidy: tidy)
+        }
+    }
+
+    /// How far a sheet hangs from the top: a short one lower, where the eye
+    /// is. In a low window every one goes up, to show the most of it.
+    private func top(of sheet: ManagerModel.Sheet, in height: CGFloat) -> CGFloat {
+        guard height >= 760 else { return 24 }
+        return switch sheet {
+        case .new, .conflict, .addPerson, .tidy: 62
+        case .imported, .removePerson: 90
+        case .restore: 110
+        case .delete, .moveFolder: 150
         }
     }
 
@@ -101,8 +130,9 @@ struct FooterView: View {
             CopiedFooter(clipboard: model.services.clipboard, banner: banner)
         } else {
             HStack(spacing: 16) {
-                hints
-                Spacer(minLength: 16)
+                // The first hints matter most: in a narrow window the last
+                // ones go, whole, rather than each one being cut.
+                WholeItems(spacing: 16) { hints }.clipped()
                 if model.detail.state == .loading || model.isLoadingCodes || model.history?.state == .loading
                     || model.history?.isLoading == true
                 {
@@ -157,6 +187,7 @@ struct FooterView: View {
         } else if let folder = model.folderDetail {
             KeyHint(key: "↑↓", action: .footerBrowse)
             KeyHintButton(key: "⌘⇧A", label: .shareAddPerson) { model.openAddPerson() }
+            KeyHintButton(key: "⌘E", label: .folderMove) { model.openMoveFolder() }
             if let person = folder.selectedPerson, !person.isMine {
                 KeyHintButton(key: "⌘⌫", label: .shareRemove) { model.askRemovePerson() }
             }
@@ -194,6 +225,31 @@ struct FooterView: View {
 
     private var isOffline: Bool {
         if case .offline = model.vault.syncBadge { true } else { false }
+    }
+}
+
+/// A row that shows as many of its items as fit, each one whole. The
+/// others are left out, starting from the last.
+private struct WholeItems: Layout {
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let ideal = sizes.map(\.width).reduce(0, +) + spacing * CGFloat(max(sizes.count - 1, 0))
+        return CGSize(width: proposal.width ?? ideal, height: sizes.map(\.height).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        var isFull = false
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            isFull = isFull || x + size.width > bounds.maxX
+            // Out of the row, where the caller's clipping hides it.
+            let place = CGPoint(x: isFull ? bounds.maxX + 10_000 : x, y: bounds.midY)
+            subview.place(at: place, anchor: .leading, proposal: .unspecified)
+            x += size.width + spacing
+        }
     }
 }
 

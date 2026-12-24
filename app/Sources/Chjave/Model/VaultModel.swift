@@ -200,6 +200,15 @@ final class VaultModel {
         await changed()
     }
 
+    /// Gives a folder another name or place, with all it holds: one
+    /// commit, then sent. Returns how many entries moved.
+    func moveFolder(_ folder: String, to newFolder: String) async throws -> Int {
+        let vault = try open()
+        let count = try await Self.background { try vault.renameFolder(from: folder, to: newFolder) }
+        await changed()
+        return Int(count)
+    }
+
     func remove(_ path: String) async throws {
         let vault = try open()
         try await Self.background { try vault.remove(path: path) }

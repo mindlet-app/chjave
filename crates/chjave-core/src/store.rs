@@ -100,6 +100,24 @@ fn walk(root: &Path, dir: &Path, entries: &mut Vec<String>) -> io::Result<()> {
     Ok(())
 }
 
+/// Every file under `folder`, `.gpg-id` included, sorted. Skips `.git`.
+fn files_in(folder: &Path) -> io::Result<Vec<PathBuf>> {
+    let mut files = Vec::new();
+    let mut folders = vec![folder.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        for item in fs::read_dir(&folder)? {
+            let path = item?.path();
+            if !path.is_dir() {
+                files.push(path);
+            } else if path.file_name().is_none_or(|name| name != ".git") {
+                folders.push(path);
+            }
+        }
+    }
+    files.sort();
+    Ok(files)
+}
+
 /// A password store, opened.
 #[derive(Debug, Clone)]
 pub struct Store {
@@ -453,6 +471,154 @@ impl Store {
             Err(Error::GitMissing) => Ok(()),
             Err(error) => Err(error),
         }
+    }
+
+    /// Gives a folder another name or place, with everything in it:
+    /// "clients" to "mindlet/clients". One commit. If the new folder exists,
+    /// the entries join those already there. Returns each entry's old and
+    /// new name.
+    ///
+    /// Its own `.gpg-id` moves with it. Without one, the entries follow the
+    /// list of their new place: those whose readers change are encrypted
+    /// again. Everything is checked and decrypted before the first file
+    /// moves; if writing fails halfway, every file goes back.
+    pub fn rename_folder(&self, from: &str, to: &str) -> Result<Vec<(String, String)>> {
+        let from = from.trim_matches('/');
+        let to = to.trim_matches('/');
+        let invalid = |path: &str| Error::InvalidName {
+            path: path.to_string(),
+        };
+        if from.is_empty() || to.is_empty() {
+            return Err(invalid(to));
+        }
+        let source = self.folder_path(from)?;
+        let target = self.folder_path(to)?;
+        if !source.is_dir() {
+            return Err(Error::EntryNotFound {
+                path: from.to_string(),
+            });
+        }
+        if source == target {
+            return Ok(Vec::new());
+        }
+        // A folder cannot go inside itself.
+        if target.starts_with(&source) {
+            return Err(invalid(to));
+        }
+
+        // What moves: every file, `.gpg-id` included, and for an entry whose
+        // readers change, its content for the new ones.
+        struct Move {
+            before: PathBuf,
+            after: PathBuf,
+            again: Option<(Zeroizing<Vec<u8>>, Vec<String>)>,
+            /// Part of the store: its move goes into the history.
+            is_kept: bool,
+        }
+        let mut moves = Vec::new();
+        let mut renamed = Vec::new();
+        for before in files_in(&source)? {
+            let inside = before.strip_prefix(&source).unwrap_or(&before);
+            let after = target.join(inside);
+            let new_name = format!("{to}/{}", inside.with_extension("").display());
+            let is_entry = before.extension().is_some_and(|ext| ext == "gpg");
+            let is_list = before.file_name().is_some_and(|name| name == ".gpg-id");
+            if after.exists() {
+                // What is not part of the store (".DS_Store") stays behind.
+                if !is_entry && !is_list {
+                    continue;
+                }
+                return Err(Error::EntryExists { path: new_name });
+            }
+            let mut again = None;
+            if is_entry {
+                let old_name = format!("{from}/{}", inside.with_extension("").display());
+                let parent = before.parent().unwrap_or(&source);
+                let (decided_by, mut old) = self.nearest_ids(parent).ok_or(Error::NoRecipients)?;
+                // A list inside the folder moves with it: same readers.
+                if !decided_by.starts_with(&source) {
+                    let mut new = self.recipients(&new_name)?;
+                    old.sort();
+                    new.sort();
+                    if old != new {
+                        again = Some((Gpg::find()?.decrypt(&before)?, new));
+                    }
+                }
+                renamed.push((old_name, new_name));
+            }
+            moves.push(Move {
+                before,
+                after,
+                again,
+                is_kept: is_entry || is_list,
+            });
+        }
+
+        let originals: Vec<Option<Vec<u8>>> = moves
+            .iter()
+            .map(|step| {
+                step.again
+                    .as_ref()
+                    .map(|_| fs::read(&step.before))
+                    .transpose()
+            })
+            .collect::<io::Result<_>>()?;
+        let undo = |done: usize| {
+            for (step, original) in moves[..done].iter().zip(&originals).rev() {
+                if let Some(folder) = step.before.parent() {
+                    let _ = fs::create_dir_all(folder);
+                }
+                match original {
+                    Some(original) => {
+                        let _ = fs::write(&step.before, original);
+                        let _ = fs::remove_file(&step.after);
+                    }
+                    None => {
+                        let _ = fs::rename(&step.after, &step.before);
+                    }
+                }
+                self.prune(&step.after);
+            }
+        };
+        for (index, step) in moves.iter().enumerate() {
+            let moved = (|| {
+                if let Some(folder) = step.after.parent() {
+                    fs::create_dir_all(folder)?;
+                }
+                match &step.again {
+                    Some((plaintext, recipients)) => {
+                        Gpg::find()?.encrypt(plaintext, recipients, &step.after)?;
+                        fs::remove_file(&step.before)?;
+                    }
+                    None => fs::rename(&step.before, &step.after)?,
+                }
+                Ok(())
+            })();
+            if let Err(error) = moved {
+                undo(index);
+                self.prune(&step.after);
+                return Err(error);
+            }
+        }
+        for step in &moves {
+            self.prune(&step.before);
+        }
+        let paths: Vec<&Path> = moves
+            .iter()
+            .filter(|step| step.is_kept)
+            .flat_map(|step| [step.before.as_path(), step.after.as_path()])
+            .collect();
+        // The message `pass mv` writes for a folder, without its final dot.
+        let committed = match self.repository() {
+            Ok(repository) => repository.commit(&paths, &format!("Rename {from} to {to}")),
+            Err(Error::GitMissing) => Ok(()),
+            Err(error) => Err(error),
+        };
+        if let Err(error) = committed {
+            undo(moves.len());
+            return Err(error);
+        }
+        Ok(renamed)
     }
 
     /// Removes the folders a deleted or moved `file` left empty, up to the

@@ -243,6 +243,24 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
             DebugDriver.commands["person-key"] = { path in
                 if case .addPerson(let add) = model.sheet { add.readFile(URL(fileURLWithPath: path)) }
             }
+            // ⌘E on a folder, and what is typed there: the driver cannot type "/".
+            DebugDriver.commands["folder-target"] = { target in
+                if case .moveFolder(let move) = model.sheet { move.target = target } else { model.openMoveFolder() }
+            }
+            DebugDriver.commands["folder-toggle"] = { model.setFolder($0, open: !model.openFolders.contains($0)) }
+            DebugDriver.facts["folders"] = {
+                var facts: [String: Any] = [
+                    "lines": model.folderLines.map { String(repeating: "  ", count: $0.depth) + "\($0.name) \($0.count)" }
+                ]
+                if case .moveFolder(let move) = model.sheet {
+                    facts["move"] = [
+                        "target": move.target, "completions": move.completions, "can": move.canMove,
+                        "readers": move.newReaders ?? 0, "joins": move.joins,
+                        "failure": move.failure.map { String(localized: $0.title) } ?? "",
+                    ]
+                }
+                return facts
+            }
             // ⌘⇧T: the driver's keys do not reach the menu.
             DebugDriver.commands["tidy"] = { _ in model.openTidy() }
             DebugDriver.facts["tidy"] = {

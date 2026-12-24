@@ -14,8 +14,12 @@ struct SidebarRow: View {
     var countColor: Color = .secondaryInk
     /// How many people can decrypt it, for a shared folder.
     var people: Int?
+    /// How deep in a tree: each level is one step to the right.
+    var depth = 0
     let isOn: Bool
     let action: () -> Void
+
+    static let indent: CGFloat = 14
 
     var body: some View {
         Button(action: action) {
@@ -25,6 +29,7 @@ struct SidebarRow: View {
                     .font(Theme.sans(13, weight: isOn ? .semibold : .regular))
                     .foregroundStyle(Color.ink)
                     .lineLimit(1)
+                    .truncationMode(.middle)
                     // The name is read first: the badge and the key make room.
                     .layoutPriority(1)
                 Spacer(minLength: 2)
@@ -47,7 +52,7 @@ struct SidebarRow: View {
                         .foregroundStyle(countColor)
                 }
             }
-            .padding(.leading, 16)
+            .padding(.leading, 16 + Self.indent * CGFloat(depth))
             .padding(.trailing, 12)
             .frame(height: 30)
             // The chosen line: paper, with an ink edge.

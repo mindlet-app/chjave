@@ -2691,6 +2691,190 @@
         }
       }
     },
+    "folder.move": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déplacer"
+          }
+        }
+      }
+    },
+    "folder.move.count": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld entry follows"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld entries follow"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld entrée suit"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%(count)lld entrées suivent"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "folder.move.help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type another name to rename it, or the folder to put it in. Everything inside follows, history included."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tape un autre nom pour le renommer, ou le dossier où le ranger. Tout ce qu’il contient suit, historique compris."
+          }
+        }
+      }
+    },
+    "folder.move.inside": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A folder cannot go inside itself."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un dossier ne peut pas aller dans lui-même."
+          }
+        }
+      }
+    },
+    "folder.move.joins": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(folder)@ already exists: the entries will join those inside it."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%(folder)@ existe déjà : les entrées rejoindront celles qui y sont."
+          }
+        }
+      }
+    },
+    "folder.move.name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "new path of the folder"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "nouveau chemin du dossier"
+          }
+        }
+      }
+    },
+    "folder.move.readers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "There, %(count)lld person can read: the entries will be encrypted again for that list."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "There, %(count)lld people can read: the entries will be encrypted again for that list."
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Là-bas, %(count)lld personne peut lire : les entrées seront chiffrées de nouveau pour cette liste."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Là-bas, %(count)lld personnes peuvent lire : les entrées seront chiffrées de nouveau pour cette liste."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "folder.move.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where does %(folder)@ go?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Où va %(folder)@ ?"
+          }
+        }
+      }
+    },
     "footer.back": {
       "extractionState": "manual",
       "localizations": {
@@ -13438,13 +13622,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ask the person for their public key: the file their GnuPG exports, or its text copied. It holds nothing secret."
+            "value": "Ask the person for their public key. In their Chjave: Settings › Keys. Otherwise, with GnuPG, as below. There is nothing secret in it."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Demande à la personne sa clé publique : le fichier que son GnuPG exporte, ou son texte copié. Elle ne contient rien de secret."
+            "value": "Demande à la personne sa clé publique. Dans son Chjave : Réglages › Clés. Sinon, avec GnuPG, comme ci-dessous. Elle ne contient rien de secret."
           }
         }
       }
@@ -14587,6 +14771,23 @@
         }
       }
     },
+    "sidebar.fold": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fold %(folder)@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replier %(folder)@"
+          }
+        }
+      }
+    },
     "sidebar.folders": {
       "extractionState": "manual",
       "localizations": {
@@ -14852,6 +15053,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%(when)@"
+          }
+        }
+      }
+    },
+    "sidebar.unfold": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unfold %(folder)@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déplier %(folder)@"
           }
         }
       }
@@ -16241,6 +16459,132 @@
           "stringUnit": {
             "state": "translated",
             "value": "déverrouiller tes mots de passe"
+          }
+        }
+      }
+    },
+    "settings.publicKey.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your public key"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta clé publique"
+          }
+        }
+      }
+    },
+    "settings.publicKey.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Give it to whoever shares a folder with you. It opens nothing."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À donner à qui partage un dossier avec toi. Elle n’ouvre rien."
+          }
+        }
+      }
+    },
+    "settings.publicKey.save": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save the File…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer le fichier…"
+          }
+        }
+      }
+    },
+    "share.add.learn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep This Key"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Garder sa clé"
+          }
+        }
+      }
+    },
+    "share.add.learnThen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "They can already read this folder. With their key, you can write in it. Nothing is encrypted again."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette personne lit déjà ce dossier. Avec sa clé, tu pourras y écrire. Rien n’est re-chiffré."
+          }
+        }
+      }
+    },
+    "share.missingKeys": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "This Mac does not have the public key of %(count)lld person. You can read this folder, not write in it yet. Ask them for it, then ⌘⇧A."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "This Mac does not have the public keys of %(count)lld people. You can read this folder, not write in it yet. Ask them for them, then ⌘⇧A."
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Il manque sur ce Mac la clé publique de %(count)lld personne. Tu peux lire ce dossier, pas encore y écrire. Demande-la-lui, puis ⌘⇧A."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Il manque sur ce Mac les clés publiques de %(count)lld personnes. Tu peux lire ce dossier, pas encore y écrire. Demande-les-leur, puis ⌘⇧A."
+                }
+              }
+            }
           }
         }
       }

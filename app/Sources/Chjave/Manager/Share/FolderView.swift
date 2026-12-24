@@ -10,12 +10,17 @@ struct FolderView: View {
     var body: some View {
         VStack(spacing: 0) {
             DetailHead(kicker: kicker, title: folder.folder) {
+                ActionButton(title: .folderMove, kind: .secondary, size: .small, key: "⌘E") { model.openMoveFolder() }
                 ActionButton(title: .shareAddPerson, kind: .secondary, size: .small, key: "⌘⇧A") { model.openAddPerson() }
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if let failure = folder.failure {
                         Banner(failure).padding(.bottom, 16)
+                    }
+                    if folder.missingKeys > 0 {
+                        Banner(text: Text(.shareMissingKeys(count: folder.missingKeys)), kind: .warning)
+                            .padding(.bottom, 16)
                     }
                     if let sharing = folder.sharing {
                         HStack {

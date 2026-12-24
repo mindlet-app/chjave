@@ -74,6 +74,7 @@ final class ManagerModel {
         case imported(ImportDone)
         case addPerson(AddPersonModel)
         case removePerson(RemovePersonModel)
+        case moveFolder(MoveFolderModel)
         case tidy(TidyModel)
     }
 
@@ -94,6 +95,12 @@ final class ManagerModel {
             if section != oldValue { sectionChanged() }
         }
     }
+
+    /// The folders unfolded in the sidebar, kept between launches.
+    private(set) var openFolders: Set<String> {
+        didSet { services.settings.defaults.set(openFolders.sorted(), forKey: Self.openFoldersKey) }
+    }
+    private static let openFoldersKey = "sidebar.openFolders"
 
     /// What was typed in the filter field.
     var filter = "" {
@@ -136,6 +143,7 @@ final class ManagerModel {
 
     init(services: Services) {
         self.services = services
+        openFolders = Set(services.settings.defaults.stringArray(forKey: Self.openFoldersKey) ?? [])
         setup = SetupModel(services: services)
         journal = JournalModel(vault: services.vault)
         health = HealthModel(vault: services.vault, setup: setup) { [services] in
@@ -271,9 +279,9 @@ final class ManagerModel {
     /// True when the lines mix folders, so each one has to say its own.
     var rowsShowFolder: Bool {
         switch section {
-        case .all: !filter.isEmpty
+        case .all, .folder: !filter.isEmpty
         case .otp, .dev, .recents, .found: true
-        case .folder, .sync, .health: false
+        case .sync, .health: false
         }
     }
 
@@ -298,8 +306,46 @@ final class ManagerModel {
         select(entries[min(max(current + offset, 0), entries.count - 1)].path)
     }
 
-    func count(in folder: String) -> Int {
-        vault.entries.count { $0.folder == folder }
+    // MARK: The folders of the sidebar
+
+    /// The folders in sight, each under the one that holds it.
+    var folderLines: [FolderNode] { FolderTree.lines(of: vault.entries, open: openFolders) }
+
+    func setFolder(_ folder: String, open: Bool) {
+        if open {
+            openFolders.insert(folder)
+            return
+        }
+        openFolders.remove(folder)
+        // What was looked at goes out of sight: its closed folder instead.
+        if case .folder(let current) = section, current != folder, FolderTree.contains(folder, current) {
+            section = .folder(folder)
+        }
+    }
+
+    /// Unfolds what hides `folder`.
+    private func revealFolder(_ folder: String) {
+        let above = Set(FolderTree.lineage(of: folder).dropLast())
+        if !above.isSubset(of: openFolders) { openFolders.formUnion(above) }
+    }
+
+    /// `→` unfolds the folder looked at, then goes to its first subfolder.
+    func stepIntoFolder() {
+        guard case .folder(let folder) = section else { return }
+        let lines = folderLines
+        guard let index = lines.firstIndex(where: { $0.path == folder }), lines[index].hasChildren else { return }
+        if openFolders.contains(folder) { section = .folder(lines[index + 1].path) } else { setFolder(folder, open: true) }
+    }
+
+    /// `←` folds it, then goes to the folder above.
+    func stepOutOfFolder() {
+        guard case .folder(let folder) = section else { return }
+        let hasChildren = folderLines.first { $0.path == folder }?.hasChildren == true
+        if hasChildren, openFolders.contains(folder) {
+            setFolder(folder, open: false)
+        } else if !FolderTree.parent(of: folder).isEmpty {
+            section = .folder(FolderTree.parent(of: folder))
+        }
     }
 
     /// How many secrets expired or expire within 30 days: the reminder in
@@ -314,7 +360,10 @@ final class ManagerModel {
         form = nil
         history = nil
         folderDetail = nil
-        if case .folder = section { showFolder() }
+        if case .folder(let folder) = section {
+            revealFolder(folder)
+            showFolder()
+        }
         rebuild()
         switch section {
         case .otp: loadCodes()
@@ -327,10 +376,22 @@ final class ManagerModel {
         }
     }
 
+    /// The folder the list goes through, block by block: "" for the whole
+    /// store. Nil for the lists that are not about folders.
+    private var sectionFolder: String? {
+        switch section {
+        case .all: ""
+        case .folder(let folder): folder
+        default: nil
+        }
+    }
+
     private func rebuild() {
         let entries = vault.entries
         // A folder that lost its last entry no longer exists.
-        if case .folder(let folder) = section, !entries.contains(where: { $0.folder == folder }), vault.isLoaded {
+        if case .folder(let folder) = section, !entries.contains(where: { FolderTree.contains(folder, $0.folder) }),
+            vault.isLoaded
+        {
             section = .all
             return
         }
@@ -341,23 +402,23 @@ final class ManagerModel {
             case .otp: entries.filter { $0.hasOtp == true }
             case .dev: entries.filter(\.isDevSecret)
             case .recents: vault.recents(limit: 20)
-            case .folder(let folder): entries.filter { $0.folder == folder }
+            case .folder(let folder): entries.filter { FolderTree.contains(folder, $0.folder) }
             }
         let byName: (Entry, Entry) -> Bool = { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
 
         if !filter.isEmpty {
             rows = searchEntries(entries: scoped, query: filter).map { .entry($0.entry) }
-        } else if section == .all {
-            // One block per folder, in alphabetical order; what sits at the
-            // root of the store comes first, without a title.
+        } else if let top = sectionFolder {
+            // One block per folder, in alphabetical order; what sits right
+            // there comes first, without a title.
             let folders = Dictionary(grouping: scoped, by: \.folder)
             rows = folders.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }.flatMap { folder in
                 let lines = (folders[folder] ?? []).sorted(by: byName)
-                let title: [ListRow] = folder.isEmpty ? [] : [.group(folder: folder, count: lines.count)]
+                // Inside "mindlet", "mindlet/prod" is called "prod".
+                let name = top.isEmpty ? folder : String(folder.dropFirst(top.count + 1))
+                let title: [ListRow] = folder == top ? [] : [.group(folder: name, count: lines.count)]
                 return title + lines.map { .entry($0) }
             }
-        } else if case .folder = section {
-            rows = scoped.sorted(by: byName).map { .entry($0) }
         } else if section == .dev {
             // What needs renewing first, the soonest on top; then by name.
             rows = scoped.sorted { a, b in

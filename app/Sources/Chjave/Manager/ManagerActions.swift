@@ -214,7 +214,7 @@ extension ManagerModel {
                     switch section {
                     case .all: true
                     case .dev: new.kind == .dev
-                    case .folder(let folder): new.folder == folder
+                    case .folder(let folder): FolderTree.contains(folder, new.folder)
                     default: false
                     }
                 if !staysHere { section = .all }
