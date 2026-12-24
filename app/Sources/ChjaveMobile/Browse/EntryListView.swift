@@ -3,13 +3,18 @@ import SwiftUI
 
 /// Every entry, the most used first, with the search on top. Pull to sync.
 /// Opened from a folder: its subfolders, then its own entries; the search
-/// looks in all of them.
+/// looks in all of them. The first screen begins with the spaces, when there
+/// are some, and its search looks everywhere.
 struct EntryListView: View {
     @Environment(VaultModel.self) private var vault
     @State private var query = ""
     @State private var isCreating = false
     @State private var isSettling = false
-    /// The folder the list is opened from, by its full path.
+    @State private var isShowingSpace = false
+    @State private var joining: JoinRequest?
+    @State private var question: KeyQuestion?
+    /// The folder the list is opened from, by its full path. "" is the store
+    /// without its spaces.
     var folder: String?
 
     var body: some View {
@@ -17,6 +22,17 @@ struct EntryListView: View {
             if vault.hasConflict {
                 Section {
                     conflictBanner
+                }
+            }
+            if let folder, !isSearching {
+                SpaceKeysSection(space: folder, question: $question)
+            }
+            if folder == nil, !isSearching, !(vault.sharedSpaces + vault.absentSpaces).isEmpty {
+                Section {
+                    ForEach([""] + vault.sharedSpaces, id: \.self) { SpaceRow(space: $0) }
+                    ForEach(vault.absentSpaces, id: \.self) { space in
+                        AbsentSpaceRow(space: space) { joining = JoinRequest(name: space) }
+                    }
                 }
             }
             if !subfolders.isEmpty {
@@ -59,7 +75,7 @@ struct EntryListView: View {
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
         .refreshable { await vault.synchronize() }
-        .navigationTitle(folder.map { Text(verbatim: FolderTree.name(of: $0)) } ?? Text(verbatim: "Chjave"))
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if folder == nil {
@@ -68,10 +84,25 @@ struct EntryListView: View {
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
-                SyncState()
-                    .padding(.horizontal, 6)
+                Group {
+                    if let folder { SpaceState(space: vault.space(of: folder)) } else { SyncState() }
+                }
+                .padding(.horizontal, 6)
             }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            if let folder, vault.sharedSpaces.contains(folder) {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        isShowingSpace = true
+                    } label: {
+                        Label {
+                            Text("About this space")
+                        } icon: {
+                            Icon(.Icons.user)
+                        }
+                    }
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     isCreating = true
@@ -82,6 +113,7 @@ struct EntryListView: View {
                         Icon(.Icons.plus)
                     }
                 }
+                .disabled(isWaiting)
             }
         }
         .sheet(isPresented: $isCreating) {
@@ -90,6 +122,26 @@ struct EntryListView: View {
         .sheet(isPresented: $isSettling) {
             ConflictView()
         }
+        .sheet(isPresented: $isShowingSpace) {
+            SpaceView(space: folder ?? "")
+        }
+        .sheet(item: $joining) { JoinSpaceView(vault: vault, name: $0.name) }
+        .sheet(item: $question) { question in
+            switch question {
+            case .yours: WaitingSheet(space: folder ?? "")
+            case .theirs(let offer, let isReader): CheckKeyView(folder: folder ?? "", offer: offer, isReader: isReader)
+            }
+        }
+    }
+
+    private var title: Text {
+        guard let folder else { return Text(verbatim: "Chjave") }
+        return folder.isEmpty ? Text("Personal") : Text(verbatim: FolderTree.name(of: folder))
+    }
+
+    /// Nobody in the space knows this key yet: nothing can be written there.
+    private var isWaiting: Bool {
+        folder.map { vault.waitingKey(in: vault.space(of: $0)) != nil } ?? false
     }
 
     private var isSearching: Bool {

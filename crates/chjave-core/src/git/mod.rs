@@ -19,7 +19,7 @@ mod library;
 mod program;
 
 #[cfg(feature = "native")]
-pub use library::{Access, HttpsLogin, SshKey};
+pub use library::{Access, HttpsLogin, RemoteLogin, SshKey};
 
 /// Where the store stands against its remote. Reading it never uses the
 /// network: `behind` is what the last sync learned.

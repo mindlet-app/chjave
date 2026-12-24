@@ -9,16 +9,42 @@ import Security
 /// ID as well: the keychain itself refuses it without a face, and forgets it
 /// when the enrolled faces change.
 enum Keychain {
-    enum Item: String, CaseIterable {
+    enum Item: Hashable {
         /// The private OpenPGP key, as GnuPG exports it: still protected by
         /// its passphrase.
-        case secretKey = "openpgp.secret-key"
+        case secretKey
         /// The passphrase of that key, released by Face ID only.
-        case passphrase = "openpgp.passphrase"
+        case passphrase
         /// The SSH key this iPhone made for itself, to reach the remote.
-        case sshKey = "ssh.private-key"
+        case sshKey
         /// A token, for a remote reached over HTTPS.
-        case httpsToken = "git.https-token"
+        case httpsToken
+        /// The SSH key shown for the space about to be joined. It waits here
+        /// while the person adds it to the repository, even if they leave
+        /// the app to do so.
+        case newSpaceKey
+        /// The SSH key or the token of one space: see `SpaceLogin`.
+        case spaceKey(UUID)
+        case spaceToken(UUID)
+        /// The public key of someone, by its fingerprint, once checked with
+        /// them. Nothing secret, but nobody else may change it: entries are
+        /// encrypted for it.
+        case person(String)
+
+        static let people = "openpgp.person."
+
+        var account: String {
+            switch self {
+            case .secretKey: "openpgp.secret-key"
+            case .passphrase: "openpgp.passphrase"
+            case .sshKey: "ssh.private-key"
+            case .httpsToken: "git.https-token"
+            case .newSpaceKey: "ssh.new-space-key"
+            case .spaceKey(let id): "ssh.space-key." + id.uuidString
+            case .spaceToken(let id): "git.space-token." + id.uuidString
+            case .person(let fingerprint): Self.people + fingerprint
+            }
+        }
     }
 
     private static let service = "app.mindlet.chjave"
@@ -37,10 +63,10 @@ enum Keychain {
                 throw .status(errSecParam)
             }
             query[kSecAttrAccessControl as String] = access
-        case .sshKey, .httpsToken:
+        case .sshKey, .httpsToken, .spaceKey, .spaceToken:
             // A sync may run while the iPhone is locked, after the first unlock.
             query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        case .secretKey:
+        case .secretKey, .newSpaceKey, .person:
             query[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         }
         let status = SecItemAdd(query as CFDictionary, nil)
@@ -87,11 +113,32 @@ enum Keychain {
         SecItemDelete(base(item) as CFDictionary)
     }
 
+    /// Forgets everything Chjave keeps here.
+    static func deleteAll() {
+        SecItemDelete(everything as CFDictionary)
+    }
+
+    /// The people whose public key is kept here, by fingerprint.
+    static func people() -> [String] {
+        var query = everything
+        query[kSecReturnAttributes as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitAll
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess else { return [] }
+        return (result as? [[String: Any]] ?? [])
+            .compactMap { $0[kSecAttrAccount as String] as? String }
+            .filter { $0.hasPrefix(Item.people) }
+            .map { String($0.dropFirst(Item.people.count)) }
+    }
+
     private static func base(_ item: Item) -> [String: Any] {
+        everything.merging([kSecAttrAccount as String: item.account]) { _, new in new }
+    }
+
+    private static var everything: [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: item.rawValue,
             kSecAttrSynchronizable as String: false,
         ]
     }

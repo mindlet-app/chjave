@@ -17,6 +17,7 @@ use chjave_core::crypto::Crypto;
 use chjave_core::generate::{self, Recipe};
 use chjave_core::git;
 use chjave_core::gpg::{self, Gpg};
+use chjave_core::keys::Keys;
 use chjave_core::openpgp;
 use chjave_core::otp::Totp;
 use chjave_core::secret::Secret;
@@ -723,6 +724,8 @@ pub struct Health {
 pub struct Vault {
     store: Store,
     usage_file: PathBuf,
+    /// The keys of a vault opened with `open_native`. Without it, GnuPG's.
+    keyring: Option<Arc<openpgp::Keyring>>,
 }
 
 #[uniffi::export]
@@ -736,6 +739,7 @@ impl Vault {
         Ok(Arc::new(Self {
             store: Store::open(root)?,
             usage_file: data.join("usage.json"),
+            keyring: None,
         }))
     }
 
@@ -754,6 +758,7 @@ impl Vault {
         Ok(Arc::new(Self {
             store: Store::open_with(store_path, backend)?,
             usage_file: PathBuf::from(data_dir).join("usage.json"),
+            keyring: Some(keyring.inner.clone()),
         }))
     }
 
@@ -952,8 +957,7 @@ impl Vault {
 
     /// Who can decrypt `folder` ("" for the whole store).
     pub fn sharing(&self, folder: String) -> Result<FolderSharing> {
-        let gpg = Gpg::find()?;
-        let sharing = share::sharing(&self.store, &gpg, &folder)?;
+        let sharing = share::sharing(&self.store, &*self.keys()?, &folder)?;
         Ok(FolderSharing {
             folder: sharing.folder,
             decided_by: sharing.decided_by,
@@ -987,8 +991,8 @@ impl Vault {
     /// The keys in an exported public key, read without adding them to
     /// GnuPG: what to check before trusting one.
     pub fn read_public_key(&self, data: Vec<u8>) -> Result<Vec<KeyInfo>> {
-        let gpg = Gpg::find()?;
-        Ok(gpg
+        Ok(self
+            .keys()?
             .read_keys(&data)?
             .into_iter()
             .map(KeyInfo::from)
@@ -999,8 +1003,8 @@ impl Vault {
     /// read the fingerprint aloud. Encrypts the folder again; returns how
     /// many entries. Send it with `sync`.
     pub fn add_person(&self, folder: String, data: Vec<u8>, fingerprint: String) -> Result<u32> {
-        let gpg = Gpg::find()?;
-        Ok(share::add(&self.store, &gpg, &folder, &data, &fingerprint)? as u32)
+        let keys = self.keys()?;
+        Ok(share::add(&self.store, &*keys, &folder, &data, &fingerprint)? as u32)
     }
 
     /// Takes `recipient` off `folder`; the commit lists `to_change`.
@@ -1011,8 +1015,8 @@ impl Vault {
         recipient: String,
         to_change: Vec<String>,
     ) -> Result<u32> {
-        let gpg = Gpg::find()?;
-        Ok(share::remove(&self.store, &gpg, &folder, &recipient, &to_change)? as u32)
+        let keys = self.keys()?;
+        Ok(share::remove(&self.store, &*keys, &folder, &recipient, &to_change)? as u32)
     }
 
     /// The name Git signs your changes with, to tell them from the others.
@@ -1116,6 +1120,14 @@ impl Vault {
 }
 
 impl Vault {
+    /// Who holds the keys of people: this process, or GnuPG.
+    fn keys(&self) -> Result<Arc<dyn Keys>> {
+        Ok(match &self.keyring {
+            Some(keyring) => keyring.clone(),
+            None => Arc::new(Gpg::find()?),
+        })
+    }
+
     fn usage(&self) -> Usage {
         Usage::load(&self.usage_file)
     }
@@ -1174,6 +1186,12 @@ impl Keyring {
         keys(self.inner.public_keys())
     }
 
+    /// The public key `fingerprint`, as text: what the app keeps of a
+    /// person whose key was checked, to give back at the next launch.
+    pub fn public_key_text(&self, fingerprint: String) -> Result<Vec<u8>> {
+        Ok(self.inner.public_key_text(&fingerprint)?)
+    }
+
     pub fn is_locked(&self) -> bool {
         self.inner.is_locked()
     }
@@ -1223,22 +1241,48 @@ pub struct GitAccess {
     /// Who signs the changes made here: the name and email of the key.
     pub author_name: Option<String>,
     pub author_email: Option<String>,
+    /// How each shared folder is reached. All of them are listed here: a
+    /// remote that is not gets the key and the token above.
+    #[uniffi(default = [])]
+    pub remotes: Vec<RemoteAccess>,
+}
+
+/// The key or the token of one remote, given to no other.
+#[derive(uniffi::Record)]
+pub struct RemoteAccess {
+    pub url: String,
+    pub ssh_private_key: Option<String>,
+    pub ssh_public_key: Option<String>,
+    pub https_username: Option<String>,
+    pub https_token: Option<String>,
+}
+
+fn ssh_key(private: Option<String>, public: Option<String>) -> Option<git::SshKey> {
+    private.map(|private| git::SshKey {
+        private: zeroize::Zeroizing::new(private),
+        public: public.unwrap_or_default(),
+    })
+}
+
+fn https_login(username: Option<String>, token: Option<String>) -> Option<git::HttpsLogin> {
+    token.map(|token| git::HttpsLogin {
+        username: username.unwrap_or_default(),
+        token: zeroize::Zeroizing::new(token),
+    })
 }
 
 impl From<GitAccess> for git::Access {
     fn from(access: GitAccess) -> Self {
-        let ssh = access.ssh_private_key.map(|private| git::SshKey {
-            private: zeroize::Zeroizing::new(private),
-            public: access.ssh_public_key.unwrap_or_default(),
-        });
-        let https = access.https_token.map(|token| git::HttpsLogin {
-            username: access.https_username.unwrap_or_default(),
-            token: zeroize::Zeroizing::new(token),
-        });
         let author = access.author_name.zip(access.author_email);
+        let remotes = access.remotes.into_iter().map(|remote| git::RemoteLogin {
+            url: remote.url,
+            ssh: ssh_key(remote.ssh_private_key, remote.ssh_public_key),
+            https: https_login(remote.https_username, remote.https_token),
+        });
         Self {
-            ssh,
-            https,
+            ssh: ssh_key(access.ssh_private_key, access.ssh_public_key),
+            https: https_login(access.https_username, access.https_token),
+            remotes: remotes.collect(),
             known_hosts: access.known_hosts.map(PathBuf::from),
             author,
         }

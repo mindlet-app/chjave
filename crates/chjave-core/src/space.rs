@@ -26,6 +26,9 @@ use crate::store::{Store, files_in};
 /// send a file: hidden, so `pass` does not take it for a folder of entries.
 const KEYS_FOLDER: &str = ".public-keys";
 
+/// What follows this line in `.git/info/exclude` is Chjave's.
+const EXCLUDED: &str = "# Chjave: the shared folders of this machine";
+
 /// A repository of the store.
 #[derive(Debug, Clone)]
 pub struct Space {
@@ -217,14 +220,17 @@ impl Store {
     /// the others waiting: each has its own result. Those without a remote
     /// are left out.
     pub fn sync(&self) -> Result<Vec<(String, Result<SyncReport>)>> {
-        Ok(self
+        let results = self
             .spaces()?
             .into_iter()
             .filter_map(|space| match space.repository.sync() {
                 Err(Error::NoRemote | Error::NotARepository) => None,
                 result => Some((space.folder, result)),
             })
-            .collect())
+            .collect();
+        // What came may say that a space left another device.
+        self.exclude_spaces()?;
+        Ok(results)
     }
 
     /// Where every space stands against its remote. No network.
@@ -399,7 +405,23 @@ impl Store {
         let directory = self.checked_directory(folder)?;
         fs::remove_dir_all(&directory)?;
         self.prune(&directory);
-        self.stop_ignoring(folder, &format!("Leave {folder}"))
+        self.stop_ignoring(folder, &format!("Leave {folder}"))?;
+        self.exclude_spaces()
+    }
+
+    /// The shared folders the store knows of that are not on this machine:
+    /// the person has them on another one, or had them here. Read in what
+    /// the store ignores, since that travels with it.
+    pub fn absent_spaces(&self) -> Result<Vec<String>> {
+        let mut absent: Vec<String> = self
+            .ignored_text()?
+            .lines()
+            .filter_map(ignored_folder)
+            .filter(|folder| !self.directory(folder).exists())
+            .collect();
+        absent.sort();
+        absent.dedup();
+        Ok(absent)
     }
 
     /// Gives the folder of a space another name, on this machine only: the
@@ -424,7 +446,8 @@ impl Store {
         let mut lines: Vec<&str> = text.lines().filter(|line| *line != old).collect();
         lines.push(&new);
         self.write_ignored(&(lines.join("\n") + "\n"))?;
-        self.commit_ignored(&format!("Rename {from} to {to}"))
+        self.commit_ignored(&format!("Rename {from} to {to}"))?;
+        self.exclude_spaces()
     }
 
     /// A space cannot hold another, nor be inside one.
@@ -478,6 +501,38 @@ impl Store {
             .collect();
         self.write_ignored(&kept.concat())?;
         self.commit_ignored(message)
+    }
+
+    /// Keeps the spaces of this machine out of the store, whatever its
+    /// `.gitignore` says. That file is the same on all the devices of a
+    /// person: taking a space off the iPhone removes a line the Mac still
+    /// needs. Git reads `info/exclude` as well, which stays on one machine.
+    fn exclude_spaces(&self) -> Result<()> {
+        if !self.root().join(".git").is_dir() {
+            return Ok(());
+        }
+        let ignored = self.ignored_text()?;
+        let missing: Vec<String> = self
+            .space_folders()?
+            .iter()
+            .map(|folder| ignore_line(folder))
+            .filter(|line| !ignored.lines().any(|known| known == line))
+            .collect();
+        let file = self.root().join(".git/info/exclude");
+        let before = fs::read_to_string(&file).unwrap_or_default();
+        let theirs = before.split(EXCLUDED).next().unwrap_or_default();
+        let mut after = theirs.to_string();
+        if !missing.is_empty() {
+            if !after.is_empty() && !after.ends_with('\n') {
+                after.push('\n');
+            }
+            after.push_str(&format!("{EXCLUDED}\n{}\n", missing.join("\n")));
+        }
+        if after == before {
+            return Ok(());
+        }
+        fs::create_dir_all(self.root().join(".git/info"))?;
+        write_atomically(&file, after.as_bytes())
     }
 
     fn commit_ignored(&self, message: &str) -> Result<()> {
@@ -574,6 +629,25 @@ fn ignore_line(folder: &str) -> String {
     line
 }
 
+/// The folder an [`ignore_line`] names. None for a line of another kind,
+/// which someone wrote for something else.
+fn ignored_folder(line: &str) -> Option<String> {
+    let inside = line.strip_prefix('/')?.strip_suffix('/')?;
+    let mut folder = String::new();
+    let mut characters = inside.chars();
+    while let Some(character) = characters.next() {
+        match character {
+            '\\' => folder.push(characters.next()?),
+            '*' | '?' | '[' => return None,
+            _ => folder.push(character),
+        }
+    }
+    let is_folder = folder
+        .split('/')
+        .all(|part| !part.is_empty() && !part.starts_with('.'));
+    is_folder.then_some(folder)
+}
+
 /// The versions of an entry kept by its space, then those the store kept
 /// before the folder had its own repository.
 impl Store {
@@ -658,5 +732,9 @@ mod tests {
     fn only_the_folder_meant_is_ignored() {
         assert_eq!(ignore_line("acme"), "/acme/");
         assert_eq!(ignore_line("a/b*[c]"), "/a/b\\*\\[c]/");
+        assert_eq!(ignored_folder("/a/b\\*\\[c]/").as_deref(), Some("a/b*[c]"));
+        for other in ["*.log", "/build", "/a*/", "node_modules/", "/.cache/", "//"] {
+            assert_eq!(ignored_folder(other), None, "{other}");
+        }
     }
 }

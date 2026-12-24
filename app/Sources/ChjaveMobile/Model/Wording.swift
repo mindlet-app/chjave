@@ -37,7 +37,7 @@ private func describe(_ error: VaultError) -> String {
     case .GpgMissing, .Gpg, .OpenPgp:
         String(localized: "This file cannot be decrypted. It may be damaged, or written in a way Chjave does not read yet.")
     case .KeyMissing:
-        String(localized: "This entry is not encrypted for your key. Ask whoever shares the folder to add you, from their Mac.")
+        String(localized: "This entry is not encrypted for your key. Ask whoever shares the folder to add you.")
     case .KeyLocked(let detail) where detail.contains("passphrase"):
         String(localized: "This passphrase does not open the key.")
     case .KeyLocked:

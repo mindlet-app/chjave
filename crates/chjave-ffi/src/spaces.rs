@@ -2,7 +2,6 @@
 //! See `chjave_core::space`, `chjave_core::share` and `chjave_core::github`.
 
 use chjave_core::github::{self, GitHub};
-use chjave_core::gpg::Gpg;
 use chjave_core::share;
 
 use crate::{Commit, KeyInfo, Result, SyncReport, SyncStatus, Vault, VaultError};
@@ -122,7 +121,7 @@ impl Vault {
     /// Gives `folder` its own repository, so that it can be shared without
     /// the rest. Nothing leaves this Mac yet.
     pub fn create_space(&self, folder: String) -> Result<()> {
-        Ok(share::open_space(&self.store, &Gpg::find()?, &folder)?)
+        Ok(share::open_space(&self.store, &*self.keys()?, &folder)?)
     }
 
     /// Links a space to an empty repository, and sends it there.
@@ -141,15 +140,17 @@ impl Vault {
     /// Brings a shared folder under the name `folder`, and leaves your key
     /// in it. Send it with `sync_spaces`: that is how you ask to read.
     pub fn join_space(&self, url: String, folder: String) -> Result<()> {
-        Ok(share::join_space(
-            &self.store,
-            &Gpg::find()?,
-            url.trim(),
-            &folder,
-        )?)
+        let keys = self.keys()?;
+        Ok(share::join_space(&self.store, &*keys, url.trim(), &folder)?)
     }
 
-    /// Takes a space off this Mac. Refused while something was not sent.
+    /// The shared folders of this store that are on another device of the
+    /// person and not here: names to offer when joining one.
+    pub fn absent_spaces(&self) -> Result<Vec<String>> {
+        Ok(self.store.absent_spaces()?)
+    }
+
+    /// Takes a space off this device. Refused while something was not sent.
     pub fn leave_space(&self, folder: String) -> Result<()> {
         self.store.leave_space(&folder)?;
         Ok(())
@@ -157,7 +158,7 @@ impl Vault {
 
     /// Who asks to read `folder`, and whose key is still to be checked.
     pub fn space_keys(&self, folder: String) -> Result<SpaceKeys> {
-        let gpg = Gpg::find()?;
+        let keys = self.keys()?;
         let offers = |requests: Vec<share::Request>| -> Vec<KeyOffer> {
             requests
                 .into_iter()
@@ -168,12 +169,12 @@ impl Vault {
                 .collect()
         };
         // Your own key among the requests is you, waiting.
-        let (mine, others): (Vec<_>, Vec<_>) = share::requests(&self.store, &gpg, &folder)?
+        let (mine, others): (Vec<_>, Vec<_>) = share::requests(&self.store, &*keys, &folder)?
             .into_iter()
-            .partition(|request| gpg.has_secret_key(&request.key.fingerprint));
+            .partition(|request| keys.has_secret_key(&request.key.fingerprint));
         Ok(SpaceKeys {
             requests: offers(others),
-            to_check: offers(share::to_check(&self.store, &gpg, &folder)?),
+            to_check: offers(share::to_check(&self.store, &*keys, &folder)?),
             yours_waiting: mine.into_iter().next().map(|request| request.key.into()),
         })
     }

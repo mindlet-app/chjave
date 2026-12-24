@@ -81,10 +81,17 @@ struct SettingsView: View {
                 }
                 Button("Sync now") { Task { await vault.synchronize() } }
                     .disabled(vault.syncActivity == .syncing)
-                if case .failed(let error) = vault.syncActivity {
-                    Text(describe(error))
-                        .font(.inter(14))
-                        .foregroundStyle(.danger)
+                ForEach(vault.spaces, id: \.folder) { space in
+                    if case .failed(let error) = vault.activity(of: space.folder) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            if vault.spaces.count > 1 {
+                                SpaceRow.name(of: space.folder).font(.inter(14, weight: .semibold))
+                            }
+                            Text(describe(error))
+                                .font(.inter(14))
+                                .foregroundStyle(.danger)
+                        }
+                    }
                 }
             } header: {
                 SystemLabel("Repository")

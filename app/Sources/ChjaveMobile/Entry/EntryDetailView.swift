@@ -78,6 +78,8 @@ struct EntryDetailView: View {
         do {
             secret = try await vault.read(path)
             failure = nil
+        } catch VaultError.KeyMissing where vault.waitingKey(in: vault.space(of: folder)) != nil {
+            failure = String(localized: "Someone in the space has to check your key first: call them.")
         } catch {
             failure = describe(error)
         }

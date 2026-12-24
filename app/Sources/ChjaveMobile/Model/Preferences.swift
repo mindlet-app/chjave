@@ -6,6 +6,8 @@ enum Preferences {
     static let remoteKey = "remote.url"
     /// The login, for a remote reached over HTTPS.
     static let httpsUserKey = "remote.httpsUser"
+    /// How each space is reached: see `SpaceLogin`.
+    static let spaceLoginsKey = "spaces.logins"
     /// Whether Face ID opens the vault.
     static let faceIDKey = "lock.faceID"
     /// Seconds outside the app before the vault locks.
@@ -26,6 +28,14 @@ enum Preferences {
         set { UserDefaults.standard.set(newValue, forKey: httpsUserKey) }
     }
 
+    static var spaceLogins: [SpaceLogin] {
+        get {
+            UserDefaults.standard.data(forKey: spaceLoginsKey)
+                .flatMap { try? JSONDecoder().decode([SpaceLogin].self, from: $0) } ?? []
+        }
+        set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: spaceLoginsKey) }
+    }
+
     static var faceID: Bool {
         get { UserDefaults.standard.bool(forKey: faceIDKey) }
         set { UserDefaults.standard.set(newValue, forKey: faceIDKey) }
@@ -40,7 +50,7 @@ enum Preferences {
     }
 
     static func reset() {
-        for key in [remoteKey, httpsUserKey, faceIDKey, lockDelayKey, clipboardDelayKey] {
+        for key in [remoteKey, httpsUserKey, spaceLoginsKey, faceIDKey, lockDelayKey, clipboardDelayKey] {
             UserDefaults.standard.removeObject(forKey: key)
         }
     }

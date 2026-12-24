@@ -28,7 +28,8 @@ use zeroize::Zeroizing;
 use super::{Commit, Conflict, Side, SyncReport, SyncStatus, Version, without_credentials};
 use crate::error::{Error, Result};
 
-/// How this device proves who it is to the remote of the store.
+/// How this device proves who it is to the remotes: that of the store, and
+/// those of its shared folders.
 #[derive(Default)]
 pub struct Access {
     /// The key the device made for itself, added to the remote as a
@@ -36,6 +37,9 @@ pub struct Access {
     pub ssh: Option<SshKey>,
     /// A login and token, for an `https://` remote.
     pub https: Option<HttpsLogin>,
+    /// The remotes with a login of their own. A shared folder needs one:
+    /// GitHub takes a deploy key on one repository only.
+    pub remotes: Vec<RemoteLogin>,
     /// The file that keeps the identities of the SSH servers met before.
     /// Without it, only the servers known in advance are accepted.
     pub known_hosts: Option<PathBuf>,
@@ -55,6 +59,25 @@ pub struct HttpsLogin {
     pub token: Zeroizing<String>,
 }
 
+/// What is shown to the remote at `url`, and to no other.
+pub struct RemoteLogin {
+    /// As it is written in the repository.
+    pub url: String,
+    pub ssh: Option<SshKey>,
+    pub https: Option<HttpsLogin>,
+}
+
+impl Access {
+    /// The key and the token for the remote at `url`: its own if it has a
+    /// login, even an empty one, else those of the store.
+    fn login(&self, url: &str) -> (Option<&SshKey>, Option<&HttpsLogin>) {
+        match self.remotes.iter().find(|remote| remote.url == url) {
+            Some(own) => (own.ssh.as_ref(), own.https.as_ref()),
+            None => (self.ssh.as_ref(), self.https.as_ref()),
+        }
+    }
+}
+
 impl fmt::Debug for Access {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         // Never the private key nor the token.
@@ -62,6 +85,14 @@ impl fmt::Debug for Access {
             .debug_struct("Access")
             .field("ssh", &self.ssh.as_ref().map(|key| &key.public))
             .field("https", &self.https.as_ref().map(|login| &login.username))
+            .field(
+                "remotes",
+                &self
+                    .remotes
+                    .iter()
+                    .map(|remote| without_credentials(&remote.url))
+                    .collect::<Vec<_>>(),
+            )
             .field("known_hosts", &self.known_hosts)
             .field("author", &self.author)
             .finish()
@@ -123,7 +154,7 @@ impl Library {
         if let Some(parent) = library.root.parent() {
             fs::create_dir_all(parent)?;
         }
-        library.talk(|callbacks| {
+        library.talk(url, |callbacks| {
             let mut options = FetchOptions::new();
             options.remote_callbacks(callbacks);
             RepoBuilder::new()
@@ -736,7 +767,8 @@ impl Library {
         let mut remote = repository
             .find_remote("origin")
             .map_err(|_| Error::NoRemote)?;
-        self.talk(|callbacks| {
+        let url = address_of(&remote);
+        self.talk(&url, |callbacks| {
             let mut options = FetchOptions::new();
             options.remote_callbacks(callbacks);
             remote.fetch::<&str>(&[], Some(&mut options), None)
@@ -751,7 +783,8 @@ impl Library {
         let local = local.name().unwrap_or("HEAD").to_string();
         let refspec = format!("{local}:{}", tracked.merge);
         let exchange = Exchange::default();
-        let result = self.talk_with(&exchange, |mut callbacks| {
+        let url = address_of(&remote);
+        let result = self.talk_with(&url, &exchange, |mut callbacks| {
             callbacks.push_update_reference(|reference, status| {
                 if let Some(status) = status {
                     *exchange.rejected.borrow_mut() = Some(format!("{reference}: {status}"));
@@ -804,21 +837,25 @@ impl Library {
     /// check the server's identity; names the failure precisely.
     fn talk<T>(
         &self,
+        url: &str,
         work: impl FnOnce(RemoteCallbacks<'_>) -> std::result::Result<T, git2::Error>,
     ) -> Result<T> {
         let exchange = Exchange::default();
-        self.talk_with(&exchange, work)
+        self.talk_with(url, &exchange, work)
     }
 
     fn talk_with<'a, T>(
         &'a self,
+        url: &str,
         exchange: &'a Exchange,
         work: impl FnOnce(RemoteCallbacks<'a>) -> std::result::Result<T, git2::Error>,
     ) -> Result<T> {
         let mut callbacks = RemoteCallbacks::new();
         let access = &self.access;
+        let (ssh, https) = access.login(url);
+        let expected = web_server(url);
         let mut attempts = 0;
-        callbacks.credentials(move |_url, username, allowed| {
+        callbacks.credentials(move |asked, username, allowed| {
             attempts += 1;
             // libgit2 asks again after each refusal: after a few, the
             // remote has said no.
@@ -828,12 +865,15 @@ impl Library {
             }
             let username = username.unwrap_or("git");
             if allowed.contains(CredentialType::SSH_KEY)
-                && let Some(key) = &access.ssh
+                && let Some(key) = ssh
             {
                 return Cred::ssh_key_from_memory(username, Some(&key.public), &key.private, None);
             }
             if allowed.contains(CredentialType::USER_PASS_PLAINTEXT)
-                && let Some(login) = &access.https
+                && let Some(login) = https
+                // A server may send us to another one: the token was not
+                // given for that one.
+                && web_server(asked) == expected
             {
                 return Cred::userpass_plaintext(&login.username, &login.token);
             }
@@ -879,6 +919,20 @@ impl Library {
             network(error)
         })
     }
+}
+
+/// The address of a remote, as it is written in the repository.
+fn address_of(remote: &git2::Remote<'_>) -> String {
+    remote.url().unwrap_or_default().to_string()
+}
+
+/// The server of an `https://` address, to compare two of them:
+/// "git.example.com:8443".
+fn web_server(url: &str) -> Option<String> {
+    let url = without_credentials(url);
+    let rest = url.strip_prefix("https://")?;
+    let server = rest.split('/').next()?.to_ascii_lowercase();
+    Some(server.strip_suffix(":443").unwrap_or(&server).to_string())
 }
 
 /// The branch a local one follows.
@@ -1144,6 +1198,56 @@ mod tests {
             trust("git.example.com", "SHA256:a", None),
             Trust::Changed
         ));
+    }
+
+    #[test]
+    fn each_remote_gets_its_own_login() {
+        let key = |name: &str| SshKey {
+            private: Zeroizing::new(name.into()),
+            public: name.into(),
+        };
+        let access = Access {
+            ssh: Some(key("store")),
+            https: Some(HttpsLogin {
+                username: "me".into(),
+                token: Zeroizing::new("TOKEN".into()),
+            }),
+            remotes: vec![
+                RemoteLogin {
+                    url: "git@github.com:acme/pass.git".into(),
+                    ssh: Some(key("acme")),
+                    https: None,
+                },
+                RemoteLogin {
+                    url: "https://git.example.com/public.git".into(),
+                    ssh: None,
+                    https: None,
+                },
+            ],
+            ..Access::default()
+        };
+        let shown = |url: &str| access.login(url).0.map(|key| key.public.as_str());
+        assert_eq!(shown("git@github.com:me/pass.git"), Some("store"));
+        assert_eq!(shown("git@github.com:acme/pass.git"), Some("acme"));
+        // One without a login gets nothing: not the token of the store.
+        let (ssh, https) = access.login("https://git.example.com/public.git");
+        assert!(ssh.is_none() && https.is_none());
+    }
+
+    #[test]
+    fn a_token_stays_with_its_server() {
+        let server = |url| web_server(url).unwrap();
+        assert_eq!(
+            server("https://Git.example.com:443/a.git"),
+            "git.example.com"
+        );
+        assert_eq!(server("https://me@git.example.com/a"), "git.example.com");
+        assert_ne!(
+            server("https://git.example.com:8443/a"),
+            server("https://git.example.com/a")
+        );
+        assert!(web_server("git@example.com:a.git").is_none());
+        assert!(web_server("http://example.com/a.git").is_none());
     }
 
     #[test]
