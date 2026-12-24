@@ -89,8 +89,11 @@ impl Usage {
             fs::create_dir_all(folder)?;
         }
         let json = serde_json::to_vec_pretty(&self.records).map_err(std::io::Error::other)?;
-        // Write beside, then rename: the file is never half written.
-        let temporary = self.file.with_extension("json.tmp");
+        // Write beside, then rename: the file is never half written. The app,
+        // the terminal and a browser may save at once: each has its own.
+        let temporary = self
+            .file
+            .with_extension(format!("{}.tmp", std::process::id()));
         fs::write(&temporary, json)?;
         fs::rename(&temporary, &self.file)?;
         Ok(())
