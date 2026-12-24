@@ -25,6 +25,7 @@ use chjave_core::store::{self, Store};
 use chjave_core::usage::{self, Usage};
 use chjave_core::{audit, change, dev, health, import, search, share, space};
 
+mod sites;
 mod spaces;
 
 uniffi::setup_scaffolding!();

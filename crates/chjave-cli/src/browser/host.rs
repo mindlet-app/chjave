@@ -22,11 +22,11 @@ use std::io::{self, Read, Write};
 use std::process::ExitCode;
 
 use chjave_core::Error;
+use chjave_core::offer::{self, Fit};
 use chjave_core::otp::Totp;
-use chjave_core::search::search;
-use chjave_core::site::{Address, Nearness, Page, Refused};
+use chjave_core::site::{Address, Page, Refused};
 use chjave_core::store::{Entry, Store};
-use chjave_core::usage::{Record, Usage};
+use chjave_core::usage::Usage;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use zeroize::Zeroizing;
@@ -138,17 +138,6 @@ impl<P: Into<Problem>> From<P> for Refusal {
     }
 }
 
-/// Whether an entry belongs to the page, as far as one knows without
-/// decrypting it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
-#[serde(rename_all = "snake_case")]
-enum Fit {
-    Here,
-    /// No address is known: it may be this site or another.
-    Unknown,
-    Elsewhere,
-}
-
 /// A name in the list of the extension.
 #[derive(Debug, PartialEq, Eq, Serialize)]
 struct Offer {
@@ -158,6 +147,17 @@ struct Offer {
     address: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     otp: Option<bool>,
+}
+
+impl From<offer::Offer> for Offer {
+    fn from(offer: offer::Offer) -> Self {
+        Self {
+            path: offer.entry.path,
+            fit: offer.fit,
+            address: offer.address,
+            otp: offer.has_otp,
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -317,73 +317,33 @@ fn offers(page: &Page, entries: Vec<Offer>) -> Result<Answer, Refusal> {
     .ok_or_else(|| Problem::Failed.into())
 }
 
-/// The address of an entry without decrypting it: what decrypting it taught
-/// last time, else its name.
-fn known_address(path: &str, record: Option<&Record>) -> Option<Address> {
-    record
-        .and_then(|record| record.site.as_deref())
-        .and_then(Address::parse)
-        .or_else(|| Address::from_name(path))
-}
-
-fn offer(entry: Entry, usage: &Usage, page: &Page) -> (Option<Nearness>, Offer) {
-    let record = usage.record(&entry.path);
-    let address = known_address(&entry.path, record);
-    let nearness = address.as_ref().and_then(|address| address.nearness(page));
-    let offer = Offer {
-        fit: match (&address, nearness) {
-            (_, Some(_)) => Fit::Here,
-            (Some(_), None) => Fit::Elsewhere,
-            (None, None) => Fit::Unknown,
-        },
-        address: address.map(|address| address.to_string()),
-        otp: record.and_then(|record| record.has_otp),
-        path: entry.path,
-    };
-    (nearness, offer)
-}
-
-/// The entries of the site, the nearest address first, then the most used.
+/// The entries of the site: see `chjave_core::offer`.
 fn matching(entries: &[Entry], usage: &Usage, page: &Page) -> Vec<Offer> {
-    let mut entries = entries.to_vec();
-    usage.sort(&mut entries, now());
-    let mut near: Vec<(Nearness, Offer)> = entries
-        .into_iter()
-        .filter_map(|entry| {
-            let (nearness, offer) = offer(entry, usage, page);
-            nearness.map(|nearness| (nearness, offer))
-        })
-        .collect();
-    near.sort_by_key(|(nearness, _)| *nearness);
-    near.truncate(MAX_OFFERS);
-    near.into_iter().map(|(_, offer)| offer).collect()
+    shortened(offer::matching(entries, usage, page, now()))
 }
 
-/// The entries of any site, found by name as everywhere in Chjave. Those of
-/// this site come first, and those that would be refused last.
-fn found(mut entries: Vec<Entry>, usage: &Usage, page: &Page, query: &str) -> Vec<Offer> {
-    usage.sort(&mut entries, now());
-    let mut offers: Vec<Offer> = search(&entries, query)
-        .into_iter()
-        .map(|hit| offer(hit.entry, usage, page).1)
-        .collect();
-    offers.sort_by_key(|offer| offer.fit);
-    offers.truncate(MAX_OFFERS);
+/// The entries of any site, found by name.
+fn found(entries: Vec<Entry>, usage: &Usage, page: &Page, query: &str) -> Vec<Offer> {
+    shortened(offer::found(&entries, usage, page, query, now()))
+}
+
+fn shortened(offers: Vec<offer::Offer>) -> Vec<Offer> {
     offers
+        .into_iter()
+        .take(MAX_OFFERS)
+        .map(Offer::from)
+        .collect()
 }
 
 /// Whether what the entry says of its site allows this page.
 fn check(address: Option<&Address>, page: &Page, without_address: bool) -> Result<(), Refusal> {
-    match address {
-        Some(address) if address.nearness(page).is_some() => Ok(()),
-        // Said by the entry itself: no question changes it.
-        Some(address) => Err(Refusal {
+    offer::check(address, page, without_address).map_err(|refusal| match refusal {
+        offer::Refusal::OtherSite(address) => Refusal {
             problem: Problem::OtherSite,
-            address: Some(address.to_string()),
-        }),
-        None if without_address => Ok(()),
-        None => Err(Problem::NoAddress.into()),
-    }
+            address: Some(address),
+        },
+        offer::Refusal::NoAddress => Problem::NoAddress.into(),
+    })
 }
 
 fn fill(
