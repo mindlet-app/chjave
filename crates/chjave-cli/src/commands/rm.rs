@@ -143,11 +143,13 @@ fn folder(ctx: &Ctx, store: &Store, path: &str, args: &RmArgs) -> Outcome {
         ctx.err.line(Line::more().text(entry.as_str()));
     }
     ctx.err.blank();
-    ctx.err.line(if places::has_history(store, path) {
-        Line::more().text(m.rm_history_keeps_all())
+    if places::has_history(store, path) {
+        ctx.err.line(Line::more().text(m.rm_history_keeps_all()));
+        ctx.err
+            .line(Line::more().strong(format!("  chjave restore {path}")));
     } else {
-        Line::more().strong(m.rm_no_way_back())
-    });
+        ctx.err.line(Line::more().strong(m.rm_no_way_back()));
+    }
     if !args.yes {
         if !ctx.can_ask() {
             return Err(Failure::Usage(m.needs_yes()));

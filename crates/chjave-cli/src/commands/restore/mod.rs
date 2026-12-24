@@ -1,5 +1,5 @@
 //! `chjave restore`: go back to an old version of an entry, or bring back
-//! one that was deleted.
+//! one that was deleted, or a whole folder.
 //!
 //! Before anything is written, it says what changes, field by field,
 //! without showing a secret. Going back adds a version, it never erases
@@ -67,6 +67,14 @@ struct Report<'a> {
     version: usize,
     commit: &'a str,
     restored: &'a [&'a str],
+    sent: bool,
+}
+
+/// For a folder that comes back.
+#[derive(Serialize)]
+struct FolderReport<'a> {
+    path: &'a str,
+    entries: &'a [String],
     sent: bool,
 }
 
@@ -166,7 +174,7 @@ fn deleted(
 ) -> Outcome {
     let m = &ctx.m;
     if versions.is_empty() {
-        return Err(not_an_entry(ctx, store, path)?);
+        return folder(ctx, store, path, args);
     }
     if let Some(Gone::Moved { to, .. }) = store.gone(path)? {
         return Err(Failure::Message {
@@ -213,26 +221,62 @@ fn deleted(
     Ok(Exit::Ok)
 }
 
-/// Why `path` cannot be restored: a folder, or a name never seen.
-fn not_an_entry(ctx: &Ctx, store: &Store, path: &str) -> Result<Failure, Failure> {
+/// A folder that was deleted, or that lost entries with one that was: all
+/// it had comes back. Nothing is replaced here either.
+fn folder(ctx: &Ctx, store: &Store, path: &str, args: &RestoreArgs) -> Outcome {
     let m = &ctx.m;
     let lost = store.lost_with(path)?;
-    if lost.is_empty() && !places::is_folder(store, path) {
-        return Ok(Error::EntryNotFound {
-            path: path.to_string(),
-        }
-        .into());
+    if lost.is_empty() {
+        return Err(if places::is_folder(store, path) {
+            Failure::Usage(m.restore_folder_lost_nothing(path))
+        } else {
+            Error::EntryNotFound {
+                path: path.to_string(),
+            }
+            .into()
+        });
     }
-    let commands: Vec<String> = lost
-        .iter()
-        .map(|path| format!("chjave restore {path}"))
+    if args.to.is_some() || !args.field.is_empty() {
+        return Err(Failure::Usage(m.restore_folder_is_whole(path)));
+    }
+    let undone = store.undelete(path);
+    // If it stopped halfway, what came back is there to stay.
+    let back: Vec<String> = lost
+        .into_iter()
+        .filter(|path| store.contains(path))
         .collect();
-    Ok(Failure::Message {
-        text: m.restore_a_folder(path),
-        // One command per line, ready to copy.
-        detail: (!commands.is_empty()).then(|| commands.join("\n    ")),
-        exit: Exit::Usage,
-    })
+    for path in &back {
+        if let Ok(secret) = store.read(path) {
+            ctx.remember(path, &secret, false);
+        }
+    }
+    let sending = send_after_change(ctx, store);
+    if ctx.json {
+        ctx.print_json(&FolderReport {
+            path,
+            entries: &back,
+            sent: sending.sent,
+        });
+    }
+    if let Err(error) = undone {
+        if !back.is_empty() {
+            ctx.err.line(Line::warn().text(m.restore_some_back(&back)));
+        }
+        return Err(unreadable(ctx, error));
+    }
+    let mut details = format!("{DOT}{}", m.entries(back.len()));
+    if sending.sent {
+        details.push_str(&format!("{DOT}{}", m.word_sent()));
+    }
+    ctx.err
+        .line(Line::ok().strong(m.restore_is_back(path)).dim(details));
+    for path in &back {
+        ctx.err.line(Line::more().text(path.as_str()));
+    }
+    if let Some(warning) = sending.warning {
+        ctx.err.line(warning);
+    }
+    Ok(Exit::Ok)
 }
 
 fn report(

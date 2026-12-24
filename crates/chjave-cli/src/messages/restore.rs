@@ -30,7 +30,10 @@ impl Messages {
             ),
             (
                 "chjave restore mindlet/heroku",
-                self.pick("an entry that was deleted", "une entrée supprimée"),
+                self.pick(
+                    "an entry or a folder that was deleted",
+                    "une entrée ou un dossier supprimé",
+                ),
             ),
         ]
     }
@@ -38,8 +41,8 @@ impl Messages {
     pub(super) fn restore_option(&self, argument: &str) -> &'static str {
         match argument {
             "path" => self.pick(
-                "the entry, still there or deleted",
-                "l'entrée, encore là ou supprimée",
+                "the entry, still there or deleted; or a deleted folder",
+                "l'entrée, encore là ou supprimée ; ou un dossier supprimé",
             ),
             "to" => self.pick(
                 "the version: its number (v3) or the start of its commit",
@@ -93,10 +96,34 @@ impl Messages {
         }
     }
 
-    pub fn restore_a_folder(&self, folder: &str) -> String {
+    pub fn restore_folder_lost_nothing(&self, folder: &str) -> String {
         match self.lang {
-            Lang::En => format!("{folder} is a folder: entries come back one at a time."),
-            Lang::Fr => format!("{folder} est un dossier : les entrées reviennent une par une."),
+            Lang::En => {
+                format!("{folder} is a folder, and nothing was deleted with it. Name an entry.")
+            }
+            Lang::Fr => {
+                format!("{folder} est un dossier, et rien n'a été supprimé avec. Donne une entrée.")
+            }
+        }
+    }
+
+    pub fn restore_folder_is_whole(&self, folder: &str) -> String {
+        match self.lang {
+            Lang::En => {
+                format!("{folder} is a folder: it comes back whole, without --to nor --field.")
+            }
+            Lang::Fr => {
+                format!("{folder} est un dossier : il revient en entier, sans --to ni --field.")
+            }
+        }
+    }
+
+    /// Before the reason why the rest did not follow.
+    pub fn restore_some_back(&self, paths: &[String]) -> String {
+        let paths = paths.join(", ");
+        match self.lang {
+            Lang::En => format!("Only these are back: {paths}"),
+            Lang::Fr => format!("Seules celles-ci sont revenues : {paths}"),
         }
     }
 

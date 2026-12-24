@@ -84,8 +84,8 @@ impl Messages {
 
     pub fn rm_history_keeps_all(&self) -> &'static str {
         self.pick(
-            "The history keeps them: chjave restore brings them back one by one.",
-            "L'historique les garde : chjave restore les fait revenir une par une.",
+            "The history keeps them. To bring them all back:",
+            "L'historique les garde. Pour tout faire revenir :",
         )
     }
 
