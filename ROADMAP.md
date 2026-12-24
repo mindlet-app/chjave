@@ -62,6 +62,11 @@ The mockups in `design/chjave.figcraft` are the reference for each screen.
 - [x] Sharing a folder: who can decrypt it, a person added once their fingerprint is
       read aloud, a person taken off with the passwords to change, followed in Health
 - [x] Resolve a sync conflict in the app
+- [x] Folders as a tree; move or rename a folder (`⌘E`)
+- [x] Search by several words, in any order, glued or with a slip
+- [x] Sheets and columns that fit a small window
+- [ ] A shared folder with its own Git repository, inside each person's private store, as
+      `pass` allows: the others see that folder only, not the names of the rest
 
 ## Command line
 

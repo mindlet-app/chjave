@@ -16,10 +16,10 @@ one GnuPG-encrypted file per entry, in `~/.password-store`, synced with Git. Any
 
 | | |
 | --- | --- |
-| **Floating panel** | `⌥Space` from anywhere. Type a few letters, `↵` copies the password, `⌘↵` the 2FA code. |
+| **Floating panel** | `⌥Space` from anywhere. Type a few letters of the service and of the client (`letter indi`), `↵` copies the password, `⌘↵` the 2FA code. |
 | **Island** | After a copy, the notch says what was copied and counts down until the clipboard is cleared; a click clears it now. Sync, conflicts and the lock speak there too. |
 | **Menu bar item** | Sync state, recent entries, lock. |
-| **Window** | Browse, create, edit and delete entries; password generator; sync journal; first-launch setup. |
+| **Window** | Browse the folders as a tree; create, edit, move and delete entries; move or rename a folder; password generator; sync journal; first-launch setup. |
 | **2FA codes** | Paste a capture of the QR code a site shows (`⌃⇧⌘4`, then `⌘V`), drop the picture, or paste the secret key: read on the Mac, with the code of the moment shown at once. |
 | **History** | Every version of an entry (`⌘Y`), compared with today field by field; restore the fields you choose. |
 | **Conflicts** | When two Macs changed the same entry, both versions side by side, chosen field by field. |

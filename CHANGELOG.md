@@ -6,6 +6,40 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-24
+
+Finding an entry by a few letters, folders as a tree, and a folder shared with someone
+works from both sides.
+
+### Added
+
+- **Search by several words.** A few letters of the service, a few of the client, in any
+  order: `letter indi` gives `clients/indigo/prod/lettermint`. The words can be glued
+  (`letterindi`), and a slip of the fingers is forgiven (`lettremint`). An exact match
+  hides the approximate ones. Same search in the panel, the window and the terminal.
+- **Folders as a tree** in the sidebar. Each one unfolds, by its arrow, a second click or
+  `→` and `←`. A folder shows everything under it, one block per subfolder. What was
+  unfolded stays so at the next launch.
+- **Move or rename a folder** (`⌘E` on a folder), with all it holds: one commit, histories
+  followed. If other people read the new place, the entries are encrypted again for them.
+- **Your public key** can be saved to a file (Settings › Keys), to give to whoever shares a
+  folder with you.
+
+### Changed
+
+- **The window fits small screens.** It can be made much lower and narrower. The sheets are
+  never taller than the window: their buttons stay in sight, their fields scroll.
+- **Panel lines say the whole folder**, beside the name, with the letters found in it:
+  entries of the same name are told apart at a glance.
+
+### Fixed
+
+- Someone a folder was shared with could not get past the first launch: their key opens a
+  folder, not the whole store. It is accepted now.
+- They could not write in that folder either, without the public keys of the others. The
+  folder says so, and adding the missing key no longer encrypts anything again.
+- In the sync journal, a change already sent could keep its "waiting" label.
+
 ## [0.3.1] - 2026-12-06
 
 Creating entries, reordered, and completion in zsh. Chjave 0.3.0 offers this version by
