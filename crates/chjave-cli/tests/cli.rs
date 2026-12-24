@@ -18,6 +18,8 @@
 mod completion;
 #[path = "cli/edit.rs"]
 mod edit;
+#[path = "cli/file.rs"]
+mod file;
 #[path = "cli/log.rs"]
 mod log;
 #[path = "cli/mv.rs"]

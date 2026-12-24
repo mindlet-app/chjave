@@ -244,14 +244,21 @@ impl<'a> Line<'a> {
                     }
                     _ => (String::new(), typed),
                 };
-                let mut found = match action(self.name, arg.get_id().as_str()) {
+                let mut wanted = action(self.name, arg.get_id().as_str());
+                if wanted == Action::KeptFile {
+                    wanted = match self.positional("action") {
+                        Some("add") => Action::Files,
+                        _ => Action::Ask(Kind::Files),
+                    };
+                }
+                let mut found = match wanted {
                     Action::Files if before.is_empty() => return Offer::Files,
                     Action::Files => files(value),
                     Action::Ask(kind) => sources.ask(kind, value, self),
                     Action::Fields => starting(field_names(sources.m), value),
                     Action::Topics => starting(topics(sources.m, root), value),
                     Action::Words(words) => starting(fixed(words), value),
-                    Action::Address | Action::Say(_) => Vec::new(),
+                    Action::KeptFile | Action::Address | Action::Say(_) => Vec::new(),
                 };
                 for candidate in &mut found {
                     candidate.value.insert_str(0, &before);

@@ -35,20 +35,30 @@ impl Store {
                 path: folder.to_string(),
             });
         }
-        let mut files: Vec<(PathBuf, Vec<u8>)> = Vec::new();
-        let mut removed = Vec::new();
-        for file in files_in(&directory)? {
-            let is_entry = file.extension().is_some_and(|ext| ext == "gpg");
-            if !is_entry && file.file_name().is_none_or(|name| name != ".gpg-id") {
-                continue;
-            }
-            if is_entry {
-                removed.push(self.relative(&file.with_extension("")));
-            }
-            let content = fs::read(&file)?;
-            files.push((file, content));
-        }
+        let mut files = files_in(&directory)?;
+        files.retain(|file| is_part_of_the_store(file));
+        let mut removed: Vec<String> = files
+            .iter()
+            .filter(|file| file.extension().is_some_and(|ext| ext == "gpg"))
+            .map(|file| self.relative(&file.with_extension("")))
+            // The files of an entry go with it: they are not entries.
+            .filter(|path| !self.is_attachment(path))
+            .collect();
+        self.delete(files, folder)?;
+        removed.sort();
+        Ok(removed)
+    }
 
+    /// Deletes `files`, all there is of `name` (an entry or a folder), in
+    /// one change. If it cannot be recorded, every file comes back.
+    pub(super) fn delete(&self, files: Vec<PathBuf>, name: &str) -> Result<()> {
+        let files: Vec<(PathBuf, Vec<u8>)> = files
+            .into_iter()
+            .map(|file| {
+                let content = fs::read(&file)?;
+                Ok((file, content))
+            })
+            .collect::<Result<_>>()?;
         let put_back = || {
             for (file, content) in &files {
                 if let Some(parent) = file.parent() {
@@ -57,7 +67,7 @@ impl Store {
                 let _ = fs::write(file, content);
                 // Git too forgets that they were to go, or the next change
                 // would take them along.
-                if let Ok(space) = self.space_of(folder) {
+                if let Ok(space) = self.space_of(name) {
                     let _ = space.repository.stage(file, true);
                 }
             }
@@ -68,15 +78,16 @@ impl Store {
             Ok(())
         });
         let paths: Vec<&Path> = files.iter().map(|(file, _)| file.as_path()).collect();
-        let done = deleted
-            .and_then(|()| self.record(&paths, |space| format!("Remove {}", space.inside(folder))));
-        if let Err(error) = done {
-            put_back();
-            return Err(error);
-        }
-        removed.sort();
-        Ok(removed)
+        deleted
+            .and_then(|()| self.record(&paths, |space| format!("Remove {}", space.inside(name))))
+            .inspect_err(|_| put_back())
     }
+}
+
+/// An encrypted file, or the list of who can read a folder.
+pub(super) fn is_part_of_the_store(file: &Path) -> bool {
+    file.extension().is_some_and(|ext| ext == "gpg")
+        || file.file_name().is_some_and(|name| name == ".gpg-id")
 }
 
 #[cfg(test)]

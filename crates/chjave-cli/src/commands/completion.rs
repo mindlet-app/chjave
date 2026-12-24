@@ -78,6 +78,8 @@ pub enum Kind {
     Versions,
     /// Those who read the folder already on the line: `share --revoke`.
     People,
+    /// The files of the entry already on the line: `file get`.
+    Files,
 }
 
 impl Kind {
@@ -91,6 +93,7 @@ impl Kind {
             "all" => Kind::All,
             "versions" => Kind::Versions,
             "people" => Kind::People,
+            "files" => Kind::Files,
             _ => return None,
         })
     }
@@ -105,6 +108,7 @@ impl Kind {
             Kind::All => "all",
             Kind::Versions => "versions",
             Kind::People => "people",
+            Kind::Files => "files",
         }
     }
 }
@@ -160,6 +164,10 @@ impl<'a> Sources<'a> {
             Kind::People => line
                 .positional("folder")
                 .map(|folder| people(self.m, store, folder, word))
+                .unwrap_or_default(),
+            Kind::Files => line
+                .positional("path")
+                .map(|path| files_of(self.m, store, path, word))
                 .unwrap_or_default(),
             _ => candidates(self.m, &self.clock, store, &self.usage, kind, word),
         }
@@ -283,7 +291,7 @@ pub fn candidates(
             found
         }
         // They need more than a word: see `Sources::ask`.
-        Kind::Versions | Kind::People => Vec::new(),
+        Kind::Versions | Kind::People | Kind::Files => Vec::new(),
     }
 }
 
@@ -368,6 +376,22 @@ fn people(m: &Messages, store: &Store, folder: &str, word: &str) -> Vec<Candidat
         .filter(|person| {
             person.value.to_lowercase().starts_with(&typed)
                 || person.about.to_lowercase().contains(&typed)
+        })
+        .collect()
+}
+
+/// The files kept with an entry: their names, and how big they are.
+fn files_of(m: &Messages, store: &Store, path: &str, word: &str) -> Vec<Candidate> {
+    let typed = word.to_lowercase();
+    let files = store
+        .attachments(path.trim_matches('/'))
+        .unwrap_or_default();
+    files
+        .into_iter()
+        .filter(|file| file.name.to_lowercase().starts_with(&typed))
+        .map(|file| Candidate {
+            about: m.file_size(file.size),
+            value: file.name,
         })
         .collect()
 }
@@ -615,7 +639,7 @@ _chjave_ask() {
   [[ -n $LC_MESSAGES ]] && locale+=(LC_MESSAGES=${(q)LC_MESSAGES})
   [[ -n $LC_ALL ]] && locale+=(LC_ALL=${(q)LC_ALL})
   # The versions of which entry, the people of which folder.
-  [[ $kind == (versions|people) ]] &&
+  [[ $kind == (versions|people|files) ]] &&
     others=("${(@Q)words[1,CURRENT-1]}" "${(@Q)words[CURRENT+1,-1]}")
   lines=("${(@f)$(_call_program chjave-$kind $locale chjave __complete $kind -- ${(q)word} ${(q)others} 2>/dev/null)}")
   heading=${lines[1]}
@@ -639,6 +663,15 @@ _chjave_ask() {
     compadd "$expl[@]" -l -d shown -U -a values
   else
     compadd "$expl[@]" -l -d shown -a values
+  fi
+}
+
+# `file add` takes a file of this machine, the others one of the entry.
+_chjave_kept_file() {
+  if [[ ${${(@)words[2,-1]:#-*}[1]} == add ]]; then
+    _files
+  else
+    _chjave_ask files
   fi
 }
 
@@ -761,6 +794,9 @@ enum Action {
     /// One of these words, split by spaces.
     Words(&'static str),
     Files,
+    /// A file of the entry already on the line; after `file add`, one of
+    /// this machine.
+    KeptFile,
     /// The address of a repository.
     Address,
     /// Nothing to offer, only what is expected: a number, a day.
@@ -781,6 +817,10 @@ fn action(command: &str, id: &str) -> Action {
         ("help", "topic") => Action::Topics,
         ("completion", "shell") => Action::Words("zsh bash fish"),
         ("hook", "tool") => Action::Words("direnv"),
+        ("file", "path") => Action::Ask(Kind::Entries),
+        ("file", "file") => Action::KeptFile,
+        ("file", "action") => Action::Words("ls add get rm"),
+        ("file", "output") => Action::Files,
         ("browser", "action") => Action::Words("status install uninstall"),
         ("browser", "browsers") => Action::Words("chrome brave edge arc chromium"),
         ("init", "clone") => Action::Address,
@@ -802,6 +842,7 @@ fn zsh_action(m: &Messages, action: Action) -> String {
         Action::Topics => " _chjave_topics".to_string(),
         Action::Words(words) => format!("({words})"),
         Action::Files => "_files".to_string(),
+        Action::KeptFile => " _chjave_kept_file".to_string(),
         Action::Address => "_urls".to_string(),
         Action::Say(what) => format!(" _message -r {}", shell_word(m.completion_message(what))),
     }

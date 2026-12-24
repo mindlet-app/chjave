@@ -19,7 +19,7 @@ use crate::cli::{Field, ShowArgs};
 use crate::context::{self, Ctx};
 use crate::exit::{Exit, Failure, Outcome};
 use crate::readers::Readers;
-use crate::style::{Line, Role};
+use crate::style::{Line, Role, clean};
 
 /// The width of the column of labels on a card.
 const LABELS: usize = 15;
@@ -129,6 +129,11 @@ fn card(ctx: &Ctx, store: &Store, path: &str, secret: &Secret, reveal: bool) {
         }
     }
 
+    let files = file_names(store, path);
+    if !files.is_empty() {
+        let files: Vec<String> = files.iter().map(|name| clean(name)).collect();
+        out.line(row(m.label_files()).text(files.join(", ")));
+    }
     let readers: Vec<String> = Readers::new()
         .of(store, path)
         .iter()
@@ -181,6 +186,7 @@ struct Card<'a> {
     expires: Option<&'a str>,
     otp: bool,
     readers: Vec<String>,
+    files: Vec<String>,
     modified_at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     password: Option<&'a str>,
@@ -201,10 +207,18 @@ fn json<'a>(ctx: &Ctx, store: &Store, path: &'a str, secret: &'a Secret, reveal:
             .iter()
             .map(|reader| reader.label().to_string())
             .collect(),
+        files: file_names(store, path),
         modified_at: last_change(store, path).map(|change| ctx.clock.iso(change.date)),
         password: reveal.then_some(secret.password.as_str()),
         notes: reveal.then_some(secret.notes.as_str()),
     }
+}
+
+/// The files kept with an entry. Nothing is decrypted: their names can be
+/// read in the repository.
+pub fn file_names(store: &Store, path: &str) -> Vec<String> {
+    let files = store.attachments(path).unwrap_or_default();
+    files.into_iter().map(|file| file.name).collect()
 }
 
 fn filled(value: &Option<String>) -> Option<&str> {

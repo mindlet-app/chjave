@@ -50,7 +50,7 @@ impl Messages {
     }
 
     /// ", for you and for Camille": nothing when nobody else reads it.
-    fn for_you_and(&self, others: &[String]) -> String {
+    pub(super) fn for_you_and(&self, others: &[String]) -> String {
         let who = self.list(others);
         match self.lang {
             _ if others.is_empty() => String::new(),

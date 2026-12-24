@@ -4,6 +4,8 @@
 //! who each folder is encrypted for. If the folder is a Git repository,
 //! every change is committed.
 
+mod attachments;
+mod moving;
 mod past;
 mod removal;
 
@@ -12,6 +14,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::attachment::quarantine;
 use crate::backend::Backend;
 use crate::error::{Error, Result};
 use crate::files::write_atomically;
@@ -20,6 +23,7 @@ use crate::secret::Secret;
 use crate::space::{Space, full_name};
 use zeroize::Zeroizing;
 
+pub use attachments::Attachment;
 pub use past::Gone;
 
 /// The keys a `.gpg-id` lists, without comments. None when there is no
@@ -79,7 +83,8 @@ impl Entry {
     }
 }
 
-/// Lists every entry of a password store, sorted by path.
+/// Lists every entry of a password store, sorted by path. The files kept
+/// with an entry are not entries: see `crate::attachment`.
 pub fn list_entries(root: &Path) -> io::Result<Vec<Entry>> {
     let mut paths = Vec::new();
     walk(root, root, &mut paths)?;
@@ -99,7 +104,9 @@ fn walk(root: &Path, dir: &Path, entries: &mut Vec<String>) -> io::Result<()> {
         }
 
         if path.is_dir() {
-            walk(root, &path, entries)?;
+            if !attachments::holds_files_of_an_entry(&path) {
+                walk(root, &path, entries)?;
+            }
         } else if path.extension().is_some_and(|ext| ext == "gpg")
             && let Ok(relative) = path.strip_prefix(root)
         {
@@ -395,6 +402,11 @@ impl Store {
                 conflicts => conflicts?,
             };
             found.extend(conflicts.into_iter().filter_map(|conflict| {
+                // Nobody can choose between two files field by field:
+                // `settle` keeps both.
+                if self.is_file_conflict(&space, &conflict) {
+                    return None;
+                }
                 let inside = conflict.file.strip_suffix(".gpg")?;
                 Some(Conflict {
                     path: full_name(&space.folder, inside),
@@ -409,8 +421,9 @@ impl Store {
 
     /// Settles a conflict: merges the remote's history with this Mac's,
     /// each conflicting entry written as chosen (None removes it), in one
-    /// commit. The sync can then send it. Nothing is lost: both sides stay
-    /// in the history. If anything is left unsettled, nothing changes.
+    /// commit. A file both sides changed is kept twice. The sync can then
+    /// send it. Nothing is lost: both sides stay in the history. If anything
+    /// is left unsettled, nothing changes.
     ///
     /// Each space is settled on its own: a choice about one does not wait
     /// for another.
@@ -427,8 +440,17 @@ impl Store {
         Ok(())
     }
 
-    fn settle_in(&self, space: &Space, choices: &[&(String, Option<Secret>)]) -> Result<()> {
+    pub(crate) fn settle_in(
+        &self,
+        space: &Space,
+        choices: &[&(String, Option<Secret>)],
+    ) -> Result<()> {
         let repository = &space.repository;
+        let files: Vec<_> = repository
+            .conflicts()?
+            .into_iter()
+            .filter(|conflict| self.is_file_conflict(space, conflict))
+            .collect();
         repository.begin_merge()?;
         let settled = (|| {
             for (path, secret) in choices {
@@ -448,7 +470,13 @@ impl Store {
                     }
                 }
             }
-            let names: Vec<&str> = choices.iter().map(|(path, _)| space.inside(path)).collect();
+            let mut names: Vec<&str> = choices.iter().map(|(path, _)| space.inside(path)).collect();
+            for conflict in &files {
+                let entry = self.settle_file(space, conflict)?;
+                if !names.contains(&entry) {
+                    names.push(entry);
+                }
+            }
             repository.finish_merge(&format!("Settle {}", names.join(", ")))
         })();
         if settled.is_err() {
@@ -457,7 +485,7 @@ impl Store {
         settled
     }
 
-    /// Deletes an entry, and the folders left empty by it.
+    /// Deletes an entry with its files, and the folders left empty by it.
     pub fn remove(&self, path: &str) -> Result<()> {
         let file = self.file(path)?;
         if !file.is_file() {
@@ -465,15 +493,15 @@ impl Store {
                 path: path.to_string(),
             });
         }
-        fs::remove_file(&file)?;
-        self.prune(&file);
-        self.record(&[&file], |space| format!("Remove {}", space.inside(path)))
+        let mut files = vec![file];
+        files.extend(self.files_kept_with(path)?);
+        self.delete(files, path)
     }
 
     /// Gives an entry another name, in the same folder or another one, as
     /// `pass mv` does. When the new folder is encrypted for other keys, the
     /// entry is decrypted and encrypted again for them; otherwise the file
-    /// only moves. Fails if the new name is taken.
+    /// only moves. Its files go with it. Fails if the new name is taken.
     pub fn rename(&self, from: &str, to: &str) -> Result<()> {
         let source = self.file(from)?;
         let target = self.file(to)?;
@@ -490,24 +518,9 @@ impl Store {
                 path: to.to_string(),
             });
         }
-        if let Some(folder) = target.parent() {
-            fs::create_dir_all(folder)?;
-        }
-        let mut before = self.recipients(from)?;
-        let mut after = self.recipients(to)?;
-        before.sort();
-        after.sort();
-        if before == after {
-            fs::rename(&source, &target)?;
-        } else {
-            let plaintext = self.decrypt_file(&source)?;
-            self.encrypt_to(&target, &plaintext, &after)?;
-            fs::remove_file(&source)?;
-        }
-        self.prune(&source);
-        self.record(&[&source, &target], |space| {
-            self.rename_message(space, from, to)
-        })
+        let mut moves = vec![self.plan_move(source, target, None)?];
+        moves.extend(self.plan_files(from, to)?);
+        self.carry_out(&moves, |space| self.rename_message(space, from, to))
     }
 
     /// The message `pass mv` writes, without its final dot. When a name
@@ -579,13 +592,6 @@ impl Store {
 
         // What moves: every file, `.gpg-id` included, and for an entry whose
         // readers change, its content for the new ones.
-        struct Move {
-            before: PathBuf,
-            after: PathBuf,
-            again: Option<(Zeroizing<Vec<u8>>, Vec<String>)>,
-            /// Part of the store: its move goes into the history.
-            is_kept: bool,
-        }
         let mut moves = Vec::new();
         let mut renamed = Vec::new();
         for before in files_in(&source)? {
@@ -593,97 +599,21 @@ impl Store {
             let after = target.join(inside);
             let new_name = format!("{to}/{}", inside.with_extension("").display());
             let is_entry = before.extension().is_some_and(|ext| ext == "gpg");
-            let is_list = before.file_name().is_some_and(|name| name == ".gpg-id");
             if after.exists() {
                 // What is not part of the store (".DS_Store") stays behind.
-                if !is_entry && !is_list {
+                if !is_entry && before.file_name().is_none_or(|name| name != ".gpg-id") {
                     continue;
                 }
                 return Err(Error::EntryExists { path: new_name });
             }
-            let mut again = None;
-            if is_entry {
-                let old_name = format!("{from}/{}", inside.with_extension("").display());
-                let parent = before.parent().unwrap_or(&source);
-                let (decided_by, mut old) = self.nearest_ids(parent).ok_or(Error::NoRecipients)?;
-                // A list inside the folder moves with it: same readers.
-                if !decided_by.starts_with(&source) {
-                    let mut new = self.recipients(&new_name)?;
-                    old.sort();
-                    new.sort();
-                    if old != new {
-                        again = Some((self.decrypt_file(&before)?, new));
-                    }
-                }
+            let old_name = format!("{from}/{}", inside.with_extension("").display());
+            // The files of an entry follow it: they are not entries.
+            if is_entry && !self.is_attachment(&old_name) {
                 renamed.push((old_name, new_name));
             }
-            moves.push(Move {
-                before,
-                after,
-                again,
-                is_kept: is_entry || is_list,
-            });
+            moves.push(self.plan_move(before, after, Some(&source))?);
         }
-
-        let originals: Vec<Option<Vec<u8>>> = moves
-            .iter()
-            .map(|step| {
-                step.again
-                    .as_ref()
-                    .map(|_| fs::read(&step.before))
-                    .transpose()
-            })
-            .collect::<io::Result<_>>()?;
-        let undo = |done: usize| {
-            for (step, original) in moves[..done].iter().zip(&originals).rev() {
-                if let Some(folder) = step.before.parent() {
-                    let _ = fs::create_dir_all(folder);
-                }
-                match original {
-                    Some(original) => {
-                        let _ = fs::write(&step.before, original);
-                        let _ = fs::remove_file(&step.after);
-                    }
-                    None => {
-                        let _ = fs::rename(&step.after, &step.before);
-                    }
-                }
-                self.prune(&step.after);
-            }
-        };
-        for (index, step) in moves.iter().enumerate() {
-            let moved = (|| {
-                if let Some(folder) = step.after.parent() {
-                    fs::create_dir_all(folder)?;
-                }
-                match &step.again {
-                    Some((plaintext, recipients)) => {
-                        self.encrypt_to(&step.after, plaintext, recipients)?;
-                        fs::remove_file(&step.before)?;
-                    }
-                    None => fs::rename(&step.before, &step.after)?,
-                }
-                Ok(())
-            })();
-            if let Err(error) = moved {
-                undo(index);
-                self.prune(&step.after);
-                return Err(error);
-            }
-        }
-        for step in &moves {
-            self.prune(&step.before);
-        }
-        let paths: Vec<&Path> = moves
-            .iter()
-            .filter(|step| step.is_kept)
-            .flat_map(|step| [step.before.as_path(), step.after.as_path()])
-            .collect();
-        let committed = self.record(&paths, |space| self.rename_message(space, from, to));
-        if let Err(error) = committed {
-            undo(moves.len());
-            return Err(error);
-        }
+        self.carry_out(&moves, |space| self.rename_message(space, from, to))?;
         Ok(renamed)
     }
 
@@ -703,7 +633,10 @@ impl Store {
     /// Who `path` is, or would be, encrypted for: the keys listed in the
     /// nearest `.gpg-id`, looking from the entry's folder up to the root.
     pub fn recipients(&self, path: &str) -> Result<Vec<String>> {
-        let file = self.file(path)?;
+        self.recipients_of(&self.file(path)?)
+    }
+
+    fn recipients_of(&self, file: &Path) -> Result<Vec<String>> {
         let folder = file.parent().unwrap_or(&self.root);
         self.nearest_ids(folder)
             .map(|(_, keys)| keys)
@@ -729,7 +662,8 @@ impl Store {
             }
             for item in fs::read_dir(&folder)?.flatten() {
                 let name = item.file_name();
-                if !name.to_string_lossy().starts_with('.') && item.path().is_dir() {
+                let is_folder = !name.to_string_lossy().starts_with('.') && item.path().is_dir();
+                if is_folder && !attachments::holds_files_of_an_entry(&item.path()) {
                     folders.push(item.path());
                 }
             }
@@ -740,8 +674,8 @@ impl Store {
 
     /// Writes who `folder` is encrypted for, then encrypts again every
     /// entry this list decides: those of the folder and of its subfolders
-    /// without a `.gpg-id` of their own. One commit, `message`. Returns how
-    /// many entries were encrypted again.
+    /// without a `.gpg-id` of their own, with their files. One commit,
+    /// `message`. Returns how many entries were encrypted again.
     ///
     /// Everything is decrypted in memory first: if one entry cannot be,
     /// nothing changes. If writing fails halfway, the previous files come
@@ -765,14 +699,11 @@ impl Store {
             });
         }
         let mut affected = Vec::new();
-        for entry in self.entries()? {
-            let file = self.file(&entry.path)?;
+        let mut count = 0;
+        for file in self.encrypted_files(&directory)? {
             let Some(parent) = file.parent() else {
                 continue;
             };
-            if !parent.starts_with(&directory) {
-                continue;
-            }
             // A subfolder with its own list keeps it.
             let decided_by = self.nearest_ids(parent).map(|(decided_by, _)| decided_by);
             if decided_by.is_some_and(|decided_by| {
@@ -782,6 +713,9 @@ impl Store {
             }
             let plaintext = self.decrypt_file(&file)?;
             let before = fs::read(&file)?;
+            if !self.is_attachment(&self.relative(&file)) {
+                count += 1;
+            }
             affected.push((file, plaintext, before));
         }
 
@@ -802,10 +736,12 @@ impl Store {
         };
         fs::write(&id_file, recipients.join("\n") + "\n")?;
         for (index, (file, plaintext, _)) in affected.iter().enumerate() {
+            let mark = quarantine::read(file);
             if let Err(error) = self.encrypt_to(file, plaintext, recipients) {
                 restore(index);
                 return Err(error);
             }
+            quarantine::keep(mark, file);
         }
         let mut paths: Vec<&Path> = vec![id_file.as_path()];
         paths.extend(affected.iter().map(|(file, _, _)| file.as_path()));
@@ -815,7 +751,7 @@ impl Store {
             restore(affected.len());
             return Err(error);
         }
-        Ok(affected.len())
+        Ok(count)
     }
 
     /// The nearest `.gpg-id` that lists keys, from `folder` up to the root:
@@ -840,8 +776,14 @@ impl Store {
         if folder.is_empty() {
             return Ok(self.root.clone());
         }
-        let file = self.file(folder)?;
-        Ok(file.with_extension(""))
+        self.file(folder)?;
+        // The folder that holds the files of an entry is not one to work in.
+        if self.is_attachment(&format!("{folder}/.")) {
+            return Err(Error::InvalidName {
+                path: folder.to_string(),
+            });
+        }
+        Ok(self.root.join(folder))
     }
 
     /// The folder `folder` of the store on disk, its name checked. "" is
@@ -900,17 +842,26 @@ impl Store {
     }
 
     fn write_text(&self, path: &str, text: &str, message: impl Fn(&str) -> String) -> Result<()> {
+        self.write_bytes(path, text.as_bytes(), message)
+    }
+
+    fn write_bytes(
+        &self,
+        path: &str,
+        content: &[u8],
+        message: impl Fn(&str) -> String,
+    ) -> Result<()> {
         let file = self.file(path)?;
         let recipients = self.recipients(path)?;
         if let Some(folder) = file.parent() {
             fs::create_dir_all(folder)?;
         }
-        self.encrypt_to(&file, text.as_bytes(), &recipients)?;
+        self.encrypt_to(&file, content, &recipients)?;
         self.record(&[&file], |space| message(space.inside(path)))
     }
 
     /// The file that holds `path`, after checking the name cannot escape
-    /// the store or hide inside it.
+    /// the store or hide inside it, nor be taken for a file of an entry.
     fn file(&self, path: &str) -> Result<PathBuf> {
         let valid = !path.is_empty()
             && !path.contains('\\')
@@ -918,7 +869,7 @@ impl Store {
             && path
                 .split('/')
                 .all(|part| !part.is_empty() && !part.starts_with('.') && part == part.trim());
-        if !valid {
+        if !valid || self.is_attachment(path) {
             return Err(Error::InvalidName {
                 path: path.to_string(),
             });

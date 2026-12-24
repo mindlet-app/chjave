@@ -12,10 +12,11 @@
 //! person may have put it in another folder: its commits are written that
 //! way, and read back with the folder in front.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::attachment::SUFFIX;
 use crate::change::{Change, FIRST_OF_SPACE, Kind};
 use crate::error::{Error, Result};
 use crate::files::write_atomically;
@@ -128,7 +129,11 @@ impl Event {
             | Kind::Unshared
             | Kind::Opened
             | Kind::Joined
-            | Kind::Left => change.path = full_name(&self.space, &change.path),
+            | Kind::Left
+            | Kind::FileAdded
+            | Kind::FileReplaced
+            | Kind::FileRemoved
+            | Kind::FileRenamed => change.path = full_name(&self.space, &change.path),
         }
         change
     }
@@ -234,11 +239,20 @@ impl Store {
         Ok(self
             .spaces()?
             .into_iter()
-            .filter_map(|space| match space.repository.sync() {
+            .filter_map(|space| match self.sync_space(&space) {
                 Err(Error::NoRemote | Error::NotARepository) => None,
                 result => Some((space.folder, result)),
             })
             .collect())
+    }
+
+    /// Two people who add a file with the same name are not asked to choose:
+    /// both files are kept.
+    fn sync_space(&self, space: &Space) -> Result<SyncReport> {
+        match space.repository.sync() {
+            Err(Error::Conflict) if self.settle_files_alone(space)? => space.repository.sync(),
+            result => result,
+        }
     }
 
     /// Where every space stands against its remote. No network.
@@ -250,7 +264,7 @@ impl Store {
     }
 
     /// The last `limit` changes, newest first: those of every space, or with
-    /// `path`, those of one entry or folder.
+    /// `path`, those of one entry with its files, or of a folder.
     pub fn history(&self, limit: usize, path: Option<&str>) -> Result<Vec<Event>> {
         let mut events = Vec::new();
         let mut add = |space: &Space, file: Option<&Path>| -> Result<()> {
@@ -276,6 +290,10 @@ impl Store {
                     (false, false) => PathBuf::from(name),
                 };
                 add(&space, Some(&file(space.inside(path))))?;
+                if is_entry {
+                    let files = format!("{}{SUFFIX}", space.inside(path));
+                    add(&space, Some(Path::new(&files)))?;
+                }
                 // Before the folder had its own repository, the store kept
                 // its history.
                 if !space.is_store() {
@@ -284,6 +302,9 @@ impl Store {
             }
         }
         events.sort_by_key(|event| std::cmp::Reverse(event.commit.date));
+        // A move of the entry with its files was found twice.
+        let mut known = HashSet::new();
+        events.retain(|event| known.insert(event.commit.id.clone()));
         events.truncate(limit);
         Ok(events)
     }

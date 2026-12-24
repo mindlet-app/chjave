@@ -5,114 +5,20 @@
 //! One test on purpose: it sets environment variables, shared by the whole
 //! process.
 
-use std::env;
+mod common;
+
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 
-use chjave_core::gpg::{Gpg, Protection};
+use chjave_core::gpg::Gpg;
 use chjave_core::secret::Secret;
-use chjave_core::store::Store;
 use chjave_core::{Error, audit, share};
-
-/// Someone with their own keys and their own store.
-struct Someone {
-    keys: PathBuf,
-    fingerprint: String,
-    store: Store,
-}
-
-impl Someone {
-    fn new(here: &Path, name: &str) -> Self {
-        let keys = here.join(format!("{name}-keys"));
-        fs::create_dir_all(&keys).unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(&keys, fs::Permissions::from_mode(0o700)).unwrap();
-        }
-        be(&keys);
-        let key = Gpg::find()
-            .unwrap()
-            .generate_key(name, &format!("{name}@example.com"), Protection::None)
-            .unwrap();
-        let recipients = vec![key.fingerprint.clone()];
-        let store = Store::create(here.join(format!("{name}-store")), &recipients, true).unwrap();
-        git(store.root(), &["config", "user.name", name]);
-        Self {
-            keys,
-            fingerprint: key.fingerprint,
-            store,
-        }
-    }
-
-    /// What follows is done by this person.
-    fn acts(&self) -> &Store {
-        be(&self.keys);
-        &self.store
-    }
-}
-
-impl Drop for Someone {
-    fn drop(&mut self) {
-        let _ = Command::new("gpgconf")
-            .arg("--homedir")
-            .arg(&self.keys)
-            .args(["--kill", "all"])
-            .stderr(Stdio::null())
-            .status();
-    }
-}
-
-fn be(keys: &Path) {
-    // SAFETY: this process runs one test, on one thread.
-    unsafe { env::set_var("GNUPGHOME", keys) };
-}
-
-fn git(folder: &Path, arguments: &[&str]) -> String {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(folder)
-        .args(arguments)
-        .stdin(Stdio::null())
-        .output()
-        .unwrap();
-    assert!(
-        output.status.success(),
-        "git {arguments:?}: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    String::from_utf8_lossy(&output.stdout).trim().to_string()
-}
-
-fn last_message(folder: &Path) -> String {
-    git(folder, &["log", "-1", "--format=%s"])
-}
-
-/// Every sync went well.
-fn sync(store: &Store) {
-    for (space, result) in store.sync().unwrap() {
-        result.unwrap_or_else(|error| panic!("{space}: {error}"));
-    }
-}
-
-fn is_clean(folder: &Path) -> bool {
-    git(folder, &["status", "--porcelain"]).is_empty()
-}
+use common::{Someone, git, is_clean, last_message, only_our_git, sync};
 
 #[test]
 fn a_folder_shared_through_its_own_repository() {
     let temporary = tempfile::tempdir().unwrap();
     let here = temporary.path();
-    // SAFETY: as above.
-    unsafe {
-        env::set_var("GIT_CONFIG_GLOBAL", "/dev/null");
-        env::set_var("GIT_CONFIG_SYSTEM", "/dev/null");
-        for role in ["AUTHOR", "COMMITTER"] {
-            env::set_var(format!("GIT_{role}_NAME"), "Test");
-            env::set_var(format!("GIT_{role}_EMAIL"), "test@example.com");
-        }
-    }
+    only_our_git();
     let gpg = Gpg::find().unwrap();
     let ada = Someone::new(here, "Ada");
     let nour = Someone::new(here, "Nour");

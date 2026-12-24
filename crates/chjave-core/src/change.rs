@@ -39,6 +39,17 @@ pub enum Kind {
     Joined,
     /// A shared folder was taken off this store.
     Left,
+    /// Files were added to an entry: "Add file to clients/ovh:
+    /// contract.pdf". `fields` are their names. A name may hold spaces, so
+    /// it comes last; it cannot hold a "/", so " / " separates two.
+    FileAdded,
+    /// Files of an entry got another content.
+    FileReplaced,
+    /// Files of an entry were deleted.
+    FileRemoved,
+    /// A file of an entry got another name, `fields`; `previous` is the one
+    /// it had.
+    FileRenamed,
     /// A commit Chjave did not write: only its message is known.
     Other,
 }
@@ -50,7 +61,8 @@ pub struct Change {
     /// The entry: "mindlet/github". Empty for `Kind::Other`.
     pub path: String,
     /// The fields an edit touched, by name: "password", "username", "url",
-    /// "otp", "notes". Never their values.
+    /// "otp", "notes". Never their values. For what happens to the files of
+    /// an entry, their names.
     pub fields: Vec<String>,
     /// For `Kind::Renamed`, the name the entry had before; for
     /// `Kind::Shared`, `Kind::Unshared` and `Kind::Joined`, the person.
@@ -64,6 +76,9 @@ impl Change {
     pub fn read(message: &str) -> Self {
         // The subject alone: what follows is detail.
         let message = message.lines().next().unwrap_or_default();
+        if let Some(change) = Self::read_files(message) {
+            return change;
+        }
         if let Some(change) = Self::read_rename(message) {
             return change;
         }
@@ -148,6 +163,32 @@ impl Change {
             fields: Vec::new(),
             previous: String::new(),
         }
+    }
+
+    /// What happens to the files of an entry.
+    fn read_files(message: &str) -> Option<Self> {
+        let (rest, kind) = [
+            ("Add file to ", Kind::FileAdded),
+            ("Replace file in ", Kind::FileReplaced),
+            ("Remove file from ", Kind::FileRemoved),
+            ("Rename file in ", Kind::FileRenamed),
+        ]
+        .into_iter()
+        .find_map(|(prefix, kind)| Some((message.strip_prefix(prefix)?, kind)))?;
+        let (path, names) = rest.split_once(": ")?;
+        let mut names: Vec<String> = names.split(" / ").map(str::to_string).collect();
+        let is_whole = !path.is_empty() && names.iter().all(|name| !name.trim().is_empty());
+        let previous = match kind {
+            Kind::FileRenamed if names.len() == 2 => names.remove(0),
+            Kind::FileRenamed => return None,
+            _ => String::new(),
+        };
+        is_whole.then(|| Self {
+            kind,
+            path: path.to_string(),
+            fields: names,
+            previous,
+        })
     }
 
     /// What happens to a shared folder as a whole.
@@ -257,6 +298,44 @@ mod tests {
         let unshared = Change::read("Unshare clients from Camille Rossi\n\nChange clients/ovh");
         assert_eq!(unshared.kind, Kind::Unshared);
         assert_eq!(unshared.previous, "Camille Rossi");
+    }
+
+    #[test]
+    fn what_happens_to_the_files_of_an_entry() {
+        let read = |message: &str| {
+            let change = Change::read(message);
+            (
+                change.kind,
+                change.path,
+                change.fields.join("|"),
+                change.previous,
+            )
+        };
+        let is = |kind, fields: &str, previous: &str| {
+            (
+                kind,
+                "clients/ovh".to_string(),
+                fields.to_string(),
+                previous.to_string(),
+            )
+        };
+        assert_eq!(
+            read("Add file to clients/ovh: Contrat signé.pdf / a: b, c.txt"),
+            is(Kind::FileAdded, "Contrat signé.pdf|a: b, c.txt", "")
+        );
+        assert_eq!(
+            read("Replace file in clients/ovh: key.p8"),
+            is(Kind::FileReplaced, "key.p8", "")
+        );
+        assert_eq!(
+            read("Remove file from clients/ovh: key.p8"),
+            is(Kind::FileRemoved, "key.p8", "")
+        );
+        assert_eq!(
+            read("Rename file in clients/ovh: from a to b.txt / c.txt"),
+            is(Kind::FileRenamed, "c.txt", "from a to b.txt")
+        );
+        assert_eq!(Change::read("Add file to the list").kind, Kind::Other);
     }
 
     #[test]

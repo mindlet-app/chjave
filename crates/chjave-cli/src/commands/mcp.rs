@@ -28,6 +28,7 @@ use chjave_core::secret::Secret;
 use chjave_core::store::Entry;
 use serde_json::{Map, Value, json};
 
+use super::show;
 use super::sync::{send_after_change, sync_all};
 use crate::clipboard;
 use crate::context::{Ctx, load_usage, now};
@@ -152,6 +153,7 @@ fn tools() -> Value {
             "title": "Read an entry",
             "description": "Decrypt an entry and give its username, address, variable, expiry, and \
                 whether it has a password and a 2FA code. Never the password or the 2FA secret. \
+                files are the names of the files kept with it; their content cannot be read here. \
                 The notes only with include_notes, when the person asks: they may hold secrets.",
             "inputSchema": { "type": "object", "required": ["path"], "properties": {
                 "path": path,
@@ -365,6 +367,8 @@ fn get_entry(ctx: &Ctx, args: &Value) -> Answer {
         "has_password": !secret.password.is_empty(),
         "has_otp": secret.otp_uri.is_some(),
         "notes_lines": secret.notes.lines().count(),
+        // What is in a file never goes through here.
+        "files": show::file_names(&store, &path),
     });
     if args.get("include_notes").and_then(Value::as_bool) == Some(true) {
         answer["notes"] = json!(secret.notes);

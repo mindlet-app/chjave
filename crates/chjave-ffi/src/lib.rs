@@ -24,6 +24,7 @@ use chjave_core::store::{self, Store};
 use chjave_core::usage::{self, Usage};
 use chjave_core::{audit, change, dev, health, import, overview, search, share, space};
 
+mod files;
 mod spaces;
 
 uniffi::setup_scaffolding!();
@@ -94,6 +95,14 @@ pub enum VaultError {
     Unsent,
     #[error("GitHub refused: {message}")]
     GitHub { message: String },
+    #[error("no file is named {name}")]
+    FileNotFound { name: String },
+    #[error("a file named {name} is already there")]
+    FileExists { name: String },
+    #[error("{name} is not a valid file name")]
+    InvalidFileName { name: String },
+    #[error("the file is too big: {size} bytes")]
+    FileTooBig { size: u64 },
     #[error("{message}")]
     Io { message: String },
 }
@@ -136,6 +145,10 @@ impl From<chjave_core::Error> for VaultError {
             Core::RemoteNotEmpty => Self::RemoteNotEmpty,
             Core::Unsent => Self::Unsent,
             Core::GitHub { message } => Self::GitHub { message },
+            Core::AttachmentNotFound { name } => Self::FileNotFound { name },
+            Core::AttachmentExists { name } => Self::FileExists { name },
+            Core::InvalidAttachmentName { name } => Self::InvalidFileName { name },
+            Core::AttachmentTooBig { size } => Self::FileTooBig { size },
             Core::Io(error) => Self::Io {
                 message: error.to_string(),
             },
@@ -480,6 +493,8 @@ pub struct Audit {
     pub keys: Vec<KeyCheck>,
     /// Passwords to change since someone was taken off their folder.
     pub to_change: Vec<PasswordToChange>,
+    /// Files whose entry is gone.
+    pub orphans: Vec<String>,
 }
 
 #[derive(uniffi::Record)]
@@ -598,6 +613,7 @@ impl From<audit::Audit> for Audit {
                     since: item.since,
                 })
                 .collect(),
+            orphans: report.orphans,
         }
     }
 }
@@ -716,6 +732,14 @@ pub enum ChangeKind {
     Joined,
     /// The shared folder `path` was taken off this store.
     Left,
+    /// Files were added to the entry `path`. `fields` are their names.
+    FileAdded,
+    /// Files of the entry `path` got another content.
+    FileReplaced,
+    FileRemoved,
+    /// A file of the entry `path` got another name, `fields`; `previous` is
+    /// the one it had.
+    FileRenamed,
     /// A commit Chjave did not write: only its message is known.
     Other,
 }
@@ -1468,6 +1492,10 @@ pub fn describe_change(commit: Commit) -> Change {
             change::Kind::Opened => ChangeKind::Opened,
             change::Kind::Joined => ChangeKind::Joined,
             change::Kind::Left => ChangeKind::Left,
+            change::Kind::FileAdded => ChangeKind::FileAdded,
+            change::Kind::FileReplaced => ChangeKind::FileReplaced,
+            change::Kind::FileRemoved => ChangeKind::FileRemoved,
+            change::Kind::FileRenamed => ChangeKind::FileRenamed,
             change::Kind::Other => ChangeKind::Other,
         },
         path: change.path,

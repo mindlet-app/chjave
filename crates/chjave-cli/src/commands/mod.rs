@@ -9,6 +9,7 @@ pub mod completion;
 pub mod doctor;
 pub mod edit;
 pub mod env;
+pub mod file;
 pub mod generate;
 pub mod help;
 pub mod hook;

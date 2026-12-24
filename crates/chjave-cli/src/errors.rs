@@ -12,6 +12,7 @@
 use std::env;
 
 use chjave_core::Error;
+use chjave_core::attachment::LIMIT;
 use chjave_core::store::Store;
 
 use crate::commands::doctor::shell_quote;
@@ -142,6 +143,20 @@ fn core(ctx: &Ctx, verb: &str, error: &Error) -> Vec<Line> {
             to_do(m.to_send_them(), "chjave sync"),
         ],
         Error::GitHub { message } => vec![title(m.github_failed()), said("gh", message)],
+        Error::AttachmentNotFound { name } => vec![title(m.file_not_found(name))],
+        Error::AttachmentExists { name } => vec![
+            title(m.file_exists(name)),
+            Line::more().text(m.file_exists_options()),
+        ],
+        Error::InvalidAttachmentName { name } => vec![
+            title(m.file_invalid_name(name)),
+            Line::more().text(m.file_name_rule()),
+            to_do(m.file_other_name(), "--name"),
+        ],
+        Error::AttachmentTooBig { size } => vec![
+            title(m.file_too_big(&m.file_size(*size), &m.file_size(LIMIT))),
+            Line::more().text(m.file_kept_for_ever()),
+        ],
         Error::Io(source) => vec![
             title(m.unexpected()),
             said(m.word_system(), &source.to_string()),

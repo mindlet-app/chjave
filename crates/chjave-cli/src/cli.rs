@@ -13,6 +13,7 @@ use clap::{Arg, ArgAction, Args, CommandFactory, Parser, Subcommand, ValueEnum};
 
 use crate::browser::install::Browser;
 use crate::commands::edit::EditArgs;
+use crate::commands::file::FileArgs;
 use crate::commands::log::LogArgs;
 use crate::commands::mv::MvArgs;
 use crate::commands::restore::RestoreArgs;
@@ -63,6 +64,7 @@ pub enum Command {
     Log(LogArgs),
     Restore(RestoreArgs),
     Share(ShareArgs),
+    File(FileArgs),
     Run(RunArgs),
     Env(EnvArgs),
     Hook(HookArgs),
@@ -92,6 +94,7 @@ impl Command {
             Command::Log(_) => "log",
             Command::Restore(_) => "restore",
             Command::Share(_) => "share",
+            Command::File(args) => args.action.verb(),
             Command::Run(_) => "run",
             Command::Env(_) => "env",
             Command::Hook(_) => "hook",

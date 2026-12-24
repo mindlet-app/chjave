@@ -16,6 +16,7 @@
 //! `messages/`.
 
 mod edit;
+mod file;
 mod log;
 mod mv;
 mod questions;
@@ -553,6 +554,10 @@ impl Messages {
             Kind::Opened => self.pick("made a space", "devenu un espace"),
             Kind::Joined => self.pick("joined", "rejoint"),
             Kind::Left => self.pick("left", "retiré"),
+            // With the names of the files: see `log_files`.
+            Kind::FileAdded | Kind::FileReplaced | Kind::FileRemoved | Kind::FileRenamed => {
+                self.pick("files changed", "fichiers modifiés")
+            }
             Kind::Other => "",
         }
     }
@@ -1460,6 +1465,7 @@ impl Messages {
             "log" => self.log_about(),
             "restore" => self.restore_about(),
             "share" => self.share_about(),
+            "file" => self.file_about(),
             "gen" => self.pick(
                 "Make a password and print it. It is stored nowhere.",
                 "Fabriquer un mot de passe et l'afficher. Il n'est rangé nulle part.",
@@ -1580,6 +1586,7 @@ impl Messages {
             "log" => self.log_examples(),
             "restore" => self.restore_examples(),
             "share" => self.share_examples(),
+            "file" => self.file_examples(),
             "gen" => vec![
                 ("chjave gen", self.pick("20 characters", "20 caractères")),
                 (
@@ -1794,6 +1801,7 @@ impl Messages {
             ("log", argument) => self.log_option(argument),
             ("restore", argument) => self.restore_option(argument),
             ("share", argument) => self.share_option(argument),
+            ("file", argument) => self.file_option(argument),
             ("run" | "env", "env_file") => self.pick(
                 "the file of references (.env.chjave by default)",
                 "le fichier de références (.env.chjave par défaut)",
@@ -1942,6 +1950,7 @@ impl Messages {
             "all" => self.pick("entries and folders", "entrées et dossiers"),
             "versions" => self.pick("versions", "versions"),
             "people" => self.pick("people", "personnes"),
+            "files" => self.pick("files", "fichiers"),
             "commands" => self.pick("commands", "commandes"),
             "fields" => self.pick("fields", "champs"),
             "topics" => self.pick("topics", "sujets"),

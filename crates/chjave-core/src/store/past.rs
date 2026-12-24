@@ -2,11 +2,14 @@
 //! to bring back one that was deleted.
 
 use std::collections::HashSet;
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::{Store, Version};
+use crate::attachment::owners;
 use crate::change::{Change, Kind};
 use crate::error::Result;
+use crate::files::write_atomically;
 use crate::git::Commit;
 use crate::secret::Secret;
 use crate::space::{Space, full_name};
@@ -102,9 +105,10 @@ impl Store {
 
     /// Makes an entry what it was in a version, to the letter: a key file
     /// too comes back as it was written. An entry that was deleted is there
-    /// again, for the people who read its folder today. History is not
-    /// rewritten: this is a new change. Gives back the fields that changed;
-    /// all those the version has when the entry was gone.
+    /// again with its files, for the people who read its folder today.
+    /// History is not rewritten: this is a new change. Gives back the
+    /// fields that changed; all those the version has when the entry was
+    /// gone.
     pub fn bring_back(&self, path: &str, version: &Version) -> Result<Vec<&'static str>> {
         // Checks the name as for any entry: no way out of the store.
         self.file(&version.path)?;
@@ -113,12 +117,38 @@ impl Store {
         let text = Zeroizing::new(String::from_utf8_lossy(&plaintext).into_owned());
         let old = Secret::parse(&text);
         if !self.contains(path) {
-            self.write_text(path, &text, |name| format!("Restore {name}"))?;
+            let file = self.file(path)?;
+            let readers = self.recipients(path)?;
+            let encrypted = self.backend.crypto.encrypt(&plaintext, &readers)?;
+            let mut files = vec![(file, encrypted)];
+            for (file, encrypted) in self.files_lost_with(path)? {
+                let encrypted = self.for_todays_readers(&file, encrypted);
+                files.push((file, encrypted));
+            }
+            let paths: Vec<&Path> = files.iter().map(|(file, _)| file.as_path()).collect();
+            files
+                .iter()
+                .try_for_each(|(file, encrypted)| {
+                    if let Some(folder) = file.parent() {
+                        fs::create_dir_all(folder)?;
+                    }
+                    write_atomically(file, encrypted)
+                })
+                .and_then(|()| {
+                    self.record(&paths, |space| format!("Restore {}", space.inside(path)))
+                })
+                // Nothing was there: all of it, or nothing.
+                .inspect_err(|_| {
+                    for file in &paths {
+                        let _ = fs::remove_file(file);
+                        self.prune(file);
+                    }
+                })?;
             return Ok(old.changed_fields(&Secret::default()));
         }
         let changed = old.changed_fields(&self.read(path)?);
         if !changed.is_empty() {
-            self.write_text(path, &text, |name| {
+            self.write_bytes(path, &plaintext, |name| {
                 format!("Restore {name}: {}", changed.join(", "))
             })?;
         }
@@ -150,8 +180,11 @@ impl Store {
             .filter(|file| Path::new(file).starts_with(&prefix))
             .filter_map(|file| file.strip_suffix(".gpg"))
             .map(|inside| full_name(&space.folder, inside))
-            .filter(|path| !self.contains(path))
+            .filter(|path| !self.contains(path) && !self.is_attachment(path))
             .collect();
+        // The files of an entry come back with it.
+        let entries: HashSet<String> = lost.iter().cloned().collect();
+        lost.retain(|path| !owners(path).any(|(entry, _)| entries.contains(entry)));
         lost.sort();
         Ok(lost)
     }
@@ -196,7 +229,6 @@ fn replace_start(path: &str, old: &str, new: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs;
     use std::process::Command;
 
     #[test]
