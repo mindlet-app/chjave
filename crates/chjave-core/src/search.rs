@@ -63,35 +63,40 @@ pub fn search(entries: &[Entry], query: &str) -> Vec<Hit> {
     // The longest first: it says the most, so it picks its letters first.
     words.sort_by_key(|word| std::cmp::Reverse(word.len()));
 
-    let mut found: Vec<(Kind, Hit)> = entries
-        .iter()
-        .filter_map(|entry| match_entry(entry, &words))
-        .collect();
-    if let Some(best) = found.iter().map(|(kind, _)| *kind).max() {
-        found.retain(|(kind, _)| *kind == best);
+    // Only the best kind is kept: the next one, longer to look for, is worth
+    // it when nothing was found the better way.
+    let paths: Vec<Path> = entries.iter().map(|entry| Path::new(&entry.path)).collect();
+    let mut hits = Vec::new();
+    for least in [Kind::AsTyped, Kind::Glued, Kind::Roughly] {
+        hits = entries
+            .iter()
+            .zip(&paths)
+            .filter_map(|(entry, path)| match_entry(entry, path, &words, least))
+            .collect();
+        if !hits.is_empty() {
+            break;
+        }
     }
-    let mut hits: Vec<Hit> = found.into_iter().map(|(_, hit)| hit).collect();
     // Best score first. The sort is stable: entries with the same score keep
     // the order they came in, so a caller can pass the most used ones first.
     hits.sort_by_key(|hit| std::cmp::Reverse(hit.score));
     hits
 }
 
-/// How a word was found, the best last.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+/// How a word can be found, the best first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
-    /// With a slip of the finger, or letters skipped.
-    Roughly,
-    /// As the starts of several words of the path, glued.
-    Glued,
     /// As typed, letters side by side.
     AsTyped,
+    /// As the starts of several words of the path, glued.
+    Glued,
+    /// With a slip of the finger, or letters skipped.
+    Roughly,
 }
 
 /// A way to find one word of the query in a path.
 #[derive(Debug, Clone)]
 struct Found {
-    kind: Kind,
     score: i32,
     positions: Vec<usize>,
 }
@@ -200,44 +205,47 @@ impl Path {
     }
 }
 
-fn match_entry(entry: &Entry, words: &[Vec<char>]) -> Option<(Kind, Hit)> {
-    let path = Path::new(&entry.path);
-    let mut kind = Kind::AsTyped;
+/// The entry with every word of the query found in it, each in a way at
+/// least as good as `least`.
+fn match_entry(entry: &Entry, path: &Path, words: &[Vec<char>], least: Kind) -> Option<Hit> {
     let mut score = 0;
     let mut taken = vec![false; path.text.len()];
     for word in words {
-        let found = find_word(&path, word, &taken)?;
-        kind = kind.min(found.kind);
+        let found = find_word(path, word, &taken, least)?;
         score += found.score;
         for position in found.positions {
             taken[position] = true;
         }
     }
     let positions = (0..taken.len()).filter(|&index| taken[index]).collect();
-    let hit = Hit {
+    Some(Hit {
         entry: entry.clone(),
         score,
         positions,
-    };
-    Some((kind, hit))
+    })
 }
 
-/// The best way to find `word` in `path`. `taken` says which letters other
-/// words of the query already found.
-fn find_word(path: &Path, word: &[char], taken: &[bool]) -> Option<Found> {
+/// The best way to find `word` in `path`, if it is as good as `least`.
+/// `taken` says which letters other words of the query already found.
+fn find_word(path: &Path, word: &[char], taken: &[bool], least: Kind) -> Option<Found> {
     if let Some(found) = as_typed(path, word, taken) {
         return Some(found);
     }
     // "indigo/letter", "mindlet-github": each part on its own.
     if word.iter().any(|&character| is_separator(character)) {
-        return in_parts(path, word, taken);
+        return in_parts(path, word, taken, least);
     }
-    glued(path, word, taken).or_else(|| {
-        [with_slips(path, word), with_gaps(path, word)]
-            .into_iter()
-            .flatten()
-            .max_by_key(|found| found.score)
-    })
+    if least == Kind::AsTyped {
+        return None;
+    }
+    let found = glued(path, word, taken);
+    if found.is_some() || least == Kind::Glued {
+        return found;
+    }
+    [with_slips(path, word), with_gaps(path, word)]
+        .into_iter()
+        .flatten()
+        .max_by_key(|found| found.score)
 }
 
 fn as_typed(path: &Path, word: &[char], taken: &[bool]) -> Option<Found> {
@@ -267,7 +275,6 @@ fn as_typed(path: &Path, word: &[char], taken: &[bool]) -> Option<Found> {
         }
         if best.as_ref().is_none_or(|best| score > best.score) {
             best = Some(Found {
-                kind: Kind::AsTyped,
                 score,
                 positions: (start..end).collect(),
             });
@@ -278,21 +285,20 @@ fn as_typed(path: &Path, word: &[char], taken: &[bool]) -> Option<Found> {
 
 /// A word of the query with separators in it, not found as typed: every
 /// part must be found.
-fn in_parts(path: &Path, word: &[char], taken: &[bool]) -> Option<Found> {
+fn in_parts(path: &Path, word: &[char], taken: &[bool], least: Kind) -> Option<Found> {
     let mut taken = taken.to_vec();
     let mut whole: Option<Found> = None;
     for part in word.split(|&character| is_separator(character)) {
         if part.is_empty() {
             continue;
         }
-        let found = find_word(path, part, &taken)?;
+        let found = find_word(path, part, &taken, least)?;
         for &position in &found.positions {
             taken[position] = true;
         }
         whole = Some(match whole {
             None => found,
             Some(mut whole) => {
-                whole.kind = whole.kind.min(found.kind);
                 whole.score += found.score;
                 whole.positions.extend(found.positions);
                 whole
@@ -319,7 +325,6 @@ fn glued(path: &Path, word: &[char], taken: &[bool]) -> Option<Found> {
             let score = GLUED - GLUED_MORE * (count - 2) + places / count;
             if best.as_ref().is_none_or(|best| score > best.score) {
                 *best = Some(Found {
-                    kind: Kind::Glued,
                     score,
                     positions: pieces
                         .iter()
@@ -374,7 +379,6 @@ fn with_slips(path: &Path, word: &[char]) -> Option<Found> {
         let score = if slips <= 1 { ONE_SLIP } else { TWO_SLIPS } + path.place(target.start);
         if best.as_ref().is_none_or(|best| score > best.score) {
             best = Some(Found {
-                kind: Kind::Roughly,
                 score,
                 positions: (target.start..target.start + length).collect(),
             });
@@ -437,11 +441,7 @@ fn with_gaps(path: &Path, word: &[char]) -> Option<Found> {
             score += WHOLE_WORD;
         }
         if best.as_ref().is_none_or(|best| score > best.score) {
-            best = Some(Found {
-                kind: Kind::Roughly,
-                score,
-                positions,
-            });
+            best = Some(Found { score, positions });
         }
     }
     best
