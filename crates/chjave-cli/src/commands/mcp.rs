@@ -27,6 +27,7 @@ use chjave_core::search::search;
 use chjave_core::secret::Secret;
 use chjave_core::store::Entry;
 use serde_json::{Map, Value, json};
+use zeroize::Zeroizing;
 
 use super::show;
 use super::space::state;
@@ -464,7 +465,7 @@ fn copy_to_clipboard(ctx: &Ctx, args: &Value) -> Answer {
     let field = text(args, "field").unwrap_or_else(|| "password".into());
     let store = ctx.store()?;
     let secret = store.read(&path)?;
-    let value = match field.as_str() {
+    let value = Zeroizing::new(match field.as_str() {
         "password" if !secret.password.is_empty() => secret.password.clone(),
         "otp" => match &secret.otp_uri {
             Some(uri) => Totp::from_uri(uri)?.code_at(now()).code,
@@ -474,7 +475,7 @@ fn copy_to_clipboard(ctx: &Ctx, args: &Value) -> Answer {
         "url" => secret.url.clone().unwrap_or_default(),
         "password" => String::new(),
         other => return Err(Problem::Said(format!("Unknown field: {other}"))),
-    };
+    });
     if value.is_empty() {
         return Err(Problem::Said(format!("{path} has no {field}.")));
     }

@@ -12,7 +12,7 @@
 
 use std::fmt;
 
-use zeroize::{Zeroize, ZeroizeOnDrop};
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 /// The content of an entry. Wiped from memory when dropped.
 #[derive(Clone, Default, PartialEq, Eq, Zeroize, ZeroizeOnDrop)]
@@ -87,35 +87,39 @@ impl Secret {
         }
 
         // Blank lines around the notes carry nothing.
-        secret.notes = notes.join("\n").trim().to_string();
+        secret.notes = Zeroizing::new(notes.join("\n")).trim().to_string();
         secret
     }
 
     /// Writes the entry back as text, in one fixed order: password, username,
     /// address, variable, expiry, two-factor setup, notes. `pass` and
     /// `pass-otp` read it as is.
-    pub fn to_text(&self) -> String {
-        let mut text = String::new();
-        text.push_str(&self.password);
-        text.push('\n');
-        if let Some(username) = non_empty(&self.username) {
-            text.push_str(&format!("username: {username}\n"));
+    pub fn to_text(&self) -> Zeroizing<String> {
+        let mut lines = vec![("", self.password.as_str())];
+        let fields = [
+            ("username: ", &self.username),
+            ("url: ", &self.url),
+            ("env: ", &self.env),
+            ("expires: ", &self.expires),
+            // `pass-otp` looks for the address alone on its line.
+            ("", &self.otp_uri),
+        ];
+        for (label, value) in fields {
+            lines.extend(non_empty(value).map(|value| (label, value)));
         }
-        if let Some(url) = non_empty(&self.url) {
-            text.push_str(&format!("url: {url}\n"));
+        let notes = self.notes.trim();
+        if !notes.is_empty() {
+            lines.push(("", notes));
         }
-        if let Some(env) = non_empty(&self.env) {
-            text.push_str(&format!("env: {env}\n"));
-        }
-        if let Some(expires) = non_empty(&self.expires) {
-            text.push_str(&format!("expires: {expires}\n"));
-        }
-        if let Some(otp_uri) = non_empty(&self.otp_uri) {
-            text.push_str(otp_uri);
-            text.push('\n');
-        }
-        if !self.notes.trim().is_empty() {
-            text.push_str(self.notes.trim());
+        // All its room at once: a text that grows moves, and leaves behind
+        // copies that nothing wipes.
+        let length = lines
+            .iter()
+            .map(|(label, value)| label.len() + value.len() + 1);
+        let mut text = Zeroizing::new(String::with_capacity(length.sum()));
+        for (label, value) in lines {
+            text.push_str(label);
+            text.push_str(value);
             text.push('\n');
         }
         text
@@ -211,7 +215,7 @@ mod tests {
         let secret = Secret::parse("hunter2");
         assert_eq!(secret.password, "hunter2");
         assert_eq!(secret.username, None);
-        assert_eq!(secret.to_text(), "hunter2\n");
+        assert_eq!(secret.to_text().as_str(), "hunter2\n");
     }
 
     #[test]
@@ -228,7 +232,10 @@ mod tests {
     fn writes_what_it_read() {
         let text = "hunter2\nusername: me\nurl: example.com\n\
                     otpauth://totp/x?secret=JBSWY3DPEHPK3PXP\nline one\nline two\n";
-        assert_eq!(Secret::parse(text).to_text(), text);
+        let written = Secret::parse(text).to_text();
+        assert_eq!(written.as_str(), text);
+        // It never had to grow, which would leave copies in memory.
+        assert_eq!(written.capacity(), written.len());
     }
 
     #[test]
@@ -240,7 +247,7 @@ mod tests {
         assert_eq!(secret.expires(), Some("2027-03-01"));
         assert_eq!(secret.notes, "for the shop");
         assert_eq!(
-            secret.to_text(),
+            secret.to_text().as_str(),
             "sk_test_123\nenv: STRIPE_SECRET_KEY\nexpires: 2027-03-01\nfor the shop\n"
         );
         let mut other = secret.clone();

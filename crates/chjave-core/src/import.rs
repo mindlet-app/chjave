@@ -6,6 +6,8 @@
 //! extra ones, is still understood. Nothing is written here: `read` says
 //! what the file holds, the person chooses, then `Store::import` writes.
 
+use zeroize::Zeroizing;
+
 use crate::secret::Secret;
 
 /// Who wrote the file, as far as the header tells.
@@ -80,7 +82,7 @@ pub fn read(text: &str) -> ImportFile {
     let columns = header
         .iter()
         .zip(&fields)
-        .filter_map(|(name, field)| field.map(|field| (name.clone(), field)))
+        .filter_map(|(name, field)| field.map(|field| (name.to_string(), field)))
         .collect::<Vec<_>>();
     if !fields.contains(&Some(Field::Password)) {
         return ImportFile {
@@ -95,7 +97,7 @@ pub fn read(text: &str) -> ImportFile {
         .iter()
         .filter(|(_, values)| values.iter().any(|value| !value.trim().is_empty()))
         .map(|(line, values)| {
-            let get = |wanted: Field| -> String {
+            let get = |wanted: Field| {
                 fields
                     .iter()
                     .zip(values)
@@ -103,32 +105,33 @@ pub fn read(text: &str) -> ImportFile {
                     .map(|(_, value)| value.trim())
                     .find(|value| !value.is_empty())
                     .unwrap_or_default()
-                    .to_string()
             };
-            let optional = |value: String| (!value.is_empty()).then_some(value);
+            let optional = |value: &str| (!value.is_empty()).then(|| value.to_string());
             let title = get(Field::Title);
-            let password = get(Field::Password);
-            let otp = optional(get(Field::Otp)).map(|otp| otp_uri(&otp, &title));
-            let kind = get(Field::Kind).to_lowercase();
+            let otp = Some(get(Field::Otp)).filter(|otp| !otp.is_empty());
+            let kind = get(Field::Kind);
             let secret = Secret {
-                password: password.clone(),
+                password: get(Field::Password).to_string(),
                 username: optional(get(Field::Username)),
                 url: optional(get(Field::Url)),
-                otp_uri: otp,
+                otp_uri: otp.map(|otp| otp_uri(otp, title)),
                 env: None,
                 expires: None,
-                notes: get(Field::Notes),
+                notes: get(Field::Notes).to_string(),
             };
-            let problem = if !kind.is_empty() && kind != "login" {
+            let problem = if !kind.is_empty() && !kind.eq_ignore_ascii_case("login") {
                 Some(Problem::NotALogin)
-            } else if password.is_empty() && secret.username.is_none() && secret.otp_uri.is_none() {
+            } else if secret.password.is_empty()
+                && secret.username.is_none()
+                && secret.otp_uri.is_none()
+            {
                 Some(Problem::Empty)
             } else {
                 None
             };
             Row {
                 line: *line,
-                title,
+                title: title.to_string(),
                 secret,
                 folder: optional(get(Field::Folder)),
                 problem,
@@ -288,7 +291,7 @@ fn field(name: &str) -> Option<Field> {
     })
 }
 
-fn format(header: &[String]) -> Format {
+fn format(header: &[Zeroizing<String>]) -> Format {
     let has = |name: &str| {
         header
             .iter()
@@ -314,26 +317,31 @@ fn otp_uri(value: &str, title: &str) -> String {
     if value.starts_with("otpauth://") {
         return value.to_string();
     }
-    let secret: String = value
-        .chars()
-        .filter(|c| !c.is_whitespace())
-        .collect::<String>()
-        .to_uppercase();
     let label = slug(title);
-    let label = if label.is_empty() {
-        "account".to_string()
-    } else {
-        label
-    };
-    format!("otpauth://totp/{label}?secret={secret}")
+    let label = if label.is_empty() { "account" } else { &label };
+    let start = format!("otpauth://totp/{label}?secret=");
+    // All its room at once, so that no copy of the secret stays behind.
+    let mut uri = String::with_capacity(start.len() + value.len());
+    uri.push_str(&start);
+    let letters = value.chars().filter(|c| !c.is_whitespace());
+    uri.extend(letters.map(|c| c.to_ascii_uppercase()));
+    uri
 }
 
 /// Records of a CSV file (RFC 4180): quoted fields may hold commas, quotes
 /// written twice and line breaks. Each record keeps the line it starts on.
-fn parse_csv(text: &str) -> Vec<(usize, Vec<String>)> {
+/// Any of them may be a password: all are wiped.
+fn parse_csv(text: &str) -> Vec<(usize, Vec<Zeroizing<String>>)> {
     let mut records = Vec::new();
     let mut record = Vec::new();
-    let mut value = String::new();
+    // With room for the longest value there can be: it never grows, which
+    // would leave copies behind.
+    let mut value = Zeroizing::new(String::with_capacity(text.len()));
+    let taken = |value: &mut String| {
+        let copy = Zeroizing::new(value.clone());
+        value.clear();
+        copy
+    };
     let mut quoted = false;
     let mut line = 1;
     let mut start = 1;
@@ -356,10 +364,10 @@ fn parse_csv(text: &str) -> Vec<(usize, Vec<String>)> {
         }
         match c {
             '"' if value.is_empty() => quoted = true,
-            ',' => record.push(std::mem::take(&mut value)),
+            ',' => record.push(taken(&mut value)),
             '\r' => {}
             '\n' => {
-                record.push(std::mem::take(&mut value));
+                record.push(taken(&mut value));
                 records.push((start, std::mem::take(&mut record)));
                 line += 1;
                 start = line;
@@ -368,7 +376,7 @@ fn parse_csv(text: &str) -> Vec<(usize, Vec<String>)> {
         }
     }
     if !value.is_empty() || !record.is_empty() {
-        record.push(value);
+        record.push(taken(&mut value));
         records.push((start, record));
     }
     records

@@ -275,7 +275,7 @@ fn a_mac_and_an_iphone_share_a_store() {
     git(&mac_root, &["pull", "--quiet"]);
     assert_eq!(
         gpg_decrypt(&mac_root.join("banque/qonto.gpg"), PASSPHRASE),
-        qonto.to_text()
+        qonto.to_text().as_str()
     );
     assert_eq!(
         git(&mac_root, &["log", "-1", "--format=%an|%s"]).trim(),
@@ -365,7 +365,10 @@ fn a_mac_and_an_iphone_share_a_store() {
     let report = phone_git.sync().unwrap();
     assert!(!report.sent.is_empty());
     mac_git.sync().unwrap();
-    assert_eq!(gpg_decrypt(&written_by_gpg, PASSPHRASE), merged.to_text());
+    assert_eq!(
+        gpg_decrypt(&written_by_gpg, PASSPHRASE),
+        merged.to_text().as_str()
+    );
 
     // --- the history of an entry, the same on both sides
     let on_phone: Vec<String> = phone

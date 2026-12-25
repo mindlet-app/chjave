@@ -24,6 +24,7 @@ use chjave_core::secret::Secret;
 use chjave_core::store::{self, Store};
 use chjave_core::usage::{self, Usage};
 use chjave_core::{audit, change, dev, health, import, overview, search, share, space};
+use zeroize::Zeroizing;
 
 mod files;
 mod sites;
@@ -973,6 +974,7 @@ impl Vault {
     /// Reads an export of another password manager, and proposes a name
     /// and a folder for each account. Writes nothing.
     pub fn preview_import(&self, text: String) -> Result<ImportPreview> {
+        let text = Zeroizing::new(text);
         let folders = self.store.folders()?;
         let file = import::read(&text);
         Ok(ImportPreview {
@@ -1285,6 +1287,7 @@ impl Keyring {
     /// Adds the private keys of an export (`gpg --armor --export-secret-keys`).
     /// They stay locked until `unlock`.
     pub fn import_secret_keys(&self, data: Vec<u8>) -> Result<Vec<KeyInfo>> {
+        let data = Zeroizing::new(data);
         Ok(keys(self.inner.import_secret_keys(&data)?))
     }
 
@@ -1313,7 +1316,7 @@ impl Keyring {
 
     /// Opens the private keys with their passphrase, until `lock`.
     pub fn unlock(&self, passphrase: String) -> Result<()> {
-        let passphrase = zeroize::Zeroizing::new(passphrase);
+        let passphrase = Zeroizing::new(passphrase);
         Ok(self.inner.unlock(&passphrase)?)
     }
 
@@ -1374,7 +1377,7 @@ pub struct RemoteAccess {
 
 fn ssh_key(private: Option<String>, public: Option<String>) -> Option<git::SshKey> {
     private.map(|private| git::SshKey {
-        private: zeroize::Zeroizing::new(private),
+        private: Zeroizing::new(private),
         public: public.unwrap_or_default(),
     })
 }
@@ -1382,7 +1385,7 @@ fn ssh_key(private: Option<String>, public: Option<String>) -> Option<git::SshKe
 fn https_login(username: Option<String>, token: Option<String>) -> Option<git::HttpsLogin> {
     token.map(|token| git::HttpsLogin {
         username: username.unwrap_or_default(),
-        token: zeroize::Zeroizing::new(token),
+        token: Zeroizing::new(token),
     })
 }
 
@@ -1440,7 +1443,7 @@ pub fn generate_ssh_key(comment: String) -> Result<SshKeyPair> {
 /// The public half and fingerprint of a private SSH key.
 #[uniffi::export]
 pub fn ssh_public_key(private_key: String) -> Result<SshKeyPair> {
-    let private_key = zeroize::Zeroizing::new(private_key);
+    let private_key = Zeroizing::new(private_key);
     let (public_key, fingerprint) = chjave_core::ssh::public_of(&private_key)?;
     Ok(SshKeyPair {
         private_key: String::new(),
