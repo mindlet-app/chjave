@@ -20,7 +20,7 @@ struct SpaceRow: View {
                         .lineLimit(1)
                     HStack(spacing: 12) {
                         SystemLabel("\(vault.entries(in: space).count) entries")
-                        SpaceState(space: space)
+                        SyncState(space: space, showsAge: true)
                     }
                     if let keys = vault.spaceKeys[space], keys.asks > 0 {
                         SystemLabel(keys.yoursWaiting == nil ? "Key to check" : "Waiting", color: .warning)

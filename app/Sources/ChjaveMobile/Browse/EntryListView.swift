@@ -93,10 +93,8 @@ struct EntryListView: View {
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Group {
-                    if let folder { SpaceState(space: vault.space(of: folder)) } else { SyncState() }
-                }
-                .padding(.horizontal, 6)
+                SyncState(space: folder.map(vault.space(of:)))
+                    .padding(.horizontal, 6)
             }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
             if let folder, vault.sharedSpaces.contains(folder) {

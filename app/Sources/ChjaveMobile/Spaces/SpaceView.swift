@@ -49,7 +49,7 @@ struct SpaceView: View {
                                 .truncationMode(.middle)
                         }
                     }
-                    LabeledContent("State") { SpaceState(space: space) }
+                    LabeledContent("State") { SyncState(space: space, showsAge: true) }
                     if let failure = vault.activity(of: space).failure {
                         Text(failure)
                             .font(.inter(14))

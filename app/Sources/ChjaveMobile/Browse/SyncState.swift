@@ -2,28 +2,27 @@ import ChjaveCore
 import ChjaveKit
 import SwiftUI
 
-/// Where the whole vault stands, in the top bar: "up to date · 2 min ago",
-/// with the 8 point square of the Mac. Never leaves the screen.
+/// Where the vault stands, or one of its spaces: each has its own repository.
+/// "Up to date · 2 min ago", with the 8 point square of the Mac.
 struct SyncState: View {
     @Environment(PhoneVault.self) private var vault
+    /// Without it, the whole vault.
+    var space: String?
+    /// How long ago, in a list. The top bar has no room for it.
+    var showsAge = false
 
     var body: some View {
-        SyncLabel(badge: vault.syncBadge, lastSync: vault.syncStatus?.lastSync)
-    }
-}
-
-/// The same for one space: each has its own repository, and its own state.
-struct SpaceState: View {
-    @Environment(PhoneVault.self) private var vault
-    let space: String
-
-    var body: some View {
-        SyncLabel(badge: vault.badge(of: space), lastSync: vault.status(of: space)?.lastSync)
+        if let space {
+            SyncLabel(badge: vault.badge(of: space), lastSync: showsAge ? vault.status(of: space)?.lastSync : nil)
+        } else {
+            SyncLabel(badge: vault.syncBadge, lastSync: showsAge ? vault.syncStatus?.lastSync : nil)
+        }
     }
 }
 
 private struct SyncLabel: View {
     let badge: SyncBadge
+    /// None when it is not to be said.
     let lastSync: UInt64?
 
     var body: some View {
@@ -53,10 +52,10 @@ private struct SyncLabel: View {
             SystemLabel("\(count) to send")
         case .upToDate:
             if let lastSync {
-                TimelineView(.periodic(from: .now, by: 30)) { _ in
+                TimelineView(.periodic(from: .now, by: 30)) { context in
                     // Without the age where there is no room for it.
                     ViewThatFits(in: .horizontal) {
-                        SystemLabel("Up to date · \(Date(unixSeconds: lastSync), format: .relative(presentation: .named, unitsStyle: .abbreviated))")
+                        SystemLabel("Up to date · \(age(of: lastSync, at: context.date), format: .relative(presentation: .named, unitsStyle: .abbreviated))")
                             .fixedSize()
                         SystemLabel("Up to date")
                     }
@@ -69,6 +68,12 @@ private struct SyncLabel: View {
             // repository.
             EmptyView()
         }
+    }
+
+    /// Within a minute it is "now": the seconds would not count on screen.
+    private func age(of lastSync: UInt64, at now: Date) -> Date {
+        let date = Date(unixSeconds: lastSync)
+        return now.timeIntervalSince(date) < 60 ? .now : date
     }
 
     private var fill: Color {
