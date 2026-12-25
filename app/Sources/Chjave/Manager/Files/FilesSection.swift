@@ -98,7 +98,7 @@ private struct FileRow: View {
         var parts = [Formats.size(file.size)]
         if let date = file.date { parts.append(Formats.moment(date)) }
         if let author = file.author {
-            parts.append(author == model.detail.author ? String(localized: .detailYou) : Identity.name(of: author))
+            parts.append(author == model.detail.author ? String(localized: .detailYou) : author)
         }
         return parts.joined(separator: " · ")
     }

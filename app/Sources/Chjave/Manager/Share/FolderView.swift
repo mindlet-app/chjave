@@ -173,7 +173,7 @@ private struct PersonRow: View {
                             .lineLimit(1)
                         if person.isMine { Tag(text: .shareYou, color: isSelected ? .onHighlight : nil) }
                     }
-                    Text(verbatim: String(localized: .shareKeyShort) + " " + Fingerprint.short(person.key?.fingerprint ?? person.recipient))
+                    Text(verbatim: String(localized: .shareKeyShort) + " " + person.shortId)
                         .font(Theme.mono(12, weight: .regular))
                         .foregroundStyle(quiet)
                 }

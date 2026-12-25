@@ -99,7 +99,7 @@ final class FolderModel {
         guard person.key == nil, let keys,
             let offer = (keys.toCheck + keys.requests).first(where: { $0.key.fingerprint == person.recipient })
         else { return person.name }
-        return Identity.name(of: offer.key.userId)
+        return offer.key.name
     }
 
     /// Your key opened it, and someone took it off: nothing waits either.
@@ -160,12 +160,11 @@ final class AddPersonModel: SheetModel {
 
     /// "Camille", from "Camille Rossi <camille@exemple.fr>".
     var firstName: String {
-        let name = Identity.name(of: key?.userId ?? "")
         return name.split(separator: " ").first.map(String.init) ?? name
     }
 
-    var name: String { Identity.name(of: key?.userId ?? "") }
-    var email: String { Identity.email(of: key?.userId ?? "") ?? "" }
+    var name: String { key?.name ?? "" }
+    var email: String { key?.email ?? "" }
 
     /// Already one of the people of the folder.
     var isAlreadyThere: Bool {

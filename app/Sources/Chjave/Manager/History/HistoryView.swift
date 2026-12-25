@@ -120,7 +120,7 @@ private struct VersionRow: View {
 @MainActor
 enum VersionWords {
     static func who(_ version: Version, in history: HistoryModel) -> String {
-        history.isMine(version) ? String(localized: .detailYou) : Identity.name(of: version.commit.author)
+        history.isMine(version) ? String(localized: .detailYou) : version.commit.author
     }
 
     /// "password and notes", "created", "renamed from perso/github".

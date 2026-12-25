@@ -169,7 +169,7 @@ final class PhoneVault: VaultModel {
     /// The name this iPhone signs its changes with: the one of the key, as
     /// `openNative` gives it to Git. Your changes made here carry it.
     override func author() async -> String? {
-        if let key { return Identity.name(of: key.userId) }
+        if let key { return key.name }
         return await super.author()
     }
 
@@ -243,8 +243,8 @@ final class PhoneVault: VaultModel {
             httpsUsername: Preferences.httpsUser.isEmpty ? nil : Preferences.httpsUser,
             httpsToken: try? Keychain.text(.httpsToken),
             knownHosts: Places.path(Places.knownHosts),
-            authorName: key.map { Identity.name(of: $0.userId) },
-            authorEmail: key.map { Identity.email(of: $0.userId) ?? "" },
+            authorName: key?.name,
+            authorEmail: key.map { $0.email ?? "" },
             remotes: Preferences.spaceLogins.map(\.access)
         )
     }

@@ -69,7 +69,7 @@ struct ConflictSheet: View {
 
     private var lead: LocalizedStringResource {
         if conflict.theirsIsMine { return .conflictLeadOtherMac }
-        return .conflictLead(name: Identity.name(of: conflict.theirsAuthor ?? ""))
+        return .conflictLead(name: conflict.theirsAuthor ?? "")
     }
 }
 
@@ -128,9 +128,8 @@ private struct ItemChoice: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func theirs(_ author: String) -> LocalizedStringResource {
+    private func theirs(_ name: String) -> LocalizedStringResource {
         if conflict.theirsIsMine { return .conflictTheirsOtherMac }
-        let name = Identity.name(of: author)
         // French elides before a vowel: « celle d'Ada ».
         let vowel = name.first.map { "aeiouyhàâéèêëîïôöûüAEIOUYHÀÂÉÈÊËÎÏÔÖÛÜ".contains($0) } ?? false
         return vowel ? .conflictTheirsVowel(name: name) : .conflictTheirs(name: name)
@@ -194,7 +193,7 @@ private struct ChoiceCell: View {
 
     private var who: String {
         guard let version = item.version(side) else { return String(localized: side == .mine ? .conflictYou : .conflictThem) }
-        let name = side == .mine ? String(localized: .conflictYou) : Identity.name(of: version.commit.author)
+        let name = side == .mine ? String(localized: .conflictYou) : version.commit.author
         return "\(name) · \(Formats.moment(version.commit.date))"
     }
 

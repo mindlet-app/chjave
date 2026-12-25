@@ -15,7 +15,7 @@ struct ReadyStep: View {
             Rule(strong: true)
             line(done: true, title: "Repository fetched", detail: "\(setup.entryCount) entries, \(setup.folderCount) folders.")
             if let key = setup.key {
-                line(done: true, title: "Key \(Fingerprint.short(key.fingerprint))", detail: "Imported, protected by its passphrase.")
+                line(done: true, title: "Key \(key.shortId)", detail: "Imported, protected by its passphrase.")
             }
             line(
                 done: setup.faceIDSaved,

@@ -24,7 +24,7 @@ struct LockedView: View {
             SystemLabel("Locked")
                 .padding(.top, 6)
             if let key = vault.key {
-                SystemLabel(verbatim: Fingerprint.short(key.fingerprint), color: .tertiaryInk)
+                SystemLabel(verbatim: key.shortId, color: .tertiaryInk)
                     .padding(.top, 2)
             }
             Spacer()

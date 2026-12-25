@@ -75,7 +75,7 @@ final class TeamModel {
                 id: "change/" + first.commit.id, title: ManagerModel.title(of: first.commit.space),
                 body: ChangeSentence.text(of: first.commit, change: first.change, isMine: false), target: first.change.path)
         } else {
-            let names = Set(lines.map { Identity.name(of: $0.commit.author) }).sorted()
+            let names = Set(lines.map { $0.commit.author }).sorted()
             let spaces = Set(lines.map(\.commit.space)).sorted()
             notice = Notice(
                 id: "change/" + first.commit.id, title: ListFormatter.localizedString(byJoining: spaces),
@@ -94,7 +94,7 @@ final class TeamModel {
                 await notices.send(
                     Notice(
                         id: id, title: space,
-                        body: String(localized: .spaceRequest(name: Identity.name(of: request.key.userId))), target: space),
+                        body: String(localized: .spaceRequest(name: request.key.name)), target: space),
                     about: .changes)
             }
         }

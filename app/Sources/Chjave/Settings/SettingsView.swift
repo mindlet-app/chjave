@@ -405,7 +405,7 @@ private struct KeysSection: View {
     var body: some View {
         if let key = setup.backupKey {
             SettingRow(title: .settingsKeyInUse, detail: Text(verbatim: Formats.key(key))) {
-                Value(text: Identity.name(of: key.userId))
+                Value(text: key.name)
             }
         } else {
             SettingRow(title: .settingsKeyInUse, detail: Text(.settingsKeyNone)) { EmptyView() }
@@ -414,11 +414,11 @@ private struct KeysSection: View {
             VStack(alignment: .trailing, spacing: 4) {
                 ForEach(model.readers, id: \.fingerprint) { reader in
                     HStack(spacing: 8) {
-                        Text(verbatim: Identity.name(of: reader.userId))
+                        Text(verbatim: reader.name)
                             .font(Theme.sans(13))
                             .foregroundStyle(Color.ink)
                             .lineLimit(1)
-                        Value(text: String(Fingerprint.short(reader.fingerprint).suffix(9)), quiet: true)
+                        Value(text: String(reader.shortId.suffix(9)), quiet: true)
                     }
                 }
             }

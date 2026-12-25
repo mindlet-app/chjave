@@ -232,7 +232,7 @@ final class HealthModel {
             facts.append(
                 Fact(
                     id: "key-\(check.recipient)", kind: .fine,
-                    title: String(localized: .healthKeyValid(name: Identity.name(of: key.userId))),
+                    title: String(localized: .healthKeyValid(name: key.name)),
                     detail: key.expires.map { String(localized: .healthKeyUntil(day: Formats.day($0))) }
                         ?? String(localized: .healthKeyNoExpiry)))
         }
@@ -270,12 +270,12 @@ final class HealthModel {
         guard let key = check.key else {
             return Point(
                 id: "key-\(check.recipient)", severity: .todo,
-                title: String(localized: .healthKeyUnknownTitle(key: Self.shortKey(check.recipient))),
+                title: String(localized: .healthKeyUnknownTitle(key: check.shortId)),
                 detail: String(localized: .healthKeyUnknownDetail(folders: where_)), button: nil, action: nil)
         }
         guard let expires = key.expires else { return nil }
         let left = Date(unixSeconds: expires).timeIntervalSinceNow
-        let name = Identity.name(of: key.userId)
+        let name = key.name
         if left < 0 {
             return Point(
                 id: "key-\(check.recipient)", severity: .todo, title: String(localized: .healthKeyExpiredTitle(name: name)),
@@ -289,13 +289,6 @@ final class HealthModel {
                 button: nil, action: nil)
         }
         return nil
-    }
-
-    /// A fingerprint is too long for a title: its last 16 characters, the
-    /// key id. An email stays as it is.
-    private static func shortKey(_ recipient: String) -> String {
-        let isFingerprint = recipient.count > 16 && recipient.allSatisfy(\.isHexDigit)
-        return isFingerprint ? String(recipient.suffix(16)) : recipient
     }
 
     private static func reason(_ weakness: Weakness) -> String {

@@ -93,8 +93,7 @@ impl Key {
     /// The end of the fingerprint, enough to tell keys apart at a glance:
     /// "A828 3691 723D CDD4". Not to check whose key it is: see `spoken`.
     pub fn short_id(&self) -> String {
-        let start = self.fingerprint.len().saturating_sub(16);
-        groups_of_four(self.fingerprint.get(start..).unwrap_or_default()).join(" ")
+        short_id(&self.fingerprint)
     }
 
     /// The whole fingerprint as its owner reads it aloud: two lines of five
@@ -168,6 +167,15 @@ pub(crate) fn address_in(user_id: &str) -> Option<&str> {
         None => user_id.trim(),
     };
     (address.contains('@') && !address.contains(char::is_whitespace)).then_some(address)
+}
+
+/// The end of a fingerprint or an id, in groups of four. A line of `.gpg-id`
+/// may be an address instead: it stays as it is.
+pub fn short_id(line: &str) -> String {
+    if !line.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return line.to_string();
+    }
+    groups_of_four(&line[line.len().saturating_sub(16)..]).join(" ")
 }
 
 fn groups_of_four(digits: &str) -> Vec<String> {

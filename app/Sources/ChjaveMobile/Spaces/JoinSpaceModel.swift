@@ -52,7 +52,7 @@ final class JoinSpaceModel {
     }
 
     private func suggestName() {
-        if !hasNamedFolder { name = spaceName(for: address) }
+        if !hasNamedFolder { name = suggestedSpaceName(url: address) }
     }
 
     func nameFolder(_ name: String) {
@@ -68,7 +68,7 @@ final class JoinSpaceModel {
         if remotes.contains(trimmedAddress) { return .alreadyHere }
         let folder = trimmedName
         guard !folder.isEmpty else { return nil }
-        if !FolderTree.isValid(folder) { return .invalidName }
+        if !isValidPath(path: folder) { return .invalidName }
         return vault.overlapsSpace(folder) || vault.holds(folder) ? .taken : nil
     }
 

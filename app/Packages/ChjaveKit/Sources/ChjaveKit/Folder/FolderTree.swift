@@ -80,13 +80,6 @@ public enum FolderTree {
             .joined(separator: "/")
     }
 
-    /// True for a name that can be written: no empty folder on the way,
-    /// nothing hidden, no space around a name.
-    public static func isValid(_ path: String) -> Bool {
-        path.split(separator: "/", omittingEmptySubsequences: false)
-            .allSatisfy { !$0.isEmpty && !$0.hasPrefix(".") && $0 == $0.trimmingCharacters(in: .whitespaces) }
-    }
-
     /// True for `folder` itself and for all that is under it.
     public static func contains(_ folder: String, _ other: String) -> Bool {
         other == folder || other.hasPrefix(folder + "/")

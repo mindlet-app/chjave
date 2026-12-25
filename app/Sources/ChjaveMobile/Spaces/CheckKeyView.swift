@@ -16,7 +16,7 @@ struct CheckKeyView: View {
     @State private var hasRead = false
     @State private var work = Work()
 
-    private var name: String { Identity.name(of: offer.key.userId) }
+    private var name: String { offer.key.name }
     private var count: Int { vault.entryCount(in: folder) }
 
     var body: some View {
@@ -35,7 +35,7 @@ struct CheckKeyView: View {
                             .foregroundStyle(.secondaryInk)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    FingerprintBox(title: "Fingerprint of their key", fingerprint: offer.key.fingerprint)
+                    FingerprintBox(title: "Fingerprint of their key", lines: offer.key.spoken)
                     Text("Call them, or meet, and have them read these 40 characters from their own device. A message or an email proves nothing.")
                         .font(.inter(16))
                         .foregroundStyle(.ink)

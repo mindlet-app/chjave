@@ -53,7 +53,6 @@ struct BridgeTests {
         let entries = try vault.entries()
         #expect(entries.map(\.path) == ["c", "a", "b"])
         #expect(entries.first?.lastUsed != nil)
-        #expect(try vault.recent(limit: 3).map(\.path) == ["c"])
     }
 
     @Test func aFavoriteComesFirstAndIsKeptOnThisMac() throws {

@@ -516,6 +516,8 @@ pub struct Person {
     pub recipient: String,
     /// The name to show: the key's, else `recipient`.
     pub name: String,
+    /// The end of the fingerprint, as in `KeyInfo`: known without the key.
+    pub short_id: String,
     /// None when GnuPG does not know the key.
     pub key: Option<KeyInfo>,
     /// When you checked its fingerprint with its owner, on this Mac.
@@ -565,6 +567,8 @@ pub struct OldPassword {
 #[derive(uniffi::Record)]
 pub struct KeyCheck {
     pub recipient: String,
+    /// The end of the fingerprint, as in `KeyInfo`: known without the key.
+    pub short_id: String,
     /// None when GnuPG does not know the key.
     pub key: Option<KeyInfo>,
     /// "" is the root of the store.
@@ -602,6 +606,7 @@ impl From<audit::Audit> for Audit {
                 .keys
                 .into_iter()
                 .map(|check| KeyCheck {
+                    short_id: gpg::short_id(&check.recipient),
                     recipient: check.recipient,
                     key: check.key.map(KeyInfo::from),
                     folders: check.folders,
@@ -710,23 +715,16 @@ impl KeyInfo {
     /// A key that is not here: only what `.gpg-id` says of it, an id or an
     /// address, which is then also the name to say.
     fn unknown(recipient: String) -> Self {
-        let is_id = recipient.bytes().all(|byte| byte.is_ascii_hexdigit());
-        let key = Self::from(gpg::Key {
-            fingerprint: recipient.clone(),
+        Self {
+            short_id: gpg::short_id(&recipient),
+            name: recipient.clone(),
+            fingerprint: recipient,
             user_id: String::new(),
+            email: None,
             created: None,
             expires: None,
             algorithm: String::new(),
-        });
-        Self {
-            short_id: if is_id {
-                key.short_id
-            } else {
-                recipient.clone()
-            },
             spoken: Vec::new(),
-            name: recipient,
-            ..key
         }
     }
 }
@@ -1084,6 +1082,7 @@ impl Vault {
             .iter()
             .map(|person| Person {
                 name: person.name(),
+                short_id: person.short_id(),
                 recipient: person.recipient.clone(),
                 key: person.key.clone().map(KeyInfo::from),
                 certified: sharing.checked(person),
@@ -1485,14 +1484,8 @@ pub fn is_day(text: String) -> bool {
     dev::Day::parse(&text).is_some()
 }
 
-/// Whether an entry or a folder can have this name, said without what is
-/// above it: the core refuses the others.
-#[uniffi::export]
-pub fn is_valid_name(name: String) -> bool {
-    store::is_valid_name(&name)
-}
-
-/// The same for a whole path, "clients/aurore/github".
+/// Whether an entry or a folder can have this path, "clients/aurore/github":
+/// the core refuses the others.
 #[uniffi::export]
 pub fn is_valid_path(path: String) -> bool {
     store::is_valid_path(&path)

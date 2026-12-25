@@ -350,7 +350,7 @@ final class SetupModel {
         guard let key = backupKey else { return nil }
         let panel = NSSavePanel()
         panel.nameFieldStringValue =
-            Identity.name(of: key.userId).lowercased().replacing(" ", with: "-") + "-public.asc"
+            key.name.lowercased().replacing(" ", with: "-") + "-public.asc"
         panel.allowedContentTypes = [UTType(filenameExtension: "asc") ?? .data]
         return panel.runModal() == .OK ? panel.url : nil
     }

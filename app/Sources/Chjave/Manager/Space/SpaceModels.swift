@@ -74,10 +74,7 @@ final class AddSpaceModel: SheetModel {
     /// "pass-societe" for "Société": a name GitHub accepts. Follows the
     /// folder until another one is typed.
     func suggestRepository() {
-        guard !hasNamedRepository else { return }
-        let plain = FolderTree.name(of: trimmedFolder).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
-        let words = plain.split { !$0.isASCII || !($0.isLetter || $0.isNumber) }
-        repository = words.isEmpty ? "" : "pass-" + words.joined(separator: "-")
+        if !hasNamedRepository { repository = suggestedRepository(folder: trimmedFolder) }
     }
 
     func nameRepository(_ name: String) {
@@ -100,7 +97,7 @@ final class AddSpaceModel: SheetModel {
     /// The name of the repository, without the "pass-" Chjave puts there.
     func suggestName() {
         guard !hasNamedFolder else { return }
-        name = spaceName(for: invitation?.repository ?? address)
+        name = suggestedSpaceName(url: invitation?.repository ?? address)
     }
 
     func nameFolder(_ name: String) {
@@ -116,7 +113,7 @@ final class AddSpaceModel: SheetModel {
     var problem: Problem? {
         let path = mode == .share ? trimmedFolder : trimmedName
         guard !path.isEmpty else { return nil }
-        if !FolderTree.isValid(path) { return .invalidName }
+        if !isValidPath(path: path) { return .invalidName }
         let overlaps = vault.overlapsSpace(path)
         if mode == .share { return overlaps && !isSpaceAlready ? .insideSpace : nil }
         return overlaps || vault.holds(path) ? .taken : nil

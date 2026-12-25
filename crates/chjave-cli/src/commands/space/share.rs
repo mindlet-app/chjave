@@ -13,8 +13,8 @@ use chjave_core::github::{GitHub, repository_of};
 use chjave_core::gpg::Gpg;
 use chjave_core::keys::KnownKeys;
 use chjave_core::share;
+use chjave_core::space::suggested_repository;
 use chjave_core::store::{Store, is_valid_path};
-use chjave_core::text::plain;
 use serde::Serialize;
 
 use super::{LABELS, ShareArgs, github, invite, is_repository_name, login, unreachable};
@@ -87,7 +87,10 @@ pub fn run(ctx: &Ctx, args: &ShareArgs) -> Outcome {
     } else {
         let (github, login) = github(ctx, m.space_or_give_an_address())?;
         let owner = args.owner.clone().unwrap_or_else(|| login.clone());
-        let name = args.name.clone().unwrap_or_else(|| suggested(folder));
+        let name = args
+            .name
+            .clone()
+            .unwrap_or_else(|| suggested_repository(folder));
         for word in [&owner, &name] {
             if !is_repository_name(word) {
                 return Err(Failure::Usage(m.space_bad_repository_name(word)));
@@ -356,39 +359,5 @@ fn show_other_owners(ctx: &Ctx, github: &GitHub, account: &str) {
                 .dim(ctx.m.space_other_owners())
                 .text(format!("--owner {}", others.join(" | "))),
         );
-    }
-}
-
-/// "pass-societe" for "travail/Société": a name GitHub accepts, the one the
-/// app suggests too.
-fn suggested(folder: &str) -> String {
-    let name = folder.rsplit('/').next().unwrap_or(folder);
-    let plain: String = name.chars().map(plain).collect();
-    let words: Vec<&str> = plain
-        .split(|c: char| !c.is_ascii_alphanumeric())
-        .filter(|word| !word.is_empty())
-        .collect();
-    if words.is_empty() {
-        return String::new();
-    }
-    format!("pass-{}", words.join("-"))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn suggests_a_name_github_accepts() {
-        for (folder, name) in [
-            ("clients", "pass-clients"),
-            ("travail/Société Générale", "pass-societe-generale"),
-            ("R&D (2026)", "pass-r-d-2026"),
-        ] {
-            assert_eq!(suggested(folder), name);
-            assert!(is_repository_name(&suggested(folder)));
-        }
-        // Nothing GitHub could write: the person has to choose.
-        assert!(!is_repository_name(&suggested("日本")));
     }
 }

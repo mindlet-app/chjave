@@ -25,6 +25,7 @@ use crate::error::{Error, Result};
 use crate::files::write_atomically;
 use crate::git::{Commit, Repository, SyncReport, SyncStatus};
 use crate::store::{Store, files_in, write_ids};
+use crate::text::plain;
 
 /// Where a space keeps the public keys of its people, so that nobody has to
 /// send a file: hidden, so `pass` does not take it for a folder of entries.
@@ -100,6 +101,22 @@ pub fn suggested_name(url: &str) -> &str {
     let last = url.rsplit(['/', ':']).next().unwrap_or(url);
     let last = last.strip_suffix(".git").unwrap_or(last);
     last.strip_prefix("pass-").unwrap_or(last)
+}
+
+/// The name to propose for the repository of a folder: "pass-societe" for
+/// "travail/Société", which GitHub accepts. Empty when no letter of it can
+/// be kept: the person has to choose.
+pub fn suggested_repository(folder: &str) -> String {
+    let name = folder.rsplit('/').next().unwrap_or(folder);
+    let plain: String = name.chars().map(plain).collect();
+    let words: Vec<&str> = plain
+        .split(|letter: char| !letter.is_ascii_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect();
+    if words.is_empty() {
+        return String::new();
+    }
+    format!("pass-{}", words.join("-"))
 }
 
 /// What [`Store::sync`] received, the newest first in each space.
@@ -866,6 +883,18 @@ mod tests {
         // The whole space is "/" for itself.
         assert_eq!(event("Share / with Nour Test").change().path, "acme");
         assert_eq!(event(FIRST_OF_SPACE).change().path, "acme");
+    }
+
+    #[test]
+    fn a_repository_takes_the_name_of_its_folder() {
+        for (folder, name) in [
+            ("clients", "pass-clients"),
+            ("travail/Société Générale", "pass-societe-generale"),
+            ("R&D (2026)", "pass-r-d-2026"),
+            ("日本", ""),
+        ] {
+            assert_eq!(suggested_repository(folder), name, "{folder}");
+        }
     }
 
     #[test]

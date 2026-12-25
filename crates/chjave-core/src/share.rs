@@ -16,7 +16,7 @@ use crate::Result;
 use crate::change::{TO_CHANGE, UNSHARE};
 use crate::error::Error;
 use crate::files::{Before, write_atomically};
-use crate::gpg::{Key, Strictness};
+use crate::gpg::{Key, Strictness, short_id};
 use crate::keys::{Keys, KnownKeys};
 use crate::store::Store;
 
@@ -39,6 +39,13 @@ impl Person {
             .map(|key| key.name().to_string())
             .filter(|name| !name.is_empty())
             .unwrap_or_else(|| self.recipient.clone())
+    }
+
+    /// The end of the fingerprint, to tell keys apart: see [`Key::short_id`].
+    pub fn short_id(&self) -> String {
+        self.key
+            .as_ref()
+            .map_or_else(|| short_id(&self.recipient), Key::short_id)
     }
 }
 
@@ -516,6 +523,7 @@ mod tests {
         let known = KnownKeys::default();
         let people = sharing(&store, &known, "").unwrap().people;
         assert_eq!(people[0].name(), fingerprint("ada"));
+        assert_eq!(people[0].short_id(), "0000 0000 0000 0000");
         assert_eq!(door(&store, &known, "acme").unwrap(), Door::default());
     }
 }

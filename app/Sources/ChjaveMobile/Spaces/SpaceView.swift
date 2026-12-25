@@ -31,7 +31,7 @@ struct SpaceView: View {
                                 SystemLabel("Key to check", color: .warning)
                             }
                         } label: {
-                            Text(verbatim: person.key == nil ? Fingerprint.short(person.recipient) : person.name)
+                            Text(verbatim: person.key == nil ? person.shortId : person.name)
                         }
                     }
                 } header: {

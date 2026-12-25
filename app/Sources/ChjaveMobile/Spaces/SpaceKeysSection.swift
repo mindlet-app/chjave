@@ -51,7 +51,7 @@ struct SpaceKeysSection: View {
     }
 
     private func name(_ offer: KeyOffer) -> String {
-        Identity.name(of: offer.key.userId)
+        offer.key.name
     }
 }
 

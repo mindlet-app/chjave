@@ -59,7 +59,7 @@ final class MoveFolderModel: SheetModel {
     var problem: Problem? {
         let path = trimmedTarget
         if path != folder, FolderTree.contains(folder, path) { return .insideItself }
-        return path.isEmpty || FolderTree.isValid(path) ? nil : .invalid
+        return path.isEmpty || isValidPath(path: path) ? nil : .invalid
     }
 
     var canMove: Bool { !isWorking && !trimmedTarget.isEmpty && trimmedTarget != folder && problem == nil }

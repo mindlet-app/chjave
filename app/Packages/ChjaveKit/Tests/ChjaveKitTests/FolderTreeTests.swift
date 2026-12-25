@@ -46,14 +46,4 @@ struct FolderTreeTests {
     func whatWasTypedLosesItsStraySlashes(typed: String, path: String) {
         #expect(FolderTree.trimmed(typed) == path)
     }
-
-    @Test(arguments: ["", "a//b", "/a", "a/", ".git", "a/.hidden", " a", "a/b "])
-    func aNameThatCannotBeWrittenIsRefused(path: String) {
-        #expect(!FolderTree.isValid(path))
-    }
-
-    @Test(arguments: ["mail", "a/b/c", "été 2026/clé wifi", "site.example"])
-    func anOrdinaryNameIsAccepted(path: String) {
-        #expect(FolderTree.isValid(path))
-    }
 }

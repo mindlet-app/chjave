@@ -18,7 +18,7 @@ struct UnlockStep: View {
             HStack(spacing: 8) {
                 Icon(.Icons.key, size: 14)
                     .foregroundStyle(.ink)
-                Text(verbatim: Fingerprint.short(key.fingerprint))
+                Text(verbatim: key.shortId)
                     .font(.mono(12, weight: .medium))
                     .foregroundStyle(.ink)
                 Text(verbatim: key.userId)

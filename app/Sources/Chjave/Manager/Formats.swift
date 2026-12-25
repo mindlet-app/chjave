@@ -90,7 +90,7 @@ enum Formats {
     /// A key in one line: "ada@example.com · A828 3691 723D CDD4 · created
     /// on 14 March 2025 · no expiry".
     static func key(_ key: KeyInfo) -> String {
-        var parts = [Identity.email(of: key.userId), Fingerprint.short(key.fingerprint)].compactMap(\.self)
+        var parts = [key.email, key.shortId].compactMap(\.self)
         if let created = key.created { parts.append(String(localized: .setupKeyCreated(day: day(created)))) }
         parts.append(expiry(of: key))
         return parts.joined(separator: " · ")

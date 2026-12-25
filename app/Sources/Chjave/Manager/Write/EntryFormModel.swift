@@ -37,10 +37,7 @@ final class EntryFormModel: EntryForm {
     /// Changing the name moves the entry.
     var pathChanged: Bool { trimmedPath != entry.path }
 
-    /// A name at the end, and no empty folder on the way: "perso/github".
-    var pathIsValid: Bool {
-        trimmedPath.split(separator: "/", omittingEmptySubsequences: false).allSatisfy { !$0.isEmpty }
-    }
+    var pathIsValid: Bool { isValidPath(path: trimmedPath) }
 
     var canSave: Bool {
         !password.text.isEmpty && !otpIsInvalid && pathIsValid && !draft.envIsInvalid && !draft.expiresIsInvalid

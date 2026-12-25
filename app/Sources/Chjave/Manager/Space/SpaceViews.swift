@@ -19,10 +19,10 @@ struct SpaceKeysView: View {
                     waiting(mine)
                 }
                 ForEach(keys.requests, id: \.key.fingerprint) { offer in
-                    line(offer, text: .spaceRequest(name: Identity.name(of: offer.key.userId)))
+                    line(offer, text: .spaceRequest(name: offer.key.name))
                 }
                 ForEach(keys.toCheck, id: \.key.fingerprint) { offer in
-                    line(offer, text: .spaceToCheck(name: Identity.name(of: offer.key.userId)))
+                    line(offer, text: .spaceToCheck(name: offer.key.name))
                 }
             }
             .padding(.bottom, 12)
@@ -31,7 +31,7 @@ struct SpaceKeysView: View {
 
     private func line(_ offer: KeyOffer, text: LocalizedStringResource) -> some View {
         HStack(spacing: 14) {
-            Avatar(name: Identity.name(of: offer.key.userId), size: 34)
+            Avatar(name: offer.key.name, size: 34)
             Text(text)
                 .font(Theme.sans(14))
                 .foregroundStyle(Color.ink)
@@ -57,7 +57,7 @@ struct SpaceKeysView: View {
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 4) {
-                ForEach(Fingerprint.lines(key.fingerprint), id: \.self) { line in
+                ForEach(key.spoken, id: \.self) { line in
                     Text(verbatim: line)
                         .font(Theme.mono(19, weight: .medium))
                         .foregroundStyle(Color.ink)

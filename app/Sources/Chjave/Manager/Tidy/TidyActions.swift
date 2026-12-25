@@ -56,7 +56,7 @@ extension ManagerModel {
     }
 
     private static func name(of key: KeyInfo) -> String {
-        key.userId.isEmpty ? Fingerprint.short(key.fingerprint) : Identity.name(of: key.userId)
+        key.userId.isEmpty ? key.shortId : key.name
     }
 
     /// `↵`: makes the move in focus. One commit, sent at once.

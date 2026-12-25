@@ -101,15 +101,6 @@ extension [Space] {
     }
 }
 
-/// "team" for "git@github.com:acme/pass-team.git": the name a space takes
-/// here, without the "pass-" Chjave puts in front of its repositories.
-public func spaceName(for address: String) -> String {
-    var name = address.nonBlank?.split { "/:".contains($0) }.last.map(String.init) ?? ""
-    if name.hasSuffix(".git") { name.removeLast(4) }
-    if name.hasPrefix("pass-") { name.removeFirst(5) }
-    return name
-}
-
 extension SpaceKeys {
     /// How many keys wait for the person: those who ask to read, and those to
     /// check before anything can be written.

@@ -7,7 +7,7 @@ import Foundation
 enum ChangeSentence {
     /// A commit Chjave did not write keeps its own words.
     static func text(of commit: Commit, change: Change, isMine: Bool) -> String {
-        let name = Identity.name(of: commit.author)
+        let name = commit.author
         let fields = EntryField.list(change.fields) { $0.nameInSentence }
         let files = ListFormatter.localizedString(byJoining: change.fields)
         let resource: LocalizedStringResource

@@ -118,7 +118,7 @@ struct WaitingView: View {
             title: "Now, call someone who is in the space.",
             text: "You see the names, not the secrets yet. Your request waits in their Chjave: read them this fingerprint aloud, they compare it with what they see."
         )
-        FingerprintBox(title: "Fingerprint of your key", fingerprint: key.fingerprint)
+        FingerprintBox(title: "Fingerprint of your key", lines: key.spoken)
         Text("A message would prove nothing: only your voice does. Once they accept, sync: the space opens.")
             .font(.inter(15))
             .foregroundStyle(.secondaryInk)
@@ -130,13 +130,13 @@ struct WaitingView: View {
 /// each other.
 struct FingerprintBox: View {
     let title: LocalizedStringKey
-    let fingerprint: String
+    let lines: [String]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             SystemLabel(title)
             VStack(alignment: .leading, spacing: 6) {
-                ForEach(Array(Fingerprint.lines(fingerprint).enumerated()), id: \.offset) { _, line in
+                ForEach(lines, id: \.self) { line in
                     Text(verbatim: line)
                         .font(.mono(21, weight: .medium, relativeTo: .title2))
                         .foregroundStyle(.ink)

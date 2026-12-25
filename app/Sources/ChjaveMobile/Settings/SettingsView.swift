@@ -50,7 +50,7 @@ struct SettingsView: View {
             Section {
                 if let key = vault.key {
                     LabeledContent("Key") {
-                        Text(verbatim: Fingerprint.short(key.fingerprint))
+                        Text(verbatim: key.shortId)
                             .font(.mono(14, weight: .regular))
                     }
                     LabeledContent("Owner", value: key.userId)

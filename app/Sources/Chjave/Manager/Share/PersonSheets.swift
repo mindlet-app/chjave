@@ -144,7 +144,7 @@ struct AddPersonSheet: View {
 
                 VStack(alignment: .leading, spacing: 8) {
                     SystemLabel(.shareFingerprintLabel(count: key.fingerprint.count))
-                    ForEach(Fingerprint.lines(key.fingerprint), id: \.self) { line in
+                    ForEach(key.spoken, id: \.self) { line in
                         Text(verbatim: line)
                             .font(Theme.mono(30, weight: .medium))
                             .foregroundStyle(Color.ink)
