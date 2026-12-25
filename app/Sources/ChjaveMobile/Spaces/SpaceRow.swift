@@ -1,10 +1,11 @@
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 
 /// A space in a list: its name, what it holds, and where its repository
 /// stands. "" is the store itself, « Personal ».
 struct SpaceRow: View {
-    @Environment(VaultModel.self) private var vault
+    @Environment(PhoneVault.self) private var vault
     let space: String
 
     var body: some View {

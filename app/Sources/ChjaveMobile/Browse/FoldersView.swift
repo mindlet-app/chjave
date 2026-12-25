@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 
 /// The folders of the store, as they are in the repository, one level at a
@@ -8,7 +9,7 @@ import SwiftUI
 /// With shared folders, one block per space, as on the Mac: « Personal »,
 /// then each space with its own repository.
 struct FoldersView: View {
-    @Environment(VaultModel.self) private var vault
+    @Environment(PhoneVault.self) private var vault
     @State private var joining: JoinRequest?
 
     var body: some View {

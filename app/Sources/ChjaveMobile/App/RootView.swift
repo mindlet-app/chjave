@@ -3,7 +3,7 @@ import SwiftUI
 /// The first launch, the lock, or the vault. A cover hides everything while
 /// the app is not in front: the app switcher shows no entry.
 struct RootView: View {
-    @Environment(VaultModel.self) private var vault
+    @Environment(PhoneVault.self) private var vault
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {

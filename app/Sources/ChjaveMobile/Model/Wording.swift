@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import Foundation
 import LocalAuthentication
 
@@ -17,10 +18,43 @@ func describe(_ error: any Error) -> String {
         String(localized: "Face ID did not recognise you.")
     case UnlockError.noSavedPassphrase:
         String(localized: "Face ID changed on this iPhone: enter the passphrase once to turn it on again.")
+    case NothingToCopy.username:
+        String(localized: "This entry has no username.")
+    case NothingToCopy.field:
+        String(localized: "There is nothing to copy here.")
     case is KeychainError:
         String(localized: "The keychain of this iPhone refused to keep the secret.")
     default:
         error.localizedDescription
+    }
+}
+
+extension String {
+    /// A repository that is not here yet, and does not answer.
+    static var unreachable: String {
+        String(localized: "The repository does not answer. Check its address and your network.")
+    }
+}
+
+/// The entry has nothing under the name asked for.
+enum NothingToCopy: Error {
+    case username, field
+}
+
+extension Work {
+    /// Why it failed, in the words of the iPhone.
+    var failure: String? { error.map(describe) }
+}
+
+extension SyncActivity {
+    /// Why the last sync did not end well. Nil when it did.
+    var failure: String? {
+        switch self {
+        case .idle, .syncing: nil
+        case .offline: describe(VaultError.Offline)
+        case .conflict: describe(VaultError.Conflict)
+        case .failed(let error): describe(error)
+        }
     }
 }
 

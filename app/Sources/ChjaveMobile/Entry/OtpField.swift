@@ -1,15 +1,16 @@
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 
 /// The 2FA code, large enough to read from afar, and the time it has left.
 struct OtpField: View {
-    @Environment(VaultModel.self) private var vault
+    @Environment(PhoneVault.self) private var vault
     let uri: String
     let path: String
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
-            let code = try? otpCode(uri: uri, unixSeconds: UInt64(max(0, context.date.timeIntervalSince1970)))
+            let code = OtpCode.from(uri, at: context.date)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 6) {
@@ -20,7 +21,7 @@ struct OtpField: View {
                                 SystemLabel("Expires in \(code.remaining) s", color: code.remaining <= 5 ? .warning : .secondaryInk)
                             }
                         }
-                        Text(verbatim: code.map { Self.spaced($0.code) } ?? "— — —")
+                        Text(verbatim: code?.spaced ?? "— — —")
                             .font(.mono(34, weight: .regular, relativeTo: .largeTitle))
                             .foregroundStyle(.ink)
                             .monospacedDigit()
@@ -33,7 +34,7 @@ struct OtpField: View {
                     }
                     Spacer(minLength: 8)
                     if let code {
-                        IconButton(icon: .Icons.copy, label: "Copy the 2FA code", bordered: false) {
+                        IconButton(icon: .Icons.copy, label: "Copy the 2FA code") {
                             vault.copy(code.code, as: .code, of: path)
                         }
                     }
@@ -43,12 +44,5 @@ struct OtpField: View {
                 Rule()
             }
         }
-    }
-
-    /// "482913" → "482 913".
-    static func spaced(_ code: String) -> String {
-        guard code.count == 6 || code.count == 8 else { return code }
-        let middle = code.index(code.startIndex, offsetBy: code.count / 2)
-        return "\(code[..<middle]) \(code[middle...])"
     }
 }

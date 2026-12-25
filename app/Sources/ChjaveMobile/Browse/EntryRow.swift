@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 
 /// One line of the list: the name, the whole folder in mono capitals, 2FA
@@ -7,9 +8,8 @@ import SwiftUI
 /// which. A long press copies without opening; a swipe copies the password
 /// or the code.
 struct EntryRow: View {
-    @Environment(VaultModel.self) private var vault
-    @State private var failure: String?
-    @State private var showsFailure = false
+    @Environment(PhoneVault.self) private var vault
+    @State private var copying = Work()
     let hit: SearchHit
     var showsFolder = true
 
@@ -49,11 +49,7 @@ struct EntryRow: View {
                     .tint(.highlight)
             }
         }
-        .alert("Not copied", isPresented: $showsFailure, presenting: failure) { _ in
-            Button("OK", role: .cancel) {}
-        } message: { failure in
-            Text(failure)
-        }
+        .failureAlert("Not copied", copying)
     }
 
     /// `text`, with the letters the search found underlined. The core counts
@@ -70,13 +66,6 @@ struct EntryRow: View {
     }
 
     private func copy(_ kind: CopyNotice.Kind) {
-        Task {
-            do {
-                try await vault.copy(kind, of: entry.path)
-            } catch {
-                failure = describe(error)
-                showsFailure = true
-            }
-        }
+        Task { await copying.completes { try await vault.copy(kind, of: entry.path) } }
     }
 }

@@ -1,13 +1,16 @@
+import ChjaveKit
+import LocalAuthentication
 import SwiftUI
 
 /// The vault, closed. Face ID starts on its own; the passphrase is the way
 /// back when it fails. Nothing of the store shows before.
 struct LockedView: View {
-    @Environment(VaultModel.self) private var vault
+    @Environment(PhoneVault.self) private var vault
     @State private var isAskingPassphrase = false
     @State private var passphrase = ""
-    @State private var isWorking = false
-    @State private var failure: String?
+    @State private var work = Work()
+    /// Read once: it asks the keychain.
+    @State private var canUseFaceID = false
     @FocusState private var isFocused: Bool
 
     var body: some View {
@@ -21,13 +24,13 @@ struct LockedView: View {
             SystemLabel("Locked")
                 .padding(.top, 6)
             if let key = vault.key {
-                SystemLabel(verbatim: Self.short(key.fingerprint), color: .tertiaryInk)
+                SystemLabel(verbatim: Fingerprint.short(key.fingerprint), color: .tertiaryInk)
                     .padding(.top, 2)
             }
             Spacer()
             if isAskingPassphrase {
                 passphraseField
-            } else if let failure {
+            } else if let failure = work.failure {
                 Text(failure)
                     .font(.inter(15))
                     .foregroundStyle(.danger)
@@ -42,7 +45,8 @@ struct LockedView: View {
         .frame(maxWidth: .infinity)
         .background(Color.paper)
         .task {
-            if vault.canUseFaceID { await faceID() } else { isAskingPassphrase = true }
+            canUseFaceID = FaceID.isOn
+            if canUseFaceID { await faceID() } else { isAskingPassphrase = true }
         }
     }
 
@@ -58,7 +62,7 @@ struct LockedView: View {
                 .padding(.horizontal, 12)
                 .frame(minHeight: 48)
                 .border(Color.ink, width: 1)
-            if let failure {
+            if let failure = work.failure {
                 Text(failure)
                     .font(.inter(14))
                     .foregroundStyle(.danger)
@@ -73,11 +77,11 @@ struct LockedView: View {
             Button {
                 Task { await enter() }
             } label: {
-                if isWorking { ProgressView() } else { Text("Unlock") }
+                if work.isRunning { ProgressView() } else { Text("Unlock") }
             }
             .buttonStyle(.chjave)
-            .disabled(passphrase.isEmpty || isWorking)
-            if vault.canUseFaceID {
+            .disabled(passphrase.isEmpty || work.isRunning)
+            if canUseFaceID {
                 Button("Use Face ID") {
                     isAskingPassphrase = false
                     Task { await faceID() }
@@ -95,9 +99,9 @@ struct LockedView: View {
                 }
             }
             .buttonStyle(.chjave)
-            .disabled(isWorking)
+            .disabled(work.isRunning)
             Button("Enter the passphrase") {
-                failure = nil
+                work.forgetError()
                 isAskingPassphrase = true
             }
             .buttonStyle(.textLink)
@@ -105,35 +109,18 @@ struct LockedView: View {
     }
 
     private func faceID() async {
-        failure = nil
-        isWorking = true
-        defer { isWorking = false }
-        do {
-            try await vault.unlockWithFaceID()
-        } catch {
-            failure = describe(error)
+        await work.completes {
+            do {
+                try await vault.unlockWithFaceID()
+            } catch let error as LAError where error.code == .userFallback {
+                // Its "Enter the passphrase" button.
+                isAskingPassphrase = true
+            }
         }
     }
 
     private func enter() async {
         guard !passphrase.isEmpty else { return }
-        failure = nil
-        isWorking = true
-        defer { isWorking = false }
-        do {
-            try await vault.unlock(passphrase: passphrase)
-            passphrase = ""
-        } catch {
-            failure = describe(error)
-        }
-    }
-
-    /// The last 16 digits of a fingerprint, by groups of four.
-    static func short(_ fingerprint: String) -> String {
-        let tail = fingerprint.suffix(16)
-        return stride(from: 0, to: tail.count, by: 4).map { start in
-            let from = tail.index(tail.startIndex, offsetBy: start)
-            return String(tail[from..<tail.index(from, offsetBy: min(4, tail.count - start))])
-        }.joined(separator: " ")
+        if await work.completes({ try await vault.unlock(passphrase: passphrase) }) { passphrase = "" }
     }
 }

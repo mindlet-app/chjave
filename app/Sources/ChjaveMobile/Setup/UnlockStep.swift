@@ -1,3 +1,4 @@
+import ChjaveKit
 import SwiftUI
 
 /// Step 3: the passphrase, typed once. The iPhone keeps it in its keychain,
@@ -17,7 +18,7 @@ struct UnlockStep: View {
             HStack(spacing: 8) {
                 Icon(.Icons.key, size: 14)
                     .foregroundStyle(.ink)
-                Text(verbatim: LockedView.short(key.fingerprint))
+                Text(verbatim: Fingerprint.short(key.fingerprint))
                     .font(.mono(12, weight: .medium))
                     .foregroundStyle(.ink)
                 Text(verbatim: key.userId)

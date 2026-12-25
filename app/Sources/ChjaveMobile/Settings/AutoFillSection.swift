@@ -5,7 +5,7 @@ import SwiftUI
 /// and the way to its own settings, where that is decided.
 struct AutoFillSection: View {
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(VaultModel.self) private var vault
+    @Environment(PhoneVault.self) private var vault
     @State private var isOn: Bool?
     /// iOS did not turn it on: it does not always ask the person.
     @State private var needsSettings = false

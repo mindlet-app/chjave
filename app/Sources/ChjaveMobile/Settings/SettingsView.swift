@@ -1,20 +1,24 @@
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 
 /// Lock, clipboard, the key, the repository, and the way out.
 struct SettingsView: View {
-    @Environment(VaultModel.self) private var vault
+    @Environment(PhoneVault.self) private var vault
     @AppStorage(Preferences.faceIDKey, store: Preferences.shared) private var faceID = false
     @AppStorage(Preferences.lockDelayKey) private var lockDelay = 60
     @AppStorage(Preferences.clipboardDelayKey) private var clipboardDelay = 60
     @State private var sshKey: SshKeyPair?
+    /// Face ID has a passphrase to release. Read when the screen appears: it
+    /// asks the keychain.
+    @State private var hasPassphrase = false
     @State private var isConfirmingErase = false
 
     var body: some View {
         Form {
             Section {
                 Toggle("Unlock with Face ID", isOn: $faceID)
-                    .disabled(!Keychain.contains(.passphrase))
+                    .disabled(!hasPassphrase)
                 Picker("Lock after", selection: $lockDelay) {
                     ForEach(Preferences.lockDelays, id: \.self) { seconds in
                         Text(Self.delay(seconds)).tag(seconds)
@@ -24,7 +28,7 @@ struct SettingsView: View {
             } header: {
                 SystemLabel("Lock")
             } footer: {
-                if !Keychain.contains(.passphrase) {
+                if !hasPassphrase {
                     Text("To turn Face ID on, lock, then unlock once with the passphrase from the setup.")
                 }
             }
@@ -46,7 +50,7 @@ struct SettingsView: View {
             Section {
                 if let key = vault.key {
                     LabeledContent("Key") {
-                        Text(verbatim: LockedView.short(key.fingerprint))
+                        Text(verbatim: Fingerprint.short(key.fingerprint))
                             .font(.mono(14, weight: .regular))
                     }
                     LabeledContent("Owner", value: key.userId)
@@ -84,12 +88,12 @@ struct SettingsView: View {
                 Button("Sync now") { Task { await vault.synchronize() } }
                     .disabled(vault.syncActivity == .syncing)
                 ForEach(vault.spaces, id: \.folder) { space in
-                    if case .failed(let error) = vault.activity(of: space.folder) {
+                    if let failure = vault.activity(of: space.folder).failure {
                         VStack(alignment: .leading, spacing: 4) {
                             if vault.spaces.count > 1 {
                                 SpaceRow.name(of: space.folder).font(.inter(14, weight: .semibold))
                             }
-                            Text(describe(error))
+                            Text(failure)
                                 .font(.inter(14))
                                 .foregroundStyle(.danger)
                         }
@@ -120,6 +124,7 @@ struct SettingsView: View {
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
+            hasPassphrase = Keychain.contains(.passphrase)
             if sshKey == nil, let key = try? Keychain.text(.sshKey) {
                 sshKey = try? sshPublicKey(privateKey: key)
             }

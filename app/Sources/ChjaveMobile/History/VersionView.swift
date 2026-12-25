@@ -1,11 +1,12 @@
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 
 /// One version of an entry: its fields, what changed since, its password
 /// masked until asked. The real use is "the site refused the new one, I
 /// need the old one, now": copying it is one touch.
 struct VersionView: View {
-    @Environment(VaultModel.self) private var vault
+    @Environment(PhoneVault.self) private var vault
     @Environment(\.dismiss) private var dismiss
     let route: VersionRoute
 
@@ -57,24 +58,24 @@ struct VersionView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: sentence(for: route.version.commit))
+                    Text(verbatim: route.version.commit.sentence)
                         .font(.inter(20, weight: .semibold, relativeTo: .title3))
                         .foregroundStyle(.ink)
-                    SystemLabel(verbatim: Date(timeIntervalSince1970: Double(route.version.commit.date)).formatted(date: .complete, time: .shortened))
+                    SystemLabel(verbatim: Date(unixSeconds: route.version.commit.date).formatted(date: .complete, time: .shortened))
                     if route.version.path != route.path {
                         SystemLabel("Then named \(route.version.path)")
                     }
                 }
                 .padding(20)
                 Rule(strong: true)
-                ForEach(Field.allCases.filter { !$0.value(in: old).isEmpty || differences.contains($0) }) { field in
+                ForEach(EntryField.allCases.filter { !$0.value(in: old).isEmpty || differences.contains($0) }) { field in
                     line(field, old)
                 }
             }
         }
     }
 
-    private func line(_ field: Field, _ old: SecretData) -> some View {
+    private func line(_ field: EntryField, _ old: SecretData) -> some View {
         FieldRow(title: field.title) {
             Text(verbatim: field.display(in: old, revealed: isRevealed))
                 .font(field == .password ? .mono(17, weight: .regular, relativeTo: .body) : .inter(17))
@@ -85,10 +86,10 @@ struct VersionView: View {
             }
         } trailing: {
             if field == .password {
-                IconButton(icon: isRevealed ? .Icons.eyeoff : .Icons.eye, label: isRevealed ? "Hide the password" : "Reveal the password", bordered: false) {
+                IconButton(icon: isRevealed ? .Icons.eyeoff : .Icons.eye, label: isRevealed ? "Hide the password" : "Reveal the password") {
                     isRevealed.toggle()
                 }
-                IconButton(icon: .Icons.copy, label: "Copy the password", bordered: false) {
+                IconButton(icon: .Icons.copy, label: "Copy the password") {
                     vault.copy(old.password, as: .password, of: route.path)
                 }
             }
@@ -96,9 +97,9 @@ struct VersionView: View {
     }
 
     /// The fields where this version differs from today.
-    private var differences: [Field] {
+    private var differences: [EntryField] {
         guard let old, let current else { return [] }
-        return Field.differences(old, current)
+        return EntryField.differences(old, current)
     }
 
     private func load() async {
@@ -114,17 +115,16 @@ struct VersionView: View {
 /// Which fields of the old version come back. The password is ticked when
 /// it differs: that is what people come back for.
 struct RestoreSheet: View {
-    @Environment(VaultModel.self) private var vault
+    @Environment(PhoneVault.self) private var vault
     @Environment(\.dismiss) private var dismiss
     let path: String
     let version: Version
     let old: SecretData
-    let fields: [Field]
+    let fields: [EntryField]
     let done: () -> Void
 
-    @State private var chosen = FieldSet()
-    @State private var isWorking = false
-    @State private var failure: String?
+    @State private var chosen: Set<EntryField> = []
+    @State private var work = Work()
 
     var body: some View {
         NavigationStack {
@@ -135,11 +135,11 @@ struct RestoreSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
                 VStack(spacing: 0) {
                     ForEach(fields) { field in
-                        Toggle(isOn: $chosen[field]) {
+                        Toggle(isOn: $chosen[ticks: field]) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: field.title)
                                     .font(.inter(17))
-                                Text(verbatim: field.display(in: old, revealed: false))
+                                Text(verbatim: field.display(in: old))
                                     .font(.inter(14))
                                     .foregroundStyle(.secondaryInk)
                                     .lineLimit(1)
@@ -150,17 +150,17 @@ struct RestoreSheet: View {
                         Rule()
                     }
                 }
-                if let failure {
+                if let failure = work.failure {
                     Notice(text: failure, kind: .danger)
                 }
                 Spacer()
                 Button {
                     Task { await restore() }
                 } label: {
-                    if isWorking { ProgressView() } else { Text("Restore") }
+                    if work.isRunning { ProgressView() } else { Text("Restore") }
                 }
                 .buttonStyle(.chjave)
-                .disabled(chosen.isEmpty || isWorking)
+                .disabled(chosen.isEmpty || work.isRunning)
             }
             .padding(20)
             .background(Color.paper)
@@ -175,21 +175,15 @@ struct RestoreSheet: View {
         .presentationDetents([.medium, .large])
         .onAppear {
             if let first = fields.contains(.password) ? .password : fields.first {
-                chosen[first] = true
+                chosen = [first]
             }
         }
     }
 
     private func restore() async {
-        isWorking = true
-        defer { isWorking = false }
-        do {
-            let names = Field.allCases.filter { chosen[$0] }.map(\.rawValue)
-            try await vault.restore(names, of: path, from: version)
-            dismiss()
-            done()
-        } catch {
-            failure = describe(error)
-        }
+        let fields = EntryField.allCases.filter(chosen.contains)
+        guard await work.completes({ try await vault.restore(path, from: version, fields: fields) }) else { return }
+        dismiss()
+        done()
     }
 }

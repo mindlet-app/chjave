@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 
 /// Every entry, the most used first, with the search on top. Pull to sync.
@@ -6,7 +7,7 @@ import SwiftUI
 /// looks in all of them. The first screen begins with the spaces, when there
 /// are some, and its search looks everywhere.
 struct EntryListView: View {
-    @Environment(VaultModel.self) private var vault
+    @Environment(PhoneVault.self) private var vault
     @State private var query = ""
     @State private var isCreating = false
     @State private var isSettling = false
@@ -18,10 +19,18 @@ struct EntryListView: View {
     var folder: String?
 
     var body: some View {
+        // Read once per drawing: each of them goes through every entry.
+        let entries = folder.map(vault.entries(in:)) ?? vault.entries
+        let subfolders = subfolders(of: entries)
+        let hits = hits(in: entries)
         List {
-            if vault.hasConflict {
+            if vault.syncActivity == .conflict {
                 Section {
-                    conflictBanner
+                    // Said at the top of the list, where it cannot be missed.
+                    AlertRow(
+                        icon: .Icons.warn, title: "An entry changed here and elsewhere",
+                        detail: "Nothing is sent until you choose what stays.", iconColor: .danger, edge: .danger
+                    ) { isSettling = true }
                 }
             }
             if let folder, !isSearching {
@@ -150,57 +159,18 @@ struct EntryListView: View {
 
     /// The folders right under this one. Hidden by a search, which gives the
     /// entries they hold.
-    private var subfolders: [FolderNode] {
+    private func subfolders(of entries: [Entry]) -> [FolderNode] {
         guard let folder, !isSearching else { return [] }
         return FolderTree.folders(in: folder, of: entries)
     }
 
-    /// Every entry of the list, those of the subfolders included.
-    private var entries: [Entry] {
-        folder.map { vault.entries(in: $0) } ?? vault.entries
-    }
-
-    private var hits: [SearchHit] {
-        if !isSearching {
-            return entries
-                .filter { folder == nil || $0.folder == folder }
-                .map { SearchHit(entry: $0, namePositions: [], folderPositions: []) }
-        }
-        return searchEntries(entries: entries, query: query)
-    }
-
-    /// The sync stopped on a conflict: said at the top of the list, where it
-    /// cannot be missed, and settled from here.
-    private var conflictBanner: some View {
-        Button {
-            isSettling = true
-        } label: {
-            HStack(spacing: 12) {
-                Icon(.Icons.warn)
-                    .foregroundStyle(.danger)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("An entry changed here and elsewhere")
-                        .font(.inter(16, weight: .semibold))
-                        .foregroundStyle(.ink)
-                    Text("Nothing is sent until you choose what stays.")
-                        .font(.inter(14))
-                        .foregroundStyle(.secondaryInk)
-                }
-                Spacer(minLength: 8)
-                Icon(.Icons.right, size: 14)
-                    .foregroundStyle(.ink)
-            }
-            .padding(14)
-            .background(Color.surface)
-            .overlay(alignment: .leading) {
-                Rectangle().fill(Color.danger).frame(width: 3)
-            }
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20))
-        .listRowSeparator(.hidden)
-        .listRowBackground(Color.paper)
+    /// The entries to show: those of the folder itself, or what the search
+    /// finds in it and in its subfolders.
+    private func hits(in entries: [Entry]) -> [SearchHit] {
+        if isSearching { return searchEntries(entries: entries, query: query) }
+        return entries
+            .filter { folder == nil || $0.folder == folder }
+            .map { SearchHit(entry: $0, namePositions: [], folderPositions: []) }
     }
 
     private func header(_ title: SystemLabel, count: Int) -> some View {

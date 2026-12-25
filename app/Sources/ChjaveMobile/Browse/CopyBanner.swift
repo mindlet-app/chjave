@@ -3,7 +3,7 @@ import SwiftUI
 /// After a copy: what is in the clipboard, of which entry, and for how long.
 /// iOS empties it at the end; the button empties it now.
 struct CopyBanner: View {
-    @Environment(VaultModel.self) private var vault
+    @Environment(PhoneVault.self) private var vault
     let notice: CopyNotice
 
     var body: some View {

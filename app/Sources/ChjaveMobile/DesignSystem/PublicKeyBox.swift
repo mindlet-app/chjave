@@ -24,7 +24,7 @@ struct PublicKeyBox: View {
                         .frame(width: 40, height: 40)
                 }
                 .accessibilityLabel(Text("Share the public key"))
-                IconButton(icon: .Icons.copy, label: "Copy the public key", bordered: false) {
+                IconButton(icon: .Icons.copy, label: "Copy the public key") {
                     UIPasteboard.general.string = key
                 }
             }

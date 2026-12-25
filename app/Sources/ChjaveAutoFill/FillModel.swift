@@ -1,5 +1,6 @@
 import AuthenticationServices
 import ChjaveCore
+import ChjaveKit
 import LocalAuthentication
 import Observation
 
@@ -30,6 +31,8 @@ final class FillModel {
     }
 
     enum Stage {
+        /// The store opens: a blink.
+        case opening
         case ready
         /// No vault for AutoFill yet: the app was never opened, or not since
         /// AutoFill exists.
@@ -46,12 +49,12 @@ final class FillModel {
     let page: Page
     /// The suggestion tapped above the keyboard: no list then.
     let entry: String?
-    private(set) var stage = Stage.ready
+    private(set) var stage = Stage.opening
 
     /// The entries of the site.
     private(set) var offers: [SiteOffer] = []
-    /// What the search found, in the whole vault.
-    private(set) var found: [SiteOffer] = []
+    /// What the search found, in the whole vault. Nil until it answered.
+    private(set) var found: [SiteOffer]?
     var query = "" {
         didSet { search() }
     }
@@ -67,6 +70,7 @@ final class FillModel {
     @ObservationIgnored var answer: (Answer) -> Void = { _ in }
     @ObservationIgnored private let keyring = Keyring()
     @ObservationIgnored private var vault: Vault?
+    @ObservationIgnored private var searching: Task<Void, Never>?
     /// The choice that waits for the passphrase.
     @ObservationIgnored private var waiting: (path: String, insists: Bool)?
 
@@ -74,27 +78,36 @@ final class FillModel {
         self.need = need
         self.entry = entry
         page = Self.page(of: identifiers)
+    }
+
+    /// Opens the store and finds the entries of the site. Decrypts nothing.
+    func start() async {
+        guard stage == .opening else { return }
         guard Places.hasStore, Keychain.contains(.secretKey) else {
             stage = .empty
             return
         }
+        let site: Site? = if case .site(let site) = page, entry == nil { site } else { nil }
         do {
-            vault = try Vault.openNative(
-                storePath: Places.path(Places.store),
-                dataDir: Places.path(Places.data),
-                keyring: keyring,
-                // It never syncs: the app does.
-                access: GitAccess(
-                    sshPrivateKey: nil, sshPublicKey: nil, httpsUsername: nil, httpsToken: nil,
-                    knownHosts: Places.path(Places.knownHosts), authorName: nil, authorEmail: nil, remotes: []
+            let (vault, offers) = try await offMain { [keyring] in
+                let vault = try Vault.openNative(
+                    storePath: Places.path(Places.store),
+                    dataDir: Places.path(Places.data),
+                    keyring: keyring,
+                    // It never syncs: the app does.
+                    access: GitAccess(
+                        sshPrivateKey: nil, sshPublicKey: nil, httpsUsername: nil, httpsToken: nil,
+                        knownHosts: Places.path(Places.knownHosts), authorName: nil, authorEmail: nil, remotes: []
+                    )
                 )
-            )
-            if case .site(let site) = page, entry == nil {
-                offers = try vault?.siteOffers(site: site).filter(suits) ?? []
+                return (vault, try site.map { try vault.siteOffers(site: $0) } ?? [])
             }
+            self.vault = vault
+            self.offers = offers.filter(suits)
         } catch {
             failure = describe(error)
         }
+        stage = .ready
     }
 
     private static func page(of identifiers: [ASCredentialServiceIdentifier]) -> Page {
@@ -124,22 +137,30 @@ final class FillModel {
     }
 
     private func search() {
+        searching?.cancel()
         guard isOpen, let vault, !query.isEmpty else {
-            found = []
+            found = nil
             return
         }
-        let results: [SiteOffer]? = switch page {
-        case .site(let site):
-            try? vault.searchOffers(site: site, query: query)
-        case .unnamed:
-            (try? vault.entries()).map { entries in
-                searchEntries(entries: entries, query: query)
-                    .map { SiteOffer(entry: $0.entry, fit: .unknown, address: nil) }
-            }
-        case .refused:
-            nil
+        let (page, query) = (page, query)
+        searching = Task {
+            let results = await offMain { Self.offers(of: vault, for: page, query: query) }
+            // Another letter was typed meanwhile.
+            guard !Task.isCancelled else { return }
+            found = results.filter(suits)
         }
-        found = (results ?? []).filter(suits)
+    }
+
+    private nonisolated static func offers(of vault: Vault, for page: Page, query: String) -> [SiteOffer] {
+        switch page {
+        case .site(let site):
+            (try? vault.searchOffers(site: site, query: query)) ?? []
+        case .unnamed:
+            searchEntries(entries: (try? vault.entries()) ?? [], query: query)
+                .map { SiteOffer(entry: $0.entry, fit: .unknown, address: nil) }
+        case .refused:
+            []
+        }
     }
 
     // MARK: Choosing
@@ -162,8 +183,7 @@ final class FillModel {
             case .password:
                 answer(.password(user: secret.username ?? "", password: secret.password))
             case .code:
-                guard let uri = secret.otpUri else { throw VaultError.NoOtp }
-                answer(.code(try otpCode(uri: uri, unixSeconds: UInt64(max(0, Date.now.timeIntervalSince1970))).code))
+                answer(.code(try secret.oneTimeCode().code))
             }
         } catch {
             failure = describe(error)
@@ -180,9 +200,9 @@ final class FillModel {
                 doubt = Doubt(id: path)
                 return nil
             }
-            return try await Self.background { try vault.read(path: path) }
+            return try await offMain { try vault.read(path: path) }
         case .site(let site):
-            switch try await Self.background({ try vault.readForSite(path: path, site: site, withoutAddress: insists) }) {
+            switch try await offMain({ try vault.readForSite(path: path, site: site, withoutAddress: insists) }) {
             case .allowed(let secret):
                 return secret
             case .noAddress:
@@ -237,7 +257,7 @@ final class FillModel {
         if keyring.secretKeys().isEmpty, let key = try Keychain.read(.secretKey) {
             _ = try keyring.importSecretKeys(data: key)
         }
-        try await Self.background { [keyring] in try keyring.unlock(passphrase: passphrase) }
+        try await offMain { [keyring] in try keyring.unlock(passphrase: passphrase) }
         isOpen = true
         isAskingPassphrase = false
         failure = nil
@@ -250,13 +270,9 @@ final class FillModel {
 
     /// Forgets the keys.
     func close() {
+        searching?.cancel()
         keyring.clear()
         isOpen = false
         vault = nil
-    }
-
-    @concurrent
-    private nonisolated static func background<T: Sendable>(_ work: @Sendable () throws -> T) async throws -> T {
-        try work()
     }
 }

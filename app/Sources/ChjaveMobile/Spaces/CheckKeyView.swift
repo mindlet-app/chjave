@@ -1,11 +1,12 @@
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 
 /// The key of someone, found in a space: its fingerprint is read aloud by
 /// its owner before anything is encrypted for it. That is the only step that
 /// protects from a false key, so the button waits for it.
 struct CheckKeyView: View {
-    @Environment(VaultModel.self) private var vault
+    @Environment(PhoneVault.self) private var vault
     @Environment(\.dismiss) private var dismiss
     let folder: String
     let offer: KeyOffer
@@ -13,10 +14,9 @@ struct CheckKeyView: View {
     let isReader: Bool
 
     @State private var hasRead = false
-    @State private var isWorking = false
-    @State private var failure: String?
+    @State private var work = Work()
 
-    private var name: String { VaultModel.author(of: offer.key.userId).name }
+    private var name: String { Identity.name(of: offer.key.userId) }
     private var count: Int { vault.entryCount(in: folder) }
 
     var body: some View {
@@ -46,14 +46,14 @@ struct CheckKeyView: View {
                             .foregroundStyle(.ink)
                     }
                     .tint(.highlight)
-                    .disabled(isWorking)
-                    if let failure {
+                    .disabled(work.isRunning)
+                    if let failure = work.failure {
                         Notice(text: failure, kind: .danger)
                     }
                     Button {
                         Task { await accept() }
                     } label: {
-                        if isWorking {
+                        if work.isRunning {
                             ProgressView()
                         } else if isReader {
                             Text("Keep this key")
@@ -62,7 +62,7 @@ struct CheckKeyView: View {
                         }
                     }
                     .buttonStyle(.chjave)
-                    .disabled(!hasRead || isWorking)
+                    .disabled(!hasRead || work.isRunning)
                 }
                 .padding(20)
             }
@@ -72,22 +72,14 @@ struct CheckKeyView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Later", role: .cancel) { dismiss() }
-                        .disabled(isWorking)
+                        .disabled(work.isRunning)
                 }
             }
         }
-        .interactiveDismissDisabled(isWorking)
+        .interactiveDismissDisabled(work.isRunning)
     }
 
     private func accept() async {
-        failure = nil
-        isWorking = true
-        defer { isWorking = false }
-        do {
-            _ = try await vault.addPerson(offer, to: folder)
-            dismiss()
-        } catch {
-            failure = describe(error)
-        }
+        if await work.completes({ try await vault.accept(offer, in: folder) }) { dismiss() }
     }
 }

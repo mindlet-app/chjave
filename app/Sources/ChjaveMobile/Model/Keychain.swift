@@ -1,3 +1,4 @@
+import ChjaveCore
 import Foundation
 import LocalAuthentication
 import Security
@@ -163,6 +164,16 @@ enum Keychain {
     /// Forgets everything Chjave keeps here.
     static func deleteAll() {
         SecItemDelete(everything as CFDictionary)
+    }
+
+    /// The SSH key kept as `item`: its public half, to add to a repository.
+    /// Made the first time. `comment` ends its public line: on GitHub it tells
+    /// this key from the others.
+    static func sshKey(_ item: Item, comment: String) throws -> SshKeyPair {
+        if let kept = try text(item) { return try sshPublicKey(privateKey: kept) }
+        let made = try generateSshKey(comment: comment).privateKey
+        try save(made, as: item)
+        return try sshPublicKey(privateKey: made)
     }
 
     /// The people whose public key is kept here, by fingerprint.

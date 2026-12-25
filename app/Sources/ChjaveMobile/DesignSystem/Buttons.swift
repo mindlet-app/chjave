@@ -66,11 +66,10 @@ extension ButtonStyle where Self == TextLinkStyle {
     static var textLink: TextLinkStyle { TextLinkStyle() }
 }
 
-/// A square button with one icon of the kit, bordered: copy, reveal, open.
+/// A button with one icon of the kit: copy, reveal, open.
 struct IconButton: View {
     let icon: ImageResource
     let label: LocalizedStringKey
-    var bordered = true
     let action: () -> Void
 
     var body: some View {
@@ -78,7 +77,6 @@ struct IconButton: View {
             Icon(icon, size: 18)
                 .foregroundStyle(.ink)
                 .frame(width: 40, height: 40)
-                .border(bordered ? Color.hairline : .clear, width: 1)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)

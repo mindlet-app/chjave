@@ -1,14 +1,15 @@
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 
 /// Joining a space, in one sheet: its address, the key of this iPhone to add
 /// to the repository, then what is left to do, which is a phone call.
 struct JoinSpaceView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(VaultModel.self) private var vault
+    @Environment(PhoneVault.self) private var vault
     @State private var join: JoinSpaceModel
 
-    init(vault: VaultModel, name: String = "") {
+    init(vault: PhoneVault, name: String = "") {
         _join = State(initialValue: JoinSpaceModel(vault: vault, name: name))
     }
 
@@ -99,8 +100,8 @@ struct JoinSpaceView: View {
                 text: "Your key was already in it: you can read everything it holds."
             )
         }
-        if case .failed(let error) = vault.activity(of: folder) {
-            Notice(text: String(localized: "Your request did not leave this iPhone yet.") + " " + describe(error), kind: .danger)
+        if let failure = vault.activity(of: folder).failure {
+            Notice(text: String(localized: "Your request did not leave this iPhone yet.") + " " + failure, kind: .danger)
         }
         Button("Done") { dismiss() }
             .buttonStyle(.chjave)
@@ -135,7 +136,7 @@ struct FingerprintBox: View {
         VStack(alignment: .leading, spacing: 10) {
             SystemLabel(title)
             VStack(alignment: .leading, spacing: 6) {
-                ForEach(Array(Self.lines(of: fingerprint).enumerated()), id: \.offset) { _, line in
+                ForEach(Array(Fingerprint.lines(fingerprint).enumerated()), id: \.offset) { _, line in
                     Text(verbatim: line)
                         .font(.mono(21, weight: .medium, relativeTo: .title2))
                         .foregroundStyle(.ink)
@@ -149,17 +150,5 @@ struct FingerprintBox: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .border(Color.ink, width: 1)
         .accessibilityElement(children: .combine)
-    }
-
-    /// Two lines of five groups of four, as the Mac shows them: both people
-    /// look at the same shape.
-    static func lines(of fingerprint: String) -> [String] {
-        let characters = Array(fingerprint.uppercased().filter { !$0.isWhitespace })
-        let groups = stride(from: 0, to: characters.count, by: 4).map {
-            String(characters[$0..<min($0 + 4, characters.count)])
-        }
-        return stride(from: 0, to: groups.count, by: 5).map {
-            groups[$0..<min($0 + 5, groups.count)].joined(separator: " ")
-        }
     }
 }

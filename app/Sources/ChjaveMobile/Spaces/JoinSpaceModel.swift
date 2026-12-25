@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import Foundation
 import Observation
 
@@ -17,16 +18,15 @@ final class JoinSpaceModel {
     /// The SSH key made for this space: its public half, to add to the
     /// repository.
     private(set) var sshKey: SshKeyPair?
-    private(set) var isWorking = false
-    private(set) var failure: String?
     /// The folder, once joined.
     private(set) var joined: String?
 
-    private let vault: VaultModel
+    private let work = Work()
+    private let vault: PhoneVault
     private var hasNamedFolder: Bool
 
     /// `name`: the name the space has on another device of the person.
-    init(vault: VaultModel, name: String = "") {
+    init(vault: PhoneVault, name: String = "") {
         self.vault = vault
         self.name = name
         hasNamedFolder = !name.isEmpty
@@ -35,15 +35,24 @@ final class JoinSpaceModel {
     var isHTTPS: Bool { trimmedAddress.lowercased().hasPrefix("https://") }
 
     var trimmedAddress: String { address.trimmingCharacters(in: .whitespacesAndNewlines) }
-    var trimmedName: String { name.trimmingCharacters(in: CharacterSet(charactersIn: "/ ")) }
+    var trimmedName: String { FolderTree.trimmed(name) }
+    var isWorking: Bool { work.isRunning }
 
-    /// The name of the repository, without the "pass-" Chjave puts there.
+    var failure: String? {
+        switch work.error {
+        case VaultError.Offline?:
+            .unreachable
+        case VaultError.AccessDenied? where isHTTPS:
+            String(localized: "The repository refused this login or this token.")
+        case VaultError.AccessDenied?:
+            String(localized: "The repository refused this key. Add it there first, with write access.")
+        default:
+            work.failure
+        }
+    }
+
     private func suggestName() {
-        guard !hasNamedFolder else { return }
-        var last = trimmedAddress.split { "/:".contains($0) }.last.map(String.init) ?? ""
-        if last.hasSuffix(".git") { last.removeLast(4) }
-        if last.hasPrefix("pass-") { last.removeFirst(5) }
-        name = last
+        if !hasNamedFolder { name = spaceName(for: address) }
     }
 
     func nameFolder(_ name: String) {
@@ -57,14 +66,10 @@ final class JoinSpaceModel {
     var problem: Problem? {
         let remotes = vault.spaces.compactMap(\.status.remoteUrl) + Preferences.spaceLogins.map(\.url)
         if remotes.contains(trimmedAddress) { return .alreadyHere }
-        let path = trimmedName
-        guard !path.isEmpty else { return nil }
-        let isValid = path.split(separator: "/", omittingEmptySubsequences: false)
-            .allSatisfy { !$0.isEmpty && !$0.hasPrefix(".") && $0 == $0.trimmingCharacters(in: .whitespaces) }
-        if !isValid { return .invalidName }
-        let overlaps = vault.sharedSpaces.contains { FolderTree.contains($0, path) || FolderTree.contains(path, $0) }
-        if overlaps || vault.entries.contains(where: { FolderTree.contains(path, $0.folder) }) { return .taken }
-        return nil
+        let folder = trimmedName
+        guard !folder.isEmpty else { return nil }
+        if !FolderTree.isValid(folder) { return .invalidName }
+        return vault.overlapsSpace(folder) || vault.holds(folder) ? .taken : nil
     }
 
     var canConfirm: Bool {
@@ -76,44 +81,22 @@ final class JoinSpaceModel {
     func prepareSSHKey() {
         guard sshKey == nil else { return }
         do {
-            if let waiting = try Keychain.text(.newSpaceKey) {
-                sshKey = try sshPublicKey(privateKey: waiting)
-            } else {
-                let pair = try generateSshKey(comment: "chjave-iphone-space")
-                try Keychain.save(pair.privateKey, as: .newSpaceKey)
-                sshKey = try sshPublicKey(privateKey: pair.privateKey)
-            }
+            sshKey = try Keychain.sshKey(.newSpaceKey, comment: "chjave-iphone-space")
         } catch {
-            failure = describe(error)
+            work.fail(error)
         }
     }
 
     func confirm() async {
         guard canConfirm else { return }
-        isWorking = true
-        failure = nil
-        defer { isWorking = false }
-        do {
-            var secret = Keychain.SpaceSecret.none
-            if isHTTPS {
-                if !token.isEmpty { secret = .token(token) }
-            } else if let key = try Keychain.text(.newSpaceKey) {
-                secret = .sshKey(key)
-            }
-            let folder = trimmedName
-            try await vault.joinSpace(
-                at: trimmedAddress, as: folder, user: isHTTPS && !user.isEmpty ? user : nil, secret: secret)
-            token = ""
-            joined = folder
-        } catch {
-            failure = switch error {
-            case VaultError.AccessDenied where !isHTTPS:
-                String(localized: "The repository refused this key. Add it there first, with write access.")
-            case VaultError.AccessDenied:
-                String(localized: "The repository refused this login or this token.")
-            default:
-                describe(error)
-            }
+        let folder = trimmedName
+        let isJoined = await work.completes {
+            let secret: Keychain.SpaceSecret =
+                if isHTTPS { token.isEmpty ? .none : .token(token) } else { try Keychain.text(.newSpaceKey).map { .sshKey($0) } ?? .none }
+            try await vault.joinSpace(at: trimmedAddress, as: folder, user: isHTTPS ? user.nonBlank : nil, secret: secret)
         }
+        guard isJoined else { return }
+        token = ""
+        joined = folder
     }
 }

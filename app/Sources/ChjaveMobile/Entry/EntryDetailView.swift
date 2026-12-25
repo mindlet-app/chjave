@@ -1,11 +1,12 @@
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 
 /// Everything an account holds, on one screen: password, username, address,
 /// 2FA code, notes. Each line copies with one touch; the two most frequent
 /// copies sit under the thumb.
 struct EntryDetailView: View {
-    @Environment(VaultModel.self) private var vault
+    @Environment(PhoneVault.self) private var vault
     @Environment(\.dismiss) private var dismiss
     /// Where the entry is: it changes when the entry is renamed or moved.
     @State private var path: String
@@ -91,32 +92,32 @@ struct EntryDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 FieldRow(label: "Password") {
-                    Text(verbatim: isRevealed ? secret.password : String(repeating: "•", count: min(max(secret.password.count, 8), 20)))
+                    Text(verbatim: EntryField.password.display(in: secret, revealed: isRevealed))
                         .font(.mono(17, weight: .regular, relativeTo: .body))
                         .foregroundStyle(.ink)
                         .textSelection(.enabled)
                         .privacySensitive()
                 } trailing: {
-                    IconButton(icon: isRevealed ? .Icons.eyeoff : .Icons.eye, label: isRevealed ? "Hide the password" : "Reveal the password", bordered: false) {
+                    IconButton(icon: isRevealed ? .Icons.eyeoff : .Icons.eye, label: isRevealed ? "Hide the password" : "Reveal the password") {
                         isRevealed.toggle()
                     }
-                    IconButton(icon: .Icons.copy, label: "Copy the password", bordered: false) {
+                    IconButton(icon: .Icons.copy, label: "Copy the password") {
                         vault.copy(secret.password, as: .password, of: path)
                     }
                 }
-                if let username = secret.username, !username.isEmpty {
+                if let username = secret.username?.nonBlank {
                     FieldRow(label: "Username") {
                         Text(verbatim: username)
                             .font(.inter(17))
                             .foregroundStyle(.ink)
                             .textSelection(.enabled)
                     } trailing: {
-                        IconButton(icon: .Icons.copy, label: "Copy the username", bordered: false) {
+                        IconButton(icon: .Icons.copy, label: "Copy the username") {
                             vault.copy(username, as: .username, of: path)
                         }
                     }
                 }
-                if let url = secret.url, !url.isEmpty {
+                if let url = secret.url?.nonBlank {
                     FieldRow(label: "Address") {
                         Text(verbatim: url)
                             .font(.inter(17))
@@ -131,12 +132,12 @@ struct EntryDetailView: View {
                             }
                             .accessibilityLabel(Text("Open the site"))
                         }
-                        IconButton(icon: .Icons.copy, label: "Copy the address", bordered: false) {
+                        IconButton(icon: .Icons.copy, label: "Copy the address") {
                             vault.copy(url, as: .address, of: path)
                         }
                     }
                 }
-                if let uri = secret.otpUri {
+                if let uri = secret.otpUri?.nonBlank {
                     OtpField(uri: uri, path: path)
                 }
                 if !secret.notes.isEmpty {
@@ -179,9 +180,9 @@ struct EntryDetailView: View {
                 vault.copy(secret.password, as: .password, of: path)
             }
             .buttonStyle(.chjave)
-            if let uri = secret.otpUri {
+            if secret.otpUri?.nonBlank != nil {
                 Button("2FA code") {
-                    if let code = try? otpCode(uri: uri, unixSeconds: VaultModel.now) {
+                    if let code = OtpCode.from(secret.otpUri) {
                         vault.copy(code.code, as: .code, of: path)
                     }
                 }
@@ -195,14 +196,8 @@ struct EntryDetailView: View {
         .overlay(alignment: .top) { Rule() }
     }
 
-    private var name: String {
-        path.split(separator: "/").last.map(String.init) ?? path
-    }
-
-    private var folder: String {
-        guard let slash = path.lastIndex(of: "/") else { return "" }
-        return String(path[..<slash])
-    }
+    private var name: String { FolderTree.name(of: path) }
+    private var folder: String { FolderTree.parent(of: path) }
 
     /// "github.com" opens as "https://github.com".
     static func link(_ address: String) -> URL? {

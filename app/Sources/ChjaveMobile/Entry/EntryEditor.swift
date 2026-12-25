@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 
 /// Creating and editing an entry: one form, the fields in the order they
@@ -14,7 +15,7 @@ struct EntryEditor: View {
         case name, username, password, url, notes
     }
 
-    @Environment(VaultModel.self) private var vault
+    @Environment(PhoneVault.self) private var vault
     @Environment(\.dismiss) private var dismiss
 
     let mode: Mode
@@ -29,9 +30,9 @@ struct EntryEditor: View {
     @State private var isNamingFolder = false
     @State private var newFolder = ""
     @State private var isConfirmingDelete = false
-    @State private var isSaving = false
-    @State private var failure: String?
-    @State private var showsFailure = false
+    /// Those of the store, read when the form opens.
+    @State private var folders: [String] = []
+    @State private var saving = Work()
     @FocusState private var focus: Focus?
 
     init(mode: Mode, onSave: @escaping (String) -> Void = { _ in }) {
@@ -51,7 +52,7 @@ struct EntryEditor: View {
                 VStack(alignment: .leading, spacing: 18) {
                     place
                     EditBox(label: "Username", isFocused: focus == .username) {
-                        TextField("Email or login", text: $draft.username)
+                        TextField("Email or login", text: $draft.fields.username)
                             .keyboardType(.emailAddress)
                             .focused($focus, equals: .username)
                             .submitLabel(.next)
@@ -59,13 +60,13 @@ struct EntryEditor: View {
                     }
                     password
                     EditBox(label: "Address", isFocused: focus == .url) {
-                        TextField("example.com", text: $draft.url)
+                        TextField("example.com", text: $draft.fields.url)
                             .keyboardType(.URL)
                             .focused($focus, equals: .url)
                     }
                     otp
                     EditBox(label: "Notes", isFocused: focus == .notes) {
-                        TextField("Recovery codes, answers…", text: $draft.notes, axis: .vertical)
+                        TextField("Recovery codes, answers…", text: $draft.fields.notes, axis: .vertical)
                             .lineLimit(2...8)
                             .focused($focus, equals: .notes)
                             .padding(.vertical, 12)
@@ -110,7 +111,7 @@ struct EntryEditor: View {
                     Button("Cancel", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    if isSaving {
+                    if saving.isRunning {
                         ProgressView()
                     } else {
                         Button("Save") { Task { await save() } }
@@ -120,13 +121,13 @@ struct EntryEditor: View {
             }
             .sheet(isPresented: $isGenerating) {
                 GeneratorSheet { password in
-                    draft.password = password
+                    draft.fields.password = password
                     isRevealed = true
                 }
             }
             .sheet(isPresented: $isAddingCode) {
                 OtpSheet(destination: draft.isNamed ? draft.path : nil, site: draft.name) { uri in
-                    draft.otpUri = uri
+                    draft.fields.otp = uri
                 }
             }
             .alert("New folder", isPresented: $isNamingFolder) {
@@ -138,13 +139,10 @@ struct EntryEditor: View {
             } message: {
                 Text("A folder is a directory of your repository, created with its first entry.")
             }
-            .alert("Not saved", isPresented: $showsFailure, presenting: failure) { _ in
-                Button("OK", role: .cancel) {}
-            } message: { failure in
-                Text(failure)
-            }
+            .failureAlert("Not saved", saving)
             .interactiveDismissDisabled(draft != original)
             .onAppear {
+                folders = vault.folders
                 if isNew { focus = .name }
             }
         }
@@ -204,15 +202,15 @@ struct EntryEditor: View {
                 HStack(spacing: 4) {
                     Group {
                         if isRevealed {
-                            TextField("Password", text: $draft.password)
+                            TextField("Password", text: $draft.fields.password)
                         } else {
-                            SecureField("Password", text: $draft.password)
+                            SecureField("Password", text: $draft.fields.password)
                         }
                     }
                     .font(.mono(16, weight: .regular, relativeTo: .body))
                     .focused($focus, equals: .password)
                     .privacySensitive()
-                    IconButton(icon: isRevealed ? .Icons.eyeoff : .Icons.eye, label: isRevealed ? "Hide the password" : "Reveal the password", bordered: false) {
+                    IconButton(icon: isRevealed ? .Icons.eyeoff : .Icons.eye, label: isRevealed ? "Hide the password" : "Reveal the password") {
                         isRevealed.toggle()
                     }
                     Button {
@@ -232,26 +230,26 @@ struct EntryEditor: View {
                     .buttonStyle(.plain)
                 }
             }
-            if !draft.password.isEmpty {
-                StrengthLine(password: draft.password)
+            if !draft.fields.password.isEmpty {
+                StrengthLine(password: draft.fields.password)
             }
         }
     }
 
     @ViewBuilder
     private var otp: some View {
-        if let uri = draft.otpUri {
+        if let address = draft.fields.otp.nonBlank {
             EditBox(label: "2FA code") {
                 HStack(spacing: 8) {
-                    Text(verbatim: Field.otpName(uri))
+                    Text(verbatim: EntryField.otpName(address))
                         .lineLimit(1)
                     Tag(text: "TOTP")
                     Spacer(minLength: 4)
                     Button("Replace") { isAddingCode = true }
                         .font(.inter(15, weight: .medium))
                         .foregroundStyle(.ink)
-                    IconButton(icon: .Icons.x, label: "Remove the 2FA code", bordered: false) {
-                        draft.otpUri = nil
+                    IconButton(icon: .Icons.x, label: "Remove the 2FA code") {
+                        draft.fields.otp = ""
                     }
                 }
             }
@@ -278,69 +276,68 @@ struct EntryEditor: View {
     /// The store's folders, and the one just named with « New folder… »,
     /// which exists only once the entry is saved.
     private var folderChoices: [String] {
-        let folders = vault.folders
         guard !draft.folder.isEmpty, !folders.contains(draft.folder) else { return folders }
-        return (folders + [draft.folder]).sorted()
+        return FolderTree.sorted(folders + [draft.folder])
     }
 
     private var canSave: Bool {
-        draft.isNamed && !draft.password.isEmpty && (isNew || draft != original)
+        draft.isNamed && !draft.fields.password.isEmpty && (isNew || draft != original)
     }
 
     private func save() async {
         focus = nil
-        isSaving = true
-        defer { isSaving = false }
         let target = draft.path
-        do {
+        let isSaved = await saving.completes {
             switch mode {
-            case .new:
-                guard !vault.contains(target) else { throw VaultError.EntryExists(path: target) }
-                try await vault.add(target, draft.secret)
-            case .edit(let path, _):
-                if target != path, vault.contains(target) { throw VaultError.EntryExists(path: target) }
-                try await vault.save(draft.secret, of: path, as: target)
+            case .new: try await vault.add(target, draft.secret)
+            case .edit(let path, _): try await vault.update(path, draft.secret, movingTo: target)
             }
-            onSave(target)
-            dismiss()
-        } catch {
-            failure = describe(error)
-            showsFailure = true
         }
+        guard isSaved else { return }
+        onSave(target)
+        dismiss()
     }
 
     private func delete(_ path: String) async {
-        do {
-            try await vault.remove(path)
-            onSave("")
-            dismiss()
-        } catch {
-            failure = describe(error)
-            showsFailure = true
-        }
+        guard await saving.completes({ try await vault.remove(path) }) else { return }
+        onSave("")
+        dismiss()
     }
 }
 
 /// How hard a password is to guess, in bits: the figure, not only a word.
 struct StrengthLine: View {
-    let password: String
+    private let strength: Strength
+    private let bits: Int
+
+    /// Of a password that was typed: an estimate.
+    init(password: String) {
+        let estimate = estimateStrength(password: password)
+        strength = estimate.strength
+        bits = Int(estimate.entropyBits)
+    }
+
+    /// Of a password made here: exact.
+    init(_ made: GeneratedPassword) {
+        strength = made.strength
+        bits = Int(made.entropyBits)
+    }
 
     var body: some View {
-        let strength = estimateStrength(password: password)
         HStack(spacing: 8) {
             HStack(spacing: 3) {
                 ForEach(0..<4, id: \.self) { index in
                     Rectangle()
-                        .fill(index < Self.level(strength.strength) ? Color.ink : .hairline)
+                        .fill(index < level ? Color.ink : .hairline)
                         .frame(width: 22, height: 3)
                 }
             }
             .accessibilityHidden(true)
-            SystemLabel("\(Self.word(strength.strength)) · \(Int(strength.entropyBits)) bits")
+            SystemLabel("\(word) · \(bits) bits")
         }
     }
 
-    static func level(_ strength: Strength) -> Int {
+    private var level: Int {
         switch strength {
         case .weak: 1
         case .fair: 2
@@ -349,7 +346,7 @@ struct StrengthLine: View {
         }
     }
 
-    static func word(_ strength: Strength) -> String {
+    private var word: String {
         switch strength {
         case .weak: String(localized: "Weak")
         case .fair: String(localized: "Fair")

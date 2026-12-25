@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import Foundation
 import Observation
 
@@ -10,9 +11,7 @@ final class SetupModel {
         case remote = 1, key, unlock, ready
     }
 
-    var step: Step = .remote
-    var isWorking = false
-    var failure: String?
+    private(set) var step: Step = .remote
 
     // Step 1: the store.
     var remoteURL = Preferences.remote
@@ -32,10 +31,19 @@ final class SetupModel {
     var useFaceID = true
     private(set) var faceIDSaved = false
 
-    private let vault: VaultModel
+    private let work = Work()
+    private let vault: PhoneVault
 
-    init(vault: VaultModel) {
+    init(vault: PhoneVault) {
         self.vault = vault
+    }
+
+    var isWorking: Bool { work.isRunning }
+
+    var failure: String? {
+        // Nothing waits here yet: the usual sentence says it does.
+        if case VaultError.Offline? = work.error { return .unreachable }
+        return work.failure
     }
 
     var isHTTPS: Bool {
@@ -48,17 +56,9 @@ final class SetupModel {
     func prepareSSHKey() {
         guard sshKey == nil else { return }
         do {
-            if let existing = try Keychain.text(.sshKey) {
-                sshKey = try sshPublicKey(privateKey: existing)
-            } else {
-                // The comment ends the public line: on GitHub it tells this
-                // key from the Mac's.
-                let pair = try generateSshKey(comment: "chjave-iphone")
-                try Keychain.save(pair.privateKey, as: .sshKey)
-                sshKey = pair
-            }
+            sshKey = try Keychain.sshKey(.sshKey, comment: "chjave-iphone")
         } catch {
-            failure = describe(error)
+            work.fail(error)
         }
     }
 
@@ -66,35 +66,34 @@ final class SetupModel {
     func clone() async {
         let url = remoteURL.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !url.isEmpty else { return }
-        failure = nil
-        isWorking = true
-        defer { isWorking = false }
-        do {
-            Preferences.remote = url
-            if isHTTPS {
-                Preferences.httpsUser = httpsUser
-                if httpsToken.isEmpty { Keychain.delete(.httpsToken) } else { try Keychain.save(httpsToken, as: .httpsToken) }
+        let count = await work.run {
+            do {
+                Preferences.remote = url
+                if isHTTPS {
+                    Preferences.httpsUser = httpsUser
+                    if httpsToken.isEmpty { Keychain.delete(.httpsToken) } else { try Keychain.save(httpsToken, as: .httpsToken) }
+                }
+                try? FileManager.default.removeItem(at: Places.store)
+                try Places.prepare()
+                let access = vault.access()
+                let store = Places.path(Places.store)
+                return Int(try await offMain { try cloneStoreNative(url: url, storePath: store, access: access) })
+            } catch {
+                try? FileManager.default.removeItem(at: Places.store)
+                throw error
             }
-            try? FileManager.default.removeItem(at: Places.store)
-            try Places.prepare()
-            let access = vault.access()
-            let store = Places.path(Places.store)
-            entryCount = Int(try await VaultModel.background {
-                try cloneStoreNative(url: url, storePath: store, access: access)
-            })
-            folderCount = Set(Self.topFolders(in: Places.store)).count
-            step = .key
-        } catch {
-            try? FileManager.default.removeItem(at: Places.store)
-            failure = describe(error)
         }
+        guard let count else { return }
+        entryCount = count
+        folderCount = Self.topFolders(in: Places.store).count
+        step = .key
     }
 
     // MARK: Step 2
 
     /// Reads an exported private key and keeps it in the keychain.
     func importKey(_ data: Data) {
-        failure = nil
+        work.forgetError()
         do {
             let keys = try vault.keyring.importSecretKeys(data: data)
             guard let first = keys.first else { throw VaultError.NoKeyFound }
@@ -102,7 +101,7 @@ final class SetupModel {
             key = first
             step = .unlock
         } catch {
-            failure = describe(error)
+            work.fail(error)
         }
     }
 
@@ -114,29 +113,12 @@ final class SetupModel {
 
     /// Checks the passphrase on the key, and keeps it behind Face ID.
     func unlock() async {
-        failure = nil
-        isWorking = true
-        defer { isWorking = false }
         let keyring = vault.keyring
         let passphrase = passphrase
-        do {
-            try await VaultModel.background { try keyring.unlock(passphrase: passphrase) }
-        } catch {
-            failure = describe(error)
-            return
-        }
-        if useFaceID {
-            do {
-                try Keychain.save(passphrase, as: .passphrase)
-                Preferences.faceID = true
-                faceIDSaved = true
-            } catch {
-                Preferences.faceID = false
-            }
-        } else {
-            Keychain.delete(.passphrase)
-            Preferences.faceID = false
-        }
+        guard await work.completes({ try await offMain { try keyring.unlock(passphrase: passphrase) } }) else { return }
+        faceIDSaved = useFaceID && (try? Keychain.save(passphrase, as: .passphrase)) != nil
+        if !useFaceID { Keychain.delete(.passphrase) }
+        Preferences.faceID = faceIDSaved
         self.passphrase = ""
         step = .ready
     }
@@ -147,7 +129,7 @@ final class SetupModel {
         do {
             try vault.finishSetup()
         } catch {
-            failure = describe(error)
+            work.fail(error)
         }
     }
 

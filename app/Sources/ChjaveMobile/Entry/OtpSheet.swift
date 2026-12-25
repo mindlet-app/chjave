@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import PhotosUI
 import SwiftUI
 import Vision
@@ -28,7 +29,7 @@ struct OtpSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                if let found, let code = try? otpCode(uri: found, unixSeconds: VaultModel.now) {
+                if let found, let code = OtpCode.from(found) {
                     recognized(found, code)
                 } else if isTyping || !QRScanner.isAvailable {
                     typing
@@ -127,14 +128,14 @@ struct OtpSheet: View {
     private func recognized(_ uri: String, _ first: OtpCode) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             SystemLabel("Recognized")
-            Text(verbatim: Field.otpName(uri))
+            Text(verbatim: EntryField.otpName(uri))
                 .font(.inter(20, weight: .semibold, relativeTo: .title3))
                 .foregroundStyle(.ink)
             TimelineView(.periodic(from: .now, by: 1)) { context in
-                let code = (try? otpCode(uri: uri, unixSeconds: UInt64(max(0, context.date.timeIntervalSince1970)))) ?? first
+                let code = OtpCode.from(uri, at: context.date) ?? first
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(verbatim: OtpField.spaced(code.code))
+                        Text(verbatim: code.spaced)
                             .font(.mono(34, weight: .regular, relativeTo: .largeTitle))
                             .monospacedDigit()
                             .contentTransition(.numericText())
@@ -186,7 +187,7 @@ struct OtpSheet: View {
         }
         do {
             let uri = try otpAddress(text: text, issuer: issuer.trimmingCharacters(in: .whitespaces))
-            _ = try otpCode(uri: uri, unixSeconds: VaultModel.now)
+            _ = try otpCode(uri: uri, unixSeconds: Date.now.unixSeconds)
             failure = nil
             found = uri
         } catch {

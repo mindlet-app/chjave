@@ -1,9 +1,10 @@
+import ChjaveKit
 import SwiftUI
 
 /// The stack of a tab that browses the vault: its first screen, then the
 /// folders and the entries opened over it.
 struct VaultStack<Root: View>: View {
-    @Environment(VaultModel.self) private var vault
+    @Environment(PhoneVault.self) private var vault
     @State private var path: [Route] = []
     @ViewBuilder let root: Root
 

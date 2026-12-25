@@ -1,11 +1,12 @@
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 
 /// Settling a conflict: for each field both sides changed, two choices,
 /// each saying who changed it and when. A choice is already made where it
 /// can be guessed; the secrets stay masked until asked.
 struct ConflictView: View {
-    @Environment(VaultModel.self) private var vault
+    @Environment(PhoneVault.self) private var vault
     @Environment(\.dismiss) private var dismiss
     @State private var model: ConflictModel?
     @State private var isRevealed = false
@@ -13,7 +14,7 @@ struct ConflictView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if let model, !model.isLoading {
+                if let model, model.isLoaded {
                     content(model)
                 } else {
                     ProgressView()
@@ -28,7 +29,7 @@ struct ConflictView: View {
                     Button("Later", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    IconButton(icon: isRevealed ? .Icons.eyeoff : .Icons.eye, label: isRevealed ? "Hide the passwords" : "Reveal the passwords", bordered: false) {
+                    IconButton(icon: isRevealed ? .Icons.eyeoff : .Icons.eye, label: isRevealed ? "Hide the passwords" : "Reveal the passwords") {
                         isRevealed.toggle()
                     }
                 }
@@ -57,13 +58,13 @@ struct ConflictView: View {
                 if let failure = model.failure {
                     Notice(text: failure, kind: .danger)
                 }
-                ForEach(model.items) { item in
+                ForEach(model.draft.items) { item in
                     VStack(alignment: .leading, spacing: 12) {
-                        if model.items.count > 1 {
+                        if model.draft.items.count > 1 {
                             SystemLabel(verbatim: item.path, color: .ink)
                         }
-                        ForEach(item.rows, id: \.self) { row in
-                            choiceRow(row, item: item, model: model)
+                        ForEach(item.lines, id: \.self) { line in
+                            choice(line, item: item, model: model)
                         }
                     }
                 }
@@ -79,7 +80,7 @@ struct ConflictView: View {
                 if model.isSaving { ProgressView() } else { Text("Keep this choice") }
             }
             .buttonStyle(.chjave)
-            .disabled(model.items.isEmpty || model.isSaving)
+            .disabled(model.draft.items.isEmpty || model.isSaving)
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
             .background(Color.paper)
@@ -88,24 +89,26 @@ struct ConflictView: View {
     }
 
     private func title(_ model: ConflictModel) -> String {
-        if model.items.count == 1, let item = model.items.first {
+        if model.draft.items.count == 1, let item = model.draft.items.first {
             return String(localized: "Two versions of \(item.path).")
         }
-        return String(localized: "\(model.items.count) entries changed on both sides.")
+        return String(localized: "\(model.draft.items.count) entries changed on both sides.")
     }
 
-    private func choiceRow(_ row: ConflictModel.Row, item: ConflictModel.Item, model: ConflictModel) -> some View {
+    private func choice(_ line: ConflictDraft.Line, item: ConflictDraft.Item, model: ConflictModel) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            SystemLabel(verbatim: row.field?.title ?? String(localized: "The entry"))
-            option(.mine, row: row, item: item, model: model)
-            option(.theirs, row: row, item: item, model: model)
+            SystemLabel(verbatim: line.field?.title ?? String(localized: "The entry"))
+            option(.mine, line: line, item: item, model: model)
+            option(.theirs, line: line, item: item, model: model)
         }
     }
 
-    private func option(_ side: ConflictModel.Side, row: ConflictModel.Row, item: ConflictModel.Item, model: ConflictModel) -> some View {
-        let isChosen = model.choice(for: row) == side
+    private func option(
+        _ side: ConflictDraft.Side, line: ConflictDraft.Line, item: ConflictDraft.Item, model: ConflictModel
+    ) -> some View {
+        let isChosen = model.draft.choice(for: line) == side
         return Button {
-            model.choose(side, for: row)
+            model.choose(side, for: line)
         } label: {
             HStack(alignment: .top, spacing: 12) {
                 Rectangle()
@@ -120,14 +123,14 @@ struct ConflictView: View {
                             .font(.inter(16, weight: .semibold))
                         Spacer()
                         if let version = item.version(side) {
-                            SystemLabel(verbatim: Date(timeIntervalSince1970: Double(version.commit.date)).formatted(date: .abbreviated, time: .shortened))
+                            SystemLabel(verbatim: Date(unixSeconds: version.commit.date).formatted(date: .abbreviated, time: .shortened))
                         }
                     }
-                    Text(verbatim: value(row, item.secret(side)))
-                        .font(row.field == .password ? .mono(15, weight: .regular, relativeTo: .body) : .inter(15))
+                    Text(verbatim: value(line, item.secret(side)))
+                        .font(line.field == .password ? .mono(15, weight: .regular, relativeTo: .body) : .inter(15))
                         .foregroundStyle(.secondaryInk)
                         .lineLimit(3)
-                        .privacySensitive(row.field == .password)
+                        .privacySensitive(line.field == .password)
                 }
             }
             .foregroundStyle(.ink)
@@ -151,9 +154,9 @@ struct ConflictView: View {
         return author
     }
 
-    private func value(_ row: ConflictModel.Row, _ secret: SecretData?) -> String {
+    private func value(_ line: ConflictDraft.Line, _ secret: SecretData?) -> String {
         guard let secret else { return String(localized: "Deleted") }
-        guard let field = row.field else { return String(localized: "Kept") }
+        guard let field = line.field else { return String(localized: "Kept") }
         return field.display(in: secret, revealed: isRevealed)
     }
 }

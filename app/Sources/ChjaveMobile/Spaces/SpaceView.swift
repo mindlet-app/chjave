@@ -1,22 +1,23 @@
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 
 /// A space, apart from its entries: who reads it, its repository, and the
 /// way out.
 struct SpaceView: View {
-    @Environment(VaultModel.self) private var vault
+    @Environment(PhoneVault.self) private var vault
     @Environment(\.dismiss) private var dismiss
     let space: String
 
     @State private var people: [Person] = []
     @State private var isConfirmingLeave = false
-    @State private var isLeaving = false
-    @State private var failure: String?
+    @State private var leaving = Work()
     /// The repository did not say it has everything. The person was told
     /// what that means, and may still leave.
     @State private var canLeaveAnyway = false
-    /// Some changes are on this iPhone only, and Chjave knows it.
-    @State private var isUnsent = false
+    /// The SSH key it is reached with, to share again. Read once: it asks the
+    /// keychain.
+    @State private var sshKey: String?
 
     var body: some View {
         NavigationStack {
@@ -30,7 +31,7 @@ struct SpaceView: View {
                                 SystemLabel("Key to check", color: .warning)
                             }
                         } label: {
-                            Text(verbatim: person.key == nil ? LockedView.short(person.recipient) : person.name)
+                            Text(verbatim: person.key == nil ? Fingerprint.short(person.recipient) : person.name)
                         }
                     }
                 } header: {
@@ -49,13 +50,13 @@ struct SpaceView: View {
                         }
                     }
                     LabeledContent("State") { SpaceState(space: space) }
-                    if case .failed(let error) = vault.activity(of: space) {
-                        Text(describe(error))
+                    if let failure = vault.activity(of: space).failure {
+                        Text(failure)
                             .font(.inter(14))
                             .foregroundStyle(.danger)
                     }
-                    if let key = vault.login(of: space)?.publicKey {
-                        ShareLink("Share its SSH key", item: key)
+                    if let sshKey {
+                        ShareLink("Share its SSH key", item: sshKey)
                     }
                 } header: {
                     SystemLabel("Repository")
@@ -70,13 +71,13 @@ struct SpaceView: View {
                     Button(role: .destructive) {
                         isConfirmingLeave = true
                     } label: {
-                        if isLeaving {
+                        if leaving.isRunning {
                             ProgressView()
                         } else {
                             Text(canLeaveAnyway ? "Take it off anyway" : "Take it off this iPhone")
                         }
                     }
-                    .disabled(isLeaving)
+                    .disabled(leaving.isRunning)
                 } footer: {
                     Text("The space leaves this iPhone. The repository and the others keep everything, and you can join again.")
                 }
@@ -89,7 +90,7 @@ struct SpaceView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
-                        .disabled(isLeaving)
+                        .disabled(leaving.isRunning)
                 }
             }
             .confirmationDialog("Take \(space) off this iPhone?", isPresented: $isConfirmingLeave, titleVisibility: .visible) {
@@ -104,26 +105,29 @@ struct SpaceView: View {
                 }
             }
         }
-        .interactiveDismissDisabled(isLeaving)
-        .task { people = (try? await vault.sharing(of: space))?.people ?? [] }
+        .interactiveDismissDisabled(leaving.isRunning)
+        .task {
+            sshKey = vault.login(of: space)?.publicKey
+            people = (try? await vault.sharing(of: space))?.people ?? []
+        }
+    }
+
+    /// Some changes are on this iPhone only, and Chjave knows it.
+    private var isUnsent: Bool {
+        if case VaultError.Unsent? = leaving.error as? VaultError { true } else { false }
+    }
+
+    private var failure: String? {
+        isUnsent
+            ? String(localized: "Some changes of this space were not sent: they would be lost. Sync first.")
+            : leaving.failure
     }
 
     private func leave() async {
-        failure = nil
-        isLeaving = true
-        defer { isLeaving = false }
-        do {
-            try await vault.leaveSpace(space, anyway: canLeaveAnyway)
+        if await leaving.completes({ try await vault.takeOff(space, anyway: canLeaveAnyway) }) {
             dismiss()
-        } catch {
-            if case VaultError.Unsent = error {
-                isUnsent = true
-                failure = String(localized: "Some changes of this space were not sent: they would be lost. Sync first.")
-            } else {
-                isUnsent = false
-                failure = describe(error)
-            }
-            canLeaveAnyway = true
+        } else {
+            canLeaveAnyway = leaving.error != nil
         }
     }
 }

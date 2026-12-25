@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 
 /// The screen of AutoFill: the entries of the site and the search, or one
@@ -18,6 +19,7 @@ struct FillView: View {
                     }
                 }
         }
+        .task { await model.start() }
         .sheet(isPresented: passphraseShown) {
             PassphraseSheet(model: model)
                 .presentationDetents([.medium])
@@ -37,6 +39,8 @@ struct FillView: View {
     @ViewBuilder
     private var content: some View {
         switch (model.stage, model.page) {
+        case (.opening, _):
+            Color.paper
         case (.empty, _):
             Refusal(title: "No vault yet", text: "Open Chjave once: it prepares the vault for AutoFill.")
         case (_, .refused(.Insecure)):
@@ -144,10 +148,10 @@ private struct OfferList: View {
 
     private var results: some View {
         Section {
-            ForEach(model.found, id: \.entry.path) { offer in
+            ForEach(model.found ?? [], id: \.entry.path) { offer in
                 OfferRow(offer: offer, model: model)
             }
-            if model.found.isEmpty {
+            if model.found?.isEmpty == true {
                 Text("Nothing found")
                     .font(.inter(16))
                     .foregroundStyle(.secondaryInk)
@@ -206,15 +210,17 @@ private struct OneEntryView: View {
     let model: FillModel
     let path: String
 
-    private var name: String { path.split(separator: "/").last.map(String.init) ?? path }
-    private var folder: String { path.split(separator: "/").dropLast().joined(separator: "/") }
+    /// Read once: it asks the keychain.
+    @State private var usesFaceID = FaceID.isOn
+
+    private var folder: String { FolderTree.parent(of: path) }
 
     var body: some View {
         VStack(spacing: 0) {
             Spacer()
             Mark(size: 48)
                 .padding(.bottom, 24)
-            Text(verbatim: name)
+            Text(verbatim: FolderTree.name(of: path))
                 .font(.inter(24, relativeTo: .title))
                 .foregroundStyle(.ink)
                 .multilineTextAlignment(.center)
@@ -234,7 +240,7 @@ private struct OneEntryView: View {
             } label: {
                 if model.working != nil {
                     ProgressView()
-                } else if FaceID.isOn {
+                } else if usesFaceID {
                     Label {
                         Text("Fill with Face ID")
                     } icon: {
@@ -246,7 +252,7 @@ private struct OneEntryView: View {
             }
             .buttonStyle(.chjave)
             .disabled(model.working != nil)
-            if FaceID.isOn, !model.isOpen {
+            if usesFaceID, !model.isOpen {
                 Button("Enter the passphrase") { model.askPassphrase() }
                     .buttonStyle(.textLink)
             }
@@ -262,8 +268,7 @@ private struct OneEntryView: View {
 private struct PassphraseSheet: View {
     let model: FillModel
     @State private var passphrase = ""
-    @State private var isWorking = false
-    @State private var failure: String?
+    @State private var opening = Work()
     @FocusState private var isFocused: Bool
 
     var body: some View {
@@ -275,7 +280,7 @@ private struct PassphraseSheet: View {
                     .submitLabel(.go)
                     .onSubmit { Task { await enter() } }
             }
-            if let failure = failure ?? model.failure {
+            if let failure = opening.failure ?? model.failure {
                 Text(verbatim: failure)
                     .font(.inter(14))
                     .foregroundStyle(.danger)
@@ -283,10 +288,10 @@ private struct PassphraseSheet: View {
             Button {
                 Task { await enter() }
             } label: {
-                if isWorking { ProgressView() } else { Text("Unlock") }
+                if opening.isRunning { ProgressView() } else { Text("Unlock") }
             }
             .buttonStyle(.chjave)
-            .disabled(passphrase.isEmpty || isWorking)
+            .disabled(passphrase.isEmpty || opening.isRunning)
             Spacer()
         }
         .padding(20)
@@ -296,13 +301,7 @@ private struct PassphraseSheet: View {
     }
 
     private func enter() async {
-        guard !passphrase.isEmpty, !isWorking else { return }
-        isWorking = true
-        defer { isWorking = false }
-        do {
-            try await model.open(passphrase: passphrase)
-        } catch {
-            failure = describe(error)
-        }
+        guard !passphrase.isEmpty else { return }
+        await opening.completes { try await model.open(passphrase: passphrase) }
     }
 }

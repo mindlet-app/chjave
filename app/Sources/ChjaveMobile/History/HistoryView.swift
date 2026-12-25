@@ -1,10 +1,11 @@
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 
 /// The versions of an entry, newest first. Every save is a commit: nothing
 /// is ever overwritten, and any version can come back.
 struct HistoryView: View {
-    @Environment(VaultModel.self) private var vault
+    @Environment(PhoneVault.self) private var vault
     let path: String
 
     @State private var versions: [Version] = []
@@ -64,11 +65,11 @@ struct HistoryView: View {
                 .foregroundStyle(isCurrent ? Color.ink : .secondaryInk)
                 .frame(width: 34, alignment: .leading)
             VStack(alignment: .leading, spacing: 3) {
-                Text(verbatim: sentence(for: version.commit))
+                Text(verbatim: version.commit.sentence)
                     .font(.inter(16, weight: isCurrent ? .semibold : .regular))
                     .foregroundStyle(.ink)
                 HStack(spacing: 6) {
-                    SystemLabel(verbatim: Date(timeIntervalSince1970: Double(version.commit.date)).formatted(date: .abbreviated, time: .shortened))
+                    SystemLabel(verbatim: Date(unixSeconds: version.commit.date).formatted(date: .abbreviated, time: .shortened))
                     SystemLabel(verbatim: "·")
                     if version.commit.author == author {
                         SystemLabel("You")

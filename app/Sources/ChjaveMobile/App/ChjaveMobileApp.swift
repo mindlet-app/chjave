@@ -9,7 +9,7 @@ struct ChjaveMobileApp: App {
     /// Info.plist, under `BGTaskSchedulerPermittedIdentifiers`.
     nonisolated static let refresh = "app.mindlet.chjave.refresh"
 
-    @State private var vault = VaultModel()
+    @State private var vault = PhoneVault()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {

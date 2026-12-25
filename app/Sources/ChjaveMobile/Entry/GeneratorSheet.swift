@@ -1,11 +1,12 @@
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 
 /// The generator: a password made at once, its strength in bits, the
 /// recipe under it. The recipe is kept for the next time.
 struct GeneratorSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var generator = Generator()
+    @State private var generator = GeneratorSettings()
     @State private var made: GeneratedPassword?
     let use: (String) -> Void
 
@@ -23,7 +24,7 @@ struct GeneratorSheet: View {
                                 .textSelection(.enabled)
                                 .contentTransition(.opacity)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                            IconButton(icon: .Icons.sync, label: "Another password", bordered: false) {
+                            IconButton(icon: .Icons.sync, label: "Another password") {
                                 remake()
                             }
                         }
@@ -31,23 +32,13 @@ struct GeneratorSheet: View {
                         .frame(minHeight: 56)
                         .border(Color.ink, width: 1)
                         if let made {
-                            HStack(spacing: 8) {
-                                HStack(spacing: 3) {
-                                    ForEach(0..<4, id: \.self) { index in
-                                        Rectangle()
-                                            .fill(index < StrengthLine.level(made.strength) ? Color.ink : .hairline)
-                                            .frame(width: 22, height: 3)
-                                    }
-                                }
-                                .accessibilityHidden(true)
-                                SystemLabel("\(StrengthLine.word(made.strength)) · \(Int(made.entropyBits)) bits")
-                            }
+                            StrengthLine(made)
                         }
                     }
 
                     Picker("Kind", selection: $generator.kind) {
-                        Text("Random").tag(Generator.Kind.random)
-                        Text("PIN code").tag(Generator.Kind.pin)
+                        Text("Random").tag(GeneratorSettings.Kind.random)
+                        Text("PIN code").tag(GeneratorSettings.Kind.pin)
                     }
                     .pickerStyle(.segmented)
 
@@ -55,12 +46,12 @@ struct GeneratorSheet: View {
                         HStack {
                             SystemLabel("Length")
                             Spacer()
-                            Text(verbatim: "\(Int(generator.length))")
+                            Text(verbatim: "\(generator.length)")
                                 .font(.mono(15, relativeTo: .body))
                                 .monospacedDigit()
                         }
                         Slider(
-                            value: $generator.length,
+                            value: Binding { Double(generator.length) } set: { generator.length = Int($0.rounded()) },
                             in: Double(generator.lengthRange.lowerBound)...Double(generator.lengthRange.upperBound),
                             step: 1
                         )

@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import Foundation
 
 /// How this iPhone reaches the repository of one space. GitHub takes a
@@ -44,24 +45,7 @@ extension Preferences {
     }
 }
 
-/// The spaces of the vault: the folders shared through their own repository.
-extension VaultModel {
-    // MARK: Reading
-
-    /// The folders with their own repository, sorted.
-    var sharedSpaces: [String] {
-        spaces.map(\.folder).filter { !$0.isEmpty }
-    }
-
-    /// The space a folder belongs to, "" for the store itself.
-    func space(of folder: String) -> String {
-        sharedSpaces.first { FolderTree.contains($0, folder) } ?? ""
-    }
-
-    func status(of space: String) -> SyncStatus? {
-        spaces.first { $0.folder == space }?.status
-    }
-
+extension PhoneVault {
     /// The key to read aloud, in a space that waits for it to be checked.
     func waitingKey(in space: String) -> KeyInfo? {
         spaceKeys[space]?.yoursWaiting
@@ -75,47 +59,6 @@ extension VaultModel {
         return Preferences.spaceLogins.first { login in
             login.url == url || login.url.replacing(/:\/\/[^\/]*@/, with: "://") == url
         }
-    }
-
-    /// Who can decrypt a folder.
-    func sharing(of folder: String) async throws -> FolderSharing {
-        let vault = try opened()
-        return try await Self.background { try vault.sharing(folder: folder) }
-    }
-
-    /// The entries whose readers the list of a space decides.
-    func entryCount(in space: String) -> Int {
-        entries.count { FolderTree.contains(space, $0.folder) }
-    }
-
-    // MARK: Sync
-
-    /// What the sync of one space is doing, or how it ended.
-    func activity(of space: String) -> SyncActivity {
-        isSyncing ? .syncing : activities[space] ?? .idle
-    }
-
-    /// The same for every space: the worst of them.
-    var syncActivity: SyncActivity {
-        if isSyncing { return .syncing }
-        let all = spaces.map { activities[$0.folder] ?? .idle }
-        return all.first { $0 == .failed(.Conflict) }
-            ?? all.first { $0 != .idle && $0 != .failed(.Offline) }
-            ?? all.first { $0 != .idle } ?? .idle
-    }
-
-    var hasConflict: Bool { syncActivity == .failed(.Conflict) }
-
-    /// Every repository as one: `ahead` adds up, `lastSync` is the oldest,
-    /// since when all is known.
-    var syncStatus: SyncStatus? {
-        guard var whole = spaces.first?.status else { return nil }
-        for status in spaces.dropFirst().map(\.status) {
-            whole.ahead += status.ahead
-            whole.behind += status.behind
-        }
-        whole.lastSync = spaces.map(\.status).filter { $0.upstream != nil }.compactMap(\.lastSync).min()
-        return whole
     }
 
     // MARK: Joining and leaving
@@ -135,54 +78,37 @@ extension VaultModel {
             }
             Preferences.spaceLogins.append(login)
             try reopen()
-            let vault = try opened()
-            try await alone { try await Self.background { try vault.joinSpace(url: url, folder: folder) } }
+            try await joinSpace(at: url, as: folder)
         } catch {
             forget(login)
             throw error
         }
         Keychain.delete(.newSpaceKey)
-        await reload()
-        // Sends the key: the others see the request.
-        await synchronize()
     }
 
-    /// Takes a space off this iPhone, once its repository said it has
-    /// everything. `anyway` does not ask it: the repository is gone, or no
-    /// longer lets this person in.
-    func leaveSpace(_ folder: String, anyway: Bool) async throws {
-        let vault = try opened()
-        let login = login(of: folder)
-        try await alone {
-            try await Self.background {
-                anyway ? try vault.dropSpace(folder: folder) : try vault.leaveSpace(folder: folder)
-            }
-        }
+    /// Takes a space off this iPhone, and forgets how it was reached.
+    func takeOff(_ space: String, anyway: Bool) async throws {
+        let login = login(of: space)
+        try await leaveSpace(space, anyway: anyway)
         if let login { forget(login) }
-        await didChange()
     }
 
     private func forget(_ login: SpaceLogin) {
         Preferences.spaceLogins.removeAll { $0.id == login.id }
         login.forget()
-        try? reopen()
+        // Locked meanwhile: it opens with the logins left.
+        _ = try? reopen()
     }
 
     // MARK: Its people
 
     /// Keeps the key of someone, once its fingerprint was read aloud. Who
     /// asked to read the space then can: it is encrypted again for them.
-    /// Returns how many entries were.
-    func addPerson(_ offer: KeyOffer, to folder: String) async throws -> Int {
-        let vault = try opened()
+    func accept(_ offer: KeyOffer, in folder: String) async throws {
         let fingerprint = offer.key.fingerprint
-        let count = try await Self.background {
-            try vault.addPerson(folder: folder, data: offer.data, fingerprint: fingerprint)
-        }
+        _ = try await addPerson(to: folder, key: offer.data, fingerprint: fingerprint)
         // For the next launch: the keyring lives as long as the app.
         try Keychain.save(keyring.publicKeyText(fingerprint: fingerprint), as: .person(fingerprint))
-        await didChange()
-        return Int(count)
     }
 }
 

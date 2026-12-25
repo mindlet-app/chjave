@@ -1,12 +1,11 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
 /// The first launch, four steps. Each says what it does, why, and what
 /// never leaves the iPhone.
 struct SetupView: View {
     @State private var setup: SetupModel
 
-    init(vault: VaultModel) {
+    init(vault: PhoneVault) {
         _setup = State(initialValue: SetupModel(vault: vault))
     }
 

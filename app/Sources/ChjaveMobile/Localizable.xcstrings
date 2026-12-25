@@ -3659,6 +3659,36 @@
           }
         }
       }
+    },
+    "This entry has no username." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette entrée n’a pas d’identifiant."
+          }
+        }
+      }
+    },
+    "There is nothing to copy here." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il n’y a rien à copier ici."
+          }
+        }
+      }
+    },
+    "The repository does not answer. Check its address and your network." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dépôt ne répond pas. Vérifie son adresse et ton réseau."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

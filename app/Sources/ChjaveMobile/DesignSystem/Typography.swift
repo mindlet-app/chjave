@@ -43,17 +43,6 @@ struct SystemLabel: View {
     }
 }
 
-/// A 1 point line. `strong` uses the ink, otherwise the quiet hairline.
-struct Rule: View {
-    var strong = false
-
-    var body: some View {
-        Rectangle()
-            .fill(strong ? Color.ink : Color.hairline)
-            .frame(height: 1)
-    }
-}
-
 /// A small bordered word: 2FA.
 struct Tag: View {
     let text: LocalizedStringKey
@@ -67,24 +56,6 @@ struct Tag: View {
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
             .border(Color.hairline, width: 1)
-    }
-}
-
-/// An icon of the kit, tinted like text.
-struct Icon: View {
-    let image: ImageResource
-    var size: Double = 18
-
-    init(_ image: ImageResource, size: Double = 18) {
-        self.image = image
-        self.size = size
-    }
-
-    var body: some View {
-        Image(image)
-            .resizable()
-            .frame(width: size, height: size)
-            .accessibilityHidden(true)
     }
 }
 
