@@ -1,14 +1,14 @@
-# Checks the Rust side on every push: formatting, lints, tests.
+# Checks every change: the Rust side on Linux, then the apps on a Mac.
 #
-# It runs on Linux, where minutes are cheap. The command line supports Linux, and the
-# core has nothing specific to the Mac. The Mac app is not built here: it needs Xcode,
-# and Mac minutes cost ten times more on a private repository. Build it with
-# scripts/run-app.sh, and a release with scripts/release.sh.
+# The command line supports Linux, and most of the tests are there: they answer first.
+# The Mac builds the bridge, tests the Swift packages and compiles the three targets.
+# It signs nothing: a release is made with scripts/release.sh, on a Mac of Mindlet.
 name: CI
 
 on:
   push:
-    branches: [main]
+    # `ci/…` is a branch to try a change of this file on.
+    branches: [main, "ci/**"]
   pull_request:
 
 # A new push cancels the run of the previous one on the same branch.
@@ -49,3 +49,37 @@ jobs:
         run: cargo test --workspace --no-fail-fast
       - name: Browser extension
         run: node --test browser/tests/logic.test.mjs browser/tests/page.test.mjs
+
+  apps:
+    name: Mac and iPhone
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tools
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --target aarch64-apple-ios-sim
+          rustup default "$RUST_VERSION"
+          brew install --quiet gnupg xcodegen
+          xcodebuild -version
+      - uses: Swatinem/rust-cache@v2
+      - name: Bridge to Swift
+        run: ./scripts/build-core.sh --simulator
+      - name: Swift packages
+        run: |
+          for package in ChjaveCore ChjaveKit ChjaveAssistant ChjaveNotices; do
+            swift test --package-path "app/Packages/$package"
+          done
+      - name: Mac app
+        working-directory: app
+        run: |
+          xcodegen generate --quiet
+          xcodebuild -project Chjave.xcodeproj -scheme Chjave -configuration Debug \
+            -destination "platform=macOS,arch=arm64" -derivedDataPath build -quiet \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: iPhone app and AutoFill
+        working-directory: app
+        run: |
+          xcodebuild -project Chjave.xcodeproj -scheme ChjaveMobile -configuration Debug \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath build -quiet \
+            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
