@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// The first launch, four steps. Each says what it does, why, and what
-/// never leaves the iPhone.
+/// The first launch, four steps. Each says what to do, and no more.
 struct SetupView: View {
     @State private var setup: SetupModel
 
@@ -21,7 +20,7 @@ struct SetupView: View {
                     case .ready: ReadyStep(setup: setup)
                     }
                     if let failure = setup.failure {
-                        Notice(text: failure, kind: .danger)
+                        Notice(text: failure)
                     }
                 }
                 .padding(20)

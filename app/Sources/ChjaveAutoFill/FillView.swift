@@ -42,11 +42,11 @@ struct FillView: View {
         case (.opening, _):
             Color.paper
         case (.empty, _):
-            Refusal(title: "No vault yet", text: "Open Chjave once: it prepares the vault for AutoFill.")
+            Refusal(title: "No vault yet", text: "Open Chjave once.")
         case (_, .refused(.Insecure)):
-            Refusal(title: "This page is not encrypted", text: "What is typed on it can be read on the way. Chjave fills nothing here.")
+            Refusal(title: "This page is not encrypted", text: "Chjave fills nothing here.")
         case (_, .refused(.Malformed)):
-            Refusal(title: "Unknown page", text: "The address of this page cannot be read safely. Chjave fills nothing here.")
+            Refusal(title: "Unknown page", text: "Chjave fills nothing here.")
         default:
             if let entry = model.entry {
                 OneEntryView(model: model, path: entry)
@@ -59,7 +59,7 @@ struct FillView: View {
     private func question(about path: String) -> LocalizedStringKey {
         switch (model.page, model.asker) {
         case (.site, let host?):
-            "Nothing says which site \(path) is for. Make sure that \(host) is the right one. With an address in the entry, Chjave checks it for you."
+            "Nothing says which site \(path) is for. Make sure that \(host) is the right one."
         case (_, let name?):
             "\(name) names no site. Make sure that \(path) is for it."
         default:
@@ -97,7 +97,7 @@ private struct OfferList: View {
         List {
             if let failure = model.failure {
                 Section {
-                    Notice(text: failure, kind: .danger)
+                    Notice(text: failure)
                         .listRowInsets(EdgeInsets())
                     if !model.isOpen {
                         Button("Enter the passphrase") { model.askPassphrase() }
@@ -136,7 +136,7 @@ private struct OfferList: View {
                 OfferRow(offer: offer, model: model)
             }
             if model.offers.isEmpty {
-                Text("No entry is known for it. Search the vault.")
+                Text("No entry for this site.")
                     .font(.inter(16))
                     .foregroundStyle(.secondaryInk)
                     .listRowBackground(Color.clear)
@@ -233,7 +233,7 @@ private struct OneEntryView: View {
                     .padding(.top, 2)
             }
             Spacer()
-            if let failure = model.failure { Notice(text: failure, kind: .danger) }
+            if let failure = model.failure { Notice(text: failure) }
             Spacer()
             Button {
                 Task { await model.choose(path) }

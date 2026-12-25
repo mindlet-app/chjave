@@ -29,22 +29,17 @@ struct SpaceKeysSection: View {
         if let keys = vault.spaceKeys[space], keys.asks > 0 {
             Section {
                 if keys.yoursWaiting != nil {
-                    AlertRow(
-                        icon: .Icons.key, title: "You see the names, not the secrets yet.",
-                        detail: "Someone in the space has to check your key: call them."
-                    ) { question = .yours }
+                    AlertRow(icon: .Icons.key, title: "You see the names, not the secrets yet.") { question = .yours }
                 }
                 ForEach(keys.requests, id: \.key.fingerprint) { offer in
-                    AlertRow(
-                        icon: .Icons.key, title: "\(name(offer)) asks to read this space.",
-                        detail: "Check their key with them first."
-                    ) { question = .theirs(offer, isReader: false) }
+                    AlertRow(icon: .Icons.key, title: "\(name(offer)) asks to read this space.") {
+                        question = .theirs(offer, isReader: false)
+                    }
                 }
                 ForEach(keys.toCheck, id: \.key.fingerprint) { offer in
-                    AlertRow(
-                        icon: .Icons.key, title: "The key of \(name(offer)) is to be checked.",
-                        detail: "Once, with them. Then you can write here."
-                    ) { question = .theirs(offer, isReader: true) }
+                    AlertRow(icon: .Icons.key, title: "The key of \(name(offer)) is to be checked.") {
+                        question = .theirs(offer, isReader: true)
+                    }
                 }
             }
         }

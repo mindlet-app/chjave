@@ -329,36 +329,6 @@
         }
       }
     },
-    "A folder is a directory of your repository, created with its first entry." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un dossier est un répertoire de ton dépôt, créé avec sa première entrée."
-          }
-        }
-      }
-    },
-    "A folder is a directory of your repository. Its name is visible in Git; its content is encrypted." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un dossier est un répertoire de ton dépôt. Son nom se voit dans Git ; son contenu est chiffré."
-          }
-        }
-      }
-    },
-    "A key exported as .asc, received by AirDrop or in Files." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Une clé exportée en .asc, reçue par AirDrop ou dans Fichiers."
-          }
-        }
-      }
-    },
     "A token with read and write access" : {
       "localizations" : {
         "fr" : {
@@ -509,16 +479,6 @@
         }
       }
     },
-    "Both sides changed it before syncing. Nothing is lost: choose what stays, field by field. Both versions stay in the history." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les deux côtés l’ont modifiée avant de se synchroniser. Rien n’est perdu : choisis ce qui reste, champ par champ. Les deux versions restent dans l’historique."
-          }
-        }
-      }
-    },
     "Branch" : {
       "localizations" : {
         "fr" : {
@@ -545,6 +505,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Annuler"
+          }
+        }
+      }
+    },
+    "Camera, for the QR code of the site" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caméra, pour le QR code du site"
           }
         }
       }
@@ -605,16 +575,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vérifier la clé"
-          }
-        }
-      }
-    },
-    "Chjave reads the same Git repository as your Mac. Nothing else to install, no account to create." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chjave lit le même dépôt Git que ton Mac. Rien d’autre à installer, aucun compte à créer."
           }
         }
       }
@@ -809,16 +769,6 @@
         }
       }
     },
-    "Each save is a version, kept in the Git history. Open one to read it or bring its fields back." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chaque enregistrement est une version, gardée dans l’historique Git. Ouvres-en une pour la lire ou en reprendre des champs."
-          }
-        }
-      }
-    },
     "Edit" : {
       "localizations" : {
         "fr" : {
@@ -845,16 +795,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saisir la phrase de passe"
-          }
-        }
-      }
-    },
-    "Entries added on the Mac arrive at the next sync." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les entrées ajoutées sur le Mac arrivent à la prochaine synchro."
           }
         }
       }
@@ -1102,6 +1042,16 @@
         }
       }
     },
+    "More about: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus d’informations : %@"
+          }
+        }
+      }
+    },
     "Host" : {
       "localizations" : {
         "fr" : {
@@ -1132,16 +1082,6 @@
         }
       }
     },
-    "Imported, protected by its passphrase." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importée, protégée par sa phrase de passe."
-          }
-        }
-      }
-    },
     "In this folder" : {
       "localizations" : {
         "fr" : {
@@ -1152,12 +1092,12 @@
         }
       }
     },
-    "It disappears from this iPhone, then from your Mac and the other devices at the next sync. Its 2FA code goes with it: check that you have the recovery codes. It stays in the Git history." : {
+    "It disappears from all your devices, with its 2FA code. The Git history keeps it." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elle disparaît de cet iPhone, puis de ton Mac et des autres appareils à la prochaine synchro. Son code 2FA part avec elle : vérifie que tu as les codes de secours. Elle reste dans l’historique Git."
+            "value" : "Elle disparaît de tous tes appareils, avec son code 2FA. L’historique Git la garde."
           }
         }
       }
@@ -1525,16 +1465,6 @@
         }
       }
     },
-    "Off: the passphrase opens the vault." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Désactivé : la phrase de passe ouvre le coffre."
-          }
-        }
-      }
-    },
     "Offline" : {
       "localizations" : {
         "fr" : {
@@ -1545,12 +1475,22 @@
         }
       }
     },
-    "On the Mac: gpg --armor --export-secret-keys YOUR-KEY > key.asc, then AirDrop it. The passphrase is in neither the file nor the clipboard: without it, the key is useless. Chjave sends it nowhere: no server, no iCloud." : {
+    "Export it on the Mac, then send the file by AirDrop:" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sur le Mac : gpg --armor --export-secret-keys TA-CLÉ > key.asc, puis envoie-la par AirDrop. La phrase de passe n’est ni dans le fichier ni dans le presse-papiers : sans elle, la clé ne sert à rien. Chjave ne l’envoie nulle part : ni serveur, ni iCloud."
+            "value" : "Exporte-la sur le Mac, puis envoie le fichier par AirDrop :"
+          }
+        }
+      }
+    },
+    "gpg --armor --export-secret-keys YOUR-KEY > key.asc" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "gpg --armor --export-secret-keys TA-CLÉ > key.asc"
           }
         }
       }
@@ -1601,36 +1541,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouvrir ton coffre"
-          }
-        }
-      }
-    },
-    "Opens the vault." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvre le coffre."
-          }
-        }
-      }
-    },
-    "Or paste the text of the export, copied on the Mac." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ou colle le texte de l’export, copié sur le Mac."
-          }
-        }
-      }
-    },
-    "Otherwise, the passphrase each time." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sinon, la phrase de passe à chaque fois."
           }
         }
       }
@@ -1691,16 +1601,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mot de passe copié"
-          }
-        }
-      }
-    },
-    "Point at the QR code the site shows." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vise le QR code que montre le site."
           }
         }
       }
@@ -2054,16 +1954,6 @@
         }
       }
     },
-    "The fields ticked take their old value, as a new version. The current one stays in the history." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les champs cochés reprennent leur ancienne valeur, dans une nouvelle version. L’actuelle reste dans l’historique."
-          }
-        }
-      }
-    },
     "The key %@ cannot encrypt: it expired or was revoked." : {
       "localizations" : {
         "fr" : {
@@ -2094,12 +1984,12 @@
         }
       }
     },
-    "The name “%@” is visible in the Git repository. Everything else is encrypted." : {
+    "This name is visible in the Git repository." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le nom « %@ » se voit dans le dépôt Git. Tout le reste est chiffré."
+            "value" : "Ce nom se voit dans le dépôt Git."
           }
         }
       }
@@ -2130,26 +2020,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La même entrée a changé ici et ailleurs. Choisis ce qui reste depuis la liste des entrées."
-          }
-        }
-      }
-    },
-    "The same vault as on your Mac, up to date, readable even without network." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le même coffre que sur ton Mac, à jour, lisible même sans réseau."
-          }
-        }
-      }
-    },
-    "The site will ask for it" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le site va le demander"
           }
         }
       }
@@ -2354,32 +2224,12 @@
         }
       }
     },
-    "Type the key the site gives under its QR code, or paste the whole otpauth:// address." : {
+    "Type this code on the site, then save the entry." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tape la clé que le site donne sous son QR code, ou colle l’adresse otpauth:// entière."
-          }
-        }
-      }
-    },
-    "Type this code on the site to finish turning 2FA on. Then save the entry." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tape ce code sur le site pour finir d’activer la 2FA. Puis enregistre l’entrée."
-          }
-        }
-      }
-    },
-    "Type your passphrase once. The iPhone keeps it in its keychain, and only your face releases it." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saisis ta phrase de passe une seule fois. L’iPhone la garde dans son trousseau, et seul ton visage la libère."
+            "value" : "Tape ce code sur le site, puis enregistre l’entrée."
           }
         }
       }
@@ -2534,32 +2384,12 @@
         }
       }
     },
-    "What Chjave copies stays on this iPhone: it is never sent to your Mac by Universal Clipboard, and iOS empties it itself after the delay." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce que Chjave copie reste sur cet iPhone : jamais envoyé à ton Mac par le presse-papiers universel, et iOS le vide lui-même après le délai."
-          }
-        }
-      }
-    },
     "Where is your vault?" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Où est ton coffre ?"
-          }
-        }
-      }
-    },
-    "Without it, the entries stay unreadable. It travels as it is on your Mac: encrypted by its passphrase." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sans elle, les entrées restent illisibles. Elle voyage telle qu’elle est sur ton Mac : chiffrée par sa phrase de passe."
           }
         }
       }
@@ -2574,12 +2404,12 @@
         }
       }
     },
-    "Your key lives in two places" : {
+    "Keep an offline backup of your key." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ta clé vit à deux endroits"
+            "value" : "Garde une sauvegarde hors ligne de ta clé."
           }
         }
       }
@@ -2629,16 +2459,6 @@
     },
     "github" : {
       "shouldTranslate" : false
-    },
-    "Your Mac and this iPhone. Keep an offline backup all the same." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ton Mac et cet iPhone. Garde quand même une sauvegarde hors ligne."
-          }
-        }
-      }
     },
     "%@ already touches a shared space. One cannot hold another." : {
       "localizations" : {
@@ -2740,16 +2560,6 @@
         }
       }
     },
-    "%@ joined the space and asks to read it." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ a rejoint l’espace et demande à le lire."
-          }
-        }
-      }
-    },
     "%@ names no site. Make sure that %@ is for it." : {
       "localizations" : {
         "fr" : {
@@ -2760,32 +2570,12 @@
         }
       }
     },
-    "%@ reads this space already. With their key, you can write in it too: nothing is encrypted again." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ lit déjà cet espace. Avec sa clé, tu pourras aussi y écrire : rien n’est rechiffré."
-          }
-        }
-      }
-    },
     "2FA codes" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Codes 2FA"
-          }
-        }
-      }
-    },
-    "A message would prove nothing: only your voice does. Once they accept, sync: the space opens." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un message ne prouverait rien, ta voix si. Quand c’est accepté, synchronise : l’espace s’ouvre."
           }
         }
       }
@@ -2810,22 +2600,12 @@
         }
       }
     },
-    "Call them, or meet, and have them read these 40 characters from their own device. A message or an email proves nothing." : {
+    "Have them read you these 40 characters aloud, never in a message." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Appelle cette personne, ou vois-la, et fais-lui lire ces 40 caractères depuis son propre appareil. Un message ou un e-mail ne prouve rien."
-          }
-        }
-      }
-    },
-    "Check their key with them first." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vérifie d’abord sa clé avec cette personne."
+            "value" : "Fais-lui lire ces 40 caractères de vive voix, jamais par message."
           }
         }
       }
@@ -2920,22 +2700,12 @@
         }
       }
     },
-    "Give it to the person who shares the space: they add it to the repository as a deploy key, with write access. Each space has its own: GitHub takes a key on one repository only." : {
+    "Send it to whoever shares the space, to add to the repository with write access." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Donne-la à la personne qui partage l’espace : elle l’ajoute au dépôt comme clé de déploiement, avec le droit d’écrire. Chaque espace a la sienne : GitHub n’accepte une clé que sur un seul dépôt."
-          }
-        }
-      }
-    },
-    "In Safari and in apps, Chjave fills passwords and 2FA codes after Face ID. iOS is only told the names of your entries and their sites." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dans Safari et dans les apps, Chjave remplit les mots de passe et les codes 2FA après Face ID. iOS ne connaît que le nom de tes entrées et leur site."
+            "value" : "Envoie-la à qui partage l’espace, pour l’ajouter au dépôt avec l’accès en écriture."
           }
         }
       }
@@ -3110,12 +2880,12 @@
         }
       }
     },
-    "No entry is known for it. Search the vault." : {
+    "No entry for this site." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucune entrée connue pour ce site. Cherche dans le coffre."
+            "value" : "Aucune entrée pour ce site."
           }
         }
       }
@@ -3180,12 +2950,12 @@
         }
       }
     },
-    "Nothing says which site %@ is for. Make sure that %@ is the right one. With an address in the entry, Chjave checks it for you." : {
+    "Nothing says which site %@ is for. Make sure that %@ is the right one." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rien ne dit pour quel site est %1$@. Vérifie que %2$@ est le bon. Avec une adresse dans l’entrée, Chjave vérifie pour toi."
+            "value" : "Rien ne dit pour quel site est %1$@. Vérifie que %2$@ est le bon."
           }
         }
       }
@@ -3230,22 +3000,12 @@
         }
       }
     },
-    "Once, with them. Then you can write here." : {
+    "Open Chjave once." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une fois, avec cette personne. Ensuite, tu peux écrire ici."
-          }
-        }
-      }
-    },
-    "Open Chjave once: it prepares the vault for AutoFill." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvre Chjave une fois : il prépare le coffre pour le remplissage automatique."
+            "value" : "Ouvre Chjave une fois."
           }
         }
       }
@@ -3336,26 +3096,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quelqu’un de l’espace doit d’abord vérifier ta clé : appelle."
-          }
-        }
-      }
-    },
-    "Someone in the space has to check your key: call them." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quelqu’un de l’espace doit vérifier ta clé : appelle."
-          }
-        }
-      }
-    },
-    "Someone shares a folder with you. It comes into your vault beside your own folders, and stays separate from them." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quelqu’un partage un dossier avec toi. Il arrive dans ton coffre, à côté de tes dossiers, sans jamais s’y mélanger."
           }
         }
       }
@@ -3470,16 +3210,6 @@
         }
       }
     },
-    "The address of this page cannot be read safely. Chjave fills nothing here." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’adresse de cette page ne se lit pas de façon sûre. Chjave ne remplit rien ici."
-          }
-        }
-      }
-    },
     "The key of %@ is to be checked." : {
       "localizations" : {
         "fr" : {
@@ -3516,16 +3246,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "L’espace est là."
-          }
-        }
-      }
-    },
-    "The space leaves this iPhone. The repository and the others keep everything, and you can join again." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’espace quitte cet iPhone. Le dépôt et les autres gardent tout, et tu peux le rejoindre à nouveau."
           }
         }
       }
@@ -3610,12 +3330,12 @@
         }
       }
     },
-    "What is typed on it can be read on the way. Chjave fills nothing here." : {
+    "Chjave fills nothing here." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce qu’on y écrit peut être lu en chemin. Chjave ne remplit rien ici."
+            "value" : "Chjave ne remplit rien ici."
           }
         }
       }
@@ -3640,12 +3360,12 @@
         }
       }
     },
-    "Whoever reaches the repository sees the names of the entries. Only these people read what they hold." : {
+    "Whoever reaches the repository sees the names of the entries, not what they hold." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Qui accède au dépôt voit les noms des entrées. Seules ces personnes lisent leur contenu."
+            "value" : "Qui accède au dépôt voit les noms des entrées, pas leur contenu."
           }
         }
       }
@@ -3660,32 +3380,12 @@
         }
       }
     },
-    "You see the names, not the secrets yet. Your request waits in their Chjave: read them this fingerprint aloud, they compare it with what they see." : {
+    "Read them this fingerprint aloud, then sync." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tu vois les noms, pas encore les secrets. Ta demande attend dans son Chjave : lis-lui cette empreinte à voix haute, pour comparer avec ce qui s’y affiche."
-          }
-        }
-      }
-    },
-    "Your key was already in it: you can read everything it holds." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ta clé y était déjà : tu peux lire tout son contenu."
-          }
-        }
-      }
-    },
-    "Your public key goes in the space. Someone who is already in it checks it with you, then you can read." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ta clé publique part dans l’espace. Une personne qui y est déjà la vérifie avec toi, et tu peux lire."
+            "value" : "Lis-lui cette empreinte à voix haute, puis synchronise."
           }
         }
       }

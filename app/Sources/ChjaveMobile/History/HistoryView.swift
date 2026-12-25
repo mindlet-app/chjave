@@ -22,14 +22,6 @@ struct HistoryView: View {
                     }
                     .listRowBackground(Color.paper)
                 }
-                if !versions.isEmpty {
-                    Text("Each save is a version, kept in the Git history. Open one to read it or bring its fields back.")
-                        .font(.inter(14, relativeTo: .footnote))
-                        .foregroundStyle(.secondaryInk)
-                        .padding(.top, 12)
-                        .listRowBackground(Color.paper)
-                        .listRowSeparator(.hidden)
-                }
             } header: {
                 HStack {
                     SystemLabel("Versions")

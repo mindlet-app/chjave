@@ -28,8 +28,6 @@ struct AutoFillSection: View {
             }
         } header: {
             SystemLabel("AutoFill")
-        } footer: {
-            Text("In Safari and in apps, Chjave fills passwords and 2FA codes after Face ID. iOS is only told the names of your entries and their sites.")
         }
         // Back from the settings of iOS as well.
         .task(id: scenePhase) {

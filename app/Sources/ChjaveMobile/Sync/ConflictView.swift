@@ -50,13 +50,9 @@ struct ConflictView: View {
                     Text(title(model))
                         .font(.inter(24, weight: .semibold, relativeTo: .title2))
                         .foregroundStyle(.ink)
-                    Text("Both sides changed it before syncing. Nothing is lost: choose what stays, field by field. Both versions stay in the history.")
-                        .font(.inter(16))
-                        .foregroundStyle(.secondaryInk)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if let failure = model.failure {
-                    Notice(text: failure, kind: .danger)
+                    Notice(text: failure)
                 }
                 ForEach(model.draft.items) { item in
                     VStack(alignment: .leading, spacing: 12) {

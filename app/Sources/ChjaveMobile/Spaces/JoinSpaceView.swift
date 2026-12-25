@@ -46,10 +46,7 @@ struct JoinSpaceView: View {
 
     @ViewBuilder
     private var form: some View {
-        StepTitle(
-            title: "Which space do you join?",
-            text: "Someone shares a folder with you. It comes into your vault beside your own folders, and stays separate from them."
-        )
+        StepTitle(title: "Which space do you join?")
         SetupField(label: "Address of the repository", prompt: "git@github.com:team/pass-team.git", text: $join.address)
             .keyboardType(.URL)
         if join.isHTTPS {
@@ -60,16 +57,15 @@ struct JoinSpaceView: View {
                 title: "SSH key for this space",
                 key: key.publicKey,
                 fingerprint: key.fingerprint,
-                text: join.hadSSHKey ? nil : "Give it to the person who shares the space: they add it to the repository as a deploy key, with write access. Each space has its own: GitHub takes a key on one repository only."
+                text: join.hadSSHKey ? nil : "Send it to whoever shares the space, to add to the repository with write access."
             )
         }
         SetupField(label: "Its name here", prompt: "team", text: Binding { join.name } set: { join.nameFolder($0) })
         if let problem = join.problem {
-            Notice(text: words(for: problem), kind: .danger)
+            Notice(text: words(for: problem))
         }
-        Notice(text: String(localized: "Your public key goes in the space. Someone who is already in it checks it with you, then you can read."))
         if let failure = join.failure {
-            Notice(text: failure, kind: .danger)
+            Notice(text: failure)
         }
         Button {
             Task { await join.confirm() }
@@ -95,13 +91,10 @@ struct JoinSpaceView: View {
         if let key = vault.waitingKey(in: folder) {
             WaitingView(key: key)
         } else {
-            StepTitle(
-                title: "The space is here.",
-                text: "Your key was already in it: you can read everything it holds."
-            )
+            StepTitle(title: "The space is here.")
         }
         if let failure = vault.activity(of: folder).failure {
-            Notice(text: String(localized: "Your request did not leave this iPhone yet.") + " " + failure, kind: .danger)
+            Notice(text: String(localized: "Your request did not leave this iPhone yet.") + " " + failure)
         }
         Button("Done") { dismiss() }
             .buttonStyle(.chjave)
@@ -116,13 +109,9 @@ struct WaitingView: View {
     var body: some View {
         StepTitle(
             title: "Now, call someone who is in the space.",
-            text: "You see the names, not the secrets yet. Your request waits in their Chjave: read them this fingerprint aloud, they compare it with what they see."
+            text: "Read them this fingerprint aloud, then sync."
         )
         FingerprintBox(title: "Fingerprint of your key", lines: key.spoken)
-        Text("A message would prove nothing: only your voice does. Once they accept, sync: the space opens.")
-            .font(.inter(15))
-            .foregroundStyle(.secondaryInk)
-            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

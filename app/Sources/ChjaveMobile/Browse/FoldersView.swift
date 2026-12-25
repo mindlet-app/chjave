@@ -52,13 +52,6 @@ struct FoldersView: View {
                 }
                 .buttonStyle(.plain)
                 .listRowBackground(Color.paper)
-            } footer: {
-                Text("A folder is a directory of your repository. Its name is visible in Git; its content is encrypted.")
-                    .font(.inter(14, relativeTo: .footnote))
-                    .foregroundStyle(.secondaryInk)
-                    .padding(.top, 12)
-                    .listRowBackground(Color.paper)
-                    .listRowSeparator(.hidden)
             }
         }
         .listStyle(.plain)

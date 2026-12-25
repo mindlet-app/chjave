@@ -1,11 +1,12 @@
 import SwiftUI
 
 /// A line of a list that asks for something, and opens what settles it: a
-/// colour on its edge, what happens, what to do.
+/// colour on its edge, what happens, and what to do when it does not go
+/// without saying.
 struct AlertRow: View {
     let icon: ImageResource
     let title: LocalizedStringKey
-    let detail: LocalizedStringKey
+    var detail: LocalizedStringKey?
     var iconColor: Color = .ink
     var edge: Color = .warning
     let action: () -> Void
@@ -19,9 +20,11 @@ struct AlertRow: View {
                     Text(title)
                         .font(.inter(16, weight: .semibold))
                         .foregroundStyle(.ink)
-                    Text(detail)
-                        .font(.inter(14))
-                        .foregroundStyle(.secondaryInk)
+                    if let detail {
+                        Text(detail)
+                            .font(.inter(14))
+                            .foregroundStyle(.secondaryInk)
+                    }
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 8)

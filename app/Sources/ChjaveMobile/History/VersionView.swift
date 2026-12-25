@@ -129,10 +129,6 @@ struct RestoreSheet: View {
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 16) {
-                Text("The fields ticked take their old value, as a new version. The current one stays in the history.")
-                    .font(.inter(16))
-                    .foregroundStyle(.secondaryInk)
-                    .fixedSize(horizontal: false, vertical: true)
                 VStack(spacing: 0) {
                     ForEach(fields) { field in
                         Toggle(isOn: $chosen[ticks: field]) {
@@ -151,7 +147,7 @@ struct RestoreSheet: View {
                     }
                 }
                 if let failure = work.failure {
-                    Notice(text: failure, kind: .danger)
+                    Notice(text: failure)
                 }
                 Spacer()
                 Button {

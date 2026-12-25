@@ -1,37 +1,29 @@
 import ChjaveKit
 import SwiftUI
 
-/// Ready: what was just done, with its figures. The last line says that the
-/// key now lives in two places.
+/// Ready: what was just done, with its figures, and the one thing left to do.
 struct ReadyStep: View {
     let setup: SetupModel
 
     var body: some View {
-        StepTitle(
-            title: "Everything is here.",
-            text: "The same vault as on your Mac, up to date, readable even without network."
-        )
+        StepTitle(title: "Everything is here.")
         VStack(spacing: 0) {
             Rule(strong: true)
             line(done: true, title: "Repository fetched", detail: "\(setup.entryCount) entries, \(setup.folderCount) folders.")
             if let key = setup.key {
-                line(done: true, title: "Key \(key.shortId)", detail: "Imported, protected by its passphrase.")
+                line(done: true, title: "Key \(key.shortId)")
             }
-            line(
-                done: setup.faceIDSaved,
-                title: "Face ID",
-                detail: setup.faceIDSaved ? "Opens the vault." : "Off: the passphrase opens the vault."
-            )
-            line(done: false, title: "Your key lives in two places", detail: "Your Mac and this iPhone. Keep an offline backup all the same.")
+            if setup.faceIDSaved { line(done: true, title: "Face ID") }
+            line(done: false, title: "Keep an offline backup of your key.")
         }
         Button("Open the vault", action: setup.finish)
             .buttonStyle(.chjave)
     }
 
-    private func line(done: Bool, title: LocalizedStringKey, detail: LocalizedStringKey) -> some View {
+    private func line(done: Bool, title: LocalizedStringKey, detail: LocalizedStringKey? = nil) -> some View {
         VStack(spacing: 0) {
             HStack(alignment: .top, spacing: 12) {
-                Icon(done ? .Icons.check : .Icons.info, size: 16)
+                Icon(done ? .Icons.check : .Icons.warn, size: 16)
                     .foregroundStyle(done ? Color.onHighlight : .ink)
                     .frame(width: 22, height: 22)
                     .background(done ? Color.highlight : .clear)
@@ -40,9 +32,11 @@ struct ReadyStep: View {
                     Text(title)
                         .font(.inter(17))
                         .foregroundStyle(.ink)
-                    Text(detail)
-                        .font(.inter(15))
-                        .foregroundStyle(.secondaryInk)
+                    if let detail {
+                        Text(detail)
+                            .font(.inter(15))
+                            .foregroundStyle(.secondaryInk)
+                    }
                 }
                 Spacer(minLength: 0)
             }

@@ -14,6 +14,11 @@ follow [Semantic Versioning](https://semver.org).
   SSH key or token, for the next setup: nothing to add again on GitHub, for the store or
   for its spaces.
 
+### Changed
+
+- **The iPhone app says less.** The sentences under the fields and the titles are gone, those
+  that prevent a loss are shorter, and three explanations wait behind an « i ».
+
 ### Fixed
 
 - **On the iPhone, the question before erasing the vault or leaving a space** opens from the

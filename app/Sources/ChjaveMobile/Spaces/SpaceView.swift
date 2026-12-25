@@ -35,9 +35,13 @@ struct SpaceView: View {
                         }
                     }
                 } header: {
-                    SystemLabel("Who can read it")
-                } footer: {
-                    Text("Whoever reaches the repository sees the names of the entries. Only these people read what they hold.")
+                    HStack(spacing: 6) {
+                        SystemLabel("Who can read it")
+                        InfoButton(
+                            subject: "Who can read it",
+                            text: "Whoever reaches the repository sees the names of the entries, not what they hold."
+                        )
+                    }
                 }
 
                 Section {
@@ -90,8 +94,6 @@ struct SpaceView: View {
                             Text("Its \(vault.entryCount(in: space)) entries leave this iPhone. The others keep them.")
                         }
                     }
-                } footer: {
-                    Text("The space leaves this iPhone. The repository and the others keep everything, and you can join again.")
                 }
             }
             .font(.inter(17))

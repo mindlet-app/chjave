@@ -75,7 +75,7 @@ struct EntryListView: View {
         .background(Color.paper)
         .overlay {
             if vault.entries.isEmpty, vault.syncActivity != .syncing {
-                ContentUnavailableView("No entries yet", image: "Icons/folder", description: Text("Entries added on the Mac arrive at the next sync."))
+                ContentUnavailableView("No entries yet", image: "Icons/folder")
             } else if hits.isEmpty, isSearching {
                 ContentUnavailableView.search(text: query)
             }

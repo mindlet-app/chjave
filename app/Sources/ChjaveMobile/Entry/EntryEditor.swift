@@ -71,7 +71,6 @@ struct EntryEditor: View {
                             .focused($focus, equals: .notes)
                             .padding(.vertical, 12)
                     }
-                    Notice(text: String(localized: "The name “\(draft.isNamed ? draft.path : "…")” is visible in the Git repository. Everything else is encrypted."))
                     if case .edit(let path, _) = mode {
                         Button(role: .destructive) {
                             isConfirmingDelete = true
@@ -93,7 +92,7 @@ struct EntryEditor: View {
                                 Task { await delete(path) }
                             }
                         } message: {
-                            Text("It disappears from this iPhone, then from your Mac and the other devices at the next sync. Its 2FA code goes with it: check that you have the recovery codes. It stays in the Git history.")
+                            Text("It disappears from all your devices, with its 2FA code. The Git history keeps it.")
                         }
                     }
                 }
@@ -136,8 +135,6 @@ struct EntryEditor: View {
                     .autocorrectionDisabled()
                 Button("Cancel", role: .cancel) {}
                 Button("OK") { draft.folder = newFolder }
-            } message: {
-                Text("A folder is a directory of your repository, created with its first entry.")
             }
             .failureAlert("Not saved", saving)
             .interactiveDismissDisabled(draft != original)
@@ -187,7 +184,7 @@ struct EntryEditor: View {
                 .accessibilityValue(Text(verbatim: draft.folder))
             }
             .frame(maxWidth: 150)
-            EditBox(label: "Name", isFocused: focus == .name) {
+            EditBox(label: "Name", isFocused: focus == .name, info: "This name is visible in the Git repository.") {
                 TextField("github", text: $draft.name)
                     .focused($focus, equals: .name)
                     .submitLabel(.next)

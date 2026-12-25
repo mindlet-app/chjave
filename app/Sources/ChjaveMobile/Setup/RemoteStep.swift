@@ -6,10 +6,7 @@ struct RemoteStep: View {
     @Bindable var setup: SetupModel
 
     var body: some View {
-        StepTitle(
-            title: "Where is your vault?",
-            text: "Chjave reads the same Git repository as your Mac. Nothing else to install, no account to create."
-        )
+        StepTitle(title: "Where is your vault?")
         AddressField(setup: setup)
         if setup.isHTTPS {
             SetupField(label: "Login", prompt: "Your login on the host", text: $setup.httpsUser)

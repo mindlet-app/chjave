@@ -7,10 +7,7 @@ struct UnlockStep: View {
     @Bindable var setup: SetupModel
 
     var body: some View {
-        StepTitle(
-            title: "Open with Face ID.",
-            text: "Type your passphrase once. The iPhone keeps it in its keychain, and only your face releases it."
-        )
+        StepTitle(title: "Open with Face ID.")
         SetupField(label: "Passphrase of the key", prompt: "Passphrase", text: $setup.passphrase, secure: true)
             .submitLabel(.go)
             .onSubmit { Task { await setup.unlock() } }
@@ -29,14 +26,9 @@ struct UnlockStep: View {
             }
         }
         Toggle(isOn: $setup.useFaceID) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Unlock with Face ID")
-                    .font(.inter(17))
-                    .foregroundStyle(.ink)
-                Text("Otherwise, the passphrase each time.")
-                    .font(.inter(15))
-                    .foregroundStyle(.secondaryInk)
-            }
+            Text("Unlock with Face ID")
+                .font(.inter(17))
+                .foregroundStyle(.ink)
         }
         .tint(.highlight)
         Button {

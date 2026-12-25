@@ -23,20 +23,9 @@ struct CheckKeyView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Is this really the key of \(name)?")
-                            .font(.inter(28, relativeTo: .largeTitle))
-                            .foregroundStyle(.ink)
-                            .accessibilityAddTraits(.isHeader)
-                        Text(isReader
-                            ? "\(name) reads this space already. With their key, you can write in it too: nothing is encrypted again."
-                            : "\(name) joined the space and asks to read it.")
-                            .font(.inter(16))
-                            .foregroundStyle(.secondaryInk)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                    StepTitle(title: "Is this really the key of \(name)?")
                     FingerprintBox(title: "Fingerprint of their key", lines: offer.key.spoken)
-                    Text("Call them, or meet, and have them read these 40 characters from their own device. A message or an email proves nothing.")
+                    Text("Have them read you these 40 characters aloud, never in a message.")
                         .font(.inter(16))
                         .foregroundStyle(.ink)
                         .fixedSize(horizontal: false, vertical: true)
@@ -48,7 +37,7 @@ struct CheckKeyView: View {
                     .tint(.highlight)
                     .disabled(work.isRunning)
                     if let failure = work.failure {
-                        Notice(text: failure, kind: .danger)
+                        Notice(text: failure)
                     }
                     Button {
                         Task { await accept() }

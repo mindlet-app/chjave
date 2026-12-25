@@ -60,15 +60,8 @@ struct OtpSheet: View {
             QRScanner { payload in
                 take(payload)
             }
-            .overlay(alignment: .bottom) {
-                Text("Point at the QR code the site shows.")
-                    .font(.inter(15))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(.black.opacity(0.55))
-                    .padding(.bottom, 20)
-            }
+            .accessibilityElement()
+            .accessibilityLabel(Text("Camera, for the QR code of the site"))
             .ignoresSafeArea(edges: .horizontal)
             others
         }
@@ -77,14 +70,10 @@ struct OtpSheet: View {
     private var typing: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("Type the key the site gives under its QR code, or paste the whole otpauth:// address.")
-                    .font(.inter(16))
-                    .foregroundStyle(.secondaryInk)
-                    .fixedSize(horizontal: false, vertical: true)
                 SetupField(label: "Key", prompt: "JBSW Y3DP EHPK 3PXP", text: $typedKey)
                 SetupField(label: "Site", prompt: "GitHub", text: $issuer)
                 if let failure {
-                    Notice(text: failure, kind: .danger)
+                    Notice(text: failure)
                 }
                 Button("Check the key") {
                     take(typedKey, issuer: issuer)
@@ -134,19 +123,15 @@ struct OtpSheet: View {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let code = OtpCode.from(uri, at: context.date) ?? first
                 VStack(alignment: .leading, spacing: 8) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(verbatim: code.spaced)
-                            .font(.mono(34, weight: .regular, relativeTo: .largeTitle))
-                            .monospacedDigit()
-                            .contentTransition(.numericText())
-                        Spacer()
-                        SystemLabel("The site will ask for it")
-                    }
+                    Text(verbatim: code.spaced)
+                        .font(.mono(34, weight: .regular, relativeTo: .largeTitle))
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
                     ProgressBar(fraction: Double(code.remaining) / Double(max(code.period, 1)))
                     SystemLabel(verbatim: "TOTP · \(code.code.count) · \(code.period) s")
                 }
             }
-            Text("Type this code on the site to finish turning 2FA on. Then save the entry.")
+            Text("Type this code on the site, then save the entry.")
                 .font(.inter(15))
                 .foregroundStyle(.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)

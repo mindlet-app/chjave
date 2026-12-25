@@ -43,8 +43,6 @@ struct SettingsView: View {
                 }
             } header: {
                 SystemLabel("Clipboard")
-            } footer: {
-                Text("What Chjave copies stays on this iPhone: it is never sent to your Mac by Universal Clipboard, and iOS empties it itself after the delay.")
             }
 
             Section {
