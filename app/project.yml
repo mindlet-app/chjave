@@ -115,6 +115,10 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.mindlet.chjave
         PRODUCT_NAME: Chjave
+        # The iPhone's own build number, apart from the Mac's above, which
+        # Sparkle compares: it goes up by one at each upload to App Store Connect.
+        # AutoFill, inside the app, must have the same.
+        CURRENT_PROJECT_VERSION: "1"
         # What it shares with AutoFill. docs/ios.md says what to register.
         CODE_SIGN_ENTITLEMENTS: Sources/ChjaveMobile/ChjaveMobile.entitlements
         TARGETED_DEVICE_FAMILY: "1"
@@ -160,6 +164,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.mindlet.chjave.autofill
         PRODUCT_NAME: ChjaveAutoFill
+        # The same as the app that holds it.
+        CURRENT_PROJECT_VERSION: "1"
         CODE_SIGN_ENTITLEMENTS: Sources/ChjaveAutoFill/ChjaveAutoFill.entitlements
         TARGETED_DEVICE_FAMILY: "1"
         APPLICATION_EXTENSION_API_ONLY: YES
