@@ -6,6 +6,11 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Changed
+
+- **The sources moved** to `github.com/mindlet-org/chjave`. The previous address leads there,
+  so a Chjave already installed keeps finding its updates.
+
 ## [0.5.0] - 2026-12-24
 
 Passwords for a team: a folder shared in a repository of its own, files kept with an entry,

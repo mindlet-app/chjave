@@ -25,7 +25,7 @@ final class SettingsWindowModel {
     }
 
     /// Where the code is published.
-    static let sourceAddress = URL(string: "https://github.com/mindlet-app/chjave")!
+    static let sourceAddress = URL(string: "https://github.com/mindlet-org/chjave")!
 
     let services: Services
     /// What the first launch knows: the keys of this Mac, the last backup.

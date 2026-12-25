@@ -48,7 +48,7 @@ def main() -> int:
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
     <title>Chjave</title>
-    <link>https://github.com/mindlet-app/chjave</link>
+    <link>https://github.com/mindlet-org/chjave</link>
     <language>en</language>
     <item>
       <title>{escape("Chjave " + version)}</title>

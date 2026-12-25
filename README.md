@@ -188,7 +188,7 @@ asks for the passphrase.
 ## Install
 
 Download `Chjave-<version>.dmg` from the
-[latest release](https://github.com/mindlet-app/chjave/releases/latest), open it, and drag
+[latest release](https://github.com/mindlet-org/chjave/releases/latest), open it, and drag
 Chjave into Applications. It is signed by Mindlet and notarized by Apple.
 
 To build it yourself instead:

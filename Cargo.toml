@@ -8,4 +8,4 @@ default-members = ["crates/chjave-core", "crates/chjave-cli"]
 [workspace.package]
 # Free software: whoever shares Chjave, changed or not, shares it under the same terms.
 license = "GPL-3.0-or-later"
-repository = "https://github.com/mindlet-app/chjave"
+repository = "https://github.com/mindlet-org/chjave"

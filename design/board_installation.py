@@ -60,7 +60,7 @@ def heading(ink, quiet):
 
 def footer(color):
     return h([lab("mindlet · logiciel libre, gnu gpl 3", color=color, size=9.5), grow(),
-              lab("github.com/mindlet-app/chjave", color=color, size=9.5)], w=W - 80, align="center")
+              lab("github.com/mindlet-org/chjave", color=color, size=9.5)], w=W - 80, align="center")
 
 
 def squares(color, faded):

@@ -20,7 +20,7 @@ settings:
     CURRENT_PROJECT_VERSION: "6"
     # Where the app looks for a new version: the appcast attached to the latest
     # release on GitHub. scripts/publish.sh writes it.
-    CHJAVE_FEED_URL: https://github.com/mindlet-app/chjave/releases/latest/download/appcast.xml
+    CHJAVE_FEED_URL: https://github.com/mindlet-org/chjave/releases/latest/download/appcast.xml
     # The public half of the EdDSA key that signs each update. The private half
     # stays in the keychain of the Mac that publishes (Sparkle's generate_keys).
     CHJAVE_UPDATE_KEY: "nYM7eEgcDCnFo/v/mcyn/q/qr2ANqYhH7ttMy/t/G1g="

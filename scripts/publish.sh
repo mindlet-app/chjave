@@ -25,7 +25,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP="$ROOT/app/build-release/Build/Products/Release/Chjave.app"
 BIN="$ROOT/app/build-release/SourcePackages/artifacts/sparkle/Sparkle/bin"
 DIST="$ROOT/dist"
-REPO="mindlet-app/chjave"
+REPO="mindlet-org/chjave"
 
 fail() {
     echo "$1" >&2
