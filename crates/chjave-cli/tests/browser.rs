@@ -1,86 +1,40 @@
 //! `chjave` as a browser starts it, on a throwaway store.
 //!
-//! Like the tests of `cli.rs`: a temporary folder with its own key, store
-//! and home, and an environment that knows nothing else. The tests need
-//! `gpg`; without it they say so and pass.
+//! The world of these tests is in `common`. They need `gpg` and `git`;
+//! without them they say so and pass.
+
+mod common;
 
 use std::fs;
-use std::io::Write;
 #[cfg(target_os = "macos")]
 use std::path::Path;
 use std::path::PathBuf;
-use std::process::{Command, Output, Stdio};
+use std::process::{Command, Output};
 
+use common::{Sandbox, finish, text};
 use serde_json::{Value, json};
 
 const CALLER: &str = "chrome-extension://niekkmbbhhipcjobfahcnhfgngnclook/";
 const PASSWORD: &str = "correct horse battery";
 const OTP_SECRET: &str = "JBSWY3DPEHPK3PXP";
 
-struct Sandbox {
-    folder: tempfile::TempDir,
-}
-
 impl Sandbox {
-    fn new() -> Option<Self> {
-        let gpg = Command::new("gpg").arg("--version").output();
-        if gpg.is_err() {
-            eprintln!("skipped: gpg is needed");
-            return None;
-        }
-        let sandbox = Self {
-            folder: tempfile::tempdir().unwrap(),
-        };
-        let gnupg = sandbox.path("gnupg");
-        fs::create_dir_all(&gnupg).unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(&gnupg, fs::Permissions::from_mode(0o700)).unwrap();
-        }
-        let made = sandbox
-            .isolated("gpg")
-            .args(["--batch", "--pinentry-mode", "loopback", "--passphrase", ""])
-            .args(["--quick-generate-key", "Ada Example <ada@example.com>"])
-            .args(["default", "default", "never"])
-            .stdin(Stdio::null())
-            .output()
-            .unwrap();
-        assert!(made.status.success(), "{}", text(&made.stderr));
-        let init = sandbox.chjave(&["init", "--no-git"], "");
+    fn with_store() -> Option<Self> {
+        let sandbox = Self::new()?;
+        let init = sandbox.run(&["init", "--no-git"]);
         assert!(init.status.success(), "{}", text(&init.stderr));
         Some(sandbox)
     }
 
-    fn path(&self, name: &str) -> PathBuf {
-        self.folder.path().join(name)
-    }
-
-    fn isolated(&self, program: &str) -> Command {
-        let mut command = Command::new(program);
-        command
-            .env_clear()
-            .env("PATH", std::env::var_os("PATH").unwrap_or_default())
-            .env("HOME", self.folder.path())
-            .env("PASSWORD_STORE_DIR", self.path("store"))
-            .env("GNUPGHOME", self.path("gnupg"))
-            .env("CHJAVE_DATA_DIR", self.path("data"))
-            .env("CHJAVE_CLIPBOARD_FILE", self.path("clipboard"))
-            .env("GIT_CONFIG_GLOBAL", "/dev/null")
-            .env("LC_ALL", "en_US.UTF-8");
-        command
-    }
-
-    fn chjave(&self, arguments: &[&str], input: &str) -> Output {
-        let mut command = self.isolated(env!("CARGO_BIN_EXE_chjave"));
-        run(command.args(arguments), input.as_bytes())
+    fn run(&self, arguments: &[&str]) -> Output {
+        finish(self.chjave().args(arguments), None)
     }
 
     /// Writes an entry as a person would have it, lines and all.
     fn add(&self, path: &str, text: &str) {
         let file = self.path("entry.txt");
         fs::write(&file, text).unwrap();
-        let added = self.chjave(&["add", path, "--from-file", file.to_str().unwrap()], "");
+        let added = self.run(&["add", path, "--from-file", file.to_str().unwrap()]);
         assert!(added.status.success(), "{}", self::text(&added.stderr));
         fs::remove_file(file).unwrap();
         // Learned while adding: these tests start from a Mac that knows
@@ -89,14 +43,12 @@ impl Sandbox {
     }
 
     fn ask(&self, question: Value) -> Value {
-        self.ask_with(&mut self.isolated(env!("CARGO_BIN_EXE_chjave")), question)
+        self.ask_with(&mut self.chjave(), question)
     }
 
     fn ask_with(&self, command: &mut Command, question: Value) -> Value {
-        let output = run(
-            command.arg(CALLER),
-            &framed(question.to_string().as_bytes()),
-        );
+        let question = framed(question.to_string().as_bytes());
+        let output = finish(command.arg(CALLER), Some(&question));
         assert!(output.status.success());
         assert_eq!(text(&output.stderr), "", "a browser may keep it in a log");
         let (length, message) = output.stdout.split_at(4);
@@ -108,37 +60,10 @@ impl Sandbox {
     }
 }
 
-impl Drop for Sandbox {
-    fn drop(&mut self) {
-        let _ = Command::new("gpgconf")
-            .arg("--homedir")
-            .arg(self.path("gnupg"))
-            .args(["--kill", "all"])
-            .stderr(Stdio::null())
-            .status();
-    }
-}
-
-fn text(bytes: &[u8]) -> String {
-    String::from_utf8_lossy(bytes).into_owned()
-}
-
 fn framed(message: &[u8]) -> Vec<u8> {
     let mut bytes = (message.len() as u32).to_ne_bytes().to_vec();
     bytes.extend(message);
     bytes
-}
-
-fn run(command: &mut Command, input: &[u8]) -> Output {
-    let mut child = command
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    // A program that refuses to read closes its side: not our concern.
-    let _ = child.stdin.take().unwrap().write_all(input);
-    child.wait_with_output().unwrap()
 }
 
 fn fill(origin: &str, path: &str, fields: &[&str]) -> Value {
@@ -151,7 +76,7 @@ fn no(error: &str) -> Value {
 
 #[test]
 fn a_page_gets_its_own_entry_and_no_other() {
-    let Some(sandbox) = Sandbox::new() else {
+    let Some(sandbox) = Sandbox::with_store() else {
         return;
     };
     sandbox.add(
@@ -255,7 +180,7 @@ fn a_page_gets_its_own_entry_and_no_other() {
 
 #[test]
 fn a_search_finds_names_of_any_site_without_decrypting() {
-    let Some(sandbox) = Sandbox::new() else {
+    let Some(sandbox) = Sandbox::with_store() else {
         return;
     };
     sandbox.add("perso/github.com", "pw\n");
@@ -277,14 +202,14 @@ fn a_search_finds_names_of_any_site_without_decrypting() {
 /// No key and no store are needed here: the message is refused before.
 fn alone(caller: &str, input: &[u8]) -> Output {
     let home = tempfile::tempdir().unwrap();
-    run(
+    finish(
         Command::new(env!("CARGO_BIN_EXE_chjave"))
             .env_clear()
             .env("HOME", home.path())
             .env("PASSWORD_STORE_DIR", home.path().join("none"))
             .env("CHJAVE_DATA_DIR", home.path().join("data"))
             .arg(caller),
-        input,
+        Some(input),
     )
 }
 
@@ -327,15 +252,15 @@ fn a_broken_message_gets_a_short_no() {
 /// `chjave browser …` in a home that only holds what the test put there.
 #[cfg(target_os = "macos")]
 fn browser(home: &Path, arguments: &[&str]) -> (i32, String) {
-    let output = Command::new(env!("CARGO_BIN_EXE_chjave"))
-        .env_clear()
-        .env("HOME", home)
-        .env("LC_ALL", "en_US.UTF-8")
-        .arg("browser")
-        .args(arguments)
-        .stdin(Stdio::null())
-        .output()
-        .unwrap();
+    let output = finish(
+        Command::new(env!("CARGO_BIN_EXE_chjave"))
+            .env_clear()
+            .env("HOME", home)
+            .env("LC_ALL", "en_US.UTF-8")
+            .arg("browser")
+            .args(arguments),
+        None,
+    );
     (output.status.code().unwrap(), text(&output.stdout))
 }
 

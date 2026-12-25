@@ -295,7 +295,7 @@ fn share_exports_your_public_key_even_without_a_store() {
     assert_eq!(fs::read_to_string(&file).unwrap(), text);
 
     // Two keys: it asks which one, then takes the one named.
-    sandbox.make_key(&sandbox.path("gnupg"), "Ada Work <work@example.com>");
+    sandbox.make_key("gnupg", "Ada Work <work@example.com>");
     let other = sandbox.path("work.asc");
     let other = other.to_str().unwrap();
     let unsure = sandbox.run(&["share", "--export-key", other]);

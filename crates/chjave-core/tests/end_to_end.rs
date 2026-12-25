@@ -5,10 +5,11 @@
 //! There is one test on purpose: it sets environment variables, which are
 //! shared by the whole process, so nothing else may run beside it.
 
-use std::env;
+mod common;
+
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::path::Path;
+use std::process::Command;
 
 use chjave_core::Error;
 use chjave_core::audit;
@@ -21,106 +22,20 @@ use chjave_core::otp::Totp;
 use chjave_core::secret::Secret;
 use chjave_core::share;
 use chjave_core::store::Store;
-
-/// A throwaway GnuPG home. Stops its agent when dropped.
-struct GpgHome(PathBuf);
-
-impl GpgHome {
-    fn new(folder: &Path) -> Self {
-        fs::create_dir_all(folder).unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(folder, fs::Permissions::from_mode(0o700)).unwrap();
-        }
-        Self(folder.to_path_buf())
-    }
-
-    /// Makes a key pair without a passphrase and returns its fingerprint.
-    fn make_key(&self, user_id: &str) -> String {
-        run(Command::new("gpg").args([
-            "--batch",
-            "--pinentry-mode",
-            "loopback",
-            "--passphrase",
-            "",
-            "--quick-generate-key",
-            user_id,
-            "default",
-            "default",
-            "never",
-        ]));
-        let listing =
-            run(Command::new("gpg").args(["--batch", "--with-colons", "--list-secret-keys"]));
-        listing
-            .lines()
-            .find_map(|line| line.strip_prefix("fpr:"))
-            .and_then(|rest| rest.split(':').find(|field| !field.is_empty()))
-            .expect("a fingerprint")
-            .to_string()
-    }
-}
-
-impl Drop for GpgHome {
-    fn drop(&mut self) {
-        let _ = Command::new("gpgconf")
-            .arg("--homedir")
-            .arg(&self.0)
-            .args(["--kill", "all"])
-            .stderr(Stdio::null())
-            .status();
-    }
-}
-
-fn run(command: &mut Command) -> String {
-    let output = command
-        .stdin(Stdio::null())
-        .output()
-        .expect("the program runs");
-    assert!(
-        output.status.success(),
-        "{command:?} failed: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    String::from_utf8_lossy(&output.stdout).into_owned()
-}
-
-fn git(folder: &Path, arguments: &[&str]) -> String {
-    run(Command::new("git").arg("-C").arg(folder).args(arguments))
-}
-
-fn installed(program: &str) -> bool {
-    Command::new(program)
-        .arg("--version")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .is_ok()
-}
+use common::{GpgHome, git, make_remote, run};
 
 #[test]
 fn a_store_from_creation_to_sync() {
-    if !installed("gpg") || !installed("git") {
-        eprintln!("skipped: gpg and git are needed");
+    if !common::is_possible() {
         return;
     }
     let sandbox = tempfile::tempdir().unwrap();
     let here = sandbox.path();
 
-    // SAFETY: this is the only test of this binary, so no other thread
-    // reads the environment while it changes.
-    unsafe {
-        env::set_var("GNUPGHOME", here.join("gnupg"));
-        env::set_var("GIT_CONFIG_GLOBAL", "/dev/null");
-        env::set_var("GIT_CONFIG_NOSYSTEM", "1");
-        env::set_var("GIT_AUTHOR_NAME", "Ada");
-        env::set_var("GIT_AUTHOR_EMAIL", "ada@example.com");
-        env::set_var("GIT_COMMITTER_NAME", "Ada");
-        env::set_var("GIT_COMMITTER_EMAIL", "ada@example.com");
-        env::remove_var("PASSWORD_STORE_DIR");
-    }
-    let gpg_home = GpgHome::new(&here.join("gnupg"));
-    let fingerprint = gpg_home.make_key("Ada Example <ada@example.com>");
+    common::live_in(here, "Ada");
+    let gpg_home = GpgHome::new(here.join("gnupg"));
+    gpg_home.enter();
+    let fingerprint = gpg_home.make_key("Ada Example <ada@example.com>", "");
 
     // --- create
     let root = here.join("store");
@@ -219,14 +134,8 @@ fn a_store_from_creation_to_sync() {
     assert!(status.is_repository && status.upstream.is_none());
     assert!(matches!(repository.sync(), Err(Error::NoRemote)));
 
-    let remote = here.join("remote.git");
-    run(Command::new("git")
-        .args(["init", "--quiet", "--bare", "--initial-branch=main"])
-        .arg(&remote));
-    git(
-        &root,
-        &["remote", "add", "origin", remote.to_str().unwrap()],
-    );
+    let remote = make_remote(&here.join("remote.git"));
+    git(&root, &["remote", "add", "origin", &remote]);
     git(
         &root,
         &["push", "--quiet", "--set-upstream", "origin", "main"],
@@ -433,29 +342,7 @@ fn a_store_from_creation_to_sync() {
     let content = store.read("perso/github").unwrap();
 
     // A folder encrypted for two people: the entry is encrypted again for them.
-    run(Command::new("gpg").args([
-        "--batch",
-        "--pinentry-mode",
-        "loopback",
-        "--passphrase",
-        "",
-        "--quick-generate-key",
-        "Bob <bob@example.com>",
-        "default",
-        "default",
-        "never",
-    ]));
-    let bob = run(Command::new("gpg").args([
-        "--batch",
-        "--with-colons",
-        "--list-keys",
-        "bob@example.com",
-    ]))
-    .lines()
-    .find_map(|line| line.strip_prefix("fpr:"))
-    .and_then(|rest| rest.split(':').find(|field| !field.is_empty()))
-    .expect("Bob's fingerprint")
-    .to_string();
+    let bob = gpg_home.make_key("Bob <bob@example.com>", "");
     fs::create_dir_all(root.join("equipe")).unwrap();
     fs::write(
         root.join("equipe/.gpg-id"),
@@ -503,9 +390,8 @@ fn a_store_from_creation_to_sync() {
     fs::remove_dir_all(root.join("equipe")).unwrap();
 
     // --- a machine without the private key says so
-    let stranger = GpgHome::new(&here.join("stranger"));
-    // SAFETY: as above, this test is alone in its process.
-    unsafe { env::set_var("GNUPGHOME", &stranger.0) };
+    let stranger = GpgHome::new(here.join("stranger"));
+    stranger.enter();
     assert!(matches!(
         store.read("mindlet/github"),
         Err(Error::KeyMissing { .. })
@@ -518,15 +404,14 @@ fn a_store_from_creation_to_sync() {
     // --- a new machine: the key comes from its backup, the store from the remote
     let gpg = Gpg::find().unwrap();
     let backup = here.join("backup.asc");
-    // SAFETY: as above.
-    unsafe { env::set_var("GNUPGHOME", &gpg_home.0) };
+    gpg_home.enter();
     gpg.export_secret_key(&fingerprint, &backup).unwrap();
-    unsafe { env::set_var("GNUPGHOME", &stranger.0) };
+    stranger.enter();
     let imported = gpg.import_keys(&backup).unwrap();
     assert_eq!(imported.len(), 1);
     assert_eq!(imported[0].fingerprint, fingerprint);
 
-    Repository::clone_from(remote.to_str().unwrap(), here.join("copy")).unwrap();
+    Repository::clone_from(&remote, here.join("copy")).unwrap();
     let copy = Store::open(here.join("copy")).unwrap();
     assert!(copy.read("mindlet/github").unwrap().has_otp());
     // The imported key is trusted: encrypting for it works.
@@ -597,26 +482,9 @@ fn a_store_from_creation_to_sync() {
     ));
 
     // --- sharing a folder: one more key, checked; then one less
-    let camille_home = GpgHome::new(&here.join("camille"));
-    run(Command::new("gpg")
-        .arg("--homedir")
-        .arg(&camille_home.0)
-        .args([
-            "--batch",
-            "--pinentry-mode",
-            "loopback",
-            "--passphrase",
-            "",
-            "--quick-generate-key",
-            "Camille Example <camille@example.com>",
-            "default",
-            "default",
-            "never",
-        ]));
-    let camille_key = run(Command::new("gpg")
-        .arg("--homedir")
-        .arg(&camille_home.0)
-        .args(["--armor", "--export", "camille@example.com"]));
+    let camille_home = GpgHome::new(here.join("camille"));
+    camille_home.make_key("Camille Example <camille@example.com>", "");
+    let camille_key = camille_home.gpg(&["--armor", "--export", "camille@example.com"]);
     let offered = gpg.read_keys(camille_key.as_bytes()).unwrap();
     assert_eq!(offered.len(), 1);
     assert_eq!(offered[0].name(), "Camille Example");
@@ -650,11 +518,8 @@ fn a_store_from_creation_to_sync() {
     assert!(after.checked(camille).is_some());
     assert_eq!(camille.name(), "Camille Example");
     // Camille's key opens it now.
-    let camille_reads = run(Command::new("gpg")
-        .arg("--homedir")
-        .arg(&camille_home.0)
-        .args(["--batch", "--quiet", "--decrypt"])
-        .arg(copy.root().join("imported/one.gpg")));
+    let shared = copy.root().join("imported/one.gpg");
+    let camille_reads = camille_home.gpg(&["--quiet", "--decrypt", shared.to_str().unwrap()]);
     assert!(camille_reads.starts_with("p1"));
     assert_eq!(
         copy_repository.log(1, None).unwrap()[0].message,
@@ -759,8 +624,7 @@ fn a_store_from_creation_to_sync() {
         ],
     );
     let theirs = Store::open(theirs).unwrap();
-    // SAFETY: as above.
-    unsafe { env::set_var("GNUPGHOME", &camille_home.0) };
+    camille_home.enter();
     // Their key opens one folder, not the root: it has its place all the same.
     let report = health::inspect(theirs.root());
     assert_eq!(report.usable_keys.len(), 1);
@@ -781,8 +645,7 @@ fn a_store_from_creation_to_sync() {
     .unwrap();
     assert_eq!(count, 0, "nothing to encrypt again");
     theirs.add("societe/new", &new).unwrap();
-    // SAFETY: as above.
-    unsafe { env::set_var("GNUPGHOME", &stranger.0) };
+    stranger.enter();
     assert_eq!(theirs.read("societe/new").unwrap().password, "p2");
 
     // --- a key made by Chjave

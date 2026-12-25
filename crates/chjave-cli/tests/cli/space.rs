@@ -438,10 +438,7 @@ fn space_accept_chooses_among_several_by_the_fingerprint() {
     };
     let sandbox = &world.sandbox;
     // Nour comes too, and has a folder of that name already.
-    let home = sandbox.path("nour");
-    fs::create_dir_all(&home).unwrap();
-    fs::set_permissions(&home, fs::Permissions::from_mode(0o700)).unwrap();
-    let nour = sandbox.make_key(&home, "Nour Vela <nour@example.com>");
+    let nour = sandbox.make_key("nour", "Nour Vela <nour@example.com>");
     let as_nour = |arguments: &[&str]| {
         let paths = [
             ("GNUPGHOME", "nour"),

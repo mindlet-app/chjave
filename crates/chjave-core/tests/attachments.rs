@@ -16,7 +16,7 @@ use chjave_core::keys::KnownKeys;
 use chjave_core::secret::Secret;
 use chjave_core::store::Store;
 use chjave_core::{Error, audit, share};
-use common::{Someone, git, is_clean, last_message, only_our_git, sync};
+use common::{Someone, git, is_clean, last_message, make_remote, sync};
 use zeroize::Zeroizing;
 
 fn file(name: &str, content: &[u8]) -> NewFile {
@@ -56,9 +56,12 @@ fn big() -> Vec<u8> {
 
 #[test]
 fn files_follow_their_entry() {
+    if !common::is_possible() {
+        return;
+    }
     let temporary = tempfile::tempdir().unwrap();
     let here = temporary.path();
-    only_our_git();
+    common::live_in(here, "Test");
     let gpg = Gpg::find().unwrap();
     let ada = Someone::new(here, "Ada");
     let nour = Someone::new(here, "Nour");
@@ -328,13 +331,11 @@ fn files_follow_their_entry() {
     store.create_space("acme", &[]).unwrap();
     let acme = root.join("acme");
     assert!(is_clean(&acme) && is_clean(&root));
-    let remote = here.join("acme.git");
-    let address = remote.to_str().unwrap();
-    git(here, &["init", "-q", "--bare", "-b", "main", address]);
+    let address = make_remote(&here.join("acme.git"));
     share::leave_key(store, &gpg, "acme", &ada.fingerprint).unwrap();
-    store.connect_space("acme", address).unwrap();
+    store.connect_space("acme", &address).unwrap();
     let theirs = nour.acts();
-    share::join_space(theirs, &gpg, address, "team").unwrap();
+    share::join_space(theirs, &gpg, &address, "team").unwrap();
     assert_eq!(entries(theirs), ["team/ovh"]);
     assert_eq!(names(theirs, "team/ovh"), ["Contrat signé.pdf"]);
     assert!(

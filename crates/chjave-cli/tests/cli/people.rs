@@ -3,7 +3,6 @@
 
 use super::{Run, Sandbox, finish};
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 /// Where Camille's keys are, in the sandbox.
@@ -13,14 +12,11 @@ impl Sandbox {
     /// Makes Camille's key. Returns its fingerprint, and the public half in
     /// a file, as it would arrive by message.
     pub fn camille(&self) -> (String, PathBuf) {
-        let home = self.path(HOME);
-        fs::create_dir_all(&home).unwrap();
-        fs::set_permissions(&home, fs::Permissions::from_mode(0o700)).unwrap();
-        let fingerprint = self.make_key(&home, "Camille Rossi <camille@example.com>");
+        let fingerprint = self.make_key(HOME, "Camille Rossi <camille@example.com>");
         let file = self.path("camille.asc");
         let exported = self
             .isolated("gpg")
-            .env("GNUPGHOME", &home)
+            .env("GNUPGHOME", self.path(HOME))
             .args(["--batch", "--armor", "--output"])
             .arg(&file)
             .args(["--export", &fingerprint])

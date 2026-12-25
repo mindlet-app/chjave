@@ -1,10 +1,7 @@
 //! The real `chjave` program, run as a script would run it.
 //!
-//! Every test builds its own world in a temporary folder: a GnuPG home
-//! with a key made for the occasion (no passphrase), a store, and when
-//! needed a Git remote that is just another folder. The program is started
-//! with an environment that only knows that world, so nothing here can
-//! read or change the store and the keys of the person running the tests.
+//! Every test builds its own world in a temporary folder, see `common`, and
+//! when needed a Git remote that is just another folder.
 //!
 //! The tests need `gpg` and `git`. Without them they say so and pass.
 //!
@@ -13,6 +10,8 @@
 //! next to their code (`picker/`, `commands/add/form.rs`).
 //!
 //! The newer commands have their tests in `cli/`, one file per command.
+
+mod common;
 
 #[path = "cli/completion.rs"]
 mod completion;
@@ -40,12 +39,12 @@ mod space;
 mod spaces;
 
 use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use common::{Sandbox, is_installed, text};
 use serde_json::Value;
 
 const OTP_URI: &str = "otpauth://totp/GitHub:ada?secret=JBSWY3DPEHPK3PXP&issuer=GitHub";
@@ -65,74 +64,13 @@ impl Run {
     }
 }
 
-/// A throwaway world: keys, store, data folder, clipboard.
-struct Sandbox {
-    folder: tempfile::TempDir,
-    /// The fingerprint of the key made for this sandbox.
-    key: String,
-}
-
 impl Sandbox {
-    /// `None` when `gpg` or `git` is missing: the test is skipped.
-    fn new() -> Option<Self> {
-        if !installed("gpg") || !installed("git") {
-            eprintln!("skipped: gpg and git are needed");
-            return None;
-        }
-        let folder = tempfile::tempdir().unwrap();
-        let gnupg = folder.path().join("gnupg");
-        fs::create_dir_all(&gnupg).unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(&gnupg, fs::Permissions::from_mode(0o700)).unwrap();
-        }
-        let mut sandbox = Self {
-            folder,
-            key: String::new(),
-        };
-        sandbox.key = sandbox.make_key(&gnupg, "Ada Example <ada@example.com>");
-        Some(sandbox)
-    }
-
     /// A sandbox with a store in it, created by `chjave init`.
     fn with_store() -> Option<Self> {
         let sandbox = Self::new()?;
         let init = sandbox.run(&["init"]);
         assert_eq!(init.code, 0, "{}", init.err);
         Some(sandbox)
-    }
-
-    fn path(&self, name: &str) -> PathBuf {
-        self.folder.path().join(name)
-    }
-
-    /// A command that only knows this sandbox. Nothing of the real
-    /// environment is kept, except where to find programs.
-    fn isolated(&self, program: &str) -> Command {
-        let mut command = Command::new(program);
-        command
-            .env_clear()
-            .env("PATH", std::env::var_os("PATH").unwrap_or_default())
-            .env("HOME", self.folder.path())
-            .env("PASSWORD_STORE_DIR", self.path("store"))
-            .env("GNUPGHOME", self.path("gnupg"))
-            .env("CHJAVE_DATA_DIR", self.path("data"))
-            .env("CHJAVE_CLIPBOARD_FILE", self.path("clipboard"))
-            // Never the real program: a test that needs GitHub writes one.
-            .env("CHJAVE_GH", self.path("gh"))
-            .env("GIT_CONFIG_GLOBAL", "/dev/null")
-            .env("GIT_CONFIG_NOSYSTEM", "1")
-            .env("GIT_AUTHOR_NAME", "Ada Example")
-            .env("GIT_AUTHOR_EMAIL", "ada@example.com")
-            .env("GIT_COMMITTER_NAME", "Ada Example")
-            .env("GIT_COMMITTER_EMAIL", "ada@example.com")
-            .env("LC_ALL", "en_US.UTF-8");
-        command
-    }
-
-    fn chjave(&self) -> Command {
-        self.isolated(env!("CARGO_BIN_EXE_chjave"))
     }
 
     fn run(&self, arguments: &[&str]) -> Run {
@@ -149,61 +87,6 @@ impl Sandbox {
 
     fn run_with_input(&self, arguments: &[&str], input: &str) -> Run {
         finish(self.chjave().args(arguments), Some(input))
-    }
-
-    fn git(&self, folder: &Path, arguments: &[&str]) -> String {
-        let output = self
-            .isolated("git")
-            .arg("-C")
-            .arg(folder)
-            .args(arguments)
-            .stdin(Stdio::null())
-            .output()
-            .unwrap();
-        assert!(
-            output.status.success(),
-            "git {arguments:?}: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        String::from_utf8_lossy(&output.stdout).into_owned()
-    }
-
-    /// Makes a key pair without a passphrase in `home`; returns its
-    /// fingerprint.
-    fn make_key(&self, home: &Path, user_id: &str) -> String {
-        let gpg = |arguments: &[&str]| {
-            let output = self
-                .isolated("gpg")
-                .env("GNUPGHOME", home)
-                .args(arguments)
-                .stdin(Stdio::null())
-                .output()
-                .unwrap();
-            assert!(
-                output.status.success(),
-                "gpg {arguments:?}: {}",
-                String::from_utf8_lossy(&output.stderr)
-            );
-            String::from_utf8_lossy(&output.stdout).into_owned()
-        };
-        gpg(&[
-            "--batch",
-            "--pinentry-mode",
-            "loopback",
-            "--passphrase",
-            "",
-            "--quick-generate-key",
-            user_id,
-            "default",
-            "default",
-            "never",
-        ]);
-        gpg(&["--batch", "--with-colons", "--list-secret-keys"])
-            .lines()
-            .find_map(|line| line.strip_prefix("fpr:"))
-            .and_then(|rest| rest.split(':').find(|field| !field.is_empty()))
-            .expect("a fingerprint")
-            .to_string()
     }
 
     /// Adds the entry every test reads: a password, a username, an
@@ -248,51 +131,13 @@ impl Sandbox {
     }
 }
 
-impl Drop for Sandbox {
-    fn drop(&mut self) {
-        // Each GnuPG home starts its own agent: stop it with the sandbox.
-        for home in ["gnupg", people::HOME, "nour"] {
-            let _ = Command::new("gpgconf")
-                .arg("--homedir")
-                .arg(self.path(home))
-                .args(["--kill", "all"])
-                .stderr(Stdio::null())
-                .status();
-        }
-    }
-}
-
-fn installed(program: &str) -> bool {
-    Command::new(program)
-        .arg("--version")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .is_ok()
-}
-
 /// Runs the command, away from any terminal, and collects what it wrote.
 fn finish(command: &mut Command, input: Option<&str>) -> Run {
-    command.stdout(Stdio::piped()).stderr(Stdio::piped());
-    command.stdin(if input.is_some() {
-        Stdio::piped()
-    } else {
-        Stdio::null()
-    });
-    let mut child = command.spawn().expect("chjave starts");
-    if let Some(input) = input {
-        child
-            .stdin
-            .take()
-            .unwrap()
-            .write_all(input.as_bytes())
-            .unwrap();
-    }
-    let output = child.wait_with_output().unwrap();
+    let output = common::finish(command, input.map(str::as_bytes));
     Run {
         code: output.status.code().unwrap_or(-1),
-        out: String::from_utf8_lossy(&output.stdout).into_owned(),
-        err: String::from_utf8_lossy(&output.stderr).into_owned(),
+        out: text(&output.stdout),
+        err: text(&output.stderr),
     }
 }
 
@@ -1000,13 +845,7 @@ fn doctor_and_missing_things_have_their_own_exit_codes() {
     );
 
     // The same store, on a machine that does not have the key.
-    let empty_home = sandbox.path("gnupg-empty");
-    fs::create_dir_all(&empty_home).unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&empty_home, fs::Permissions::from_mode(0o700)).unwrap();
-    }
+    let empty_home = sandbox.make_gpg_home("gnupg-empty");
     let without_key = |arguments: &[&str]| {
         finish(
             sandbox
@@ -1022,12 +861,6 @@ fn doctor_and_missing_things_have_their_own_exit_codes() {
     let doctor = without_key(&["doctor"]);
     assert_eq!(doctor.code, 1, "{}", doctor.out);
     assert!(doctor.out.contains("1 to repair"), "{}", doctor.out);
-    let _ = Command::new("gpgconf")
-        .arg("--homedir")
-        .arg(&empty_home)
-        .args(["--kill", "all"])
-        .stderr(Stdio::null())
-        .status();
 }
 
 #[test]
@@ -1444,7 +1277,7 @@ fn a_shell_gets_hostile_values_whole_and_runs_none() {
         ("bash", "--norc", plain),
         ("zsh", "-f", plain),
     ] {
-        if !installed(shell) {
+        if !is_installed(shell) {
             continue;
         }
         let run = |then: &str| {

@@ -9,9 +9,10 @@
 
 #![cfg(feature = "native")]
 
-use std::env;
+mod common;
+
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 
@@ -24,84 +25,9 @@ use chjave_core::keys::Keys;
 use chjave_core::openpgp::Keyring;
 use chjave_core::secret::Secret;
 use chjave_core::store::Store;
+use common::{GpgHome, git, make_remote, run};
 
 const PASSPHRASE: &str = "correct horse battery staple";
-
-/// A throwaway GnuPG home. Stops its agent when dropped.
-struct GpgHome(PathBuf);
-
-impl GpgHome {
-    fn new(folder: &Path) -> Self {
-        fs::create_dir_all(folder).unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(folder, fs::Permissions::from_mode(0o700)).unwrap();
-        }
-        // Never a window asking for a passphrase: a test that needs one
-        // fails instead of waiting.
-        fs::write(
-            folder.join("gpg-agent.conf"),
-            "pinentry-program /usr/bin/false\n",
-        )
-        .unwrap();
-        // Some Linux builds of GnuPG leave OCB packets off for new keys. They
-        // are the hard case for the iPhone: always tested.
-        fs::write(folder.join("gpg.conf"), "force-ocb\n").unwrap();
-        Self(folder.to_path_buf())
-    }
-
-    /// Makes a key pair protected by `passphrase` and returns its
-    /// fingerprint.
-    fn make_key(&self, user_id: &str, passphrase: &str) -> String {
-        gpg(&[
-            "--passphrase",
-            passphrase,
-            "--quick-generate-key",
-            user_id,
-            "default",
-            "default",
-            "never",
-        ]);
-        let listing = gpg(&["--with-colons", "--list-secret-keys", user_id]);
-        listing
-            .lines()
-            .find_map(|line| line.strip_prefix("fpr:"))
-            .and_then(|rest| rest.split(':').find(|field| !field.is_empty()))
-            .expect("a fingerprint")
-            .to_string()
-    }
-}
-
-impl Drop for GpgHome {
-    fn drop(&mut self) {
-        let _ = Command::new("gpgconf")
-            .arg("--homedir")
-            .arg(&self.0)
-            .args(["--kill", "all"])
-            .stderr(Stdio::null())
-            .status();
-    }
-}
-
-fn run(command: &mut Command) -> String {
-    let output = command
-        .stdin(Stdio::null())
-        .output()
-        .expect("the program runs");
-    assert!(
-        output.status.success(),
-        "{command:?} failed: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    String::from_utf8_lossy(&output.stdout).into_owned()
-}
-
-fn gpg(arguments: &[&str]) -> String {
-    run(Command::new("gpg")
-        .args(["--batch", "--pinentry-mode", "loopback"])
-        .args(arguments))
-}
 
 /// What GnuPG reads in `file`, with `passphrase`.
 fn gpg_decrypt(file: &Path, passphrase: &str) -> String {
@@ -130,43 +56,20 @@ fn list_packets(file: &Path) -> String {
     String::from_utf8_lossy(&output.stdout).into_owned()
 }
 
-fn git(folder: &Path, arguments: &[&str]) -> String {
-    run(Command::new("git").arg("-C").arg(folder).args(arguments))
-}
-
-fn installed(program: &str) -> bool {
-    Command::new(program)
-        .arg("--version")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .is_ok()
-}
-
 #[test]
 fn a_mac_and_an_iphone_share_a_store() {
-    if !installed("gpg") || !installed("git") {
-        eprintln!("skipped: gpg and git are needed");
+    if !common::is_possible() {
         return;
     }
     let sandbox = tempfile::tempdir().unwrap();
     let here = sandbox.path();
 
-    // SAFETY: this is the only test of this binary, so no other thread
-    // reads the environment while it changes. HOME too: libgit2 reads the
-    // Git settings of the person there.
-    unsafe {
-        env::set_var("HOME", here);
-        env::set_var("GNUPGHOME", here.join("gnupg"));
-        env::set_var("GIT_CONFIG_GLOBAL", "/dev/null");
-        env::set_var("GIT_CONFIG_NOSYSTEM", "1");
-        env::set_var("GIT_AUTHOR_NAME", "Ada on the Mac");
-        env::set_var("GIT_AUTHOR_EMAIL", "ada@example.com");
-        env::set_var("GIT_COMMITTER_NAME", "Ada on the Mac");
-        env::set_var("GIT_COMMITTER_EMAIL", "ada@example.com");
-        env::remove_var("PASSWORD_STORE_DIR");
-    }
-    let gpg_home = GpgHome::new(&here.join("gnupg"));
+    common::live_in(here, "Ada on the Mac");
+    let gpg_home = GpgHome::new(here.join("gnupg"));
+    // Some Linux builds of GnuPG leave OCB packets off for new keys. They
+    // are the hard case for the iPhone: always tested.
+    fs::write(gpg_home.0.join("gpg.conf"), "force-ocb\n").unwrap();
+    gpg_home.enter();
     let ada = gpg_home.make_key("Ada Example <ada@example.com>", PASSPHRASE);
     let bob = gpg_home.make_key("Bob Example <bob@example.com>", "");
 
@@ -184,21 +87,15 @@ fn a_mac_and_an_iphone_share_a_store() {
         "GnuPG writes OCB (AEAD) packets for its own keys: the hard case\n{packets}"
     );
 
-    let remote = here.join("remote.git");
-    run(Command::new("git")
-        .args(["init", "--quiet", "--bare", "--initial-branch=main"])
-        .arg(&remote));
-    git(
-        &mac_root,
-        &["remote", "add", "origin", remote.to_str().unwrap()],
-    );
+    let remote = make_remote(&here.join("remote.git"));
+    git(&mac_root, &["remote", "add", "origin", &remote]);
     git(
         &mac_root,
         &["push", "--quiet", "--set-upstream", "origin", "main"],
     );
 
     // --- the iPhone: the key, exported from the Mac, still protected
-    let export = gpg(&[
+    let export = gpg_home.gpg(&[
         "--passphrase",
         PASSPHRASE,
         "--armor",
@@ -229,7 +126,7 @@ fn a_mac_and_an_iphone_share_a_store() {
         ..Access::default()
     });
     let phone_root = here.join("phone");
-    Repository::clone_with(remote.to_str().unwrap(), &phone_root, Arc::clone(&access)).unwrap();
+    Repository::clone_with(&remote, &phone_root, Arc::clone(&access)).unwrap();
     let crypto: Arc<dyn Crypto> = keyring.clone();
     let phone =
         Store::open_with(&phone_root, Backend::native(crypto, Arc::clone(&access))).unwrap();
@@ -277,7 +174,7 @@ fn a_mac_and_an_iphone_share_a_store() {
         qonto.to_text().as_str()
     );
     assert_eq!(
-        git(&mac_root, &["log", "-1", "--format=%an|%s"]).trim(),
+        git(&mac_root, &["log", "-1", "--format=%an|%s"]),
         "Ada on the iPhone|Add banque/qonto"
     );
 
@@ -401,7 +298,7 @@ fn a_mac_and_an_iphone_share_a_store() {
         phone.add("shared/wifi", &Secret::parse("hunter2")),
         Err(Error::PublicKeyMissing { key }) if key == bob
     ));
-    let bob_key = gpg(&["--armor", "--export", &bob]);
+    let bob_key = gpg_home.gpg(&["--armor", "--export", &bob]);
     keyring.import_public_keys(bob_key.as_bytes()).unwrap();
     assert_eq!(keyring.public_keys().unwrap().len(), 2);
     phone.add("shared/wifi", &Secret::parse("hunter2")).unwrap();

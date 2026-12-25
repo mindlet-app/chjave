@@ -8,50 +8,22 @@
 
 #![cfg(feature = "native")]
 
-use std::env;
+mod common;
+
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::path::Path;
 use std::sync::Arc;
 
 use chjave_core::backend::Backend;
 use chjave_core::crypto::Crypto;
 use chjave_core::git::{Access, Repository};
-use chjave_core::gpg::{Gpg, Protection};
+use chjave_core::gpg::Gpg;
 use chjave_core::keys::{Keys, KnownKeys};
 use chjave_core::openpgp::Keyring;
 use chjave_core::secret::Secret;
 use chjave_core::store::Store;
 use chjave_core::{Error, share};
-
-/// Stops the GnuPG agent of the test when dropped.
-struct Agent(PathBuf);
-
-impl Drop for Agent {
-    fn drop(&mut self) {
-        let _ = Command::new("gpgconf")
-            .arg("--homedir")
-            .arg(&self.0)
-            .args(["--kill", "all"])
-            .stderr(Stdio::null())
-            .status();
-    }
-}
-
-fn run(program: &str, folder: &Path, arguments: &[&str]) -> String {
-    let output = Command::new(program)
-        .current_dir(folder)
-        .args(arguments)
-        .stdin(Stdio::null())
-        .output()
-        .unwrap();
-    assert!(
-        output.status.success(),
-        "{program} {arguments:?}: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    String::from_utf8_lossy(&output.stdout).into_owned()
-}
+use common::{GpgHome, make_remote, sync};
 
 /// An iPhone: its keys, and a store cloned from `remote`.
 fn iphone(here: &Path, name: &str, export: &str, remote: &str) -> (Arc<Keyring>, Store) {
@@ -69,68 +41,29 @@ fn iphone(here: &Path, name: &str, export: &str, remote: &str) -> (Arc<Keyring>,
     (keyring, store)
 }
 
-/// Every sync went well.
-fn sync(store: &Store) {
-    for (space, result) in store.sync().unwrap() {
-        result.unwrap_or_else(|error| panic!("{space}: {error}"));
-    }
-}
-
 fn pending(store: &Store) -> u32 {
     store.repository().unwrap().status().unwrap().uncommitted
 }
 
 #[test]
 fn a_shared_folder_on_the_iphone() {
+    if !common::is_possible() {
+        return;
+    }
     let sandbox = tempfile::tempdir().unwrap();
     let here = sandbox.path();
-    let home = here.join("gnupg");
-    fs::create_dir_all(&home).unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&home, fs::Permissions::from_mode(0o700)).unwrap();
-    }
-    // SAFETY: this process runs one test, on one thread. HOME too: libgit2
-    // reads the Git settings of the person there.
-    unsafe {
-        env::set_var("HOME", here);
-        env::set_var("GNUPGHOME", &home);
-        env::set_var("GIT_CONFIG_GLOBAL", "/dev/null");
-        env::set_var("GIT_CONFIG_NOSYSTEM", "1");
-        for role in ["AUTHOR", "COMMITTER"] {
-            env::set_var(format!("GIT_{role}_NAME"), "Ada on the Mac");
-            env::set_var(format!("GIT_{role}_EMAIL"), "ada@example.com");
-        }
-    }
-    let _agent = Agent(home);
+    common::live_in(here, "Ada on the Mac");
+    let home = GpgHome::new(here.join("gnupg"));
+    home.enter();
     let gpg = Gpg::find().unwrap();
     let person = |name: &str| {
         let address = format!("{}@example.com", name.to_lowercase());
-        let key = gpg.generate_key(name, &address, Protection::None).unwrap();
-        let export = run(
-            "gpg",
-            here,
-            &[
-                "--batch",
-                "--armor",
-                "--export-secret-keys",
-                &key.fingerprint,
-            ],
-        );
-        (key.fingerprint, export)
+        let fingerprint = home.make_key(&format!("{name} <{address}>"), "");
+        let export = home.gpg(&["--armor", "--export-secret-keys", &fingerprint]);
+        (fingerprint, export)
     };
     let (ada, ada_export) = person("Ada");
     let (nour, nour_export) = person("Nour");
-    let bare = |name: &str| {
-        let remote = here.join(name).to_str().unwrap().to_string();
-        run(
-            "git",
-            here,
-            &["init", "-q", "--bare", "-b", "main", &remote],
-        );
-        remote
-    };
     let secret = Secret::parse;
     let door = |store: &Store, keys: &Arc<Keyring>, folder: &str| {
         let keys: Arc<dyn Keys> = keys.clone();
@@ -142,9 +75,9 @@ fn a_shared_folder_on_the_iphone() {
     mac.add("private/bank", &secret("b1")).unwrap();
     mac.add("acme/clients/ovh", &secret("o1")).unwrap();
     share::open_space(&mac, &gpg, "acme").unwrap();
-    let acme = bare("acme.git");
+    let acme = make_remote(&here.join("acme.git"));
     mac.connect_space("acme", &acme).unwrap();
-    let personal = bare("ada.git");
+    let personal = make_remote(&here.join("ada.git"));
     mac.repository().unwrap().connect(&personal).unwrap();
 
     // --- her iPhone knows that a space is missing, and joins it
@@ -165,7 +98,7 @@ fn a_shared_folder_on_the_iphone() {
 
     // --- Nour joins from an iPhone: the names, not the secrets
     let nour_mac = Store::create(here.join("nour"), std::slice::from_ref(&nour), true).unwrap();
-    let nour_personal = bare("nour.git");
+    let nour_personal = make_remote(&here.join("nour.git"));
     nour_mac
         .repository()
         .unwrap()
@@ -204,6 +137,19 @@ fn a_shared_folder_on_the_iphone() {
     let count = share::add(&phone, &*ada_keys, "acme", &requests[0].data, &nour).unwrap();
     assert_eq!(count, 2);
     assert_eq!(ada_keys.public_keys().unwrap().len(), 2);
+    // Said without GnuPG, for an entry there and for one to come.
+    let keys: Arc<dyn Keys> = ada_keys.clone();
+    let known = KnownKeys::from(keys);
+    for path in ["acme/clients/ovh", "acme/later"] {
+        let readers = share::readers(&phone, &known, path).unwrap();
+        let said: Vec<_> = readers
+            .iter()
+            .map(|one| (one.name(), one.is_mine))
+            .collect();
+        assert_eq!(said.len(), 2);
+        assert!(said.contains(&("Ada".to_string(), true)), "{said:?}");
+        assert!(said.contains(&("Nour".to_string(), false)), "{said:?}");
+    }
     sync(&phone);
 
     // --- Nour reads. To write, Ada's key is there, to be checked.

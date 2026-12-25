@@ -14,13 +14,16 @@ use chjave_core::keys::KnownKeys;
 use chjave_core::secret::Secret;
 use chjave_core::store::Store;
 use chjave_core::{Error, audit, share};
-use common::{Someone, git, is_clean, last_message, only_our_git, sync};
+use common::{Someone, git, is_clean, last_message, make_remote, sync};
 
 #[test]
 fn a_folder_shared_through_its_own_repository() {
+    if !common::is_possible() {
+        return;
+    }
     let temporary = tempfile::tempdir().unwrap();
     let here = temporary.path();
-    only_our_git();
+    common::live_in(here, "Test");
     let gpg = Gpg::find().unwrap();
     let door =
         |store: &Store, folder: &str| share::door(store, &KnownKeys::from(&gpg), folder).unwrap();
@@ -107,14 +110,12 @@ fn a_folder_shared_through_its_own_repository() {
     );
 
     // --- a remote for it
-    let remote = here.join("acme.git");
-    let address = remote.to_str().unwrap();
-    git(here, &["init", "-q", "--bare", "-b", "main", address]);
+    let address = make_remote(&here.join("acme.git"));
     assert!(share::leave_key(store, &gpg, "acme", &ada.fingerprint).unwrap());
     assert!(!share::leave_key(store, &gpg, "acme", &ada.fingerprint).unwrap());
-    store.connect_space("acme", address).unwrap();
+    store.connect_space("acme", &address).unwrap();
     assert!(matches!(
-        store.connect_space("acme", address),
+        store.connect_space("acme", &address),
         Err(Error::RemoteNotEmpty)
     ));
     // The refusal left the link as it was.
@@ -122,13 +123,12 @@ fn a_folder_shared_through_its_own_repository() {
 
     // --- Nour joins, under another name
     let theirs = nour.acts();
-    let empty = here.join("empty.git");
-    git(here, &["init", "-q", "--bare", empty.to_str().unwrap()]);
-    assert!(theirs.join_space(empty.to_str().unwrap(), "work").is_err());
-    share::join_space(theirs, &gpg, address, "work/team").unwrap();
+    let empty = make_remote(&here.join("empty.git"));
+    assert!(theirs.join_space(&empty, "work").is_err());
+    share::join_space(theirs, &gpg, &address, "work/team").unwrap();
     assert!(is_clean(theirs.root()));
     assert!(matches!(
-        theirs.join_space(address, "work/team"),
+        theirs.join_space(&address, "work/team"),
         Err(Error::SpaceOverlap { .. })
     ));
     let hidden: Vec<String> = fs::read_dir(theirs.root())
@@ -280,24 +280,22 @@ fn a_folder_shared_through_its_own_repository() {
     ));
     fs::remove_file(theirs.root().join("work/team/draft.gpg")).unwrap();
     // The remote is asked: it may be gone, and this the last copy.
-    let elsewhere = remote.with_extension("moved");
-    fs::rename(&remote, &elsewhere).unwrap();
+    let elsewhere = here.join("elsewhere.git");
+    fs::rename(&address, &elsewhere).unwrap();
     assert!(matches!(
         theirs.leave_space("work/team"),
         Err(Error::AccessDenied { .. })
     ));
     assert!(theirs.contains("work/team/clients/ovh"));
     // One that does not answer keeps no other from being exchanged.
-    let personal = here.join("nour.git");
-    let personal = personal.to_str().unwrap();
-    git(here, &["init", "-q", "--bare", "-b", "main", personal]);
-    theirs.repository().unwrap().connect(personal).unwrap();
+    let personal = make_remote(&here.join("nour.git"));
+    theirs.repository().unwrap().connect(&personal).unwrap();
     theirs.add("late", &secret("l1")).unwrap();
     let results = theirs.sync().unwrap();
     assert_eq!((results[0].0.as_str(), results.len()), ("", 2));
     assert_eq!(results[0].1.as_ref().unwrap().sent.len(), 1);
     assert!(matches!(results[1].1, Err(Error::AccessDenied { .. })));
-    fs::rename(&elsewhere, &remote).unwrap();
+    fs::rename(&elsewhere, &address).unwrap();
     theirs.leave_space("work/team").unwrap();
     assert!(!theirs.root().join("work").exists());
     assert!(theirs.contains("mine"));
