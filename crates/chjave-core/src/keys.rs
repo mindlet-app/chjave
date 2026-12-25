@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::error::Result;
-use crate::gpg::{Gpg, Key};
+use crate::gpg::{Gpg, Key, Strictness};
 
 pub trait Keys {
     /// Every public key known here, those of the person included.
@@ -128,7 +128,9 @@ impl KnownKeys {
     /// The same, for the lines Chjave writes: a fingerprint, the end of one,
     /// an address. Costs nothing once the keys are listed.
     pub(crate) fn listed(&self, line: &str) -> Option<&Key> {
-        self.public().iter().find(|key| names(line, key))
+        self.public()
+            .iter()
+            .find(|key| key.is_named_by(line, Strictness::Strict))
     }
 
     /// The same, for the others: GnuPG also takes the id of a subkey, or a
@@ -186,13 +188,4 @@ impl KnownKeys {
 fn has(keys: &[Key], key: &Key) -> bool {
     keys.iter()
         .any(|known| known.fingerprint == key.fingerprint)
-}
-
-/// Whether `line`, as written in `.gpg-id`, is this key: a fingerprint or
-/// the end of one, or its address.
-pub(crate) fn names(line: &str, key: &Key) -> bool {
-    let id = line.trim_start_matches("0x").to_uppercase();
-    let is_id = id.len() >= 16 && id.chars().all(|c| c.is_ascii_hexdigit());
-    (is_id && key.fingerprint.to_uppercase().ends_with(&id))
-        || (!key.email().is_empty() && key.email().eq_ignore_ascii_case(line))
 }

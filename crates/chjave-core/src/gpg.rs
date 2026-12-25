@@ -58,21 +58,124 @@ pub struct Key {
     pub algorithm: String,
 }
 
+/// How sure one must be that a line of `.gpg-id` means a key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Strictness {
+    /// As GnuPG reads it, the last 8 digits or a part of the name included.
+    /// Among keys that are already trusted here.
+    Loose,
+    /// 16 digits at least, or the whole address. For a key that came from
+    /// outside: its maker writes the name they like, and can choose the last
+    /// 8 digits. They can write any address too, so this says who the key
+    /// claims to be, and its fingerprint is still to check.
+    Strict,
+}
+
 impl Key {
-    /// The name part of the user id: "Ada Example" for
-    /// "Ada Example <ada@example.com>".
+    /// The name to say: "Ada Example" for "Ada Example (work)
+    /// <ada@example.com>". A key with only an address is called by it.
     pub fn name(&self) -> &str {
-        let name = self.user_id.split(" <").next().unwrap_or_default().trim();
-        if name.is_empty() { self.email() } else { name }
+        let before = self.user_id.split('<').next().unwrap_or_default().trim();
+        let comment = before.strip_suffix(')').and_then(|text| text.rfind('('));
+        let name = comment.map_or(before, |start| before[..start].trim_end());
+        if name.is_empty() {
+            self.email().unwrap_or(self.user_id.trim())
+        } else {
+            name
+        }
     }
 
-    /// The address part of the user id, or "".
-    pub fn email(&self) -> &str {
-        self.user_id
-            .split_once('<')
-            .and_then(|(_, rest)| rest.split_once('>'))
-            .map_or("", |(email, _)| email.trim())
+    /// The address in the user id, if it has one.
+    pub fn email(&self) -> Option<&str> {
+        address_in(&self.user_id)
     }
+
+    /// The end of the fingerprint, enough to tell keys apart at a glance:
+    /// "A828 3691 723D CDD4". Not to check whose key it is: see `spoken`.
+    pub fn short_id(&self) -> String {
+        let start = self.fingerprint.len().saturating_sub(16);
+        groups_of_four(self.fingerprint.get(start..).unwrap_or_default()).join(" ")
+    }
+
+    /// The whole fingerprint as its owner reads it aloud: two lines of five
+    /// groups of four. The same shape everywhere, so that both people look
+    /// at the same thing.
+    pub fn spoken(&self) -> Vec<String> {
+        let groups = groups_of_four(&self.fingerprint);
+        groups
+            .chunks(groups.len().div_ceil(2).max(1))
+            .map(|line| line.join(" "))
+            .collect()
+    }
+
+    /// Whether `line`, as written in `.gpg-id`, means this key. The id of a
+    /// subkey does too, but only GnuPG knows those.
+    pub fn is_named_by(&self, line: &str, strictness: Strictness) -> bool {
+        is_named_by(line, strictness, &[&self.fingerprint], &[&self.user_id])
+    }
+}
+
+/// Whether `line`, a line of `.gpg-id` or an argument for GnuPG, means the
+/// key with these fingerprints (its own and those of its subkeys, in
+/// capitals) and these user ids.
+pub(crate) fn is_named_by(
+    line: &str,
+    strictness: Strictness,
+    fingerprints: &[impl AsRef<str>],
+    user_ids: &[impl AsRef<str>],
+) -> bool {
+    if let Some(id) = id_in(line) {
+        return (strictness == Strictness::Loose || id.len() >= 16)
+            && fingerprints
+                .iter()
+                .any(|fingerprint| fingerprint.as_ref().ends_with(&id));
+    }
+    let line = line.trim();
+    let is_address = line.contains('@') && !line.starts_with('@') && !line.contains(' ');
+    if is_address || line.starts_with('<') {
+        let address = line.trim_matches(['<', '>']);
+        return user_ids.iter().any(|user_id| {
+            address_in(user_id.as_ref()).is_some_and(|known| known.eq_ignore_ascii_case(address))
+        });
+    }
+    let part = line.to_lowercase();
+    strictness == Strictness::Loose
+        && !part.is_empty()
+        && user_ids
+            .iter()
+            .any(|user_id| user_id.as_ref().to_lowercase().contains(&part))
+}
+
+/// The fingerprint, or the end of one, that `line` gives: 8, 16, 40 or 64
+/// digits, with or without "0x", spaces between them or the "!" that asks
+/// for one subkey. In capitals.
+fn id_in(line: &str) -> Option<String> {
+    let line = line.trim();
+    let line = line.strip_suffix('!').unwrap_or(line);
+    let digits = line
+        .strip_prefix("0x")
+        .or_else(|| line.strip_prefix("0X"))
+        .unwrap_or(line);
+    let id: String = digits.split_whitespace().collect();
+    (matches!(id.len(), 8 | 16 | 40 | 64) && id.bytes().all(|byte| byte.is_ascii_hexdigit()))
+        .then(|| id.to_ascii_uppercase())
+}
+
+/// The address in a user id: in "Ada <ada@example.com>", or alone.
+pub(crate) fn address_in(user_id: &str) -> Option<&str> {
+    let address = match user_id.split_once('<') {
+        Some((_, rest)) => rest.split_once('>')?.0.trim(),
+        None => user_id.trim(),
+    };
+    (address.contains('@') && !address.contains(char::is_whitespace)).then_some(address)
+}
+
+fn groups_of_four(digits: &str) -> Vec<String> {
+    let digits: Vec<char> = digits.chars().collect();
+    digits
+        .chunks(4)
+        .map(|group| group.iter().collect())
+        .collect()
 }
 
 impl Gpg {
@@ -685,7 +788,7 @@ fpr:::::::::FFFFFFFFFFFFFFFFFFFFFFFF1111111111111111:
         assert_eq!(keys[0].expires, Some(1827878400));
         assert_eq!(keys[0].algorithm, "ed25519");
         assert_eq!(keys[0].name(), "Ada Example");
-        assert_eq!(keys[0].email(), "ada@example.com");
+        assert_eq!(keys[0].email(), Some("ada@example.com"));
     }
 
     #[test]
@@ -738,6 +841,96 @@ sig:::22:2222222222222222:1764806400::::Nour <n@example.com>:13x::::::8:
             status.into_error(),
             Error::Gpg { message } if message == "gpg: something unusual"
         ));
+    }
+
+    fn key(user_id: &str) -> Key {
+        Key {
+            fingerprint: "0123456789ABCDEF01234567A8283691723DCDD4".to_string(),
+            user_id: user_id.to_string(),
+            created: None,
+            expires: None,
+            algorithm: String::new(),
+        }
+    }
+
+    #[test]
+    fn a_key_is_called_by_a_name_or_an_address() {
+        let address = Some("ada@example.com");
+        for (user_id, name, email) in [
+            ("Ada Example <ada@example.com>", "Ada Example", address),
+            (
+                "Ada Example (work) <ada@example.com>",
+                "Ada Example",
+                address,
+            ),
+            // Only the comment goes, not a part of the name.
+            (
+                "Ada (Lova) Example <ada@example.com>",
+                "Ada (Lova) Example",
+                address,
+            ),
+            ("(work) <ada@example.com>", "ada@example.com", address),
+            ("<ada@example.com>", "ada@example.com", address),
+            ("ada@example.com", "ada@example.com", address),
+            ("Ada Example", "Ada Example", None),
+            ("Ada <>", "Ada", None),
+            ("", "", None),
+        ] {
+            let key = key(user_id);
+            assert_eq!((key.name(), key.email()), (name, email), "{user_id}");
+        }
+    }
+
+    #[test]
+    fn a_fingerprint_is_cut_for_the_eye_and_for_the_voice() {
+        let mut key = key("Ada");
+        assert_eq!(key.short_id(), "A828 3691 723D CDD4");
+        assert_eq!(
+            key.spoken(),
+            ["0123 4567 89AB CDEF 0123", "4567 A828 3691 723D CDD4"]
+        );
+        key.fingerprint = "ABCD".to_string();
+        assert_eq!(key.short_id(), "ABCD");
+        assert_eq!(key.spoken(), ["ABCD"]);
+        key.fingerprint.clear();
+        assert_eq!(key.spoken(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_line_of_the_list_may_mean_a_key_in_several_ways() {
+        use Strictness::{Loose, Strict};
+
+        let key = key("Ada Example <ada@example.com>");
+        for (line, loose, strict) in [
+            ("0123456789ABCDEF01234567A8283691723DCDD4", true, true),
+            (
+                "0123 4567 89AB CDEF 0123  4567 A828 3691 723D CDD4",
+                true,
+                true,
+            ),
+            ("a8283691723dcdd4", true, true),
+            ("0xA8283691723DCDD4!", true, true),
+            ("ADA@example.com", true, true),
+            ("<ada@example.com>", true, true),
+            // Too little to go by when the key came from outside.
+            ("723DCDD4", true, false),
+            ("Ada", true, false),
+            ("@example.com", true, false),
+            // Another key.
+            ("51C077E29B4F1A6D", false, false),
+            ("ada@example.org", false, false),
+            ("da@example.com", false, false),
+            ("Nour", false, false),
+            ("", false, false),
+        ] {
+            assert_eq!(
+                (key.is_named_by(line, Loose), key.is_named_by(line, Strict)),
+                (loose, strict),
+                "{line}"
+            );
+        }
+        // Without an address, a line that has none does not mean the key.
+        assert!(!self::key("Ada").is_named_by("", Loose));
     }
 
     #[test]

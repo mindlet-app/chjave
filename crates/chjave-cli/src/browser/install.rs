@@ -10,6 +10,8 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use chjave_core::Result;
+use chjave_core::files::write_atomically;
 use clap::ValueEnum;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -121,17 +123,14 @@ pub fn state(browser: Browser, support: &Path) -> State {
 }
 
 /// Lets `browser` start `program`. Gives back the file that was written.
-pub fn install(browser: Browser, support: &Path, program: &Path) -> io::Result<PathBuf> {
+pub fn install(browser: Browser, support: &Path, program: &Path) -> Result<PathBuf> {
     let file = browser.file(support);
     if let Some(folder) = file.parent() {
         fs::create_dir_all(folder)?;
     }
     let mut text = serde_json::to_string_pretty(&manifest(program)).map_err(io::Error::other)?;
     text.push('\n');
-    // Written beside, then renamed: a browser never reads half of it.
-    let beside = file.with_extension("json.tmp");
-    fs::write(&beside, text)?;
-    fs::rename(&beside, &file)?;
+    write_atomically(&file, text.as_bytes())?;
     Ok(file)
 }
 
@@ -141,7 +140,7 @@ pub fn install(browser: Browser, support: &Path, program: &Path) -> io::Result<P
 /// Only a file Chjave.app wrote is touched, and only when it no longer
 /// works: one that names another `chjave` is a choice of the person, and one
 /// open to another extension is not ours.
-pub fn repair(browser: Browser, support: &Path, program: &Path) -> io::Result<bool> {
+pub fn repair(browser: Browser, support: &Path, program: &Path) -> Result<bool> {
     let State::Broken {
         program: Some(named),
     } = state(browser, support)

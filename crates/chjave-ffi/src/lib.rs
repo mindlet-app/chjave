@@ -10,9 +10,9 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use chjave_core::backend::Backend;
+use chjave_core::clock::now;
 use chjave_core::crypto::Crypto;
 use chjave_core::generate::{self, Recipe};
 use chjave_core::git;
@@ -695,11 +695,49 @@ pub struct KeyInfo {
     pub expires: Option<u64>,
     /// "ed25519", "rsa4096"… Empty when unknown.
     pub algorithm: String,
+    /// The name to say: "Ada Example" for "Ada Example (work)
+    /// <ada@example.com>", or the address when there is only that.
+    pub name: String,
+    pub email: Option<String>,
+    /// The end of the fingerprint, enough to tell keys apart:
+    /// "A828 3691 723D CDD4". Not to check whose key it is.
+    pub short_id: String,
+    /// The whole fingerprint, in the lines its owner reads aloud.
+    pub spoken: Vec<String>,
+}
+
+impl KeyInfo {
+    /// A key that is not here: only what `.gpg-id` says of it, an id or an
+    /// address, which is then also the name to say.
+    fn unknown(recipient: String) -> Self {
+        let is_id = recipient.bytes().all(|byte| byte.is_ascii_hexdigit());
+        let key = Self::from(gpg::Key {
+            fingerprint: recipient.clone(),
+            user_id: String::new(),
+            created: None,
+            expires: None,
+            algorithm: String::new(),
+        });
+        Self {
+            short_id: if is_id {
+                key.short_id
+            } else {
+                recipient.clone()
+            },
+            spoken: Vec::new(),
+            name: recipient,
+            ..key
+        }
+    }
 }
 
 impl From<gpg::Key> for KeyInfo {
     fn from(key: gpg::Key) -> Self {
         Self {
+            name: key.name().to_string(),
+            email: key.email().map(str::to_string),
+            short_id: key.short_id(),
+            spoken: key.spoken(),
             fingerprint: key.fingerprint,
             user_id: key.user_id,
             created: key.created,
@@ -1041,28 +1079,18 @@ impl Vault {
     /// reused, weak or old passwords, websites without a second factor,
     /// the keys. Slow on a large store: call it off the main thread.
     pub fn audit(&self) -> Result<Audit> {
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |since| since.as_secs());
-        Ok(audit::audit(&self.store, now)?.into())
+        Ok(audit::audit(&self.store, now())?.into())
     }
 
-    /// The people an entry is, or would be, encrypted for. A key GnuPG does
-    /// not know comes back with an empty name: only what `.gpg-id` says.
+    /// The people an entry is, or would be, encrypted for. A key that is not
+    /// here comes back with an empty `user_id`: only what `.gpg-id` says.
     pub fn readers(&self, path: String) -> Result<Vec<KeyInfo>> {
-        let gpg = Gpg::find()?;
-        let keys = self.store.recipients(&path)?;
-        Ok(keys
+        let readers = share::readers(&self.store, &self.keys()?.into(), &path)?;
+        Ok(readers
             .into_iter()
-            .map(|key| match gpg.public_key(&key) {
-                Some(known) => known.into(),
-                None => KeyInfo {
-                    fingerprint: key,
-                    user_id: String::new(),
-                    created: None,
-                    expires: None,
-                    algorithm: String::new(),
-                },
+            .map(|person| match person.key {
+                Some(key) => key.into(),
+                None => KeyInfo::unknown(person.recipient),
             })
             .collect())
     }
@@ -1070,20 +1098,21 @@ impl Vault {
     /// Who can decrypt `folder` ("" for the whole store).
     pub fn sharing(&self, folder: String) -> Result<FolderSharing> {
         let sharing = share::sharing(&self.store, &self.keys()?.into(), &folder)?;
+        let people = sharing
+            .people
+            .iter()
+            .map(|person| Person {
+                name: person.name(),
+                recipient: person.recipient.clone(),
+                key: person.key.clone().map(KeyInfo::from),
+                certified: sharing.checked(person),
+                is_mine: person.is_mine,
+            })
+            .collect();
         Ok(FolderSharing {
+            people,
             folder: sharing.folder,
             decided_by: sharing.decided_by,
-            people: sharing
-                .people
-                .into_iter()
-                .map(|person| Person {
-                    name: person.name(),
-                    recipient: person.recipient,
-                    key: person.key.map(KeyInfo::from),
-                    certified: person.certified,
-                    is_mine: person.is_mine,
-                })
-                .collect(),
         })
     }
 
@@ -1256,12 +1285,6 @@ impl Vault {
     fn remember(&self, change: impl FnOnce(&mut Usage)) {
         let _ = Usage::update(&self.usage_file, change);
     }
-}
-
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_secs())
 }
 
 // ------------------------------------------------------------------ the keyring
@@ -1454,7 +1477,6 @@ pub fn ssh_public_key(private_key: String) -> Result<SshKeyPair> {
 
 // ------------------------------------------------------------------ functions
 
-/// The version of the core this app was built with: "0.1.0".
 /// `export NAME='value'`, quoted for any POSIX shell.
 #[uniffi::export]
 pub fn export_line(name: String, value: String) -> String {
@@ -1497,6 +1519,20 @@ pub fn is_day(text: String) -> bool {
     dev::Day::parse(&text).is_some()
 }
 
+/// Whether an entry or a folder can have this name, said without what is
+/// above it: the core refuses the others.
+#[uniffi::export]
+pub fn is_valid_name(name: String) -> bool {
+    store::is_valid_name(&name)
+}
+
+/// The same for a whole path, "clients/aurore/github".
+#[uniffi::export]
+pub fn is_valid_path(path: String) -> bool {
+    store::is_valid_path(&path)
+}
+
+/// The version of the core this app was built with: "0.1.0".
 #[uniffi::export]
 pub fn core_version() -> String {
     chjave_core::VERSION.to_string()

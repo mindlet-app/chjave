@@ -17,7 +17,7 @@ use std::io::{self, Write};
 use std::path::PathBuf;
 
 use chjave_core::dev::quote;
-use chjave_core::gpg::Gpg;
+use chjave_core::gpg::{Gpg, Key};
 use chjave_core::keys::KnownKeys;
 use chjave_core::share::{Door, Person, Sharing, door, sharing};
 use chjave_core::store::Store;
@@ -30,6 +30,7 @@ use super::{DOT, places};
 use crate::context::Ctx;
 use crate::exit::{Exit, Failure, Outcome};
 use crate::history::remote_label;
+use crate::readers::name;
 use crate::style::{Line, Paint, clean, pad_right};
 
 #[derive(Args, Debug)]
@@ -146,12 +147,6 @@ impl Place {
     }
 }
 
-/// The name of someone, safe to print: it was written by whoever made the
-/// key.
-fn name(person: &Person) -> String {
-    clean(&person.name())
-}
-
 /// How a folder is said: the root is the whole store.
 fn folder_name(ctx: &Ctx, folder: &str) -> String {
     if folder.is_empty() {
@@ -161,17 +156,17 @@ fn folder_name(ctx: &Ctx, folder: &str) -> String {
     }
 }
 
-/// A fingerprint whole, in groups of four, as it is read aloud: "F83D 94AC
-/// …", with a wider gap in the middle.
-pub fn spoken(fingerprint: &str) -> String {
-    let characters: Vec<char> = fingerprint.chars().collect();
-    let groups: Vec<String> = characters
-        .chunks(4)
-        .map(|group| group.iter().collect())
-        .collect();
-    let half = groups.len().div_ceil(2);
-    let (first, last) = groups.split_at(half);
-    format!("{}  {}", first.join(" "), last.join(" "))
+/// The whole fingerprint as it is read aloud, on one line: "F83D 94AC …",
+/// with a wider gap in the middle.
+pub fn spoken(key: &Key) -> String {
+    key.spoken().join("  ")
+}
+
+/// " <ada@example.com>", to follow the name of a key. Empty when that name
+/// is the address already, or when there is none.
+fn address(key: &Key) -> String {
+    let address = key.email().filter(|email| *email != key.name());
+    address.map_or_else(String::new, |email| format!(" <{}>", clean(email)))
 }
 
 /// Says where the repository of `folder` is, since reading an entry takes
@@ -212,7 +207,7 @@ struct PersonJson {
 }
 
 impl PersonJson {
-    fn of(ctx: &Ctx, person: &Person) -> Self {
+    fn of(ctx: &Ctx, sharing: &Sharing, person: &Person) -> Self {
         Self {
             name: person.name(),
             recipient: person.recipient.clone(),
@@ -220,10 +215,10 @@ impl PersonJson {
             email: person
                 .key
                 .as_ref()
-                .map(|key| key.email().to_string())
-                .filter(|email| !email.is_empty()),
+                .and_then(|key| key.email())
+                .map(str::to_string),
             mine: person.is_mine,
-            checked: person.certified.map(|date| ctx.clock.iso(date)),
+            checked: sharing.checked(person).map(|date| ctx.clock.iso(date)),
         }
     }
 }
@@ -249,7 +244,7 @@ impl FolderJson {
                 .sharing
                 .people
                 .iter()
-                .map(|person| PersonJson::of(ctx, person))
+                .map(|person| PersonJson::of(ctx, &place.sharing, person))
                 .collect(),
         }
     }
@@ -332,21 +327,18 @@ fn people(ctx: &Ctx, store: &Store, known: &KnownKeys, place: &Place) -> Outcome
             m.share_your_key().to_string()
         } else if person.key.is_none() {
             m.share_unknown_key().to_string()
-        } else if let Some(date) = person.certified {
+        } else if let Some(date) = place.sharing.checked(person) {
             m.share_checked_on(&ctx.clock.full_date(m, date))
         } else {
             m.share_not_checked().to_string()
         };
         let mut line = Line::new().text("  ").strong(name(person));
-        if let Some(key) = &person.key
-            && !key.email().is_empty()
-        {
-            line = line.dim(format!(" <{}>", clean(key.email())));
+        if let Some(key) = &person.key {
+            line = line.dim(address(key));
         }
         ctx.out.line(line.dim(format!("{DOT}{status}")));
         if let Some(key) = &person.key {
-            ctx.out
-                .line(Line::new().text("  ").text(spoken(&key.fingerprint)));
+            ctx.out.line(Line::new().text("  ").text(spoken(key)));
         }
     }
     // In a space, those who come leave their key there.
@@ -390,17 +382,4 @@ fn people(ctx: &Ctx, store: &Store, known: &KnownKeys, place: &Place) -> Outcome
             .line(Line::new().text("  ").dim(m.share_apart(apart)));
     }
     Ok(Exit::Ok)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_fingerprint_is_cut_for_the_voice() {
-        assert_eq!(
-            spoken("0123456789ABCDEF01234567A8283691723DCDD4"),
-            "0123 4567 89AB CDEF 0123  4567 A828 3691 723D CDD4"
-        );
-    }
 }

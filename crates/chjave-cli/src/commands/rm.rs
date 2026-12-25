@@ -9,6 +9,7 @@
 
 use chjave_core::Error;
 use chjave_core::dev::quote;
+use chjave_core::keys::KnownKeys;
 use chjave_core::store::Store;
 use clap::Args;
 use serde::Serialize;
@@ -17,7 +18,7 @@ use super::sync::send_after_change;
 use super::{DOT, places, question};
 use crate::context::{Ctx, change_usage};
 use crate::exit::{Exit, Failure, Outcome};
-use crate::readers::Readers;
+use crate::readers;
 use crate::style::{Line, pad_right};
 
 const LABELS: usize = 15;
@@ -70,7 +71,7 @@ fn entry(ctx: &Ctx, store: &Store, path: &str, args: &RmArgs) -> Outcome {
         .into());
     }
     if !args.yes {
-        let others = Readers::new().others(store, path);
+        let others = readers::others(store, &KnownKeys::of_gnupg(), path);
         ctx.err
             .line(Line::warn().strong(m.rm_will_delete(path, &others)));
         ctx.err.blank();
@@ -133,9 +134,9 @@ fn folder(ctx: &Ctx, store: &Store, path: &str, args: &RmArgs) -> Outcome {
 
     // Said even with `--yes`: a script's log then names what went.
     let mut others: Vec<String> = Vec::new();
-    let mut readers = Readers::new();
+    let known = KnownKeys::of_gnupg();
     for entry in &entries {
-        for name in readers.others(store, entry) {
+        for name in readers::others(store, &known, entry) {
             if !others.contains(&name) {
                 others.push(name);
             }

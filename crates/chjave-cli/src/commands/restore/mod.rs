@@ -12,6 +12,7 @@ mod choose;
 
 use chjave_core::Error;
 use chjave_core::dev::quote;
+use chjave_core::keys::KnownKeys;
 use chjave_core::secret::Secret;
 use chjave_core::store::{Gone, Store, Version};
 use clap::Args;
@@ -27,22 +28,12 @@ use crate::cli::Field;
 use crate::context::Ctx;
 use crate::exit::{Exit, Failure, Outcome};
 use crate::history::Kind;
-use crate::readers::Readers;
+use crate::readers;
 use crate::style::{Line, pad_right};
 
 const LABELS: usize = 15;
 /// The least that names a commit, as Git itself wants.
 const SHORTEST_ID: usize = 4;
-
-const FIELDS: [Field; 7] = [
-    Field::Password,
-    Field::Username,
-    Field::Url,
-    Field::Otp,
-    Field::Env,
-    Field::Expires,
-    Field::Notes,
-];
 
 #[derive(Args, Debug)]
 pub struct RestoreArgs {
@@ -207,11 +198,7 @@ fn deleted(
         let now = versions.len() + 1;
         report(ctx, path, version, number, now, &restored, sending.sent);
     }
-    let readers: Vec<String> = Readers::new()
-        .of(store, path)
-        .iter()
-        .map(|reader| reader.label().to_string())
-        .collect();
+    let readers = readers::names(store, &KnownKeys::of_gnupg(), path);
     let mut details = format!("{DOT}{}", m.encrypted_for(&readers));
     if sending.sent {
         details.push_str(&format!("{DOT}{}", m.word_sent()));
@@ -386,7 +373,7 @@ fn preview(ctx: &Ctx, path: &str, sides: &Sides, changed: &[&str]) {
             )),
     );
     ctx.err.blank();
-    for field in FIELDS {
+    for field in Field::ALL {
         let row = Line::more().dim(pad_right(m.field_label(field), LABELS));
         if changed.contains(&field.name()) {
             let (now, then) = (

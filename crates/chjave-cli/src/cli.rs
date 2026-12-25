@@ -150,6 +150,17 @@ pub enum Field {
 }
 
 impl Field {
+    /// In the order they are shown and changed.
+    pub const ALL: [Field; 7] = [
+        Field::Password,
+        Field::Username,
+        Field::Url,
+        Field::Otp,
+        Field::Env,
+        Field::Expires,
+        Field::Notes,
+    ];
+
     /// The name as typed after `--field`.
     pub fn name(self) -> &'static str {
         match self {

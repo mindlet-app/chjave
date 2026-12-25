@@ -119,7 +119,7 @@ fn choose(
             Line::new()
                 .dim(format!("  {}  ", index + 1))
                 .strong(pad_right(name, width + 2))
-                .dim(spoken(&request.key.fingerprint)),
+                .dim(spoken(&request.key)),
         );
     }
     ctx.err.blank();

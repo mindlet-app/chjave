@@ -10,6 +10,7 @@
 
 use std::collections::BTreeMap;
 
+use chjave_core::keys::KnownKeys;
 use chjave_core::store::{Entry, Store};
 use chjave_core::usage::Usage;
 use serde::Serialize;
@@ -18,7 +19,7 @@ use unicode_width::UnicodeWidthStr;
 use crate::cli::LsArgs;
 use crate::context::{self, Ctx};
 use crate::exit::{Exit, Failure, Outcome};
-use crate::readers::Readers;
+use crate::readers;
 use crate::style::{Line, pad_right};
 
 /// Where the `2fa` column starts at the least: as in the mockup, 22
@@ -113,7 +114,7 @@ struct Drawing<'a> {
     ctx: &'a Ctx,
     store: &'a Store,
     usage: &'a Usage,
-    readers: Readers,
+    known: KnownKeys,
     mark_column: usize,
     lines: Vec<Line>,
 }
@@ -135,7 +136,7 @@ fn tree(ctx: &Ctx, store: &Store, entries: &[Entry], base: &str, usage: &Usage) 
         ctx,
         store,
         usage,
-        readers: Readers::new(),
+        known: KnownKeys::of_gnupg(),
         mark_column: MARK_COLUMN.max(root.widest(1) + 2),
         lines: Vec::new(),
     };
@@ -144,7 +145,7 @@ fn tree(ctx: &Ctx, store: &Store, entries: &[Entry], base: &str, usage: &Usage) 
     if !base.is_empty() {
         place.push_str(&format!("/{base}"));
     }
-    let shared_with = drawing.readers.others(store, &inside(base));
+    let shared_with = readers::others(store, &drawing.known, &inside(base));
     let mut head = Line::new()
         .text(place)
         .dim(format!(" · {}", m.entries(entries.len())));
@@ -194,7 +195,7 @@ impl Drawing<'_> {
                 } else {
                     format!("{path}/{name}")
                 };
-                let shared = self.readers.others(self.store, &inside(&sub_path));
+                let shared = readers::others(self.store, &self.known, &inside(&sub_path));
                 let mut line = line
                     .strong(name.as_str())
                     .dim(format!(" · {}", sub.count()));

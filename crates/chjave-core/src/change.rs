@@ -75,6 +75,20 @@ pub struct Change {
     pub previous: String,
 }
 
+/// How the message of the commit that takes someone off a folder starts.
+pub(crate) const UNSHARE: &str = "Unshare ";
+/// How each line of that message that names a password to change starts.
+pub(crate) const TO_CHANGE: &str = "Change ";
+
+/// The passwords the commit that took someone off said to change, from what
+/// follows its subject.
+pub(crate) fn passwords_to_change(body: &str) -> Vec<String> {
+    body.lines()
+        .filter_map(|line| line.trim().strip_prefix(TO_CHANGE))
+        .map(str::to_string)
+        .collect()
+}
+
 /// The fields an edit can name: see [`crate::secret::Secret::changed_fields`].
 const FIELDS: &[&str] = &[
     "password", "username", "url", "env", "expires", "otp", "notes",
@@ -148,7 +162,7 @@ impl Change {
     fn read_sharing(message: &str, known: Option<&str>) -> Option<Self> {
         let (kind, rest, word) = [
             ("Share ", " with ", Kind::Shared),
-            ("Unshare ", " from ", Kind::Unshared),
+            (UNSHARE, " from ", Kind::Unshared),
         ]
         .into_iter()
         .find_map(|(verb, word, kind)| Some((kind, message.strip_prefix(verb)?, word)))?;

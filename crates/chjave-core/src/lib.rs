@@ -6,11 +6,12 @@ pub mod attachment;
 pub mod audit;
 pub mod backend;
 pub mod change;
+pub mod clock;
 pub mod crypto;
 pub mod dev;
 pub mod error;
 pub mod expand;
-mod files;
+pub mod files;
 pub mod generate;
 pub mod git;
 pub mod github;
@@ -31,6 +32,7 @@ pub mod space;
 #[cfg(feature = "native")]
 pub mod ssh;
 pub mod store;
+pub mod text;
 pub mod usage;
 
 pub use error::{Error, Result};

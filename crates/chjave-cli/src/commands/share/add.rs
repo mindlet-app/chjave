@@ -14,12 +14,12 @@ use std::fs;
 use std::path::Path;
 
 use chjave_core::dev::quote;
-use chjave_core::gpg::{Gpg, Key};
+use chjave_core::gpg::{Gpg, Key, Strictness};
 use chjave_core::share;
 use chjave_core::store::Store;
 use serde::Serialize;
 
-use super::{Place, ShareArgs, folder_name, remote, spoken, word};
+use super::{Place, ShareArgs, address, folder_name, remote, spoken, word};
 use crate::commands::sync::send_after_change;
 use crate::commands::{DOT, question};
 use crate::context::{Ctx, tilde};
@@ -97,13 +97,14 @@ pub fn add(
     let listed = place.sharing.people.iter().find(|person| {
         // Without their key here, the list only gives an identifier.
         person.key.as_ref().map_or_else(
-            || names_the_key(&person.recipient, &key),
+            // As GnuPG will read it, once it has the key.
+            || key.is_named_by(&person.recipient, Strictness::Loose),
             |known| known.fingerprint == key.fingerprint,
         )
     });
     if let Some(person) = listed
         && person.key.is_some()
-        && (person.is_mine || person.certified.is_some())
+        && (person.is_mine || place.sharing.checked(person).is_some())
     {
         ctx.err
             .line(Line::mark("·").text(m.share_already_there(name, &folder)));
@@ -117,8 +118,11 @@ pub fn add(
     let is_doubled = place.sharing.people.iter().any(|person| {
         person.key.as_ref().is_some_and(|known| {
             known.fingerprint != key.fingerprint
-                && !key.email().is_empty()
-                && known.email().eq_ignore_ascii_case(key.email())
+                && key.email().is_some_and(|email| {
+                    known
+                        .email()
+                        .is_some_and(|known| known.eq_ignore_ascii_case(email))
+                })
         })
     });
     if is_doubled {
@@ -235,24 +239,13 @@ fn holds_private_key(data: &[u8]) -> bool {
     })
 }
 
-/// True when `recipient`, a line of a `.gpg-id`, means this key: its
-/// fingerprint, the end of it, or its address.
-fn names_the_key(recipient: &str, key: &Key) -> bool {
-    let id = recipient.trim_start_matches("0x").to_uppercase();
-    (id.len() >= 8 && key.fingerprint.ends_with(&id))
-        || (!key.email().is_empty() && recipient.eq_ignore_ascii_case(key.email()))
-}
-
 fn show_key(ctx: &Ctx, key: &Key, offer: &Offer) {
     let m = &ctx.m;
     ctx.err.line(Line::new().text(m.share_key_in(offer.origin)));
     ctx.err.blank();
-    let mut line = Line::more().strong(key.name());
-    if !key.email().is_empty() && key.email() != key.name() {
-        line = line.dim(format!(" <{}>", key.email()));
-    }
-    ctx.err.line(line);
-    ctx.err.line(Line::more().strong(spoken(&key.fingerprint)));
+    ctx.err
+        .line(Line::more().strong(key.name()).dim(address(key)));
+    ctx.err.line(Line::more().strong(spoken(key)));
     ctx.err.blank();
     ctx.err
         .line(Line::more().text(m.share_read_it_aloud(key.name(), key.fingerprint.len())));
@@ -353,31 +346,6 @@ fn show_effect(ctx: &Ctx, store: &Store, place: &Place, key: &Key, folder: &str)
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn key() -> Key {
-        Key {
-            fingerprint: "0123456789ABCDEF01234567A8283691723DCDD4".to_string(),
-            user_id: "Camille Rossi <camille@example.com>".to_string(),
-            created: None,
-            expires: None,
-            algorithm: String::new(),
-        }
-    }
-
-    #[test]
-    fn a_line_of_the_list_may_name_the_key_in_several_ways() {
-        for recipient in [
-            "0123456789ABCDEF01234567A8283691723DCDD4",
-            "0xA8283691723DCDD4",
-            "723dcdd4",
-            "Camille@Example.com",
-        ] {
-            assert!(names_the_key(recipient, &key()), "{recipient}");
-        }
-        for recipient in ["CDD4", "ada@example.com", "A8283691723DCDD5"] {
-            assert!(!names_the_key(recipient, &key()), "{recipient}");
-        }
-    }
 
     #[test]
     fn a_private_key_is_recognised() {

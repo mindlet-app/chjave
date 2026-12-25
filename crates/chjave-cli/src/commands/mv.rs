@@ -12,6 +12,8 @@
 //! one, or out of it, is always asked: each side keeps what it already had
 //! in its history, and no later change takes that back.
 
+use chjave_core::keys::KnownKeys;
+use chjave_core::share::{self, Person};
 use chjave_core::store::Store;
 use clap::Args;
 use serde::Serialize;
@@ -20,7 +22,7 @@ use super::sync::send_after_change;
 use super::{DOT, places, question};
 use crate::context::{Ctx, change_usage};
 use crate::exit::{Exit, Failure, Outcome};
-use crate::readers::{Reader, Readers};
+use crate::readers;
 use crate::style::{Line, pad_right};
 
 const LABELS: usize = 15;
@@ -42,8 +44,8 @@ struct Report<'a> {
     from: &'a str,
     to: &'a str,
     entries: Vec<Moved<'a>>,
-    readers_added: Vec<&'a str>,
-    readers_removed: Vec<&'a str>,
+    readers_added: Vec<String>,
+    readers_removed: Vec<String>,
     /// The spaces it left and entered, "/" for the store itself. The same
     /// twice when it stayed in its repository.
     from_space: &'a str,
@@ -141,8 +143,8 @@ pub fn run(ctx: &Ctx, args: &MvArgs) -> Outcome {
             from,
             to: &to,
             entries: moves.iter().map(|(from, to)| Moved { from, to }).collect(),
-            readers_added: effect.gained.iter().map(Reader::label).collect(),
-            readers_removed: effect.lost.iter().map(Reader::label).collect(),
+            readers_added: names(&effect.gained),
+            readers_removed: names(&effect.lost),
             from_space: places::word(&crossing.from),
             to_space: places::word(&crossing.to),
             sent: sending.sent,
@@ -221,10 +223,10 @@ impl Crossing {
 #[derive(Default)]
 struct Effect {
     /// Who reads the entries that change hands, before and after.
-    before: Vec<Reader>,
-    after: Vec<Reader>,
-    gained: Vec<Reader>,
-    lost: Vec<Reader>,
+    before: Vec<Person>,
+    after: Vec<Person>,
+    gained: Vec<Person>,
+    lost: Vec<Person>,
     /// How many entries get other readers.
     encrypted_again: usize,
     /// False when the entries did not all have the same readers: `before`
@@ -236,7 +238,8 @@ impl Effect {
     /// `folder` is the folder that moves, if one does: a list of readers
     /// inside it moves with it, and changes nothing for its entries.
     fn of(store: &Store, folder: Option<&str>, moves: &[(String, String)]) -> Self {
-        let mut readers = Readers::new();
+        let known = KnownKeys::of_gnupg();
+        let readers = |path| share::readers(store, &known, path).unwrap_or_default();
         let mut effect = Self {
             is_uniform: true,
             ..Self::default()
@@ -248,9 +251,11 @@ impl Effect {
             {
                 continue;
             }
-            let before = readers.of(store, from);
-            let after = readers.of(store, to);
-            let has = |list: &[Reader], reader: &Reader| list.iter().any(|one| one.id == reader.id);
+            let before = readers(from);
+            let after = readers(to);
+            let has = |list: &[Person], reader: &Person| {
+                list.iter().any(|one| one.recipient == reader.recipient)
+            };
             if before.len() == after.len() && before.iter().all(|reader| has(&after, reader)) {
                 continue;
             }
@@ -258,7 +263,7 @@ impl Effect {
                 effect.is_uniform = false;
             }
             effect.encrypted_again += 1;
-            let add = |list: &mut Vec<Reader>, more: &[Reader], known: &[Reader]| {
+            let add = |list: &mut Vec<Person>, more: &[Person], known: &[Person]| {
                 for reader in more {
                     if !has(list, reader) && !has(known, reader) {
                         list.push(reader.clone());
@@ -279,20 +284,18 @@ impl Effect {
     }
 
     fn gained_names(&self) -> Vec<String> {
-        labels(&self.gained)
+        names(&self.gained)
     }
 
     /// True when we would lose the entries ourselves.
     fn locks_us_out(&self) -> bool {
-        self.lost.iter().any(|reader| reader.mine) && !self.after.iter().any(|reader| reader.mine)
+        self.lost.iter().any(|reader| reader.is_mine)
+            && !self.after.iter().any(|reader| reader.is_mine)
     }
 }
 
-fn labels(readers: &[Reader]) -> Vec<String> {
-    readers
-        .iter()
-        .map(|reader| reader.label().to_string())
-        .collect()
+fn names(readers: &[Person]) -> Vec<String> {
+    readers.iter().map(readers::name).collect()
 }
 
 /// Says who gains and who loses the entries, and what stays behind, before
@@ -316,7 +319,7 @@ fn announce(
     if effect.locks_us_out() {
         lines.push(m.mv_locked_out(again));
     } else if !effect.lost.is_empty() {
-        lines.push(m.mv_lost(&labels(&effect.lost), again));
+        lines.push(m.mv_lost(&names(&effect.lost), again));
     }
     if crossing.is_real() {
         lines.push(m.mv_changes_repository(&crossing.from, &crossing.to, entries));
@@ -344,9 +347,9 @@ fn announce(
     if effect.is_uniform && effect.is_felt() {
         ctx.err.line(
             row(m.label_readers())
-                .text(labels(&effect.before).join(", "))
+                .text(names(&effect.before).join(", "))
                 .dim("  →  ")
-                .strong(labels(&effect.after).join(", ")),
+                .strong(names(&effect.after).join(", ")),
         );
     }
     if crossing.is_real() {

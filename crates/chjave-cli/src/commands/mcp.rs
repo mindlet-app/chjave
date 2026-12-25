@@ -20,6 +20,7 @@
 
 use std::io::{self, BufRead, Write};
 
+use chjave_core::clock::now;
 use chjave_core::dev::{Day, Expiry, is_variable_name};
 use chjave_core::generate::{Recipe, generate};
 use chjave_core::otp::Totp;
@@ -33,7 +34,7 @@ use super::show;
 use super::space::state;
 use super::sync::{send_after_change, sync_all};
 use crate::clipboard;
-use crate::context::{Ctx, change_usage, load_usage, now};
+use crate::context::{Ctx, change_usage, load_usage};
 use crate::errors::explain;
 use crate::exit::{Exit, Failure, Outcome};
 

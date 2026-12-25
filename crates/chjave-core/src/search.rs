@@ -17,6 +17,7 @@
 //! client under "mindlet/", typing "mindlet" still says something.
 
 use crate::store::Entry;
+use crate::text::plain;
 
 /// An entry that matches a query.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -58,7 +59,7 @@ impl Hit {
 pub fn search(entries: &[Entry], query: &str) -> Vec<Hit> {
     let mut words: Vec<Vec<char>> = query
         .split_whitespace()
-        .map(|word| word.chars().map(fold).collect())
+        .map(|word| word.chars().map(plain).collect())
         .collect();
     // The longest first: it says the most, so it picks its letters first.
     words.sort_by_key(|word| std::cmp::Reverse(word.len()));
@@ -151,7 +152,7 @@ struct Path {
 
 impl Path {
     fn new(path: &str) -> Self {
-        let text: Vec<char> = path.chars().map(fold).collect();
+        let text: Vec<char> = path.chars().map(plain).collect();
         let mut words = Vec::new();
         let mut start = None;
         for (index, &character) in text.iter().enumerate() {
@@ -454,24 +455,6 @@ fn is_separator(character: char) -> bool {
 /// Where the name starts in the path, counted in characters.
 fn name_start(entry: &Entry) -> usize {
     entry.path.chars().count() - entry.name.chars().count()
-}
-
-/// Lower case and without its accent, so that "GIT" finds "github" and
-/// "sante" finds "santé". One character in, one out, to keep positions
-/// aligned with the path.
-fn fold(c: char) -> char {
-    let c = c.to_lowercase().next().unwrap_or(c);
-    match c {
-        'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' => 'a',
-        'ç' => 'c',
-        'è' | 'é' | 'ê' | 'ë' => 'e',
-        'ì' | 'í' | 'î' | 'ï' => 'i',
-        'ñ' => 'n',
-        'ò' | 'ó' | 'ô' | 'õ' | 'ö' => 'o',
-        'ù' | 'ú' | 'û' | 'ü' => 'u',
-        'ý' | 'ÿ' => 'y',
-        c => c,
-    }
 }
 
 #[cfg(test)]

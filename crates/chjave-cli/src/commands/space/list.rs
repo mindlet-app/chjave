@@ -37,7 +37,7 @@ impl KeyJson {
     fn of(key: &Key) -> Self {
         Self {
             name: key.name().to_string(),
-            email: key.email().to_string(),
+            email: key.email().unwrap_or_default().to_string(),
             fingerprint: key.fingerprint.clone(),
         }
     }
@@ -137,6 +137,6 @@ pub fn waiting(ctx: &Ctx, folder: &str, key: &Key) -> Vec<Line> {
     vec![
         Line::warn().text(m.space_waiting(folder)),
         Line::more().text(m.space_read_yours()),
-        Line::more().strong(spoken(&key.fingerprint)),
+        Line::more().strong(spoken(key)),
     ]
 }

@@ -29,16 +29,6 @@ const LABELS: usize = 15;
 /// Where a value starts: the badge, a space, the label.
 const VALUE_COLUMN: usize = 4 + LABELS;
 
-const FIELDS: [Field; 7] = [
-    Field::Password,
-    Field::Username,
-    Field::Url,
-    Field::Otp,
-    Field::Env,
-    Field::Expires,
-    Field::Notes,
-];
-
 pub struct Card<'a> {
     m: &'a Messages,
     path: &'a str,
@@ -85,7 +75,7 @@ impl<'a> Card<'a> {
     }
 
     fn field(&self) -> Field {
-        FIELDS[self.row]
+        Field::ALL[self.row]
     }
 
     /// The value of a field that is one line of plain text.
@@ -311,7 +301,7 @@ impl Screen for Card<'_> {
             }
             Key::Down | Key::Tab => {
                 if self.keep_typed() {
-                    self.row = (self.row + 1).min(FIELDS.len() - 1);
+                    self.row = (self.row + 1).min(Field::ALL.len() - 1);
                 }
             }
             Key::Backspace => match &mut self.typing {
@@ -339,7 +329,7 @@ impl Screen for Card<'_> {
         let mut lines = vec![title, Line::new()];
         let mut cursor = None;
 
-        for (index, field) in FIELDS.into_iter().enumerate() {
+        for (index, field) in Field::ALL.into_iter().enumerate() {
             let label = pad_right(m.field_label(field), LABELS);
             let changed = self.has_changed(field);
             if done {

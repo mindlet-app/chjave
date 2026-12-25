@@ -244,6 +244,14 @@ pub fn github_state() -> Result<GitHubState> {
     })
 }
 
+/// The name to propose for the space at `url`: "clients" for
+/// "https://github.com/aurore/pass-clients.git". May be empty, or one a
+/// folder cannot have: see `is_valid_name`.
+#[uniffi::export]
+pub fn suggested_space_name(url: String) -> String {
+    space::suggested_name(&url).to_string()
+}
+
 /// "owner/name" when `url` is the address of a repository on GitHub.
 #[uniffi::export]
 pub fn github_repository(url: String) -> Option<String> {

@@ -5,7 +5,7 @@
 use std::path::Path;
 
 use chjave_core::Error;
-use chjave_core::gpg::{Gpg, Key};
+use chjave_core::gpg::{Gpg, Key, Strictness};
 use chjave_core::keys::KnownKeys;
 use chjave_core::share::sharing;
 use chjave_core::store::Store;
@@ -37,7 +37,7 @@ pub fn run(ctx: &Ctx, file: &Path, wanted: Option<&str>) -> Outcome {
         ctx.print_json(&Report {
             file: file.display().to_string(),
             name: key.name(),
-            email: key.email(),
+            email: key.email().unwrap_or_default(),
             fingerprint: &key.fingerprint,
         });
         return Ok(Exit::Ok);
@@ -45,7 +45,7 @@ pub fn run(ctx: &Ctx, file: &Path, wanted: Option<&str>) -> Outcome {
     ctx.err.line(Line::ok().strong(m.export_done(&tilde(file))));
     ctx.err.blank();
     ctx.err.line(Line::more().strong(key.name()));
-    ctx.err.line(Line::more().strong(spoken(&key.fingerprint)));
+    ctx.err.line(Line::more().strong(spoken(&key)));
     ctx.err.blank();
     ctx.err.line(Line::more().text(m.export_send_it()));
     ctx.err
@@ -61,11 +61,7 @@ fn own_key(ctx: &Ctx, gpg: &Gpg, file: &Path, wanted: Option<&str>) -> Result<Ke
         return Err(Error::NoKeyFound.into());
     }
     if let Some(wanted) = wanted {
-        let folded = wanted.split_whitespace().collect::<String>().to_uppercase();
-        keys.retain(|key| {
-            (folded.len() >= 8 && key.fingerprint.ends_with(folded.trim_start_matches("0X")))
-                || key.email().eq_ignore_ascii_case(wanted.trim())
-        });
+        keys.retain(|key| key.is_named_by(wanted, Strictness::Loose));
     } else if keys.len() > 1 {
         let used: Vec<String> = Store::open(Store::default_root())
             .and_then(|store| sharing(&store, &KnownKeys::from(gpg), ""))

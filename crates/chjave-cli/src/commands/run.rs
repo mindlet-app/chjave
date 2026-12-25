@@ -15,6 +15,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process;
 
+use chjave_core::clock;
 use chjave_core::dev::{
     self, Binding, ENV_FILE, EnvFileError, EnvFileProblem, Reference, ReferenceProblem, SCHEME,
     Value,
@@ -26,7 +27,7 @@ use zeroize::Zeroizing;
 
 use super::DOT;
 use crate::cli::{RunArgs, SourceArgs};
-use crate::context::{self, Ctx};
+use crate::context::Ctx;
 use crate::exit::{Exit, Failure, Outcome};
 use crate::messages::Messages;
 use crate::style::Line;
@@ -180,7 +181,7 @@ pub fn resolve(ctx: &Ctx, source: &SourceArgs) -> Result<Vec<Variable>, Failure>
     let m = &ctx.m;
     let mut decrypted = Decrypted::new(ctx);
     let mut variables = Vec::new();
-    let now = context::now();
+    let now = clock::now();
 
     let file = match &source.env_file {
         Some(file) => Some(file.clone()),

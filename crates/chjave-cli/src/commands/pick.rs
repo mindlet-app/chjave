@@ -10,6 +10,7 @@
 
 use std::io::{self, IsTerminal};
 
+use chjave_core::clock;
 use chjave_core::otp::Totp;
 use chjave_core::store::Store;
 
@@ -73,7 +74,7 @@ pub fn run(ctx: &Ctx, query: &[String]) -> Outcome {
             let uri = secret.otp_uri.as_deref().ok_or_else(|| Failure::NoOtp {
                 path: entry.path.clone(),
             })?;
-            let code = Totp::from_uri(uri)?.code_at(context::now());
+            let code = Totp::from_uri(uri)?.code_at(clock::now());
             copy(ctx, &code.code)?;
             ctx.err.line(copied_line(
                 m.otp_copied(&entry.path),

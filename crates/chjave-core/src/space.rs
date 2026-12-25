@@ -91,6 +91,17 @@ pub fn full_name(space: &str, inside: &str) -> String {
     }
 }
 
+/// The name to propose for the space at `url`: "clients" for
+/// "https://github.com/aurore/pass-clients.git", the name of the repository
+/// without the "pass-" Chjave puts there. It may not be a name a folder can
+/// have (see [`crate::store::is_valid_name`]).
+pub fn suggested_name(url: &str) -> &str {
+    let url = url.trim().trim_end_matches('/');
+    let last = url.rsplit(['/', ':']).next().unwrap_or(url);
+    let last = last.strip_suffix(".git").unwrap_or(last);
+    last.strip_prefix("pass-").unwrap_or(last)
+}
+
 /// What [`Store::sync`] received, the newest first in each space.
 pub fn received(results: &[(String, Result<SyncReport>)]) -> Vec<Event> {
     results
@@ -813,6 +824,20 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_space_takes_the_name_of_its_repository() {
+        for (url, name) in [
+            ("aurore/pass-clients", "clients"),
+            ("https://github.com/aurore/pass-clients.git", "clients"),
+            ("https://github.com/aurore/pass-clients/ ", "clients"),
+            ("git@example.com:secrets.git", "secrets"),
+            ("/srv/git/equipe/", "equipe"),
+            ("", ""),
+        ] {
+            assert_eq!(suggested_name(url), name, "{url}");
+        }
+    }
 
     #[test]
     fn a_change_of_a_space_is_said_with_the_names_of_the_store() {

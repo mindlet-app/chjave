@@ -22,6 +22,7 @@ use std::io::{self, Read, Write};
 use std::process::ExitCode;
 
 use chjave_core::Error;
+use chjave_core::clock::now;
 use chjave_core::offer::{self, Fit};
 use chjave_core::otp::Totp;
 use chjave_core::site::{Address, Page, Refused};
@@ -31,7 +32,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use zeroize::Zeroizing;
 
-use crate::context::{change_usage, load_usage, now};
+use crate::context::{change_usage, load_usage};
 
 /// The version of these messages. It goes up when an old extension and a
 /// new `chjave`, or the reverse, would misunderstand each other.

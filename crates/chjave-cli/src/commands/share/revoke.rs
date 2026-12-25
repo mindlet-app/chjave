@@ -11,11 +11,12 @@ use chjave_core::share::{self, Person};
 use chjave_core::store::Store;
 use serde::Serialize;
 
-use super::{Place, ShareArgs, folder_name, name, remote, word};
+use super::{Place, ShareArgs, folder_name, remote, word};
 use crate::commands::sync::send_after_change;
 use crate::commands::{DOT, question};
 use crate::context::Ctx;
 use crate::exit::{Exit, Failure, Outcome};
+use crate::readers::name;
 use crate::style::Line;
 
 #[derive(Serialize)]
@@ -166,7 +167,8 @@ fn matching<'a>(people: &'a [Person], wanted: &str) -> Vec<&'a Person> {
         person.recipient.to_lowercase() == folded
             || person.name().to_lowercase() == folded
             || person.key.as_ref().is_some_and(|key| {
-                key.email().to_lowercase() == folded
+                key.email()
+                    .is_some_and(|email| email.to_lowercase() == folded)
                     || (id.len() >= 8 && key.fingerprint.to_lowercase().ends_with(&id))
             })
     };
@@ -195,7 +197,6 @@ mod tests {
                 expires: None,
                 algorithm: String::new(),
             }),
-            certified: None,
             is_mine: false,
         }
     }

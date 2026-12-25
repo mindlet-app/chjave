@@ -355,7 +355,8 @@ fn people(m: &Messages, store: &Store, folder: &str, word: &str) -> Vec<Candidat
     let is_alone = |email: &str| {
         let same = |(_, key): &&(String, Option<Key>)| {
             key.as_ref()
-                .is_some_and(|key| key.email().eq_ignore_ascii_case(email))
+                .and_then(|key| key.email())
+                .is_some_and(|known| known.eq_ignore_ascii_case(email))
         };
         keys.iter().filter(same).count() == 1
     };
@@ -367,15 +368,11 @@ fn people(m: &Messages, store: &Store, folder: &str, word: &str) -> Vec<Candidat
         })
         .map(|(recipient, key)| match key {
             Some(key) => {
-                let email = key.email();
-                let is_plain =
-                    !email.is_empty() && !email.chars().any(|c| is_hidden(c) || c.is_whitespace());
+                let email = key
+                    .email()
+                    .filter(|email| !email.chars().any(is_hidden) && is_alone(email));
                 Candidate {
-                    value: if is_plain && is_alone(email) {
-                        email.to_string()
-                    } else {
-                        recipient.clone()
-                    },
+                    value: email.unwrap_or(recipient).to_string(),
                     about: clean(key.name()),
                 }
             }

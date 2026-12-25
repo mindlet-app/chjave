@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use chjave_core::Error;
 use chjave_core::attachment::{LIMIT, NewFile, WARN_FROM, check_name, free_name, suggest_name};
 use chjave_core::dev::quote;
+use chjave_core::keys::KnownKeys;
 use chjave_core::store::{Attachment, Store};
 use clap::{Args, ValueEnum};
 use serde::Serialize;
@@ -23,7 +24,7 @@ use super::sync::{Sending, send_after_change};
 use super::{DOT, question};
 use crate::context::Ctx;
 use crate::exit::{Exit, Failure, Outcome};
-use crate::readers::Readers;
+use crate::readers;
 use crate::style::{Line, clean, pad_right};
 
 #[derive(Args, Debug)]
@@ -388,7 +389,7 @@ fn remove(ctx: &Ctx, store: &Store, path: &str, name: &str, args: &FileArgs) -> 
     let file = store.attachment(path, name)?;
     let name = clean(&file.name);
     if !args.yes {
-        let others = Readers::new().others(store, path);
+        let others = readers::others(store, &KnownKeys::of_gnupg(), path);
         ctx.err
             .line(Line::warn().strong(m.file_will_delete(&name, path, &others)));
         let has_history = store

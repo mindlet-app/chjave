@@ -14,7 +14,7 @@ use crate::error::Result;
 /// first, which then takes the final name. Someone reading `file` sees the
 /// old content or the new one, never a part of it. If anything fails, the
 /// old content is still there, whole.
-pub(crate) fn write_atomically(file: &Path, content: &[u8]) -> Result<()> {
+pub fn write_atomically(file: &Path, content: &[u8]) -> Result<()> {
     let temporary = file.with_file_name(temporary_name());
     let written = (|| -> io::Result<()> {
         let mut handle = fs::File::create(&temporary)?;

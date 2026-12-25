@@ -29,7 +29,6 @@ use crate::cli::InitArgs;
 use crate::context::{self, Ctx, quoted_path};
 use crate::exit::{Exit, Failure, Outcome};
 use crate::history::{remote_host, remote_label};
-use crate::readers::{key_id, person_name};
 use crate::style::Line;
 
 pub fn run(ctx: &Ctx, args: &InitArgs) -> Outcome {
@@ -169,8 +168,8 @@ fn bring_store(ctx: &Ctx, address: &str, root: &Path) -> Result<(), Failure> {
 fn key_line(sentence: &str, key: &Key) -> Line {
     Line::mark("✓")
         .text(sentence)
-        .strong(key_id(&key.fingerprint))
-        .dim(format!("{DOT}{}", person_name(&key.user_id)))
+        .strong(key.short_id())
+        .dim(format!("{DOT}{}", key.name()))
 }
 
 /// Picks the key a new store will be encrypted for, among the keys whose
@@ -212,8 +211,8 @@ fn choose_key(ctx: &Ctx, args: &InitArgs) -> Result<Key, Failure> {
                 ctx.out.line(
                     Line::more()
                         .strong(format!("{}  ", number + 1))
-                        .text(key_id(&key.fingerprint))
-                        .dim(format!("{DOT}{}", person_name(&key.user_id))),
+                        .text(key.short_id())
+                        .dim(format!("{DOT}{}", key.name())),
                 );
             }
             let choice = ask_number(ctx, m.init_ask_which_key(), count)?;

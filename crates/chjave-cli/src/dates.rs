@@ -7,11 +7,11 @@
 //! The `jiff` crate turns seconds into a local date. It reads the time
 //! zone rules of the system, so daylight saving time is right.
 
+use chjave_core::clock;
 use jiff::Timestamp;
 use jiff::ZonedDateTime;
 use jiff::tz::TimeZone;
 
-use crate::context;
 use crate::messages::Messages;
 
 /// "Now", and the time zone of the person.
@@ -24,7 +24,7 @@ pub struct Clock {
 impl Clock {
     pub fn system() -> Self {
         Self {
-            now: context::now(),
+            now: clock::now(),
             zone: TimeZone::system(),
         }
     }

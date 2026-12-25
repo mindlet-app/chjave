@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 #[cfg(feature = "native")]
 use std::sync::Arc;
 
+use crate::clock;
 use crate::error::Result;
 
 #[cfg(feature = "native")]
@@ -282,6 +283,12 @@ impl Repository {
     pub fn unsent(&self) -> Result<Vec<Commit>> {
         dispatch!(self.unsent())
     }
+}
+
+/// When the repository at `root` last talked to its remote: both engines
+/// write this file on every fetch.
+fn last_exchange(root: &Path) -> Option<u64> {
+    clock::written(&root.join(".git/FETCH_HEAD"))
 }
 
 /// "https://user:token@host/x" becomes "https://host/x".

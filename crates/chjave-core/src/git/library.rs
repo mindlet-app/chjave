@@ -14,7 +14,6 @@ use std::fs::{self, OpenOptions};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::UNIX_EPOCH;
 
 use data_encoding::BASE64_NOPAD;
 use git2::build::{CheckoutBuilder, RepoBuilder};
@@ -25,7 +24,10 @@ use git2::{
 };
 use zeroize::Zeroizing;
 
-use super::{Commit, Conflict, Side, SyncReport, SyncStatus, Version, without_credentials};
+use super::{
+    Commit, Conflict, Side, SyncReport, SyncStatus, Version, last_exchange, without_credentials,
+};
+use crate::change::{UNSHARE, passwords_to_change};
 use crate::error::{Error, Result};
 
 /// How this device proves who it is to the remotes: that of the store, and
@@ -243,7 +245,7 @@ impl Library {
             .include_ignored(false);
         status.uncommitted = repository.statuses(Some(&mut options)).map_err(git)?.len() as u32;
         status.remote_url = remote_url(&repository);
-        status.last_sync = self.last_sync();
+        status.last_sync = last_exchange(&self.root);
         Ok(status)
     }
 
@@ -344,20 +346,8 @@ impl Library {
             if unchanged {
                 return Ok(());
             }
-            let signature = self.signature(&repository)?;
-            let tree = repository.find_tree(tree).map_err(git)?;
             let parents: Vec<&git2::Commit<'_>> = parent.iter().collect();
-            repository
-                .commit(
-                    Some("HEAD"),
-                    &signature,
-                    &signature,
-                    message,
-                    &tree,
-                    &parents,
-                )
-                .map_err(git)?;
-            Ok(())
+            self.write_commit(&repository, tree, message, &parents)
         })();
         recorded.inspect_err(|_| {
             // Nothing stays staged: the next change would take it along.
@@ -412,18 +402,14 @@ impl Library {
         let Some(head) = head_commit(&repository) else {
             return Ok(Vec::new());
         };
-        let mut walk = repository.revwalk().map_err(git)?;
-        walk.push(head).map_err(git)?;
-        walk.set_sorting(Sort::TOPOLOGICAL | Sort::TIME)
-            .map_err(git)?;
         let follow = path.is_some_and(|path| path.extension().is_some_and(|ext| ext == "gpg"));
         let mut current = path.map(|path| self.relative(path));
         let mut found = Vec::new();
-        for id in walk {
+        for commit in history(&repository, head, None)? {
             if found.len() >= limit {
                 break;
             }
-            let commit = repository.find_commit(id.map_err(git)?).map_err(git)?;
+            let commit = commit?;
             let Some(path) = current.clone() else {
                 found.push(describe(&commit));
                 continue;
@@ -451,14 +437,10 @@ impl Library {
         let Some(head) = head_commit(&repository) else {
             return Ok(Vec::new());
         };
-        let mut walk = repository.revwalk().map_err(git)?;
-        walk.push(head).map_err(git)?;
-        walk.set_sorting(Sort::TOPOLOGICAL | Sort::TIME)
-            .map_err(git)?;
         let mut current = self.relative(file);
         let mut versions = Vec::new();
-        for id in walk {
-            let commit = repository.find_commit(id.map_err(git)?).map_err(git)?;
+        for commit in history(&repository, head, None)? {
+            let commit = commit?;
             // A merge is compared with this machine's side only.
             let here = entry(&commit, &current);
             let before = commit
@@ -490,13 +472,9 @@ impl Library {
         let Some(head) = head_commit(&repository) else {
             return Ok(Vec::new());
         };
-        let mut walk = repository.revwalk().map_err(git)?;
-        walk.push(head).map_err(git)?;
-        walk.set_sorting(Sort::TOPOLOGICAL | Sort::TIME)
-            .map_err(git)?;
         let mut touched = Vec::new();
-        for id in walk {
-            let commit = repository.find_commit(id.map_err(git)?).map_err(git)?;
+        for commit in history(&repository, head, None)? {
+            let commit = commit?;
             if commit.parent_count() > 1 {
                 continue;
             }
@@ -511,33 +489,15 @@ impl Library {
         let Some(head) = head_commit(&repository) else {
             return Ok(Vec::new());
         };
-        let mut walk = repository.revwalk().map_err(git)?;
-        walk.push(head).map_err(git)?;
-        walk.set_sorting(Sort::TOPOLOGICAL | Sort::TIME)
-            .map_err(git)?;
         let mut found = Vec::new();
-        for id in walk {
-            let commit = repository.find_commit(id.map_err(git)?).map_err(git)?;
-            if commit.parent_count() > 1
-                || !commit
-                    .summary()
-                    .ok()
-                    .flatten()
-                    .unwrap_or("")
-                    .starts_with("Unshare ")
-            {
+        for commit in history(&repository, head, None)? {
+            let commit = commit?;
+            let described = describe(&commit);
+            if commit.parent_count() > 1 || !described.message.starts_with(UNSHARE) {
                 continue;
             }
-            let paths = commit
-                .body()
-                .ok()
-                .flatten()
-                .unwrap_or_default()
-                .lines()
-                .filter_map(|line| line.trim().strip_prefix("Change "))
-                .map(str::to_string)
-                .collect();
-            found.push((describe(&commit), paths));
+            let body = commit.body().ok().flatten().unwrap_or_default();
+            found.push((described, passwords_to_change(body)));
         }
         Ok(found)
     }
@@ -549,25 +509,8 @@ impl Library {
         let theirs = tracked.target.ok_or(Error::NoRemote)?;
         let base = repository.merge_base(mine, theirs).map_err(git)?;
         let tree = |id: Oid| repository.find_commit(id).and_then(|commit| commit.tree());
-        let changed = |tip: Oid| -> Result<Vec<String>> {
-            let diff = repository
-                .diff_tree_to_tree(
-                    Some(&tree(base).map_err(git)?),
-                    Some(&tree(tip).map_err(git)?),
-                    None,
-                )
-                .map_err(git)?;
-            Ok(diff
-                .deltas()
-                .filter_map(|delta| {
-                    delta
-                        .new_file()
-                        .path()
-                        .or_else(|| delta.old_file().path())
-                        .map(path_text)
-                })
-                .collect())
-        };
+        let base_tree = tree(base).map_err(git)?;
+        let changed = |tip| files_between(&repository, Some(&base_tree), &tree(tip).map_err(git)?);
         let theirs_changed = changed(theirs)?;
         let blob = |tip: Oid, file: &str| {
             repository
@@ -579,15 +522,8 @@ impl Library {
             if blob(tip, file).is_none() {
                 return Ok(None);
             }
-            let mut walk = repository.revwalk().map_err(git)?;
-            walk.push(tip).map_err(git)?;
-            if let Some(since) = since {
-                walk.hide(since).map_err(git)?;
-            }
-            walk.set_sorting(Sort::TOPOLOGICAL | Sort::TIME)
-                .map_err(git)?;
-            for id in walk {
-                let commit = repository.find_commit(id.map_err(git)?).map_err(git)?;
+            for commit in history(&repository, tip, since)? {
+                let commit = commit?;
                 if touches(&commit, Path::new(file)) {
                     return Ok(Some(Side {
                         tip: tip.to_string(),
@@ -658,9 +594,7 @@ impl Library {
             self.abort_merge();
             return Err(Error::Conflict);
         }
-        let tree = repository
-            .find_tree(index.write_tree().map_err(git)?)
-            .map_err(git)?;
+        let tree = index.write_tree().map_err(git)?;
         let mine = repository
             .find_commit(head_commit(&repository).ok_or(Error::NoRemote)?)
             .map_err(git)?;
@@ -671,17 +605,7 @@ impl Library {
             .map_err(git)?;
         let mut parents = vec![&mine];
         parents.extend(theirs.iter());
-        let signature = self.signature(&repository)?;
-        repository
-            .commit(
-                Some("HEAD"),
-                &signature,
-                &signature,
-                message,
-                &tree,
-                &parents,
-            )
-            .map_err(git)?;
+        self.write_commit(&repository, tree, message, &parents)?;
         repository.cleanup_state().map_err(git)
     }
 
@@ -748,13 +672,27 @@ impl Library {
         path.strip_prefix(&self.root).unwrap_or(path).to_path_buf()
     }
 
-    /// libgit2 writes `.git/FETCH_HEAD` on every fetch, as Git does.
-    fn last_sync(&self) -> Option<u64> {
-        let modified = fs::metadata(self.root.join(".git/FETCH_HEAD"))
-            .ok()?
-            .modified()
-            .ok()?;
-        Some(modified.duration_since(UNIX_EPOCH).ok()?.as_secs())
+    /// Puts `tree` on top of the branch.
+    fn write_commit(
+        &self,
+        repository: &git2::Repository,
+        tree: Oid,
+        message: &str,
+        parents: &[&git2::Commit<'_>],
+    ) -> Result<()> {
+        let signature = self.signature(repository)?;
+        let tree = repository.find_tree(tree).map_err(git)?;
+        repository
+            .commit(
+                Some("HEAD"),
+                &signature,
+                &signature,
+                message,
+                &tree,
+                parents,
+            )
+            .map(drop)
+            .map_err(git)
     }
 
     /// Who signs a change: the repository's `user.name` and `user.email`,
@@ -996,7 +934,11 @@ fn head_commit(repository: &git2::Repository) -> Option<Oid> {
 }
 
 /// The commits reachable from `from` and not from `not`, newest first.
-fn commits(repository: &git2::Repository, from: Oid, not: Option<Oid>) -> Result<Vec<Commit>> {
+fn history(
+    repository: &git2::Repository,
+    from: Oid,
+    not: Option<Oid>,
+) -> Result<impl Iterator<Item = Result<git2::Commit<'_>>>> {
     let mut walk = repository.revwalk().map_err(git)?;
     walk.push(from).map_err(git)?;
     if let Some(not) = not {
@@ -1004,11 +946,14 @@ fn commits(repository: &git2::Repository, from: Oid, not: Option<Oid>) -> Result
     }
     walk.set_sorting(Sort::TOPOLOGICAL | Sort::TIME)
         .map_err(git)?;
-    walk.map(|id| {
-        let commit = repository.find_commit(id.map_err(git)?).map_err(git)?;
-        Ok(describe(&commit))
-    })
-    .collect()
+    Ok(walk.map(|id| repository.find_commit(id.map_err(git)?).map_err(git)))
+}
+
+/// The same, described.
+fn commits(repository: &git2::Repository, from: Oid, not: Option<Oid>) -> Result<Vec<Commit>> {
+    history(repository, from, not)?
+        .map(|commit| Ok(describe(&commit?)))
+        .collect()
 }
 
 fn fast_forward(repository: &git2::Repository, to: Oid) -> Result<()> {
@@ -1082,9 +1027,21 @@ fn renamed_from(
 /// The files a commit changed against its parent.
 fn changed_files(repository: &git2::Repository, commit: &git2::Commit<'_>) -> Result<Vec<String>> {
     let parent_tree = commit.parent(0).ok().and_then(|parent| parent.tree().ok());
-    let tree = commit.tree().map_err(git)?;
+    files_between(
+        repository,
+        parent_tree.as_ref(),
+        &commit.tree().map_err(git)?,
+    )
+}
+
+/// The files that differ from `before`, or all of them without it.
+fn files_between(
+    repository: &git2::Repository,
+    before: Option<&git2::Tree<'_>>,
+    after: &git2::Tree<'_>,
+) -> Result<Vec<String>> {
     let diff = repository
-        .diff_tree_to_tree(parent_tree.as_ref(), Some(&tree), None)
+        .diff_tree_to_tree(before, Some(after), None)
         .map_err(git)?;
     Ok(diff
         .deltas()

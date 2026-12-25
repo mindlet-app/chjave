@@ -845,13 +845,7 @@ impl Store {
     /// The file that holds `path`, after checking the name cannot escape
     /// the store or hide inside it, nor be taken for a file of an entry.
     fn file(&self, path: &str) -> Result<PathBuf> {
-        let valid = !path.is_empty()
-            && !path.contains('\\')
-            && !path.contains('\0')
-            && path
-                .split('/')
-                .all(|part| !part.is_empty() && !part.starts_with('.') && part == part.trim());
-        if !valid || self.is_attachment(path) {
+        if !is_valid_path(path) || self.is_attachment(path) {
             return Err(Error::InvalidName {
                 path: path.to_string(),
             });
@@ -860,10 +854,38 @@ impl Store {
     }
 }
 
+/// A name an entry or a folder can have: it neither leaves the folder it is
+/// in, nor hides there, nor looks like another one.
+pub fn is_valid_name(name: &str) -> bool {
+    !name.is_empty()
+        && !name.starts_with('.')
+        && name == name.trim()
+        && !name.contains(['/', '\\', '\0'])
+}
+
+/// The same for a whole path, "clients/aurore/github".
+pub fn is_valid_path(path: &str) -> bool {
+    path.split('/').all(is_valid_name)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::crypto::rehearsal;
+
+    #[test]
+    fn a_name_neither_escapes_nor_hides() {
+        for name in ["github", "équipe", "l'équipe", "nos clients", "v1.2"] {
+            assert!(is_valid_name(name) && is_valid_path(name), "{name}");
+        }
+        for name in ["", ".", "..", ".git", " x", "x ", "x\n", "a\\b", "a\0b"] {
+            assert!(!is_valid_name(name) && !is_valid_path(name), "{name:?}");
+        }
+        assert!(!is_valid_name("clients/aurore") && is_valid_path("clients/aurore"));
+        for path in ["/a", "a/", "a//b", "a/../b", "a/.b", "a/ b"] {
+            assert!(!is_valid_path(path), "{path}");
+        }
+    }
 
     /// A store read by "ME", with two entries in `clients`.
     fn two_clients(root: &Path, backend: Backend) -> Store {

@@ -13,12 +13,11 @@ use chjave_core::github::{GitHub, repository_of};
 use chjave_core::gpg::Gpg;
 use chjave_core::keys::KnownKeys;
 use chjave_core::share;
-use chjave_core::store::Store;
+use chjave_core::store::{Store, is_valid_path};
+use chjave_core::text::plain;
 use serde::Serialize;
 
-use super::{
-    LABELS, ShareArgs, github, invite, is_folder_name, is_repository_name, login, unreachable,
-};
+use super::{LABELS, ShareArgs, github, invite, is_repository_name, login, unreachable};
 use crate::commands::share::{Place, while_waiting};
 use crate::commands::sync::send_after_change;
 use crate::commands::{DOT, places, question};
@@ -185,7 +184,7 @@ fn check_folder(ctx: &Ctx, store: &Store, folder: &str, typed: &str) -> Result<b
     if folder.is_empty() {
         return Err(Failure::Usage(m.space_not_the_whole_store()));
     }
-    if !is_folder_name(folder) {
+    if !is_valid_path(folder) {
         return Err(Error::InvalidName {
             path: typed.to_string(),
         }
@@ -364,7 +363,7 @@ fn show_other_owners(ctx: &Ctx, github: &GitHub, account: &str) {
 /// app suggests too.
 fn suggested(folder: &str) -> String {
     let name = folder.rsplit('/').next().unwrap_or(folder);
-    let plain: String = name.to_lowercase().chars().map(without_accent).collect();
+    let plain: String = name.chars().map(plain).collect();
     let words: Vec<&str> = plain
         .split(|c: char| !c.is_ascii_alphanumeric())
         .filter(|word| !word.is_empty())
@@ -373,22 +372,6 @@ fn suggested(folder: &str) -> String {
         return String::new();
     }
     format!("pass-{}", words.join("-"))
-}
-
-/// The letter without its accent, for those of the languages around us. One
-/// that is not known becomes a dash.
-fn without_accent(letter: char) -> char {
-    match letter {
-        'à' | 'á' | 'â' | 'ä' | 'ã' | 'å' => 'a',
-        'ç' => 'c',
-        'è' | 'é' | 'ê' | 'ë' => 'e',
-        'ì' | 'í' | 'î' | 'ï' => 'i',
-        'ñ' => 'n',
-        'ò' | 'ó' | 'ô' | 'ö' | 'õ' => 'o',
-        'ù' | 'ú' | 'û' | 'ü' => 'u',
-        'ý' | 'ÿ' => 'y',
-        other => other,
-    }
 }
 
 #[cfg(test)]

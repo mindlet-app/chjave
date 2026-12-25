@@ -31,8 +31,7 @@ use crate::context::{self, Ctx, quoted_path};
 use crate::exit::{Exit, Outcome};
 use crate::history::remote_label;
 use crate::messages::Messages;
-use crate::readers::{key_id, person_name};
-use crate::style::{Line, pad_right};
+use crate::style::{Line, clean, pad_right};
 
 /// A key that expires within this many days deserves a look.
 const EXPIRES_SOON_DAYS: u64 = 30;
@@ -297,11 +296,7 @@ fn key(ctx: &Ctx, health: &Health) -> Check {
         return Check::problem("key", label, Level::Repair, m.no_usable_key())
             .explained(m.doctor_encrypted_for(&health.recipients.join(", ")));
     };
-    let who = format!(
-        "{}{DOT}{}",
-        key_id(&key.fingerprint),
-        person_name(&key.user_id)
-    );
+    let who = format!("{}{DOT}{}", key.short_id(), key.name());
     let renew = format!("gpg --quick-set-expire {} 1y", key.fingerprint);
     let now = ctx.clock.now();
     match key.expires {
@@ -416,12 +411,12 @@ fn space(ctx: &Ctx, store: &Store, known: &KnownKeys, state: &State) -> Check {
     }
     let accept = format!("chjave space accept {quoted}");
     if let Some(request) = door.requests.first() {
-        let name = person_name(&request.key.user_id);
-        return look(m.space_asks_to_read(name, folder)).fixed_by(accept);
+        let name = clean(request.key.name());
+        return look(m.space_asks_to_read(&name, folder)).fixed_by(accept);
     }
     if let Some(request) = door.to_check.first() {
-        let name = person_name(&request.key.user_id);
-        return look(m.space_key_to_check(name, folder)).fixed_by(accept);
+        let name = clean(request.key.name());
+        return look(m.space_key_to_check(&name, folder)).fixed_by(accept);
     }
     let Some(url) = &state.sync.remote_url else {
         return look(m.space_has_no_repository(folder))

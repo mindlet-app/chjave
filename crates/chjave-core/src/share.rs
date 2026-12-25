@@ -8,27 +8,26 @@
 //! takes them off names the passwords to change, and the health check
 //! follows them until they are.
 
+use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
 use crate::Result;
+use crate::change::{TO_CHANGE, UNSHARE};
 use crate::error::Error;
 use crate::files::{Before, write_atomically};
-use crate::gpg::Key;
-use crate::keys::{Keys, KnownKeys, names};
+use crate::gpg::{Key, Strictness};
+use crate::keys::{Keys, KnownKeys};
 use crate::store::Store;
 
-/// Someone a folder is encrypted for.
+/// Someone an entry, or a folder, is encrypted for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Person {
     /// As written in `.gpg-id`: a fingerprint, an id, an address.
     pub recipient: String,
     /// What is known here of the key. None when it is not here.
     pub key: Option<Key>,
-    /// When one of your keys certified it, Unix time: the day its
-    /// fingerprint was checked with its owner, on this Mac.
-    pub certified: Option<u64>,
-    /// The private half is on this Mac.
+    /// The private half is here.
     pub is_mine: bool,
 }
 
@@ -51,35 +50,50 @@ pub struct Sharing {
     /// or "" for the root of the store.
     pub decided_by: String,
     pub people: Vec<Person>,
+    /// The day the fingerprint of a key was checked with its owner, by
+    /// fingerprint.
+    checked: HashMap<String, u64>,
+}
+
+impl Sharing {
+    /// When one of your keys certified the key of `person`, Unix time: the
+    /// day its fingerprint was checked with its owner, on this Mac.
+    pub fn checked(&self, person: &Person) -> Option<u64> {
+        let key = person.key.as_ref()?;
+        self.checked.get(&key.fingerprint).copied()
+    }
+}
+
+/// Who can decrypt the entry `path`, or could if it was written now.
+pub fn readers(store: &Store, known: &KnownKeys, path: &str) -> Result<Vec<Person>> {
+    Ok(people(known, store.recipients(path)?))
+}
+
+/// The people the lines of a `.gpg-id` mean.
+fn people(known: &KnownKeys, recipients: Vec<String>) -> Vec<Person> {
+    let person = |recipient: String| {
+        let key = known.find(&recipient);
+        Person {
+            recipient,
+            is_mine: key.as_ref().is_some_and(|key| known.is_mine(key)),
+            key,
+        }
+    };
+    recipients.into_iter().map(person).collect()
 }
 
 /// Who can decrypt `folder` ("" for the root).
 pub fn sharing(store: &Store, known: &KnownKeys, folder: &str) -> Result<Sharing> {
     let (decided_by, recipients) = store.folder_recipients(folder)?;
-    let mut people: Vec<Person> = recipients
-        .into_iter()
-        .map(|recipient| {
-            let key = known.find(&recipient);
-            Person {
-                recipient,
-                is_mine: key.as_ref().is_some_and(|key| known.is_mine(key)),
-                key,
-                certified: None,
-            }
-        })
-        .collect();
+    let people = people(known, recipients);
     let fingerprints: Vec<&str> = people
         .iter()
         .filter_map(|person| Some(person.key.as_ref()?.fingerprint.as_str()))
         .collect();
-    let dates = known.certified(&fingerprints);
-    for person in &mut people {
-        let key = person.key.as_ref();
-        person.certified = key.and_then(|key| dates.get(&key.fingerprint).copied());
-    }
     Ok(Sharing {
         folder: folder.to_string(),
         decided_by,
+        checked: known.certified(&fingerprints),
         people,
     })
 }
@@ -172,12 +186,12 @@ pub fn remove(
     }
     store.reencrypt(folder, &remaining, &also, |space| {
         let folder = folder_word(space.inside(folder.trim_matches('/')));
-        let mut message = format!("Unshare {folder} from {name}");
+        let mut message = format!("{UNSHARE}{folder} from {name}");
         if !to_change.is_empty() {
             message.push('\n');
         }
         for path in to_change {
-            message.push_str(&format!("\nChange {}", space.inside(path)));
+            message.push_str(&format!("\n{TO_CHANGE}{}", space.inside(path)));
         }
         message
     })
@@ -245,7 +259,7 @@ pub fn door(store: &Store, known: &KnownKeys, folder: &str) -> Result<Door> {
     for line in others {
         let mut named = carried
             .iter()
-            .filter(|request| names(&line, &request.key))
+            .filter(|request| request.key.is_named_by(&line, Strictness::Strict))
             .peekable();
         if named.peek().is_none() {
             readers.extend(known.ask(&line).map(|key| key.fingerprint));
@@ -489,9 +503,10 @@ mod tests {
         }
         assert_eq!(*keys.questions.lock().unwrap(), ["public keys"]);
 
-        let people = sharing(&store, &known, "acme").unwrap().people;
+        let sharing = sharing(&store, &known, "acme").unwrap();
+        let people = &sharing.people;
         assert_eq!((people[0].is_mine, people[1].is_mine), (true, false));
-        assert_eq!(people[1].certified, Some(7));
+        assert_eq!(sharing.checked(&people[1]), Some(7));
         assert_eq!(keys.questions.lock().unwrap().len(), 3);
     }
 

@@ -4,9 +4,11 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
-use std::time::UNIX_EPOCH;
 
-use super::{Commit, Conflict, Side, SyncReport, SyncStatus, Version, without_credentials};
+use super::{
+    Commit, Conflict, Side, SyncReport, SyncStatus, Version, last_exchange, without_credentials,
+};
+use crate::change::{UNSHARE, passwords_to_change};
 use crate::error::{Error, Result};
 use crate::github;
 use crate::gpg::find_program;
@@ -121,7 +123,7 @@ impl Program {
             }
         }
         status.remote_url = self.remote_url();
-        status.last_sync = self.last_sync();
+        status.last_sync = last_exchange(&self.root);
         Ok(status)
     }
 
@@ -306,7 +308,7 @@ impl Program {
             .args([
                 "log",
                 "--no-merges",
-                "--grep=^Unshare ",
+                &format!("--grep=^{UNSHARE}"),
                 "--pretty=format:%x1e%H%x1f%an%x1f%at%x1f%s%x1f%b",
             ])
             .output()?;
@@ -320,14 +322,10 @@ impl Program {
                     date: fields.next()?.parse().ok()?,
                     message: fields.next()?.to_string(),
                 };
-                let paths = fields
-                    .next()
-                    .unwrap_or_default()
-                    .lines()
-                    .filter_map(|line| line.trim().strip_prefix("Change "))
-                    .map(str::to_string)
-                    .collect();
-                Some((commit, paths))
+                Some((
+                    commit,
+                    passwords_to_change(fields.next().unwrap_or_default()),
+                ))
             })
             .collect())
     }
@@ -510,15 +508,6 @@ impl Program {
         let output = self.run(&["config", "--get", "remote.origin.url"]).ok()?;
         let url = String::from_utf8_lossy(&output.stdout).trim().to_string();
         (output.status.success() && !url.is_empty()).then(|| without_credentials(&url))
-    }
-
-    /// Git touches `.git/FETCH_HEAD` on every fetch.
-    fn last_sync(&self) -> Option<u64> {
-        let modified = fs::metadata(self.root.join(".git/FETCH_HEAD"))
-            .ok()?
-            .modified()
-            .ok()?;
-        Some(modified.duration_since(UNIX_EPOCH).ok()?.as_secs())
     }
 
     fn run(&self, arguments: &[&str]) -> Result<Output> {

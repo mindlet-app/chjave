@@ -9,6 +9,7 @@
 use zeroize::Zeroizing;
 
 use crate::secret::Secret;
+use crate::text::plain;
 
 /// Who wrote the file, as far as the header tells.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -257,16 +258,7 @@ const PERSONAL: &[&str] = &[
 /// "Welcome to the Jungle" → "welcome-to-the-jungle".
 fn slug(text: &str) -> String {
     let mut slug = String::new();
-    for c in text.trim().to_lowercase().chars() {
-        let c = match c {
-            'à' | 'â' | 'ä' => 'a',
-            'é' | 'è' | 'ê' | 'ë' => 'e',
-            'î' | 'ï' => 'i',
-            'ô' | 'ö' => 'o',
-            'ù' | 'û' | 'ü' => 'u',
-            'ç' => 'c',
-            c => c,
-        };
+    for c in text.trim().chars().map(plain) {
         if c.is_ascii_alphanumeric() || c == '_' || c == '.' {
             slug.push(c);
         } else if !slug.ends_with('-') && !slug.is_empty() {

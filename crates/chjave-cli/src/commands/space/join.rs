@@ -11,11 +11,12 @@ use chjave_core::github::{GitHub, Invitation};
 use chjave_core::gpg::Gpg;
 use chjave_core::keys::KnownKeys;
 use chjave_core::share;
-use chjave_core::store::Store;
+use chjave_core::space::suggested_name;
+use chjave_core::store::{Store, is_valid_path};
 use serde::Serialize;
 
 use super::list::waiting;
-use super::{JoinArgs, github, is_folder_name, refuse_overlap, repository_named, unreachable};
+use super::{JoinArgs, github, refuse_overlap, repository_named, unreachable};
 use crate::commands::share::while_waiting;
 use crate::commands::sync::{sync_space, told};
 use crate::commands::{DOT, places, question};
@@ -255,7 +256,7 @@ fn from_invitations(ctx: &Ctx) -> Result<Arrival, Failure> {
 fn name_for(ctx: &Ctx, store: &Store, arrival: &Arrival) -> Result<String, Failure> {
     let m = &ctx.m;
     let source = arrival.repository.as_deref().unwrap_or(&arrival.address);
-    let name = suggested(source);
+    let name = suggested_name(source).to_string();
     let Err(problem) = check_name(ctx, store, &name) else {
         return Ok(name);
     };
@@ -263,7 +264,7 @@ fn name_for(ctx: &Ctx, store: &Store, arrival: &Arrival) -> Result<String, Failu
         return Err(problem);
     }
     loop {
-        if is_folder_name(&name) {
+        if is_valid_path(&name) {
             ctx.err.line(Line::warn().text(m.space_name_taken(&name)));
         }
         let typed = question::ask_text(ctx, m.space_which_name())?;
@@ -277,7 +278,7 @@ fn name_for(ctx: &Ctx, store: &Store, arrival: &Arrival) -> Result<String, Failu
 
 /// Refuses a name that something in the store already has.
 fn check_name(ctx: &Ctx, store: &Store, folder: &str) -> Result<(), Failure> {
-    if !is_folder_name(folder) {
+    if !is_valid_path(folder) {
         return Err(Error::InvalidName {
             path: folder.to_string(),
         }
@@ -291,33 +292,4 @@ fn check_name(ctx: &Ctx, store: &Store, folder: &str) -> Result<(), Failure> {
         });
     }
     refuse_overlap(&store.space_folders()?, folder)
-}
-
-/// "clients" for "aurore/pass-clients": the name of the repository without
-/// the "pass-" Chjave puts there.
-fn suggested(source: &str) -> String {
-    let last = source
-        .trim_end_matches('/')
-        .rsplit(['/', ':'])
-        .next()
-        .unwrap_or_default();
-    let last = last.strip_suffix(".git").unwrap_or(last);
-    last.strip_prefix("pass-").unwrap_or(last).to_string()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_folder_takes_the_name_of_the_repository() {
-        for (source, name) in [
-            ("aurore/pass-clients", "clients"),
-            ("https://github.com/aurore/pass-clients.git", "clients"),
-            ("git@example.com:secrets.git", "secrets"),
-            ("/srv/git/equipe/", "equipe"),
-        ] {
-            assert_eq!(suggested(source), name);
-        }
-    }
 }

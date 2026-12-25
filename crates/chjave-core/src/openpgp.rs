@@ -17,7 +17,6 @@
 use std::collections::HashMap;
 use std::io::Cursor;
 use std::sync::RwLock;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use pgp::composed::{
     ArmorOptions, DecryptionOptions, Deserializable, Esk, Message, MessageBuilder, SignedPublicKey,
@@ -31,9 +30,10 @@ use pgp::types::{
 };
 use zeroize::Zeroizing;
 
+use crate::clock;
 use crate::crypto::Crypto;
 use crate::error::{Error, Result};
-use crate::gpg::Key;
+use crate::gpg::{Key, Strictness, is_named_by};
 use crate::keys::Keys;
 
 /// The keys of this device: the person's own, and those of the people a
@@ -250,7 +250,7 @@ impl Crypto for Keyring {
             .collect();
         drop(inner);
 
-        let now = unix_now();
+        let now = clock::now();
         let mut targets: Vec<Target> = Vec::new();
         for recipient in recipients {
             let (wanted, exact) = match recipient.strip_suffix('!') {
@@ -477,35 +477,10 @@ fn key_ids(key: &SignedSecretKey) -> Vec<KeyId> {
 }
 
 /// Whether `wanted`, as a `.gpg-id` line or a GnuPG argument, names this
-/// certificate: a fingerprint or key id of the key or of a subkey (with or
-/// without "0x"), an email address, or a part of a user id.
+/// certificate, by any of its subkeys and user ids.
 fn names(certificate: &SignedPublicKey, wanted: &str) -> bool {
-    let wanted = wanted.trim();
-    let hex = wanted
-        .strip_prefix("0x")
-        .or_else(|| wanted.strip_prefix("0X"))
-        .unwrap_or(wanted);
-    if matches!(hex.len(), 8 | 16 | 40 | 64) && hex.chars().all(|c| c.is_ascii_hexdigit()) {
-        let hex = hex.to_ascii_uppercase();
-        return fingerprints(certificate)
-            .iter()
-            .any(|fingerprint| fingerprint.ends_with(&hex));
-    }
-    let user_ids = user_ids(certificate);
-    if let Some(email) = wanted
-        .strip_prefix('<')
-        .and_then(|rest| rest.strip_suffix('>'))
-        .or_else(|| wanted.contains('@').then_some(wanted))
-        .filter(|email| !email.contains(' '))
-    {
-        return user_ids.iter().any(|user_id| {
-            email_of(user_id).is_some_and(|known| known.eq_ignore_ascii_case(email))
-        });
-    }
-    let wanted = wanted.to_lowercase();
-    user_ids
-        .iter()
-        .any(|user_id| user_id.to_lowercase().contains(&wanted))
+    let (fingerprints, user_ids) = (fingerprints(certificate), user_ids(certificate));
+    is_named_by(wanted, Strictness::Loose, &fingerprints, &user_ids)
 }
 
 /// The fingerprints of the key and of its subkeys, in capitals.
@@ -527,13 +502,6 @@ fn user_ids(certificate: &SignedPublicKey) -> Vec<String> {
         .iter()
         .map(|user| String::from_utf8_lossy(user.id.id()).into_owned())
         .collect()
-}
-
-fn email_of(user_id: &str) -> Option<&str> {
-    match user_id.split_once('<') {
-        Some((_, rest)) => rest.split_once('>').map(|(email, _)| email.trim()),
-        None => user_id.contains('@').then_some(user_id.trim()),
-    }
 }
 
 /// The subkey `wanted` names, used as it is ("KEYID!" in GnuPG terms).
@@ -656,12 +624,6 @@ fn algorithm(params: &PublicParams) -> String {
         | PublicParams::ECDSA(EcdsaPublicParams::P521 { .. }) => "nistp521".into(),
         _ => String::new(),
     }
-}
-
-fn unix_now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_secs())
 }
 
 fn openpgp(error: pgp::errors::Error) -> Error {

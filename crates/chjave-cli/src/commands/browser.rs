@@ -5,6 +5,7 @@
 //! by the person, in the browser: no program can do that for them.
 
 use std::env;
+use std::error::Error;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -123,7 +124,7 @@ fn support(ctx: &Ctx) -> Result<PathBuf, Failure> {
         .ok_or_else(|| Failure::with_detail(ctx.m.unexpected(), "HOME"))
 }
 
-fn not_written(ctx: &Ctx, browser: Browser, error: &std::io::Error) -> Failure {
+fn not_written(ctx: &Ctx, browser: Browser, error: &dyn Error) -> Failure {
     Failure::with_detail(
         ctx.m.browser_not_written(browser.label()),
         error.to_string(),

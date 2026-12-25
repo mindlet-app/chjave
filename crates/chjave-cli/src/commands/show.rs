@@ -7,8 +7,10 @@
 
 use std::borrow::Cow;
 
+use chjave_core::clock;
 use chjave_core::dev::{Day, Expiry};
 use chjave_core::git::Commit;
+use chjave_core::keys::KnownKeys;
 use chjave_core::otp::Totp;
 use chjave_core::secret::Secret;
 use chjave_core::space::Event;
@@ -17,10 +19,10 @@ use serde::Serialize;
 
 use super::{DOT, MASK, copied_line, copy};
 use crate::cli::{Field, ShowArgs};
-use crate::context::{self, Ctx};
+use crate::context::Ctx;
 use crate::exit::{Exit, Failure, Outcome};
 use crate::history::Kind;
-use crate::readers::Readers;
+use crate::readers;
 use crate::style::{Line, Role, clean};
 
 /// The width of the column of labels on a card.
@@ -136,11 +138,7 @@ fn card(ctx: &Ctx, store: &Store, path: &str, secret: &Secret, reveal: bool) {
         let files: Vec<String> = files.iter().map(|name| clean(name)).collect();
         out.line(row(m.label_files()).text(files.join(", ")));
     }
-    let readers: Vec<String> = Readers::new()
-        .of(store, path)
-        .iter()
-        .map(|reader| reader.label().to_string())
-        .collect();
+    let readers = readers::names(store, &KnownKeys::of_gnupg(), path);
     if !readers.is_empty() {
         out.line(row(m.label_readers()).text(readers.join(", ")));
     }
@@ -164,7 +162,7 @@ fn card(ctx: &Ctx, store: &Store, path: &str, secret: &Secret, reveal: bool) {
 pub fn expiry_line(ctx: &Ctx, line: Line, expires: &str) -> Line {
     let m = &ctx.m;
     let line = line.text(expires);
-    match Expiry::of(expires, Day::from_unix(context::now())) {
+    match Expiry::of(expires, Day::from_unix(clock::now())) {
         None => line,
         Some(Expiry::Later { days }) => line.dim(format!("{DOT}{}", m.expires_in(days))),
         Some(Expiry::Soon { days }) => line
@@ -204,11 +202,7 @@ fn json<'a>(ctx: &Ctx, store: &Store, path: &'a str, secret: &'a Secret, reveal:
         env: secret.env(),
         expires: secret.expires(),
         otp: secret.has_otp(),
-        readers: Readers::new()
-            .of(store, path)
-            .iter()
-            .map(|reader| reader.label().to_string())
-            .collect(),
+        readers: readers::names(store, &KnownKeys::of_gnupg(), path),
         files: file_names(store, path),
         modified_at: last_change(store, path).map(|change| ctx.clock.iso(change.date)),
         password: reveal.then_some(secret.password.as_str()),

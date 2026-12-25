@@ -3,11 +3,12 @@
 
 use std::sync::Arc;
 
+use chjave_core::clock::now;
 use chjave_core::offer::{self, Fit, Offer, Refusal};
 use chjave_core::site::{Address, Page, Refused};
 use chjave_core::usage::Usage;
 
-use crate::{Entry, Result, SecretData, Vault, now};
+use crate::{Entry, Result, SecretData, Vault};
 
 /// What asks for a password: a site, or an app, for which iOS names every
 /// site it checked to belong to it. An entry of any of them is right.

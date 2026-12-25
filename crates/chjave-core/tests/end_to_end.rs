@@ -647,7 +647,7 @@ fn a_store_from_creation_to_sync() {
     assert_eq!(after.people.len(), 2);
     let camille = &after.people[1];
     assert!(!camille.is_mine);
-    assert!(camille.certified.is_some());
+    assert!(after.checked(camille).is_some());
     assert_eq!(camille.name(), "Camille Example");
     // Camille's key opens it now.
     let camille_reads = run(Command::new("gpg")

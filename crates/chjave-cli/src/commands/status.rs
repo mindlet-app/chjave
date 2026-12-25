@@ -7,6 +7,7 @@
 use std::path::Path;
 
 use chjave_core::Error;
+use chjave_core::clock;
 use chjave_core::dev::Day;
 use chjave_core::health::{self, Health};
 use chjave_core::usage::Due;
@@ -18,7 +19,6 @@ use super::space::state::{self, StateJson};
 use super::sync::{CommitJson, change_lines};
 use crate::context::{self, Ctx};
 use crate::exit::{Exit, Outcome};
-use crate::readers::{key_id, person_name};
 use crate::style::{Line, pad_right};
 
 /// The width of the column of labels.
@@ -76,7 +76,7 @@ pub fn run(ctx: &Ctx) -> Outcome {
         Err(error) => return Err(error.into()),
     };
     let unsent = store.unsent().unwrap_or_default();
-    let today = Day::from_unix(context::now());
+    let today = Day::from_unix(clock::now());
     let due = context::load_usage().due(&store.entries()?, today);
 
     if ctx.json {
@@ -190,8 +190,8 @@ fn key_line(ctx: &Ctx, health: &Health) -> Line {
     let m = &ctx.m;
     match health.usable_keys.first() {
         Some(key) => Line::new()
-            .text(key_id(&key.fingerprint))
-            .dim(format!("{DOT}{}", person_name(&key.user_id))),
+            .text(key.short_id())
+            .dim(format!("{DOT}{}", key.name())),
         None if health.gpg_program.is_none() => Line::new().strong(m.gpg_missing()),
         None => Line::new().strong(m.no_usable_key()),
     }

@@ -18,6 +18,7 @@ use std::io::{self, BufRead, IsTerminal};
 
 use chjave_core::dev::{Day, is_variable_name, quote};
 use chjave_core::generate::generate;
+use chjave_core::keys::KnownKeys;
 use chjave_core::otp;
 use chjave_core::secret::Secret;
 use chjave_core::store::Store;
@@ -32,7 +33,7 @@ use super::{DOT, copy, places, recipe};
 use crate::cli::RecipeArgs;
 use crate::context::Ctx;
 use crate::exit::{Exit, Failure, Outcome};
-use crate::readers::Readers;
+use crate::readers;
 use crate::style::Line;
 
 #[derive(Args, Debug)]
@@ -288,11 +289,7 @@ fn from_card(
     old: &Secret,
 ) -> Result<Option<Secret>, Failure> {
     let m = &ctx.m;
-    let readers: Vec<String> = Readers::new()
-        .of(store, &args.path)
-        .iter()
-        .map(|reader| reader.label().to_string())
-        .collect();
+    let readers = readers::names(store, &KnownKeys::of_gnupg(), &args.path);
     let mut card = Card::new(m, &args.path, &readers, old, recipe(&args.recipe));
     let progress = ask::fill(&mut card, ctx.err.paint())
         .map_err(|error| Failure::with_detail(m.unexpected(), error.to_string()))?;

@@ -241,13 +241,6 @@ fn refuse_overlap(spaces: &[String], folder: &str) -> Result<(), Failure> {
     Ok(())
 }
 
-/// A name a folder can have, as the core checks it.
-fn is_folder_name(folder: &str) -> bool {
-    folder
-        .split('/')
-        .all(|part| !part.is_empty() && !part.starts_with('.') && part.trim() == part)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -273,14 +266,6 @@ mod tests {
             "clients",
         ] {
             assert_eq!(repository_named(typed), None, "{typed}");
-        }
-    }
-
-    #[test]
-    fn a_folder_has_the_name_the_store_allows() {
-        assert!(is_folder_name("clients") && is_folder_name("nos clients/aurore"));
-        for name in ["", "a//b", ".git", "a/.b", " a"] {
-            assert!(!is_folder_name(name), "{name}");
         }
     }
 }

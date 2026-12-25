@@ -7,8 +7,8 @@
 use std::env;
 use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 
+use chjave_core::clock::now;
 use chjave_core::dev::quote;
 use chjave_core::secret::Secret;
 use chjave_core::store::Store;
@@ -157,13 +157,6 @@ pub fn change_usage(change: impl FnOnce(&mut Usage)) {
 
 fn usage_file() -> PathBuf {
     usage::default_data_dir().join("usage.json")
-}
-
-/// Seconds since 1970, now.
-pub fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_secs())
 }
 
 /// A path as it is typed in a command. Between quotes, a shell does not

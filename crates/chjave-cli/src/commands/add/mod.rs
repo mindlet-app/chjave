@@ -21,6 +21,7 @@ use std::io::{self, BufRead, IsTerminal};
 
 use chjave_core::dev::{Day, is_variable_name};
 use chjave_core::generate::generate;
+use chjave_core::keys::KnownKeys;
 use chjave_core::otp::Totp;
 use chjave_core::secret::Secret;
 use chjave_core::store::Store;
@@ -33,7 +34,7 @@ use crate::cli::AddArgs;
 use crate::context::Ctx;
 use crate::exit::{Exit, Failure, Outcome};
 use crate::messages::Messages;
-use crate::readers::Readers;
+use crate::readers;
 use crate::style::Line;
 
 pub fn run(ctx: &Ctx, args: &AddArgs) -> Outcome {
@@ -65,11 +66,7 @@ pub fn run(ctx: &Ctx, args: &AddArgs) -> Outcome {
     ctx.remember(&path, &secret, false);
     let sending = send_after_change(ctx, &store);
 
-    let readers: Vec<String> = Readers::new()
-        .of(&store, &path)
-        .iter()
-        .map(|reader| reader.label().to_string())
-        .collect();
+    let readers = readers::names(&store, &KnownKeys::of_gnupg(), &path);
     let mut details = String::new();
     if !readers.is_empty() {
         details.push_str(&format!("{DOT}{}", m.encrypted_for(&readers)));
@@ -224,7 +221,7 @@ fn from_questions(
     let mut knowledge = StoreKnowledge {
         m,
         store,
-        readers: Readers::new(),
+        known: KnownKeys::of_gnupg(),
     };
     let mut questions = Questions {
         form: &mut form,
@@ -293,7 +290,7 @@ fn refuse_path(store: &Store, path: &str) -> Option<Failure> {
 struct StoreKnowledge<'a> {
     m: &'a Messages,
     store: &'a Store,
-    readers: Readers,
+    known: KnownKeys,
 }
 
 impl Knowledge for StoreKnowledge<'_> {
@@ -311,7 +308,7 @@ impl Knowledge for StoreKnowledge<'_> {
         // Only once a folder is typed: "mindlet/" in "mindlet/sen".
         let (folder, _) = path.rsplit_once('/')?;
         let probe = format!("{folder}/x");
-        let others = self.readers.others(self.store, &probe);
+        let others = readers::others(self.store, &self.known, &probe);
         (!others.is_empty()).then(|| self.m.folder_shared_with(folder, &others))
     }
 }
