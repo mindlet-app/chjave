@@ -333,33 +333,40 @@ impl Library {
                 let _ = index.remove_dir(&relative, 0);
             }
         }
-        index.write().map_err(git)?;
-        let tree = index.write_tree().map_err(git)?;
         let parent = head_commit(&repository)
             .map(|id| repository.find_commit(id))
             .transpose()
             .map_err(git)?;
-        let unchanged = match &parent {
-            Some(parent) => parent.tree_id() == tree,
-            None => index.is_empty(),
-        };
-        if unchanged {
-            return Ok(());
-        }
-        let signature = self.signature(&repository)?;
-        let tree = repository.find_tree(tree).map_err(git)?;
-        let parents: Vec<&git2::Commit<'_>> = parent.iter().collect();
-        repository
-            .commit(
-                Some("HEAD"),
-                &signature,
-                &signature,
-                message,
-                &tree,
-                &parents,
-            )
-            .map_err(git)?;
-        Ok(())
+        let recorded = (|| {
+            index.write().map_err(git)?;
+            let tree = index.write_tree().map_err(git)?;
+            let unchanged = match &parent {
+                Some(parent) => parent.tree_id() == tree,
+                None => index.is_empty(),
+            };
+            if unchanged {
+                return Ok(());
+            }
+            let signature = self.signature(&repository)?;
+            let tree = repository.find_tree(tree).map_err(git)?;
+            let parents: Vec<&git2::Commit<'_>> = parent.iter().collect();
+            repository
+                .commit(
+                    Some("HEAD"),
+                    &signature,
+                    &signature,
+                    message,
+                    &tree,
+                    &parents,
+                )
+                .map_err(git)?;
+            Ok(())
+        })();
+        recorded.inspect_err(|_| {
+            // Nothing stays staged: the next change would take it along.
+            let head = parent.as_ref().map(git2::Commit::as_object);
+            let _ = repository.reset_default(head, paths.iter().map(|path| self.relative(path)));
+        })
     }
 
     pub fn sync(&self) -> Result<SyncReport> {
@@ -1198,6 +1205,25 @@ mod tests {
             trust("git.example.com", "SHA256:a", None),
             Trust::Changed
         ));
+    }
+
+    #[test]
+    fn what_could_not_be_recorded_does_not_go_with_the_next_change() {
+        let folder = tempfile::tempdir().unwrap();
+        let repository = Library::at(folder.path(), Arc::new(Access::default()));
+        repository.init().unwrap();
+        let [first, second] = ["first.gpg", "second.gpg"].map(|name| folder.path().join(name));
+        for file in [&first, &second] {
+            fs::write(file, "x").unwrap();
+        }
+        // Another program holds the branch: nothing can be added to it.
+        let lock = folder.path().join(".git/refs/heads/main.lock");
+        fs::write(&lock, "").unwrap();
+        assert!(repository.commit(&[&first], "Add first").is_err());
+
+        fs::remove_file(&lock).unwrap();
+        repository.commit(&[&second], "Add second").unwrap();
+        assert_eq!(repository.log(5, Some(Path::new("first.gpg"))).unwrap(), []);
     }
 
     #[test]

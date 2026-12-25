@@ -16,7 +16,7 @@ use crate::commands::doctor::shell_quote;
 use crate::commands::share::while_waiting;
 use crate::commands::sync::{sync_space, told};
 use crate::commands::{DOT, places, question};
-use crate::context::{Ctx, load_usage};
+use crate::context::{Ctx, change_usage};
 use crate::errors;
 use crate::exit::{Exit, Failure, Outcome};
 use crate::history::remote_label;
@@ -83,11 +83,7 @@ pub fn run(ctx: &Ctx, args: &LeaveArgs) -> Outcome {
         }
     }
 
-    let mut usage = load_usage();
-    for path in &entries {
-        usage.forget(path);
-    }
-    let _ = usage.save();
+    change_usage(|usage| entries.iter().for_each(|path| usage.forget(path)));
     // The store stopped setting the folder aside: that is a change too.
     let sending = told(ctx, &store, sync_space(&store, ""));
     if ctx.json {

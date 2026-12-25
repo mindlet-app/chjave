@@ -1,7 +1,6 @@
 //! Moving files of the store together: all of them, or none.
 
 use std::fs;
-use std::io;
 use std::path::{Path, PathBuf};
 
 use zeroize::Zeroizing;
@@ -9,6 +8,7 @@ use zeroize::Zeroizing;
 use super::Store;
 use crate::attachment::quarantine;
 use crate::error::{Error, Result};
+use crate::files::Before;
 use crate::space::Space;
 
 /// A file on its way to another place.
@@ -63,26 +63,28 @@ impl Store {
         moves: &[Move],
         message: impl Fn(&Space) -> String,
     ) -> Result<()> {
-        let originals: Vec<Option<Vec<u8>>> = moves
+        let originals: Vec<Option<Before>> = moves
             .iter()
             .map(|step| {
                 step.again
                     .as_ref()
-                    .map(|_| fs::read(&step.before))
+                    .map(|_| Before::of(&step.before))
                     .transpose()
             })
-            .collect::<io::Result<_>>()?;
+            .collect::<Result<_>>()?;
         let undo = |done: usize| {
             for (step, original) in moves[..done].iter().zip(&originals).rev() {
-                if let Some(folder) = step.before.parent() {
-                    let _ = fs::create_dir_all(folder);
-                }
                 match original {
+                    // The only copy there is, until the first one is back.
                     Some(original) => {
-                        let _ = fs::write(&step.before, original);
-                        let _ = fs::remove_file(&step.after);
+                        if original.put_back().is_ok() {
+                            let _ = fs::remove_file(&step.after);
+                        }
                     }
                     None => {
+                        if let Some(folder) = step.before.parent() {
+                            let _ = fs::create_dir_all(folder);
+                        }
                         let _ = fs::rename(&step.after, &step.before);
                     }
                 }
@@ -98,7 +100,11 @@ impl Store {
                     Some((plaintext, recipients)) => {
                         self.encrypt_to(&step.after, plaintext, recipients)?;
                         quarantine::keep(quarantine::read(&step.before), &step.after);
-                        fs::remove_file(&step.before)?;
+                        if let Err(error) = fs::remove_file(&step.before) {
+                            // Still where it was, whole: the copy goes.
+                            let _ = fs::remove_file(&step.after);
+                            return Err(error.into());
+                        }
                     }
                     None => fs::rename(&step.before, &step.after)?,
                 }
@@ -120,5 +126,65 @@ impl Store {
             .collect();
         self.record(&paths, message)
             .inspect_err(|_| undo(moves.len()))
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use std::os::unix::fs::PermissionsExt;
+
+    use super::*;
+    use crate::crypto::rehearsal;
+
+    /// Moves "clients/indigo" and "clients/vela", for other readers, and
+    /// stops at the second one after `on_stop`. Gives back the folder.
+    fn move_that_stops(on_stop: fn(&Path)) -> tempfile::TempDir {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().to_path_buf();
+        for folder in ["clients", "archive"] {
+            fs::create_dir(root.join(folder)).unwrap();
+        }
+        fs::write(root.join(".gpg-id"), "ME\n").unwrap();
+        fs::write(root.join("archive/.gpg-id"), "ME\nADA\n").unwrap();
+        for name in ["indigo", "vela"] {
+            fs::write(root.join(format!("clients/{name}.gpg")), "for ME: x").unwrap();
+        }
+        let place = root.clone();
+        let backend = rehearsal::stopping_after(1, move || on_stop(&place));
+        let store = Store::open_with(&root, backend).unwrap();
+        let moves: Vec<Move> = ["indigo", "vela"]
+            .map(|name| {
+                let at = |folder: &str| root.join(format!("{folder}/{name}.gpg"));
+                store.plan_move(at("clients"), at("archive"), None).unwrap()
+            })
+            .into();
+        assert!(store.carry_out(&moves, |_| String::new()).is_err());
+        directory
+    }
+
+    #[test]
+    fn a_move_that_stops_halfway_gives_every_file_back() {
+        let directory = move_that_stops(|_| {});
+        for name in ["indigo", "vela"] {
+            let file = directory.path().join(format!("clients/{name}.gpg"));
+            assert_eq!(fs::read_to_string(file).unwrap(), "for ME: x");
+            let file = directory.path().join(format!("archive/{name}.gpg"));
+            assert!(!file.exists());
+        }
+    }
+
+    #[test]
+    fn a_file_that_cannot_go_back_stays_where_it_went() {
+        // Nothing can be written there any more, like on a full disk.
+        let directory = move_that_stops(|root| {
+            fs::set_permissions(root.join("clients"), fs::Permissions::from_mode(0o555)).unwrap();
+        });
+        let root = directory.path();
+        fs::set_permissions(root.join("clients"), fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(!root.join("clients/indigo.gpg").exists());
+        assert_eq!(
+            fs::read_to_string(root.join("archive/indigo.gpg")).unwrap(),
+            "for ADA ME: x"
+        );
     }
 }

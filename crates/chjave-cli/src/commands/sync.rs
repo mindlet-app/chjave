@@ -16,7 +16,7 @@ use serde::Serialize;
 
 use super::log::{describe, subject};
 use super::{DOT, places};
-use crate::context::{Ctx, load_usage};
+use crate::context::{Ctx, change_usage};
 use crate::dates::Clock;
 use crate::exit::{Exit, Failure, Outcome};
 use crate::history::{Kind, remote_host, remote_label};
@@ -193,9 +193,7 @@ fn gather(
     let received = space::received(&results);
     if !received.is_empty() {
         // What is known of an entry follows its new name.
-        let mut usage = load_usage();
-        usage.follow(&received, |path| store.contains(path));
-        let _ = usage.save();
+        change_usage(|usage| usage.follow(&received, |path| store.contains(path)));
     }
     let count = results.len();
     let mut sent = Vec::new();

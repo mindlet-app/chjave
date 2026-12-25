@@ -14,7 +14,7 @@ use crate::attachment::{
 };
 use crate::change::{Change, Kind};
 use crate::error::{Error, Result};
-use crate::files::write_atomically;
+use crate::files::{Before, write_atomically};
 use crate::git::{Commit, Conflict};
 use crate::space::Space;
 
@@ -165,14 +165,14 @@ impl Store {
         if files.is_empty() {
             return Ok(());
         }
-        let mut before: Vec<(&Path, Option<Vec<u8>>)> = Vec::new();
+        let mut before: Vec<Before> = Vec::new();
         let written = (|| {
             for (_, file, new) in files {
                 let recipients = self.recipients_of(file)?;
                 if let Some(folder) = file.parent() {
                     fs::create_dir_all(folder)?;
                 }
-                before.push((file, fs::read(file).ok()));
+                before.push(Before::of(file)?);
                 self.encrypt_to(file, &new.content, &recipients)?;
                 quarantine::keep(new.quarantine.clone(), file);
             }
@@ -183,16 +183,9 @@ impl Store {
             })
         })();
         if written.is_err() {
-            for (file, content) in before {
-                match content {
-                    Some(content) => {
-                        let _ = fs::write(file, content);
-                    }
-                    None => {
-                        let _ = fs::remove_file(file);
-                    }
-                }
-                self.prune(file);
+            for file in before {
+                let _ = file.put_back();
+                self.prune(file.file());
             }
         }
         written
@@ -243,17 +236,14 @@ impl Store {
     /// Deletes a file of an entry. The history keeps it.
     pub fn detach(&self, path: &str, name: &str) -> Result<()> {
         let file = self.attachment(path, name)?;
-        let content = fs::read(&file.file)?;
+        let before = Before::of(&file.file)?;
         fs::remove_file(&file.file)?;
         self.prune(&file.file);
         self.record(&[&file.file], |space| {
             format!("Remove file from {}: {}", space.inside(path), file.name)
         })
         .inspect_err(|_| {
-            if let Some(folder) = file.file.parent() {
-                let _ = fs::create_dir_all(folder);
-            }
-            let _ = fs::write(&file.file, &content);
+            let _ = before.put_back();
         })
     }
 

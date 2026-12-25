@@ -126,15 +126,21 @@ impl Program {
     }
 
     /// Records a change: stages `paths` (added, changed or removed) and
-    /// commits them. Does nothing if the store is not a repository.
+    /// commits them. Does nothing if the store is not a repository. If it
+    /// fails, nothing stays staged: the next change would take it along.
     pub fn commit(&self, paths: &[&Path], message: &str) -> Result<()> {
         if !self.exists() {
             return Ok(());
         }
         let mut add = self.command();
         add.args(["add", "--all", "--"]).args(paths);
-        check(add.output()?)?;
-        self.commit_staged(message)
+        check(add.output()?)
+            .and_then(|_| self.commit_staged(message))
+            .inspect_err(|_| {
+                let mut reset = self.command();
+                reset.args(["reset", "--quiet", "--"]).args(paths);
+                let _ = reset.output();
+            })
     }
 
     /// Stops following `folder`, whose files stay on disk.
@@ -732,10 +738,9 @@ mod tests {
         assert!(copy.settle_branch().unwrap());
     }
 
-    #[test]
-    fn a_name_is_not_a_pattern() {
-        let folder = tempfile::tempdir().unwrap();
-        let repository = Program::at(folder.path()).unwrap();
+    /// An empty repository where Ada works.
+    fn repository_in(folder: &Path) -> Program {
+        let repository = Program::at(folder).unwrap();
         repository.init().unwrap();
         for arguments in [
             ["config", "user.name", "Ada Example"],
@@ -743,6 +748,34 @@ mod tests {
         ] {
             check(repository.run(&arguments).unwrap()).unwrap();
         }
+        repository
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn what_could_not_be_recorded_does_not_go_with_the_next_change() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let folder = tempfile::tempdir().unwrap();
+        let repository = repository_in(folder.path());
+        let [first, second] = ["first.gpg", "second.gpg"].map(|name| folder.path().join(name));
+        let hook = folder.path().join(".git/hooks/pre-commit");
+        fs::create_dir_all(hook.parent().unwrap()).unwrap();
+        fs::write(&hook, "#!/bin/sh\nexit 1\n").unwrap();
+        fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
+        fs::write(&first, "x").unwrap();
+        assert!(repository.commit(&[&first], "Add first").is_err());
+
+        fs::remove_file(&hook).unwrap();
+        fs::write(&second, "x").unwrap();
+        repository.commit(&[&second], "Add second").unwrap();
+        assert_eq!(repository.log(5, Some(Path::new("first.gpg"))).unwrap(), []);
+    }
+
+    #[test]
+    fn a_name_is_not_a_pattern() {
+        let folder = tempfile::tempdir().unwrap();
+        let repository = repository_in(folder.path());
         let files = ["wifi?.gpg", "wifi1.gpg"].map(|name| folder.path().join(name));
         for file in &files {
             fs::write(file, "x").unwrap();

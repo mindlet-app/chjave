@@ -28,8 +28,8 @@ pub const WARN_FROM: u64 = 5_000_000;
 /// Above this size a file is refused, for the same reason.
 pub const LIMIT: u64 = 25_000_000;
 
-/// The longest name, in bytes: file systems stop at 255, and ".gpg.tmp"
-/// comes after it while it is written.
+/// The longest name, in bytes: file systems stop at 255, and ".gpg" comes
+/// after it, then ".tmp" while an older Chjave writes it.
 const LONGEST: usize = 247;
 
 /// A file to add to an entry.

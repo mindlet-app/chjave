@@ -21,7 +21,7 @@ use crate::change::{Change, FIRST_OF_SPACE, Kind};
 use crate::error::{Error, Result};
 use crate::files::write_atomically;
 use crate::git::{Commit, Repository, SyncReport, SyncStatus};
-use crate::store::{Store, files_in};
+use crate::store::{Store, files_in, write_ids};
 
 /// Where a space keeps the public keys of its people, so that nobody has to
 /// send a file: hidden, so `pass` does not take it for a folder of entries.
@@ -373,7 +373,7 @@ impl Store {
         let repository = self.backend().repository(&directory)?;
         let created = (|| {
             if !had_list {
-                write_atomically(&list, (recipients.join("\n") + "\n").as_bytes())?;
+                write_ids(&list, &recipients)?;
             }
             for (fingerprint, key) in keys {
                 let file = self.space_key_file(folder, fingerprint)?;

@@ -13,7 +13,7 @@ use std::path::Path;
 
 use crate::Result;
 use crate::error::Error;
-use crate::files::write_atomically;
+use crate::files::{Before, write_atomically};
 use crate::gpg::Key;
 use crate::keys::Keys;
 use crate::store::Store;
@@ -118,8 +118,8 @@ pub fn add(
     if let Some(space) = space_deciding(store, folder)? {
         let file = store.space_key_file(&space, &key.fingerprint)?;
         if !file.exists() {
+            also.push(Before::of(&file)?);
             write_key(&file, &keys.public_key_text(&key.fingerprint)?)?;
-            also.push(file);
         }
     }
     store.reencrypt(folder, &recipients, &also, |space| {
@@ -159,8 +159,9 @@ pub fn remove(
     let mut also = Vec::new();
     if let (Some(space), Some(key)) = (space_deciding(store, folder)?, keys.public_key(recipient)) {
         let file = store.space_key_file(&space, &key.fingerprint)?;
+        let before = Before::of(&file)?;
         if fs::remove_file(&file).is_ok() {
-            also.push(file);
+            also.push(before);
         }
     }
     store.reencrypt(folder, &remaining, &also, |space| {

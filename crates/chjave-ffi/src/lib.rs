@@ -9,7 +9,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use chjave_core::backend::Backend;
@@ -1249,15 +1249,10 @@ impl Vault {
         Usage::load(&self.usage_file)
     }
 
-    /// Changes the usage file, one change at a time: two at once would lose
-    /// one of them, and a favorite with it. A write that fails costs the order
-    /// of the list or a pin, which is not worth interrupting anyone.
+    /// Changes the usage file. A write that fails costs the order of the
+    /// list or a pin, which is not worth interrupting anyone.
     fn remember(&self, change: impl FnOnce(&mut Usage)) {
-        static WRITING: Mutex<()> = Mutex::new(());
-        let _guard = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
-        let mut usage = self.usage();
-        change(&mut usage);
-        let _ = usage.save();
+        let _ = Usage::update(&self.usage_file, change);
     }
 }
 

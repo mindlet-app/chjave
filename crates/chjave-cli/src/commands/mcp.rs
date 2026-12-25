@@ -32,7 +32,7 @@ use super::show;
 use super::space::state;
 use super::sync::{send_after_change, sync_all};
 use crate::clipboard;
-use crate::context::{Ctx, load_usage, now};
+use crate::context::{Ctx, change_usage, load_usage, now};
 use crate::errors::explain;
 use crate::exit::{Exit, Failure, Outcome};
 
@@ -445,9 +445,7 @@ fn move_entry(ctx: &Ctx, args: &Value) -> Answer {
     let to = required(args, "to")?;
     let store = ctx.store()?;
     store.rename(&from, &to)?;
-    let mut usage = load_usage();
-    usage.rename(&from, &to);
-    let _ = usage.save();
+    change_usage(|usage| usage.rename(&from, &to));
     let sent = send_after_change(ctx, &store).sent;
     Ok(json!({ "from": from, "to": to, "sent": sent }))
 }
@@ -456,9 +454,7 @@ fn delete_entry(ctx: &Ctx, args: &Value) -> Answer {
     let path = required(args, "path")?;
     let store = ctx.store()?;
     store.remove(&path)?;
-    let mut usage = load_usage();
-    usage.forget(&path);
-    let _ = usage.save();
+    change_usage(|usage| usage.forget(&path));
     let sent = send_after_change(ctx, &store).sent;
     Ok(json!({ "path": path, "deleted": true, "sent": sent }))
 }

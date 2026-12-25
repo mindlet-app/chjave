@@ -31,7 +31,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use zeroize::Zeroizing;
 
-use crate::context::{load_usage, now};
+use crate::context::{change_usage, load_usage, now};
 
 /// The version of these messages. It goes up when an old extension and a
 /// new `chjave`, or the reverse, would misunderstand each other.
@@ -362,12 +362,12 @@ fn fill(
         without_address,
     );
     // Learned either way: next time, the right site finds it.
-    let mut usage = load_usage();
-    usage.learn(path, &secret);
-    if allowed.is_ok() {
-        usage.mark_used(path, now());
-    }
-    let _ = usage.save();
+    change_usage(|usage| {
+        usage.learn(path, &secret);
+        if allowed.is_ok() {
+            usage.mark_used(path, now());
+        }
+    });
     allowed?;
 
     let asked = |field: Field| fields.contains(&field);

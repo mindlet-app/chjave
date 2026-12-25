@@ -12,7 +12,8 @@
 
 use std::collections::BTreeMap;
 use std::env;
-use std::fs;
+use std::fs::{self, File};
+use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -20,6 +21,7 @@ use serde::{Deserialize, Serialize};
 use crate::change::Kind;
 use crate::dev::{Day, Expiry};
 use crate::error::Result;
+use crate::files::write_atomically;
 use crate::overview;
 use crate::secret::Secret;
 use crate::space::Event;
@@ -65,38 +67,52 @@ pub struct Due {
     pub expiry: Expiry,
 }
 
-/// The usage file, loaded in memory.
-#[derive(Debug, Clone, Default)]
+/// What the usage file says, by path.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(transparent)]
 pub struct Usage {
-    file: PathBuf,
     records: BTreeMap<String, Record>,
 }
 
 impl Usage {
-    /// Loads the file. A missing or unreadable file is an empty history:
-    /// losing it only costs the order of the list.
-    pub fn load(file: impl Into<PathBuf>) -> Self {
-        let file = file.into();
-        let records = fs::read(&file)
+    /// Reads the file. A missing or unreadable file is an empty history:
+    /// without it, only the order of the list and the pins are missing.
+    pub fn load(file: &Path) -> Self {
+        fs::read(file)
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default();
-        Self { file, records }
+            .unwrap_or_default()
     }
 
-    pub fn save(&self) -> Result<()> {
-        if let Some(folder) = self.file.parent() {
+    /// Reads the file, changes what it says and writes it again. The app,
+    /// the terminal and a browser may do it at once: each waits for the
+    /// one before, or a change would be lost, and a favorite with it.
+    ///
+    /// A file that cannot be understood is set aside, under the name
+    /// "usage.broken.json", rather than written over.
+    pub fn update(file: &Path, change: impl FnOnce(&mut Self)) -> Result<()> {
+        if let Some(folder) = file.parent() {
             fs::create_dir_all(folder)?;
         }
-        let json = serde_json::to_vec_pretty(&self.records).map_err(std::io::Error::other)?;
-        // Write beside, then rename: the file is never half written. The app,
-        // the terminal and a browser may save at once: each has its own.
-        let temporary = self
-            .file
-            .with_extension(format!("{}.tmp", std::process::id()));
-        fs::write(&temporary, json)?;
-        fs::rename(&temporary, &self.file)?;
-        Ok(())
+        // Beside, and never replaced: a lock on the file itself would be on
+        // the one that has just lost its name. Released when it is closed.
+        let turn = File::create(file.with_extension("lock"))?;
+        // A disk that knows no lock is no reason to remember nothing.
+        let _ = turn.lock();
+        let mut usage = match fs::read(file) {
+            Ok(bytes) => match serde_json::from_slice(&bytes) {
+                Ok(usage) => usage,
+                Err(_) => {
+                    fs::rename(file, file.with_extension("broken.json"))?;
+                    Self::default()
+                }
+            },
+            Err(error) if error.kind() == ErrorKind::NotFound => Self::default(),
+            Err(error) => return Err(error.into()),
+        };
+        change(&mut usage);
+        let json = serde_json::to_vec_pretty(&usage).map_err(io::Error::other)?;
+        write_atomically(file, &json)
     }
 
     pub fn record(&self, path: &str) -> Option<&Record> {
@@ -316,10 +332,11 @@ mod tests {
     fn survives_a_round_trip_on_disk() {
         let folder = tempfile::tempdir().unwrap();
         let file = folder.path().join("deep/usage.json");
-        let mut usage = Usage::load(&file);
-        usage.mark_used("mindlet/github", 42);
-        usage.set_has_otp("mindlet/github", true);
-        usage.save().unwrap();
+        Usage::update(&file, |usage| {
+            usage.mark_used("mindlet/github", 42);
+            usage.set_has_otp("mindlet/github", true);
+        })
+        .unwrap();
 
         let loaded = Usage::load(&file);
         let record = loaded.record("mindlet/github").unwrap();
@@ -330,19 +347,38 @@ mod tests {
     }
 
     #[test]
+    fn changes_made_at_once_are_all_kept() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("usage.json");
+        std::thread::scope(|scope| {
+            for writer in 0..4 {
+                let file = &file;
+                scope.spawn(move || {
+                    for number in 0..10 {
+                        let path = format!("clients/{writer}-{number}");
+                        Usage::update(file, |usage| usage.set_favorite(&path, true)).unwrap();
+                    }
+                });
+            }
+        });
+        assert_eq!(Usage::load(&file).records.len(), 40);
+    }
+
+    #[test]
     fn learns_the_variable_and_the_expiry_but_never_the_value() {
         let folder = tempfile::tempdir().unwrap();
         let file = folder.path().join("usage.json");
-        let mut usage = Usage::load(&file);
         let secret = Secret::parse("sk_test_123\nenv: STRIPE_SECRET_KEY\nexpires: 2027-03-01");
-        usage.learn("mindlet/dev/stripe-test", &secret);
-        usage.learn("perso/github.com", &Secret::parse("hunter2"));
-        usage.save().unwrap();
+        Usage::update(&file, |usage| {
+            usage.learn("mindlet/dev/stripe-test", &secret);
+            usage.learn("perso/github.com", &Secret::parse("hunter2"));
+        })
+        .unwrap();
 
         let saved = fs::read_to_string(&file).unwrap();
         assert!(saved.contains("STRIPE_SECRET_KEY") && !saved.contains("sk_test_123"));
-        let loaded = Usage::load(&file);
-        let dev: Vec<&str> = loaded.dev_secrets().map(|(path, _)| path).collect();
+        let mut usage = Usage::load(&file);
+        let dev: Vec<&str> = usage.dev_secrets().map(|(path, _)| path).collect();
         assert_eq!(dev, ["mindlet/dev/stripe-test"]);
 
         // A line removed from the entry is forgotten here too.
@@ -385,18 +421,14 @@ mod tests {
     fn learns_the_website_of_an_address_and_nothing_more() {
         let folder = tempfile::tempdir().unwrap();
         let file = folder.path().join("usage.json");
-        let mut usage = Usage::load(&file);
         let secret = Secret::parse("hunter2\nurl: https://GitHub.com/reset?token=t0k3n");
-        usage.learn("perso/github", &secret);
-        usage.save().unwrap();
+        Usage::update(&file, |usage| usage.learn("perso/github", &secret)).unwrap();
 
         let saved = fs::read_to_string(&file).unwrap();
         assert!(!saved.contains("t0k3n"), "{saved}");
+        let mut usage = Usage::load(&file);
         let site = |usage: &Usage| usage.record("perso/github").unwrap().site.clone();
-        assert_eq!(
-            site(&Usage::load(&file)).as_deref(),
-            Some("https://github.com")
-        );
+        assert_eq!(site(&usage).as_deref(), Some("https://github.com"));
 
         // An address removed from the entry is forgotten here too.
         usage.learn("perso/github", &Secret::parse("hunter2"));
@@ -451,10 +483,11 @@ mod tests {
     fn a_favorite_follows_its_entry_and_goes_with_it() {
         let folder = tempfile::tempdir().unwrap();
         let file = folder.path().join("usage.json");
-        let mut usage = Usage::load(&file);
-        usage.set_favorite("perso/forum", true);
-        usage.rename("perso/forum", "archive/forum");
-        usage.save().unwrap();
+        Usage::update(&file, |usage| {
+            usage.set_favorite("perso/forum", true);
+            usage.rename("perso/forum", "archive/forum");
+        })
+        .unwrap();
         let mut usage = Usage::load(&file);
         assert!(usage.is_favorite("archive/forum") && !usage.is_favorite("perso/forum"));
         usage.forget("archive/forum");
@@ -520,7 +553,7 @@ mod tests {
         assert_eq!((record.count, record.favorite), (3, false));
         assert_eq!(record.site, None);
         // What an entry does not have is not written.
-        usage.save().unwrap();
+        Usage::update(&file, |usage| usage.mark_used("perso/github", 43)).unwrap();
         assert!(!fs::read_to_string(&file).unwrap().contains("favorite"));
     }
 
@@ -542,5 +575,18 @@ mod tests {
         let file = folder.path().join("usage.json");
         fs::write(&file, "not json").unwrap();
         assert!(Usage::load(&file).record("a").is_none());
+    }
+
+    #[test]
+    fn a_broken_file_is_set_aside_before_the_next_change() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("usage.json");
+        // Written by hand, with a comma too many: the favorites are there.
+        let broken = r#"{"perso/github": {"favorite": true},}"#;
+        fs::write(&file, broken).unwrap();
+        Usage::update(&file, |usage| usage.mark_used("a", 42)).unwrap();
+        assert!(Usage::load(&file).record("a").is_some());
+        let aside = folder.path().join("usage.broken.json");
+        assert_eq!(fs::read_to_string(aside).unwrap(), broken);
     }
 }

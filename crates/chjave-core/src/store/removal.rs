@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use super::{Store, files_in};
 use crate::error::{Error, Result};
+use crate::files::{Before, put_back};
 
 impl Store {
     /// Deletes a folder: its entries, those of its subfolders, and the
@@ -52,35 +53,19 @@ impl Store {
     /// Deletes `files`, all there is of `name` (an entry or a folder), in
     /// one change. If it cannot be recorded, every file comes back.
     pub(super) fn delete(&self, files: Vec<PathBuf>, name: &str) -> Result<()> {
-        let files: Vec<(PathBuf, Vec<u8>)> = files
-            .into_iter()
-            .map(|file| {
-                let content = fs::read(&file)?;
-                Ok((file, content))
-            })
+        let before: Vec<Before> = files
+            .iter()
+            .map(|file| Before::of(file))
             .collect::<Result<_>>()?;
-        let put_back = || {
-            for (file, content) in &files {
-                if let Some(parent) = file.parent() {
-                    let _ = fs::create_dir_all(parent);
-                }
-                let _ = fs::write(file, content);
-                // Git too forgets that they were to go, or the next change
-                // would take them along.
-                if let Ok(space) = self.space_of(name) {
-                    let _ = space.repository.stage(file, true);
-                }
-            }
-        };
-        let deleted = files.iter().try_for_each(|(file, _)| {
+        let deleted = files.iter().try_for_each(|file| {
             fs::remove_file(file)?;
             self.prune(file);
             Ok(())
         });
-        let paths: Vec<&Path> = files.iter().map(|(file, _)| file.as_path()).collect();
+        let paths: Vec<&Path> = files.iter().map(PathBuf::as_path).collect();
         deleted
             .and_then(|()| self.record(&paths, |space| format!("Remove {}", space.inside(name))))
-            .inspect_err(|_| put_back())
+            .inspect_err(|_| put_back(&before))
     }
 }
 

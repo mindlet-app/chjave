@@ -18,7 +18,7 @@ use crate::attachment::quarantine;
 use crate::backend::Backend;
 use crate::change::Change;
 use crate::error::{Error, Result};
-use crate::files::write_atomically;
+use crate::files::{Before, put_back, write_atomically};
 use crate::git::{Commit, Repository, Side};
 use crate::secret::Secret;
 use crate::space::{Event, Space, full_name};
@@ -38,6 +38,12 @@ fn read_ids(file: &Path) -> Option<Vec<String>> {
         .map(str::to_string)
         .collect();
     (!keys.is_empty()).then_some(keys)
+}
+
+/// Writes the keys `recipients` in a `.gpg-id`. In one step: half a list, or
+/// an empty one, would hand the folder to the readers of the one above.
+pub(crate) fn write_ids(file: &Path, recipients: &[String]) -> Result<()> {
+    write_atomically(file, (recipients.join("\n") + "\n").as_bytes())
 }
 
 /// An entry this Mac and the remote both changed: a person chooses what
@@ -199,7 +205,7 @@ impl Store {
         fs::create_dir_all(&root)?;
         let id_file = root.join(".gpg-id");
         if !id_file.exists() {
-            fs::write(&id_file, recipients.join("\n") + "\n")?;
+            write_ids(&id_file, recipients)?;
         }
         let store = Self { root, backend };
         if with_git {
@@ -693,12 +699,24 @@ impl Store {
     /// nothing changes. If writing fails halfway, the previous files come
     /// back.
     ///
-    /// `also` are files changed for the same reason, recorded with the rest.
+    /// `also` are files already changed for the same reason: recorded with
+    /// the rest, and given back with it.
     pub(crate) fn reencrypt(
         &self,
         folder: &str,
         recipients: &[String],
-        also: &[PathBuf],
+        also: &[Before],
+        message: impl Fn(&Space) -> String,
+    ) -> Result<usize> {
+        self.encrypt_again(folder, recipients, also, message)
+            .inspect_err(|_| put_back(also))
+    }
+
+    fn encrypt_again(
+        &self,
+        folder: &str,
+        recipients: &[String],
+        also: &[Before],
         message: impl Fn(&Space) -> String,
     ) -> Result<usize> {
         if recipients.is_empty() {
@@ -710,7 +728,9 @@ impl Store {
                 path: folder.to_string(),
             });
         }
+        let list = Before::of(&directory.join(".gpg-id"))?;
         let mut affected = Vec::new();
+        let mut plaintexts = Vec::new();
         let mut count = 0;
         for file in self.encrypted_files(&directory)? {
             let Some(parent) = file.parent() else {
@@ -723,46 +743,28 @@ impl Store {
             }) {
                 continue;
             }
-            let plaintext = self.decrypt_file(&file)?;
-            let before = fs::read(&file)?;
+            plaintexts.push(self.decrypt_file(&file)?);
             if !self.is_attachment(&self.relative(&file)) {
                 count += 1;
             }
-            affected.push((file, plaintext, before));
+            affected.push(Before::of(&file)?);
         }
 
-        let id_file = directory.join(".gpg-id");
-        let previous_ids = fs::read(&id_file).ok();
-        let restore = |written: usize| {
-            for (file, _, before) in &affected[..written] {
-                let _ = fs::write(file, before);
+        let changed = (|| {
+            write_ids(list.file(), recipients)?;
+            for (entry, plaintext) in affected.iter().zip(&plaintexts) {
+                let mark = quarantine::read(entry.file());
+                self.encrypt_to(entry.file(), plaintext, recipients)?;
+                quarantine::keep(mark, entry.file());
             }
-            match &previous_ids {
-                Some(text) => {
-                    let _ = fs::write(&id_file, text);
-                }
-                None => {
-                    let _ = fs::remove_file(&id_file);
-                }
-            }
-        };
-        fs::write(&id_file, recipients.join("\n") + "\n")?;
-        for (index, (file, plaintext, _)) in affected.iter().enumerate() {
-            let mark = quarantine::read(file);
-            if let Err(error) = self.encrypt_to(file, plaintext, recipients) {
-                restore(index);
-                return Err(error);
-            }
-            quarantine::keep(mark, file);
-        }
-        let mut paths: Vec<&Path> = vec![id_file.as_path()];
-        paths.extend(affected.iter().map(|(file, _, _)| file.as_path()));
-        paths.extend(also.iter().map(PathBuf::as_path));
-        let committed = self.record(&paths, message);
-        if let Err(error) = committed {
-            restore(affected.len());
-            return Err(error);
-        }
+            let mut paths = vec![list.file()];
+            paths.extend(affected.iter().chain(also).map(Before::file));
+            self.record(&paths, message)
+        })();
+        changed.inspect_err(|_| {
+            put_back(&affected);
+            let _ = list.put_back();
+        })?;
         Ok(count)
     }
 
@@ -893,6 +895,7 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::crypto::rehearsal;
 
     #[test]
     fn lists_only_gpg_files_recursively() {
@@ -909,5 +912,61 @@ mod tests {
         let entries = list_entries(root).unwrap();
         let paths: Vec<&str> = entries.iter().map(|entry| entry.path.as_str()).collect();
         assert_eq!(paths, ["mindlet/github", "qonto"]);
+    }
+
+    /// A store read by "ME", with two entries in `clients`.
+    fn two_clients(root: &Path, backend: Backend) -> Store {
+        fs::create_dir(root.join("clients")).unwrap();
+        fs::write(root.join(".gpg-id"), "ME\n").unwrap();
+        for name in ["indigo", "vela"] {
+            fs::write(root.join(format!("clients/{name}.gpg")), "for ME: x").unwrap();
+        }
+        Store::open_with(root, backend).unwrap()
+    }
+
+    fn readers() -> Vec<String> {
+        ["ME", "ADA"].map(str::to_string).to_vec()
+    }
+
+    #[test]
+    fn the_list_of_readers_is_replaced_in_one_step() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        let store = two_clients(root, rehearsal::stopping_after(2, || {}));
+        // Another name for the same file: it keeps the old list only if the
+        // new one is another file, whole before it takes the name.
+        let kept = root.join("kept");
+        fs::hard_link(root.join(".gpg-id"), &kept).unwrap();
+        assert_eq!(
+            store
+                .reencrypt("", &readers(), &[], |_| String::new())
+                .unwrap(),
+            2
+        );
+        assert_eq!(
+            fs::read_to_string(root.join(".gpg-id")).unwrap(),
+            "ME\nADA\n"
+        );
+        assert_eq!(fs::read_to_string(kept).unwrap(), "ME\n");
+    }
+
+    #[test]
+    fn a_change_of_readers_that_stops_halfway_gives_everything_back() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        let store = two_clients(root, rehearsal::stopping_after(1, || {}));
+        // A file already changed for the same reason comes back too.
+        let key = root.join("key.asc");
+        fs::write(&key, "ADA").unwrap();
+        let also = [Before::of(&key).unwrap()];
+        fs::remove_file(&key).unwrap();
+        let stopped = store.reencrypt("clients", &readers(), &also, |_| String::new());
+        assert!(stopped.is_err());
+        assert!(!root.join("clients/.gpg-id").exists());
+        for name in ["indigo", "vela"] {
+            let file = root.join(format!("clients/{name}.gpg"));
+            assert_eq!(fs::read_to_string(file).unwrap(), "for ME: x");
+        }
+        assert_eq!(fs::read_to_string(key).unwrap(), "ADA");
     }
 }

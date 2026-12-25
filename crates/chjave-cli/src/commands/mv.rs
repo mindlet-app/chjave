@@ -18,7 +18,7 @@ use serde::Serialize;
 
 use super::sync::send_after_change;
 use super::{DOT, places, question};
-use crate::context::{Ctx, load_usage};
+use crate::context::{Ctx, change_usage};
 use crate::exit::{Exit, Failure, Outcome};
 use crate::readers::{Reader, Readers};
 use crate::style::{Line, pad_right};
@@ -133,11 +133,7 @@ pub fn run(ctx: &Ctx, args: &MvArgs) -> Outcome {
         moves
     };
     // The usage notes follow, or a moved entry would look never used.
-    let mut usage = load_usage();
-    for (from, to) in &moves {
-        usage.rename(from, to);
-    }
-    let _ = usage.save();
+    change_usage(|usage| moves.iter().for_each(|(from, to)| usage.rename(from, to)));
     let sending = send_after_change(ctx, &store);
 
     if ctx.json {

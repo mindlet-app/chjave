@@ -36,3 +36,60 @@ impl Crypto for GnuPg {
         Gpg::find()?.encrypt_data(plaintext, recipients)
     }
 }
+
+/// Encryption for the tests of what happens when a change stops halfway.
+#[cfg(test)]
+pub(crate) mod rehearsal {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use super::*;
+    use crate::backend::{Backend, GitEngine};
+    use crate::error::Error;
+
+    /// Hides nothing: "for ME ADA: " and the content. Refuses one of the
+    /// encryptions, just after `on_stop`.
+    struct Rehearsal {
+        /// How many encryptions are left before the one it refuses.
+        left: AtomicUsize,
+        on_stop: Box<dyn Fn() + Send + Sync>,
+    }
+
+    impl fmt::Debug for Rehearsal {
+        fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+            formatter.write_str("Rehearsal")
+        }
+    }
+
+    impl Crypto for Rehearsal {
+        fn decrypt(&self, ciphertext: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
+            let text = String::from_utf8_lossy(ciphertext);
+            let (_, content) = text.split_once(": ").ok_or(Error::NoKeyFound)?;
+            Ok(Zeroizing::new(content.as_bytes().to_vec()))
+        }
+
+        fn encrypt(&self, plaintext: &[u8], recipients: &[String]) -> Result<Vec<u8>> {
+            if self.left.fetch_sub(1, Ordering::Relaxed) == 0 {
+                (self.on_stop)();
+                return Err(Error::NoKeyFound);
+            }
+            let content = String::from_utf8_lossy(plaintext);
+            Ok(format!("for {}: {content}", recipients.join(" ")).into_bytes())
+        }
+    }
+
+    /// A backend that encrypts `count` times, then calls `on_stop` and
+    /// refuses.
+    pub(crate) fn stopping_after(
+        count: usize,
+        on_stop: impl Fn() + Send + Sync + 'static,
+    ) -> Backend {
+        Backend {
+            crypto: Arc::new(Rehearsal {
+                left: AtomicUsize::new(count),
+                on_stop: Box::new(on_stop),
+            }),
+            git: GitEngine::Program,
+        }
+    }
+}

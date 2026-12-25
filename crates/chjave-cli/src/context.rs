@@ -125,16 +125,13 @@ impl Ctx {
     /// two-factor code, its variable and expiry and, when `used`, that it
     /// was just used. This is what sorts the selector, puts `2fa` in `ls`
     /// and lists the secrets for developers in the app.
-    ///
-    /// Losing this note only costs the order of a list, so a failure to
-    /// save it never fails the command.
     pub fn remember(&self, path: &str, secret: &Secret, used: bool) {
-        let mut usage = load_usage();
-        usage.learn(path, secret);
-        if used {
-            usage.mark_used(path, now());
-        }
-        let _ = usage.save();
+        change_usage(|usage| {
+            usage.learn(path, secret);
+            if used {
+                usage.mark_used(path, now());
+            }
+        });
     }
 
     /// Prints `value` as JSON on the standard output.
@@ -148,7 +145,17 @@ impl Ctx {
 
 /// The usage notes Chjave keeps outside the store.
 pub fn load_usage() -> Usage {
-    Usage::load(usage::default_data_dir().join("usage.json"))
+    Usage::load(&usage_file())
+}
+
+/// Changes these notes. Losing one only costs the order of a list, so a
+/// failure to save it never fails the command.
+pub fn change_usage(change: impl FnOnce(&mut Usage)) {
+    let _ = Usage::update(&usage_file(), change);
+}
+
+fn usage_file() -> PathBuf {
+    usage::default_data_dir().join("usage.json")
 }
 
 /// Seconds since 1970, now.

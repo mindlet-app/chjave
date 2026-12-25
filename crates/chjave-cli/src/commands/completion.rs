@@ -150,7 +150,7 @@ impl<'a> Sources<'a> {
             m,
             clock: Clock::system(),
             store: None,
-            usage: Usage::load("/nonexistent"),
+            usage: Usage::default(),
         }
     }
 
@@ -1081,7 +1081,7 @@ mod tests {
         std::fs::write(root.join(".gpg-id"), "ME\n").unwrap();
         std::fs::write(root.join("mindlet/.gpg-id"), "ME\nCAMILLE\n").unwrap();
         let store = Store::open(&root).unwrap();
-        let mut usage = Usage::load(directory.path().join("usage.json"));
+        let mut usage = Usage::default();
         usage.mark_used("perso/github", 1_000_000);
         usage.set_has_otp("perso/github", true);
         usage.set_has_otp("banque/qonto", false);

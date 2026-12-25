@@ -14,7 +14,7 @@ use serde::Serialize;
 
 use super::sync::send_after_change;
 use super::{DOT, places, question};
-use crate::context::{Ctx, load_usage};
+use crate::context::{Ctx, change_usage};
 use crate::exit::{Exit, Failure, Outcome};
 use crate::readers::Readers;
 use crate::style::{Line, pad_right};
@@ -175,11 +175,7 @@ fn done(
     details: &str,
     args: &RmArgs,
 ) -> Outcome {
-    let mut usage = load_usage();
-    for path in deleted {
-        usage.forget(path);
-    }
-    let _ = usage.save();
+    change_usage(|usage| deleted.iter().for_each(|path| usage.forget(path)));
     let sending = send_after_change(ctx, store);
     if ctx.json {
         ctx.print_json(&Report {
