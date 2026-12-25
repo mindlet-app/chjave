@@ -16,6 +16,7 @@ mod revoke;
 use std::io::{self, Write};
 use std::path::PathBuf;
 
+use chjave_core::dev::quote;
 use chjave_core::gpg::Gpg;
 use chjave_core::share::{Person, Sharing, sharing};
 use chjave_core::store::Store;
@@ -360,7 +361,7 @@ fn people(ctx: &Ctx, store: &Store, gpg: &Gpg, place: &Place) -> Outcome {
         }
         _ => Door::default(),
     };
-    let accept = format!("chjave space accept {}", place.folder);
+    let accept = format!("chjave space accept {}", quote(&place.folder));
     for request in &door.requests {
         ctx.err.blank();
         ctx.err
@@ -378,9 +379,10 @@ fn people(ctx: &Ctx, store: &Store, gpg: &Gpg, place: &Place) -> Outcome {
         ctx.err.blank();
         ctx.err.line(Line::warn().text(m.share_cannot_write()));
         ctx.err.line(if door.to_check.is_empty() {
-            Line::more()
-                .dim(m.share_ask_for_the_key())
-                .text(format!("chjave share {} --with FILE", word(&place.folder)))
+            Line::more().dim(m.share_ask_for_the_key()).text(format!(
+                "chjave share {} --with FILE",
+                quote(word(&place.folder))
+            ))
         } else {
             Line::more()
                 .dim(m.space_keys_are_there())

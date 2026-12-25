@@ -1,5 +1,7 @@
 //! What `chjave edit` says.
 
+use chjave_core::dev::quote;
+
 use super::Messages;
 use crate::lang::Lang;
 
@@ -123,6 +125,7 @@ impl Messages {
     }
 
     pub fn edit_nothing_said(&self, path: &str) -> String {
+        let path = quote(path);
         match self.lang {
             Lang::En => format!(
                 "Without a terminal, say what to change: chjave edit {path} --user ops@example.com"

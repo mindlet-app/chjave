@@ -1,5 +1,7 @@
 //! What `chjave rm` says.
 
+use chjave_core::dev::quote;
+
 use super::Messages;
 use crate::lang::Lang;
 
@@ -154,7 +156,7 @@ impl Messages {
     }
 
     pub fn rm_needs_recursive(&self, folder: &str, names: &[String]) -> String {
-        let command = format!("chjave rm -r {folder}");
+        let command = format!("chjave rm -r {}", quote(folder));
         let what = if names.is_empty() {
             String::new()
         } else {

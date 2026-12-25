@@ -8,6 +8,7 @@
 //! asks for a yes, a folder asks for its name. Nothing is decrypted.
 
 use chjave_core::Error;
+use chjave_core::dev::quote;
 use chjave_core::store::Store;
 use clap::Args;
 use serde::Serialize;
@@ -87,7 +88,7 @@ fn entry(ctx: &Ctx, store: &Store, path: &str, args: &RmArgs) -> Outcome {
             ctx.err.blank();
             ctx.err.line(Line::more().text(m.rm_history_keeps()));
             ctx.err
-                .line(Line::more().strong(format!("  chjave restore {path}")));
+                .line(Line::more().strong(format!("  chjave restore {}", quote(path))));
             ctx.err.line(Line::more().dim(m.rm_if_it_leaked()));
         } else {
             ctx.err.line(Line::more().strong(m.rm_no_way_back()));
@@ -108,7 +109,11 @@ fn folder(ctx: &Ctx, store: &Store, path: &str, args: &RmArgs) -> Outcome {
     if let Some(space) = store.space_folders()?.into_iter().find(is_inside) {
         return Err(Failure::Message {
             text: m.rm_is_a_space(path, &space),
-            detail: Some(format!("{}chjave space leave {space}", m.space_to_leave())),
+            detail: Some(format!(
+                "{}chjave space leave {}",
+                m.space_to_leave(),
+                quote(&space)
+            )),
             exit: Exit::Usage,
         });
     }
@@ -146,7 +151,7 @@ fn folder(ctx: &Ctx, store: &Store, path: &str, args: &RmArgs) -> Outcome {
     if places::has_history(store, path) {
         ctx.err.line(Line::more().text(m.rm_history_keeps_all()));
         ctx.err
-            .line(Line::more().strong(format!("  chjave restore {path}")));
+            .line(Line::more().strong(format!("  chjave restore {}", quote(path))));
     } else {
         ctx.err.line(Line::more().strong(m.rm_no_way_back()));
     }

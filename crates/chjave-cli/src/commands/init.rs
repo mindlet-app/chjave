@@ -16,17 +16,17 @@
 use std::path::Path;
 
 use chjave_core::Error;
+use chjave_core::dev::quote;
 use chjave_core::git::{Repository, SyncStatus};
 use chjave_core::gpg::{Gpg, Key, Protection};
 use chjave_core::health;
 use chjave_core::store::Store;
 
 use super::DOT;
-use super::doctor::shell_quote;
 use super::question::{ask_number, ask_text, ask_yes};
 use super::status::top_folders;
 use crate::cli::InitArgs;
-use crate::context::{self, Ctx};
+use crate::context::{self, Ctx, quoted_path};
 use crate::exit::{Exit, Failure, Outcome};
 use crate::history::{remote_host, remote_label};
 use crate::readers::{key_id, person_name};
@@ -303,9 +303,9 @@ fn sync_step(
 fn remote_lines(ctx: &Ctx, root: &Path, status: &SyncStatus) {
     let m = &ctx.m;
     let out = &ctx.out;
-    let git = format!("git -C {}", shell_quote(root));
+    let git = format!("git -C {}", quoted_path(root));
     let branch = status.branch.as_deref().unwrap_or("main");
-    let push = format!("{git} push --set-upstream origin {branch}");
+    let push = format!("{git} push --set-upstream origin {}", quote(branch));
 
     if !status.is_repository {
         out.line(Line::mark("·").text(m.init_no_git()));

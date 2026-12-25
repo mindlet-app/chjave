@@ -2,6 +2,7 @@
 //! of GitHub. That gives the names, not the secrets: those come with
 //! `chjave space accept`, once the key was checked.
 
+use chjave_core::dev::quote;
 use chjave_core::github::{GitHub, repository_of};
 use chjave_core::{Error, store::Store};
 use serde::Serialize;
@@ -36,8 +37,10 @@ pub fn invite(ctx: &Ctx, store: &Store, space: &str, login: &str, yes: bool) -> 
         return Err(Failure::Message {
             text: m.space_has_no_repository(space),
             detail: Some(format!(
-                "{}chjave space share {space} --with {login}",
-                m.space_to_give_it_one()
+                "{}chjave space share {} --with {}",
+                m.space_to_give_it_one(),
+                quote(space),
+                quote(login)
             )),
             exit: Exit::Remote,
         });
@@ -46,8 +49,9 @@ pub fn invite(ctx: &Ctx, store: &Store, space: &str, login: &str, yes: bool) -> 
         return Err(Failure::Message {
             text: m.space_not_on_github(space, &remote_label(&url)),
             detail: Some(format!(
-                "{}chjave space join {url}",
-                m.space_give_access_there()
+                "{}chjave space join {}",
+                m.space_give_access_there(),
+                quote(&url)
             )),
             exit: Exit::Usage,
         });
@@ -101,9 +105,9 @@ pub fn what_next(ctx: &Ctx, space: &str, address: &str) -> Vec<Line> {
     vec![
         Line::more()
             .dim(m.space_on_their_side())
-            .text(format!("chjave space join {address}")),
+            .text(format!("chjave space join {}", quote(address))),
         Line::more()
             .dim(m.space_then_here())
-            .text(format!("chjave space accept {space}")),
+            .text(format!("chjave space accept {}", quote(space))),
     ]
 }

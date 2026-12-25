@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 
 use chjave_core::Error;
 use chjave_core::attachment::{LIMIT, NewFile, WARN_FROM, check_name, free_name, suggest_name};
+use chjave_core::dev::quote;
 use chjave_core::store::{Attachment, Store};
 use clap::{Args, ValueEnum};
 use serde::Serialize;
@@ -161,7 +162,7 @@ fn list(ctx: &Ctx, store: &Store, path: &str) -> Outcome {
         ctx.err.line(
             Line::more()
                 .dim(m.file_to_add_one())
-                .text(format!("chjave file add {path} …")),
+                .text(format!("chjave file add {} …", quote(path))),
         );
         return Ok(Exit::Ok);
     }

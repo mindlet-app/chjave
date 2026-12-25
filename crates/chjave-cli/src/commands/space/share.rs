@@ -8,6 +8,7 @@
 //! same command goes on from there.
 
 use chjave_core::Error;
+use chjave_core::dev::quote;
 use chjave_core::github::{GitHub, repository_of};
 use chjave_core::gpg::Gpg;
 use chjave_core::share;
@@ -162,13 +163,13 @@ pub fn run(ctx: &Ctx, args: &ShareArgs) -> Outcome {
         ctx.err.line(
             Line::more()
                 .dim(m.space_to_invite())
-                .text(format!("chjave space invite {folder} LOGIN")),
+                .text(format!("chjave space invite {} LOGIN", quote(folder))),
         );
     } else {
         ctx.err.line(
             Line::more()
                 .dim(m.space_give_access_there())
-                .text(format!("chjave space join {join}")),
+                .text(format!("chjave space join {}", quote(&join))),
         );
     }
     if let Some(warning) = sending.warning {
@@ -236,7 +237,7 @@ fn already_there(
         ctx.err.line(
             Line::more()
                 .dim(m.space_to_invite())
-                .text(format!("chjave space invite {folder} LOGIN")),
+                .text(format!("chjave space invite {} LOGIN", quote(folder))),
         );
     }
     Ok(Exit::Ok)

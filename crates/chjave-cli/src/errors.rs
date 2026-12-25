@@ -14,13 +14,13 @@ use std::path::Path;
 
 use chjave_core::Error;
 use chjave_core::attachment::LIMIT;
+use chjave_core::dev::quote;
 use chjave_core::git::Repository;
 use chjave_core::gpg::Gpg;
 use chjave_core::share;
 use chjave_core::store::Store;
 
-use crate::commands::doctor::shell_quote;
-use crate::context::{self, Ctx};
+use crate::context::{self, Ctx, quoted_path};
 use crate::exit::Failure;
 use crate::history::{remote_host, remote_label};
 use crate::style::Line;
@@ -53,7 +53,7 @@ pub fn explain(ctx: &Ctx, verb: &str, failure: &Failure) -> Vec<Line> {
             Line::fail().strong(m.no_otp(path)),
             Line::more()
                 .dim(m.to_give_it_one())
-                .text(format!("chjave edit {path}")),
+                .text(format!("chjave edit {}", quote(path))),
         ],
         Failure::Core(error) => core(ctx, verb, error, &Store::default_root()),
         Failure::InSpaces(failed) => {
@@ -87,7 +87,7 @@ fn core(ctx: &Ctx, verb: &str, error: &Error, root: &Path) -> Vec<Line> {
         Error::EntryNotFound { path } => not_found(ctx, verb, path),
         Error::EntryExists { path } => vec![
             title(m.entry_exists(path)),
-            to_do(m.to_see_it(), &format!("chjave show {path}")),
+            to_do(m.to_see_it(), &format!("chjave show {}", quote(path))),
         ],
         Error::InvalidName { path } => vec![
             title(m.invalid_name(path)),
@@ -128,7 +128,7 @@ fn core(ctx: &Ctx, verb: &str, error: &Error, root: &Path) -> Vec<Line> {
                     Line::more().text(m.space_key_unchecked(&space, &name)),
                     to_do(
                         m.to_check_it(),
-                        &format!("chjave space accept {}", shell_quote(Path::new(&space))),
+                        &format!("chjave space accept {}", quote(&space)),
                     ),
                 ];
             }
@@ -240,7 +240,7 @@ fn not_found(ctx: &Ctx, verb: &str, path: &str) -> Vec<Line> {
         lines.push(Line::new());
         lines.push(Line::more().dim(m.did_you_mean()));
         for candidate in close {
-            lines.push(Line::more().text(format!("  chjave {verb} {candidate}")));
+            lines.push(Line::more().text(format!("  chjave {verb} {}", quote(&candidate))));
         }
     }
 
@@ -251,7 +251,7 @@ fn not_found(ctx: &Ctx, verb: &str, path: &str) -> Vec<Line> {
         .as_ref()
         .is_some_and(|prefix| entries.iter().any(|entry| entry.path.starts_with(prefix)));
     let list = match folder {
-        Some(folder) if folder_exists => format!("chjave ls {folder}"),
+        Some(folder) if folder_exists => format!("chjave ls {}", quote(folder)),
         _ => "chjave ls".to_string(),
     };
     lines.push(Line::new());
@@ -298,7 +298,7 @@ fn key_locked(ctx: &Ctx, detail: &str) -> Vec<Line> {
 
 fn no_remote(ctx: &Ctx, root: &Path) -> Vec<Line> {
     let m = &ctx.m;
-    let git = format!("git -C {}", shell_quote(root));
+    let git = format!("git -C {}", quoted_path(root));
     let branch = Repository::at(root)
         .and_then(|repository| repository.status())
         .ok()
@@ -309,7 +309,7 @@ fn no_remote(ctx: &Ctx, root: &Path) -> Vec<Line> {
         m.to_add_one(),
         [
             format!("{git} remote add origin <url>"),
-            format!("{git} push --set-upstream origin {branch}"),
+            format!("{git} push --set-upstream origin {}", quote(&branch)),
         ],
     ));
     lines
@@ -348,7 +348,7 @@ fn offline(ctx: &Ctx, root: &Path) -> Vec<Line> {
 
 fn conflict(ctx: &Ctx, root: &Path) -> Vec<Line> {
     let m = &ctx.m;
-    let git = format!("git -C {}", shell_quote(root));
+    let git = format!("git -C {}", quoted_path(root));
     let mut lines = vec![Line::fail().strong(m.conflict()), Line::new()];
     lines.extend(section(m.what_happened(), [m.conflict_why()]));
     lines.push(Line::new());

@@ -13,6 +13,7 @@
 use std::fs;
 use std::path::Path;
 
+use chjave_core::dev::quote;
 use chjave_core::gpg::{Gpg, Key};
 use chjave_core::share;
 use chjave_core::store::Store;
@@ -344,7 +345,7 @@ fn show_effect(ctx: &Ctx, store: &Store, place: &Place, key: &Key, folder: &str)
         ctx.err.line(
             Line::more()
                 .dim(m.share_only_this_folder())
-                .text(format!("chjave space share {}", place.folder)),
+                .text(format!("chjave space share {}", quote(&place.folder))),
         );
     }
 }

@@ -9,6 +9,7 @@
 //! put together, each under the full name of what it touched.
 
 use chjave_core::change::Change;
+use chjave_core::dev::quote;
 use chjave_core::git::Commit;
 use chjave_core::space::Event;
 use chjave_core::store::{Gone, Store, Version};
@@ -136,7 +137,7 @@ fn entry(
     if let Some(Gone::Moved { to, .. }) = &gone {
         return Err(Failure::Message {
             text: m.log_moved(path, to),
-            detail: Some(format!("{}chjave log {to}", m.log_its_history())),
+            detail: Some(format!("{}chjave log {}", m.log_its_history(), quote(to))),
             exit: Exit::NotFound,
         });
     }
@@ -203,13 +204,14 @@ fn entry(
             Line::new()
                 .text("  ")
                 .dim(m.log_to_bring_back())
-                .text(format!("chjave restore {path}")),
+                .text(format!("chjave restore {}", quote(path))),
         );
     } else if versions.len() > 1 {
         ctx.err.blank();
         ctx.err
             .line(Line::new().text("  ").dim(m.log_to_go_back()).text(format!(
-                "chjave restore {path} --to v{}",
+                "chjave restore {} --to v{}",
+                quote(path),
                 versions.len() - 1
             )));
     }
@@ -381,7 +383,7 @@ fn older(ctx: &Ctx, path: &str, limit: usize) -> Line {
     let path = if path.is_empty() {
         String::new()
     } else {
-        format!("{path} ")
+        format!("{} ", quote(path))
     };
     Line::new()
         .text("  ")

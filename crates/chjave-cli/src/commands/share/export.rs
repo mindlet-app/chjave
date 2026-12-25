@@ -11,8 +11,7 @@ use chjave_core::store::Store;
 use serde::Serialize;
 
 use super::spoken;
-use crate::commands::doctor::shell_quote;
-use crate::context::{Ctx, tilde};
+use crate::context::{Ctx, quoted_path, tilde};
 use crate::exit::{Exit, Failure, Outcome};
 use crate::style::Line;
 
@@ -92,7 +91,7 @@ fn own_key(ctx: &Ctx, gpg: &Gpg, file: &Path, wanted: Option<&str>) -> Result<Ke
                     .map(|key| {
                         format!(
                             "chjave share --export-key {} --key {}",
-                            shell_quote(file),
+                            quoted_path(file),
                             key.fingerprint
                         )
                     })

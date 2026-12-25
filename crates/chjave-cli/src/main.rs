@@ -22,6 +22,8 @@ mod readers;
 mod style;
 mod suggest;
 
+use chjave_core::dev::quote;
+
 use std::env;
 use std::process::ExitCode;
 
@@ -172,12 +174,6 @@ fn run(ctx: &Ctx, cli: &Cli, command: &mut clap::Command) -> Outcome {
 /// the command line: it never holds a secret, since no option takes one.
 fn typed(arguments: &[String]) -> String {
     let mut words = vec!["chjave".to_string()];
-    words.extend(arguments.iter().skip(1).map(|argument| {
-        if argument.contains(char::is_whitespace) {
-            format!("'{argument}'")
-        } else {
-            argument.clone()
-        }
-    }));
+    words.extend(arguments.iter().skip(1).map(|argument| quote(argument)));
     words.join(" ")
 }

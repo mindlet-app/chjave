@@ -11,6 +11,7 @@
 mod choose;
 
 use chjave_core::Error;
+use chjave_core::dev::quote;
 use chjave_core::secret::Secret;
 use chjave_core::store::{Gone, Store, Version};
 use clap::Args;
@@ -152,11 +153,12 @@ pub fn run(ctx: &Ctx, args: &RestoreArgs) -> Outcome {
     }
     ctx.err
         .line(Line::ok().strong(m.restored(path)).dim(details));
-    ctx.err.line(
-        Line::more()
-            .dim(m.restore_to_undo())
-            .text(format!("chjave restore {path} --to v{}", versions.len())),
-    );
+    ctx.err
+        .line(Line::more().dim(m.restore_to_undo()).text(format!(
+            "chjave restore {} --to v{}",
+            quote(path),
+            versions.len()
+        )));
     if let Some(warning) = sending.warning {
         ctx.err.line(warning);
     }
@@ -179,7 +181,11 @@ fn deleted(
     if let Some(Gone::Moved { to, .. }) = store.gone(path)? {
         return Err(Failure::Message {
             text: m.log_moved(path, &to),
-            detail: Some(format!("{}chjave restore {to}", m.restore_a_version())),
+            detail: Some(format!(
+                "{}chjave restore {}",
+                m.restore_a_version(),
+                quote(&to)
+            )),
             exit: Exit::NotFound,
         });
     }

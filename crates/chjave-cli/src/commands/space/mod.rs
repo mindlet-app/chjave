@@ -21,6 +21,7 @@ mod share;
 pub mod state;
 
 use chjave_core::Error;
+use chjave_core::dev::quote;
 use chjave_core::github::{self, GitHub};
 use chjave_core::store::Store;
 use clap::{Args, Subcommand};
@@ -140,9 +141,9 @@ fn find(ctx: &Ctx, store: &Store, typed: &str) -> Result<String, Failure> {
         format!("{}chjave space share {}", m.space_to_make_one(), {
             let is_folder = !folder.is_empty() && places::is_folder(store, folder);
             if is_folder {
-                folder
+                quote(folder)
             } else {
-                m.space_a_folder()
+                m.space_a_folder().to_string()
             }
         })
     } else {

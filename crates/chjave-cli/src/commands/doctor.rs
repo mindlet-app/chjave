@@ -15,6 +15,7 @@ use std::env;
 use std::path::Path;
 use std::process::Command;
 
+use chjave_core::dev::quote;
 use chjave_core::git::SyncStatus;
 use chjave_core::gpg::Gpg;
 use chjave_core::health::{self, Health};
@@ -25,7 +26,7 @@ use super::DOT;
 use super::space::state::{self, Door, State};
 use super::status::top_folders;
 use crate::clipboard;
-use crate::context::{self, Ctx};
+use crate::context::{self, Ctx, quoted_path};
 use crate::exit::{Exit, Outcome};
 use crate::history::remote_label;
 use crate::messages::Messages;
@@ -351,7 +352,7 @@ fn remote(ctx: &Ctx, health: &Health) -> Check {
             .explained(m.doctor_only_here())
             .fixed_by(format!(
                 "git -C {} remote add origin <url>",
-                shell_quote(&health.store_path)
+                quoted_path(&health.store_path)
             ));
     };
     exchanged(ctx, "remote", label, &health.store_path, sync, url)
@@ -370,8 +371,9 @@ fn exchanged(
     if sync.upstream.is_none() {
         let branch = sync.branch.as_deref().unwrap_or("main");
         return Check::problem(id, label, Level::Look, m.doctor_never_sent()).fixed_by(format!(
-            "git -C {} push --set-upstream origin {branch}",
-            shell_quote(path)
+            "git -C {} push --set-upstream origin {}",
+            quoted_path(path),
+            quote(branch)
         ));
     }
     if sync.ahead > 0 {
@@ -403,7 +405,7 @@ fn spaces(ctx: &Ctx, health: &Health) -> Vec<Check> {
 fn space(ctx: &Ctx, store: &Store, state: &State) -> Check {
     let m = &ctx.m;
     let folder = &state.folder;
-    let quoted = shell_quote(Path::new(folder));
+    let quoted = quote(folder);
     let look = |summary: String| Check::problem("space", folder, Level::Look, summary);
 
     let door = Gpg::find()
@@ -477,15 +479,4 @@ fn shell_name() -> String {
                 .map(|name| name.to_string_lossy().into_owned())
         })
         .unwrap_or_else(|| "sh".to_string())
-}
-
-/// A path as it must be typed in a shell: quoted when it holds a space.
-pub fn shell_quote(path: &Path) -> String {
-    let text = context::tilde(path);
-    if text.contains(' ') {
-        // `~` is not expanded inside quotes: write the whole path.
-        format!("'{}'", path.display())
-    } else {
-        text
-    }
 }

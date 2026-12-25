@@ -1,5 +1,7 @@
 //! What `chjave file` says, and what the other commands say about files.
 
+use chjave_core::dev::quote;
+
 use super::Messages;
 use crate::history::Kind;
 use crate::lang::Lang;
@@ -260,7 +262,7 @@ impl Messages {
     }
 
     pub fn file_say_where(&self, path: &str, name: &str) -> String {
-        let command = format!("chjave file get {path} \"{}\" -o", clean(name));
+        let command = format!("chjave file get {} {} -o", quote(path), quote(&clean(name)));
         match self.lang {
             Lang::En => format!("Say where to write it: {command} . for this folder."),
             Lang::Fr => format!("Dis où l'écrire : {command} . pour ce dossier."),
@@ -269,12 +271,13 @@ impl Messages {
 
     pub fn file_is_binary(&self, path: &str, name: &str) -> String {
         let name = clean(name);
+        let command = format!("chjave file get {} {} -o .", quote(path), quote(&name));
         match self.lang {
-            Lang::En => format!(
-                "{name} is not text: nothing to read on a terminal. To save it: chjave file get {path} \"{name}\" -o ."
-            ),
+            Lang::En => {
+                format!("{name} is not text: nothing to read on a terminal. To save it: {command}")
+            }
             Lang::Fr => format!(
-                "{name} n'est pas du texte : rien à lire dans un terminal. Pour l'enregistrer : chjave file get {path} \"{name}\" -o ."
+                "{name} n'est pas du texte : rien à lire dans un terminal. Pour l'enregistrer : {command}"
             ),
         }
     }

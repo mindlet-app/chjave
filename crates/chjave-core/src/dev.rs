@@ -223,7 +223,25 @@ pub fn variable_for(path: &str) -> String {
 /// `export NAME='value'`, quoted for any POSIX shell: what
 /// `eval "$(chjave env)"` and direnv read.
 pub fn export_line(name: &str, value: &str) -> String {
-    format!("export {name}='{}'", value.replace('\'', r"'\''"))
+    format!("export {name}={}", in_quotes(value))
+}
+
+/// `word` as it is typed in a command: as it is when a shell reads nothing
+/// in it, between quotes otherwise. A command shown to a person is copied,
+/// and an entry may be named "l'équipe".
+pub fn quote(word: &str) -> String {
+    let is_plain = |c: char| c.is_alphanumeric() || "_-./:@%+,=".contains(c);
+    // zsh looks for a program behind a first "=".
+    if word.is_empty() || word.starts_with('=') || !word.chars().all(is_plain) {
+        in_quotes(word)
+    } else {
+        word.to_string()
+    }
+}
+
+/// `text` between single quotes, where a shell reads nothing but the end.
+pub fn in_quotes(text: &str) -> String {
+    format!("'{}'", text.replace('\'', r"'\''"))
 }
 
 /// True when a shell that receives this variable would run what it holds.
@@ -671,6 +689,43 @@ mod tests {
     fn quotes_for_the_shell() {
         assert_eq!(export_line("A", "it's"), r"export A='it'\''s'");
         assert_eq!(export_line("B", "$HOME `x`"), "export B='$HOME `x`'");
+    }
+
+    #[test]
+    fn a_word_is_quoted_only_when_a_shell_would_read_something_in_it() {
+        for plain in [
+            "clients/aurore",
+            "équipe",
+            "v1.2_a-b",
+            "git@github.com:aurore/x.git",
+        ] {
+            assert_eq!(quote(plain), plain);
+        }
+        assert_eq!(quote("l'équipe"), r"'l'\''équipe'");
+        assert_eq!(quote("mon coffre"), "'mon coffre'");
+        assert_eq!(quote(""), "''");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_shell_reads_back_the_word_that_was_quoted() {
+        for word in [
+            "l'équipe d'ada",
+            "a\"b\\c",
+            "$HOME `id` $(id)",
+            "*?[a]{b,c}",
+            "#1; ls & x | y > z",
+            "~ada",
+            "=ls",
+            "!x",
+            "a\nb",
+        ] {
+            let output = std::process::Command::new("/bin/sh")
+                .args(["-c", &format!("printf %s {}", quote(word))])
+                .output()
+                .unwrap();
+            assert_eq!(String::from_utf8_lossy(&output.stdout), word);
+        }
     }
 
     #[test]

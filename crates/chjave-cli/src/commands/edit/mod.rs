@@ -16,7 +16,7 @@ mod card;
 
 use std::io::{self, BufRead, IsTerminal};
 
-use chjave_core::dev::{Day, is_variable_name};
+use chjave_core::dev::{Day, is_variable_name, quote};
 use chjave_core::generate::generate;
 use chjave_core::otp;
 use chjave_core::secret::Secret;
@@ -183,7 +183,7 @@ pub fn run(ctx: &Ctx, args: &EditArgs) -> Outcome {
         ctx.err.line(
             Line::more()
                 .dim(m.edit_kept_in_history())
-                .text(format!("chjave log {}", args.path)),
+                .text(format!("chjave log {}", quote(&args.path))),
         );
     }
     if let Some(warning) = warning {

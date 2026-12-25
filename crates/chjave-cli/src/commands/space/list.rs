@@ -2,6 +2,7 @@
 //!
 //! No network: what is shown is what the last sync brought.
 
+use chjave_core::dev::quote;
 use chjave_core::gpg::{Gpg, Key};
 use chjave_core::share::Request;
 use serde::Serialize;
@@ -103,7 +104,7 @@ pub fn run(ctx: &Ctx) -> Outcome {
 pub fn at_the_door(ctx: &Ctx, folder: &str, door: &Door) -> Vec<Line> {
     let m = &ctx.m;
     let mut lines = Vec::new();
-    let accept = format!("chjave space accept {folder}");
+    let accept = format!("chjave space accept {}", quote(folder));
     for request in &door.requests {
         let name = clean(request.key.name());
         lines.extend([

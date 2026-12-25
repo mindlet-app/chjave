@@ -26,6 +26,8 @@ mod log;
 mod mv;
 #[path = "cli/people.rs"]
 mod people;
+#[path = "cli/quoting.rs"]
+mod quoting;
 #[path = "cli/restore.rs"]
 mod restore;
 #[path = "cli/rm.rs"]

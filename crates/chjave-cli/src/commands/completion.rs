@@ -22,6 +22,7 @@ mod line;
 
 use std::fmt::Write as _;
 
+use chjave_core::dev::in_quotes;
 use chjave_core::gpg::{Gpg, Key};
 use chjave_core::search;
 use chjave_core::store::{Entry, Store};
@@ -559,14 +560,14 @@ fn zsh(m: &Messages, root: &clap::Command) -> String {
         let _ = writeln!(
             script,
             "    {}",
-            quote(&format!("{}:{}", command.value, command.about))
+            in_quotes(&format!("{}:{}", command.value, command.about))
         );
     }
     script.push_str("  )\n");
     let _ = writeln!(
         script,
         "  _describe -t commands {} commands && return 0",
-        quote(m.completion_group("commands"))
+        in_quotes(m.completion_group("commands"))
     );
     script.push_str("  # Not a command: the words of chjave alone search the entries.\n");
     script.push_str("  _chjave_ask entries\n}\n\n");
@@ -579,13 +580,13 @@ fn zsh(m: &Messages, root: &clap::Command) -> String {
             let _ = writeln!(
                 script,
                 "    {}",
-                quote(&format!("{}:{}", word.value, word.about))
+                in_quotes(&format!("{}:{}", word.value, word.about))
             );
         }
         let _ = write!(
             script,
             "  )\n  _describe -t {name} {} {name}\n}}\n\n",
-            quote(m.completion_group(name))
+            in_quotes(m.completion_group(name))
         );
     }
 
@@ -600,13 +601,13 @@ fn zsh(m: &Messages, root: &clap::Command) -> String {
             let _ = writeln!(
                 script,
                 "    {}",
-                quote(&format!("{}:{}", command.value, command.about))
+                in_quotes(&format!("{}:{}", command.value, command.about))
             );
         }
         let _ = write!(
             script,
             "  )\n  _describe -t commands {} commands\n}}\n\n",
-            quote(m.completion_group("commands"))
+            in_quotes(m.completion_group("commands"))
         );
     }
 
@@ -620,7 +621,7 @@ fn zsh(m: &Messages, root: &clap::Command) -> String {
         .filter(|arg| !arg.is_positional() && !arg.is_hide_set())
     {
         for spec in option_specs(m, root, "", arg) {
-            let _ = writeln!(script, "    {} \\", quote(&spec));
+            let _ = writeln!(script, "    {} \\", in_quotes(&spec));
         }
     }
     script.push_str("    '1: :->command' \\\n    '*:: :->arguments' && ret=0\n\n");
@@ -659,7 +660,7 @@ fn zsh_command(
             option_specs(m, command, &name, arg)
         };
         for spec in specs {
-            let _ = writeln!(script, "{pad}    {} \\", quote(&spec));
+            let _ = writeln!(script, "{pad}    {} \\", in_quotes(&spec));
         }
     }
     if !has_more {
@@ -951,11 +952,6 @@ fn escape_brackets(text: &str) -> String {
     text.replace('\\', "\\\\")
         .replace('[', "\\[")
         .replace(']', "\\]")
-}
-
-/// A word of the script, between single quotes.
-fn quote(text: &str) -> String {
-    format!("'{}'", text.replace('\'', "'\\''"))
 }
 
 /// A word inside an action, itself inside single quotes: double quotes,

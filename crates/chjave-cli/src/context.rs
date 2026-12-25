@@ -9,6 +9,7 @@ use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use chjave_core::dev::quote;
 use chjave_core::secret::Secret;
 use chjave_core::store::Store;
 use chjave_core::usage::{self, Usage};
@@ -163,6 +164,14 @@ pub fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_secs())
+}
+
+/// A path as it is typed in a command. Between quotes, a shell does not
+/// know `~`: the path is then whole.
+pub fn quoted_path(path: &Path) -> String {
+    let whole = path.display().to_string();
+    let quoted = quote(&whole);
+    if quoted == whole { tilde(path) } else { quoted }
 }
 
 /// `/Users/ada/.password-store` reads better as `~/.password-store`.

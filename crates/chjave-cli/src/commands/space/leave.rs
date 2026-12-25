@@ -7,16 +7,16 @@
 //! `--force` is there for who knows better.
 
 use chjave_core::Error;
+use chjave_core::dev::quote;
 use chjave_core::github::repository_of;
 use chjave_core::store::Store;
 use serde::Serialize;
 
 use super::{LABELS, LeaveArgs, find, unreachable};
-use crate::commands::doctor::shell_quote;
 use crate::commands::share::while_waiting;
 use crate::commands::sync::{sync_space, told};
 use crate::commands::{DOT, places, question};
-use crate::context::{Ctx, change_usage};
+use crate::context::{Ctx, change_usage, quoted_path};
 use crate::errors;
 use crate::exit::{Exit, Failure, Outcome};
 use crate::history::remote_label;
@@ -45,9 +45,10 @@ pub fn run(ctx: &Ctx, args: &LeaveArgs) -> Outcome {
         return Err(Failure::Message {
             text: m.space_has_no_repository(&space),
             detail: Some(format!(
-                "{} {}chjave space share {space}",
+                "{} {}chjave space share {}",
                 m.space_would_be_lost(entries.len()),
-                m.space_to_give_it_one()
+                m.space_to_give_it_one(),
+                quote(&space)
             )),
             exit: Exit::Remote,
         });
@@ -104,11 +105,12 @@ pub fn run(ctx: &Ctx, args: &LeaveArgs) -> Outcome {
     );
     if let (Some(url), false) = (url, args.force) {
         let address = repository_of(&url).unwrap_or(url);
-        ctx.err.line(
-            Line::more()
-                .dim(m.space_to_come_back())
-                .text(format!("chjave space join {address} --as {space}")),
-        );
+        ctx.err
+            .line(Line::more().dim(m.space_to_come_back()).text(format!(
+                "chjave space join {} --as {}",
+                quote(&address),
+                quote(&space)
+            )));
     }
     if let Some(warning) = sending.warning {
         ctx.err.line(warning);
@@ -137,7 +139,7 @@ fn still_here(
             detail: Some(format!(
                 "{}git -C {} status",
                 m.space_to_see_them(),
-                shell_quote(&store.root().join(space))
+                quoted_path(&store.root().join(space))
             )),
             exit: Exit::Remote,
         },
@@ -156,7 +158,7 @@ fn still_here(
     ctx.err.line(
         Line::more()
             .dim(m.space_leave_anyway())
-            .text(format!("chjave space leave {space} --force")),
+            .text(format!("chjave space leave {} --force", quote(space))),
     );
     Failure::Quiet(failure.exit())
 }

@@ -1,5 +1,7 @@
 //! What `chjave restore` says.
 
+use chjave_core::dev::quote;
+
 use super::Messages;
 use crate::lang::Lang;
 
@@ -68,6 +70,7 @@ impl Messages {
     }
 
     pub fn restore_say_which(&self, path: &str) -> String {
+        let path = quote(path);
         match self.lang {
             Lang::En => format!(
                 "Without a terminal, say which version: chjave restore {path} --to v1 --yes"
@@ -79,12 +82,13 @@ impl Messages {
     }
 
     pub fn restore_no_version(&self, path: &str, wanted: &str, count: usize) -> String {
+        let command = format!("chjave log {}", quote(path));
         match self.lang {
             Lang::En => format!(
-                "{path} has no version “{wanted}”. It has {count}, from v1 to v{count}: chjave log {path}"
+                "{path} has no version “{wanted}”. It has {count}, from v1 to v{count}: {command}"
             ),
             Lang::Fr => format!(
-                "{path} n'a pas de version « {wanted} ». Il y en a {count}, de v1 à v{count} : chjave log {path}"
+                "{path} n'a pas de version « {wanted} ». Il y en a {count}, de v1 à v{count} : {command}"
             ),
         }
     }

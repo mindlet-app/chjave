@@ -6,6 +6,7 @@
 //! is the fingerprint to read them.
 
 use chjave_core::Error;
+use chjave_core::dev::quote;
 use chjave_core::github::{GitHub, Invitation};
 use chjave_core::gpg::Gpg;
 use chjave_core::share;
@@ -82,11 +83,12 @@ pub fn run(ctx: &Ctx, args: &JoinArgs) -> Outcome {
         errors::report(ctx, "space", &failure);
         if let (true, Some(repository)) = (was_invited, &arrival.repository) {
             // GitHub does not show an accepted invitation again.
-            ctx.err.line(
-                Line::more()
-                    .dim(m.space_to_go_on())
-                    .text(format!("chjave space join {repository} --as {folder}")),
-            );
+            ctx.err
+                .line(Line::more().dim(m.space_to_go_on()).text(format!(
+                    "chjave space join {} --as {}",
+                    quote(repository),
+                    quote(&folder)
+                )));
         }
         return Err(Failure::Quiet(failure.exit()));
     }
@@ -139,7 +141,7 @@ pub fn run(ctx: &Ctx, args: &JoinArgs) -> Outcome {
         ctx.err.line(
             Line::more()
                 .dim(m.space_call_then())
-                .text(format!("chjave space accept {folder}")),
+                .text(format!("chjave space accept {}", quote(&folder))),
         );
     }
     if let Some(warning) = rest.warning {
@@ -210,7 +212,7 @@ fn from_invitations(ctx: &Ctx) -> Result<Arrival, Failure> {
             detail: Some(format!(
                 "{}chjave space join {}",
                 m.space_to_join_it(),
-                names[0]
+                quote(names[0])
             )),
             exit: Exit::Usage,
         });

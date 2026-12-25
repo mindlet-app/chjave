@@ -5,6 +5,7 @@
 //! versions the repository keeps. So the passwords to change are listed,
 //! before the question and in the history.
 
+use chjave_core::dev::quote;
 use chjave_core::gpg::Gpg;
 use chjave_core::share::{self, Person};
 use chjave_core::store::Store;
@@ -106,7 +107,7 @@ pub fn run(
         ctx.err.line(
             Line::more()
                 .dim(m.revoke_now_change())
-                .text(format!("chjave edit {entry}")),
+                .text(format!("chjave edit {}", quote(entry))),
         );
     }
     if let Some(remote) = remote(store, &place.folder) {
