@@ -11,6 +11,9 @@ struct SpaceLogin: Codable, Equatable {
     let url: String
     /// The login that goes with a token, for an `https://` address.
     var user: String?
+    /// The folder it opens. It says which space a login is for once the vault
+    /// was erased with its access kept.
+    var folder: String?
 
     var access: RemoteAccess {
         let key = try? Keychain.text(.spaceKey(id))
@@ -61,6 +64,11 @@ extension PhoneVault {
         }
     }
 
+    /// The login kept for a space that is not on this iPhone.
+    func keptLogin(for space: String) -> SpaceLogin? {
+        sharedSpaces.contains(space) ? nil : Preferences.spaceLogins.first { $0.folder == space }
+    }
+
     // MARK: Joining and leaving
 
     /// Brings the shared folder at `url` under the name `folder`, and leaves
@@ -69,21 +77,25 @@ extension PhoneVault {
     func joinSpace(at url: String, as folder: String, user: String?, secret: Keychain.SpaceSecret) async throws {
         // The store first: another device may already have this space.
         await synchronize()
-        let login = SpaceLogin(id: UUID(), url: url, user: user)
+        let kept = Preferences.spaceLogins.filter { $0.url == url || $0.folder == folder }
+        let login = SpaceLogin(id: UUID(), url: url, user: user, folder: folder)
         do {
             switch secret {
             case .sshKey(let key): try Keychain.save(key, as: .spaceKey(login.id))
             case .token(let token): try Keychain.save(token, as: .spaceToken(login.id))
             case .none: break
             }
-            Preferences.spaceLogins.append(login)
+            // Before the one kept for the same address: the first is used.
+            Preferences.spaceLogins.insert(login, at: 0)
             try reopen()
             try await joinSpace(at: url, as: folder)
         } catch {
             forget(login)
             throw error
         }
-        Keychain.delete(.newSpaceKey)
+        // Used: the next space needs another one.
+        if case .sshKey(let key) = secret, key == (try? Keychain.text(.newSpaceKey)) { Keychain.delete(.newSpaceKey) }
+        kept.forEach(forget)
     }
 
     /// Takes a space off this iPhone, and forgets how it was reached.

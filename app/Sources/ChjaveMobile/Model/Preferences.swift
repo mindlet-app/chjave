@@ -60,8 +60,11 @@ enum Preferences {
         UserDefaults.standard.object(forKey: clipboardDelayKey) as? Int ?? 60
     }
 
-    static func reset() {
-        for key in [remoteKey, httpsUserKey, spaceLoginsKey, faceIDKey, lockDelayKey, clipboardDelayKey, toLearnKey] {
+    /// Back to the first launch. The addresses and logins of the repositories
+    /// can stay.
+    static func reset(keepingAccess: Bool) {
+        let access = keepingAccess ? [] : [remoteKey, httpsUserKey, spaceLoginsKey]
+        for key in access + [faceIDKey, lockDelayKey, clipboardDelayKey, toLearnKey] {
             UserDefaults.standard.removeObject(forKey: key)
         }
         shared.removeObject(forKey: faceIDKey)

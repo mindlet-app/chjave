@@ -60,7 +60,7 @@ struct JoinSpaceView: View {
                 title: "SSH key for this space",
                 key: key.publicKey,
                 fingerprint: key.fingerprint,
-                text: "Give it to the person who shares the space: they add it to the repository as a deploy key, with write access. Each space has its own: GitHub takes a key on one repository only."
+                text: join.hadSSHKey ? nil : "Give it to the person who shares the space: they add it to the repository as a deploy key, with write access. Each space has its own: GitHub takes a key on one repository only."
             )
         }
         SetupField(label: "Its name here", prompt: "team", text: Binding { join.name } set: { join.nameFolder($0) })

@@ -6,6 +6,19 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+
+- **On the iPhone, the start of the repository's address is a menu**: GitHub, GitLab,
+  Codeberg, or any other address. A full address pasted there chooses its host.
+- **Erasing the vault from the iPhone can keep its access to the repositories**, address and
+  SSH key or token, for the next setup: nothing to add again on GitHub, for the store or
+  for its spaces.
+
+### Fixed
+
+- **On the iPhone, the question before erasing the vault or leaving a space** opens from the
+  button that asks it.
+
 ## [0.6.0] - 2026-12-25
 
 A version to make what exists quicker and safer: no new screen, but the menu, the quick

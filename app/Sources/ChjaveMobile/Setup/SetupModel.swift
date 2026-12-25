@@ -14,12 +14,17 @@ final class SetupModel {
     private(set) var step: Step = .remote
 
     // Step 1: the store.
-    var remoteURL = Preferences.remote
+    private(set) var host: GitHost
+    /// The owner and the repository on a known host, the full address on
+    /// another one.
+    var typedAddress: String
     var httpsUser = Preferences.httpsUser
-    var httpsToken = ""
+    var httpsToken = (try? Keychain.text(.httpsToken)) ?? ""
     /// The SSH key this iPhone made for itself: its public half, to add to
     /// the remote.
     private(set) var sshKey: SshKeyPair?
+    /// The key was already there: the repository may know it.
+    private(set) var hadSSHKey = false
     private(set) var entryCount = 0
     private(set) var folderCount = 0
 
@@ -36,6 +41,7 @@ final class SetupModel {
 
     init(vault: PhoneVault) {
         self.vault = vault
+        (host, typedAddress) = GitHost.split(Preferences.remote)
     }
 
     var isWorking: Bool { work.isRunning }
@@ -46,15 +52,33 @@ final class SetupModel {
         return work.failure
     }
 
+    /// The Git address of the store, as Git takes it.
+    var remoteURL: String { host.address(of: typedAddress) }
+
     var isHTTPS: Bool {
         remoteURL.lowercased().hasPrefix("https://")
     }
 
     // MARK: Step 1
 
+    /// Changes the host, and keeps the repository already typed.
+    func choose(_ newHost: GitHost) {
+        guard newHost != host else { return }
+        typedAddress = newHost == .other ? remoteURL : GitHost.path(of: remoteURL)
+        host = newHost
+    }
+
+    /// A full address typed or pasted after the name of a host: it says
+    /// itself where it goes.
+    func recognizeAddress() {
+        guard host != .other, typedAddress.contains("@") || typedAddress.contains("://") else { return }
+        (host, typedAddress) = GitHost.split(typedAddress)
+    }
+
     /// Makes the iPhone's SSH key the first time, or reads the one it has.
     func prepareSSHKey() {
         guard sshKey == nil else { return }
+        hadSSHKey = Keychain.contains(.sshKey)
         do {
             sshKey = try Keychain.sshKey(.sshKey, comment: "chjave-iphone")
         } catch {
@@ -64,7 +88,7 @@ final class SetupModel {
 
     /// Clones the store into the app.
     func clone() async {
-        let url = remoteURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let url = remoteURL
         guard !url.isEmpty else { return }
         let count = await work.run {
             do {

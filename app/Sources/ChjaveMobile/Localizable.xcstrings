@@ -489,6 +489,16 @@
         }
       }
     },
+    "Another address (Gitea, HTTPS…)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autre adresse (Gitea, HTTPS…)"
+          }
+        }
+      }
+    },
     "Avoid look-alikes (0 O, 1 l I)" : {
       "localizations" : {
         "fr" : {
@@ -849,12 +859,22 @@
         }
       }
     },
-    "Erase" : {
+    "Erase everything" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Effacer"
+            "value" : "Tout effacer"
+          }
+        }
+      }
+    },
+    "Erase, keep the access to the repository" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Effacer, garder l’accès au dépôt"
           }
         }
       }
@@ -1082,6 +1102,16 @@
         }
       }
     },
+    "Host" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hébergeur"
+          }
+        }
+      }
+    },
     "Import a file" : {
       "localizations" : {
         "fr" : {
@@ -1275,12 +1305,32 @@
         }
       }
     },
-    "Made here, its private half never leaves this iPhone. Add the public half to your repository as a deploy key, with write access: on GitHub, Settings › Deploy keys." : {
+    "Add it to your repository, in %@, with write access." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Créée ici, sa moitié privée ne quitte jamais cet iPhone. Ajoute la moitié publique à ton dépôt comme clé de déploiement, avec l’accès en écriture : sur GitHub, Settings › Deploy keys."
+            "value" : "Ajoute-la à ton dépôt, dans %@, avec l’accès en écriture."
+          }
+        }
+      }
+    },
+    "Add it to your repository as a deploy key, with write access." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoute-la à ton dépôt comme clé de déploiement, avec l’accès en écriture."
+          }
+        }
+      }
+    },
+    "If your repository does not have it yet, add it as a deploy key, with write access." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si ton dépôt ne l’a pas encore, ajoute-la comme clé de déploiement, avec l’accès en écriture."
           }
         }
       }
@@ -1721,16 +1771,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Retirer le code 2FA"
-          }
-        }
-      }
-    },
-    "Removes the store, the key and the SSH key from this iPhone. Your Mac and the repository keep everything." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retire de cet iPhone le magasin, la clé et la clé SSH. Ton Mac et le dépôt gardent tout."
           }
         }
       }
@@ -2567,12 +2607,22 @@
     "example.com" : {
       "shouldTranslate" : false
     },
-    "git@github.com:you/password-store.git" : {
+    "git@example.com:you/password-store.git" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "git@github.com:toi/password-store.git"
+            "value" : "git@example.com:toi/password-store.git"
+          }
+        }
+      }
+    },
+    "you/password-store" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "toi/password-store"
           }
         }
       }

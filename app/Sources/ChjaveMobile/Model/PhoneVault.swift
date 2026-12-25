@@ -126,13 +126,15 @@ final class PhoneVault: VaultModel {
         }
     }
 
-    /// Forgets the store, the keys and the settings of this iPhone.
-    func eraseEverything() {
+    /// Forgets the store, the keys and the settings of this iPhone. Its access
+    /// to the repositories, addresses and SSH keys or tokens, can stay for the
+    /// next setup: they already know it.
+    func erase(keepingAccess: Bool) {
         lock()
         keyring.clear()
-        Keychain.deleteAll()
+        Keychain.deleteAll(keepingAccess: keepingAccess)
         Places.erase()
-        Preferences.reset()
+        Preferences.reset(keepingAccess: keepingAccess)
         key = nil
         stage = .setup
         Task { await AutoFill.forget() }

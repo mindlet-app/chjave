@@ -78,6 +78,18 @@ struct SpaceView: View {
                         }
                     }
                     .disabled(leaving.isRunning)
+                    // On the button: the question opens from where it is shown.
+                    .confirmationDialog("Take \(space) off this iPhone?", isPresented: $isConfirmingLeave, titleVisibility: .visible) {
+                        Button(canLeaveAnyway ? "Take it off anyway" : "Take it off", role: .destructive) { Task { await leave() } }
+                    } message: {
+                        if isUnsent {
+                            Text("The changes that were not sent are on this iPhone only: they are lost.")
+                        } else if canLeaveAnyway {
+                            Text("Nobody knows what the repository keeps. What only this iPhone has of its \(vault.entryCount(in: space)) entries is lost.")
+                        } else {
+                            Text("Its \(vault.entryCount(in: space)) entries leave this iPhone. The others keep them.")
+                        }
+                    }
                 } footer: {
                     Text("The space leaves this iPhone. The repository and the others keep everything, and you can join again.")
                 }
@@ -91,17 +103,6 @@ struct SpaceView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                         .disabled(leaving.isRunning)
-                }
-            }
-            .confirmationDialog("Take \(space) off this iPhone?", isPresented: $isConfirmingLeave, titleVisibility: .visible) {
-                Button(canLeaveAnyway ? "Take it off anyway" : "Take it off", role: .destructive) { Task { await leave() } }
-            } message: {
-                if isUnsent {
-                    Text("The changes that were not sent are on this iPhone only: they are lost.")
-                } else if canLeaveAnyway {
-                    Text("Nobody knows what the repository keeps. What only this iPhone has of its \(vault.entryCount(in: space)) entries is lost.")
-                } else {
-                    Text("Its \(vault.entryCount(in: space)) entries leave this iPhone. The others keep them.")
                 }
             }
         }

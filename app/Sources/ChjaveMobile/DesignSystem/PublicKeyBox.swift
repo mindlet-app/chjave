@@ -1,12 +1,13 @@
 import SwiftUI
 
 /// The public half of an SSH key made on this iPhone, to add to a
-/// repository: shared or copied, never typed.
+/// repository: shared or copied, never typed. `text` says what to do with it,
+/// unless the repository already has it.
 struct PublicKeyBox: View {
     let title: LocalizedStringKey
     let key: String
     var fingerprint: String?
-    let text: LocalizedStringKey
+    var text: LocalizedStringKey?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -39,10 +40,12 @@ struct PublicKeyBox: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
-            Text(text)
-                .font(.inter(15))
-                .foregroundStyle(.secondaryInk)
-                .fixedSize(horizontal: false, vertical: true)
+            if let text {
+                Text(text)
+                    .font(.inter(15))
+                    .foregroundStyle(.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 }

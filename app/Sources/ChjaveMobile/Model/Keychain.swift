@@ -36,6 +36,9 @@ enum Keychain {
         case person(String)
 
         static let people = "openpgp.person."
+        /// How the accounts of what reaches the repositories begin. It
+        /// decrypts nothing.
+        static let access = ["ssh.", "git."]
 
         var account: String {
             switch self {
@@ -161,9 +164,16 @@ enum Keychain {
         SecItemDelete(base(item) as CFDictionary)
     }
 
-    /// Forgets everything Chjave keeps here.
-    static func deleteAll() {
-        SecItemDelete(everything as CFDictionary)
+    /// Forgets everything Chjave keeps here, or all but what reaches the
+    /// repositories.
+    static func deleteAll(keepingAccess: Bool) {
+        guard keepingAccess else {
+            SecItemDelete(everything as CFDictionary)
+            return
+        }
+        for account in accounts() where !Item.access.contains(where: account.hasPrefix) {
+            SecItemDelete(everything.merging([kSecAttrAccount as String: account]) { _, new in new } as CFDictionary)
+        }
     }
 
     /// The SSH key kept as `item`: its public half, to add to a repository.
@@ -178,15 +188,17 @@ enum Keychain {
 
     /// The people whose public key is kept here, by fingerprint.
     static func people() -> [String] {
+        accounts().filter { $0.hasPrefix(Item.people) }.map { String($0.dropFirst(Item.people.count)) }
+    }
+
+    /// The names of all the items kept here.
+    private static func accounts() -> [String] {
         var query = everything
         query[kSecReturnAttributes as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitAll
         var result: CFTypeRef?
         guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess else { return [] }
-        return (result as? [[String: Any]] ?? [])
-            .compactMap { $0[kSecAttrAccount as String] as? String }
-            .filter { $0.hasPrefix(Item.people) }
-            .map { String($0.dropFirst(Item.people.count)) }
+        return (result as? [[String: Any]] ?? []).compactMap { $0[kSecAttrAccount as String] as? String }
     }
 
     private static func base(_ item: Item) -> [String: Any] {

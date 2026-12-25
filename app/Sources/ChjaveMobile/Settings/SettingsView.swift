@@ -107,8 +107,13 @@ struct SettingsView: View {
                 Button("Erase the vault from this iPhone", role: .destructive) {
                     isConfirmingErase = true
                 }
-            } footer: {
-                Text("Removes the store, the key and the SSH key from this iPhone. Your Mac and the repository keep everything.")
+                // On the button: the question opens from where it is shown.
+                .confirmationDialog("Erase the vault from this iPhone?", isPresented: $isConfirmingErase, titleVisibility: .visible) {
+                    Button("Erase, keep the access to the repository", role: .destructive) { vault.erase(keepingAccess: true) }
+                    Button("Erase everything", role: .destructive) { vault.erase(keepingAccess: false) }
+                } message: {
+                    Text("Unsent changes are lost. The repository and your Mac keep everything else.")
+                }
             }
 
             Section {
@@ -128,11 +133,6 @@ struct SettingsView: View {
             if sshKey == nil, let key = try? Keychain.text(.sshKey) {
                 sshKey = try? sshPublicKey(privateKey: key)
             }
-        }
-        .confirmationDialog("Erase the vault from this iPhone?", isPresented: $isConfirmingErase, titleVisibility: .visible) {
-            Button("Erase", role: .destructive, action: vault.eraseEverything)
-        } message: {
-            Text("Unsent changes are lost. The repository and your Mac keep everything else.")
         }
     }
 

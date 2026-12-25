@@ -24,13 +24,27 @@ final class JoinSpaceModel {
     private let work = Work()
     private let vault: PhoneVault
     private var hasNamedFolder: Bool
+    /// What opened this space before the vault was erased, if it was kept.
+    private let kept: SpaceLogin?
 
     /// `name`: the name the space has on another device of the person.
     init(vault: PhoneVault, name: String = "") {
         self.vault = vault
         self.name = name
         hasNamedFolder = !name.isEmpty
+        kept = vault.keptLogin(for: name)
+        if let kept {
+            address = kept.url
+            user = kept.user ?? ""
+            token = (try? Keychain.text(.spaceToken(kept.id))) ?? ""
+        }
     }
+
+    /// The SSH key shown: the one the repository knows, or a new one.
+    private var keyItem: Keychain.Item { kept.map { .spaceKey($0.id) } ?? .newSpaceKey }
+
+    /// The repository had this key before: there is nothing to add there.
+    var hadSSHKey: Bool { kept != nil }
 
     var isHTTPS: Bool { trimmedAddress.lowercased().hasPrefix("https://") }
 
@@ -64,7 +78,9 @@ final class JoinSpaceModel {
 
     /// What is wrong with what is typed, if anything.
     var problem: Problem? {
-        let remotes = vault.spaces.compactMap(\.status.remoteUrl) + Preferences.spaceLogins.map(\.url)
+        // Not those kept for a space that is not here: they wait for it.
+        let logins = Preferences.spaceLogins.filter { $0.folder.map(vault.sharedSpaces.contains) ?? true }
+        let remotes = vault.spaces.compactMap(\.status.remoteUrl) + logins.map(\.url)
         if remotes.contains(trimmedAddress) { return .alreadyHere }
         let folder = trimmedName
         guard !folder.isEmpty else { return nil }
@@ -81,7 +97,7 @@ final class JoinSpaceModel {
     func prepareSSHKey() {
         guard sshKey == nil else { return }
         do {
-            sshKey = try Keychain.sshKey(.newSpaceKey, comment: "chjave-iphone-space")
+            sshKey = try Keychain.sshKey(keyItem, comment: "chjave-iphone-space")
         } catch {
             work.fail(error)
         }
@@ -92,7 +108,7 @@ final class JoinSpaceModel {
         let folder = trimmedName
         let isJoined = await work.completes {
             let secret: Keychain.SpaceSecret =
-                if isHTTPS { token.isEmpty ? .none : .token(token) } else { try Keychain.text(.newSpaceKey).map { .sshKey($0) } ?? .none }
+                if isHTTPS { token.isEmpty ? .none : .token(token) } else { try Keychain.text(keyItem).map { .sshKey($0) } ?? .none }
             try await vault.joinSpace(at: trimmedAddress, as: folder, user: isHTTPS ? user.nonBlank : nil, secret: secret)
         }
         guard isJoined else { return }
