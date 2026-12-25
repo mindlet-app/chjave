@@ -2,6 +2,10 @@
 
 How the code is organized, how it is written, how to check it and how to release it.
 
+By contributing, you license your work under the GPL, version 3 or later, and you allow SAS
+Mindlet to distribute it in Chjave under other terms too, such as those of the App Store. You
+keep your copyright.
+
 ## Three layers
 
 Each rule is written once, in the lowest layer that can hold it.

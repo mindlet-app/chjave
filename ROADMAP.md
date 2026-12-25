@@ -132,8 +132,8 @@ does itself; on the Mac the binaries stay, behind the same interface.
       other hosts are trusted on first contact
 - [x] `scripts/build-core.sh` for macOS, iOS and the iOS simulator, one XCFramework
 - [x] The Mac slice built for macOS 15
-- [ ] The licence on the App Store, whose terms do not mix with GPL-3.0: settled before
-      the first TestFlight
+- [x] The licence on the App Store, whose terms do not mix with GPL-3.0: Mindlet holds
+      the rights and publishes there under the terms of the store, nobody else does
 
 ### Phase 1: read on the iPhone
 

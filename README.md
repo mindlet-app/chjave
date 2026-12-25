@@ -171,3 +171,8 @@ installed by [Sparkle](https://sparkle-project.org) (MIT License).
 
 [GNU General Public License, version 3 or later](LICENSE): use it, study it, change it, share
 it. © 2026 SAS Mindlet.
+
+On the App Store and TestFlight, only SAS Mindlet publishes Chjave: it holds the rights, and
+distributes the iPhone app there under the terms of the store, which the GPL does not allow
+others to do. The name Chjave and its logo are not covered by the GPL: a modified version
+goes by another name.
