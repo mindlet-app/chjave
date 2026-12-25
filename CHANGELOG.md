@@ -23,6 +23,8 @@ search and the shared spaces answer faster, and a failed write no longer costs a
   apostrophe in its name.
 - **A key that comes with a space is never taken for one you know** because it carries the
   same address: it stays a request until you check it.
+- **`⌘1` to `⌘5` work however the digits are typed**, and the menu bar writes them that way:
+  on a French keyboard, macOS had turned them into `⌘&` to `⌘(`.
 - **On the iPhone**, renaming and editing an entry at once can no longer half succeed, a name
   already taken is refused before anything is written, a repository that does not answer
   says so, the 2FA marks appear as soon as they are known, the passphrase can be typed when

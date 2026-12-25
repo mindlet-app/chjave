@@ -227,6 +227,9 @@ final class MainMenuController: NSObject, NSMenuItemValidation {
         _ title: LocalizedStringResource, _ command: Any, key: String, _ modifiers: NSEvent.ModifierFlags
     ) -> NSMenuItem {
         let item = standard(title, #selector(run(_:)), key: key, modifiers)
+        // On a French keyboard, AppKit would turn `⌘1` into `⌘&`, in the menu
+        // and for `item(matching:)`, which already reads the digit row.
+        item.allowsAutomaticKeyEquivalentLocalization = false
         item.target = self
         item.representedObject = command
         return item
