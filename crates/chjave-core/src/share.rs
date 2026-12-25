@@ -15,7 +15,7 @@ use crate::Result;
 use crate::error::Error;
 use crate::files::{Before, write_atomically};
 use crate::gpg::Key;
-use crate::keys::Keys;
+use crate::keys::{Keys, KnownKeys, names};
 use crate::store::Store;
 
 /// Someone a folder is encrypted for.
@@ -54,23 +54,29 @@ pub struct Sharing {
 }
 
 /// Who can decrypt `folder` ("" for the root).
-pub fn sharing(store: &Store, keys: &dyn Keys, folder: &str) -> Result<Sharing> {
+pub fn sharing(store: &Store, known: &KnownKeys, folder: &str) -> Result<Sharing> {
     let (decided_by, recipients) = store.folder_recipients(folder)?;
-    let people = recipients
+    let mut people: Vec<Person> = recipients
         .into_iter()
         .map(|recipient| {
-            let key = keys.public_key(&recipient);
-            let fingerprint = key
-                .as_ref()
-                .map_or(recipient.clone(), |key| key.fingerprint.clone());
+            let key = known.find(&recipient);
             Person {
-                certified: key.as_ref().and_then(|_| keys.certified(&fingerprint)),
-                is_mine: keys.has_secret_key(&fingerprint),
-                key,
                 recipient,
+                is_mine: key.as_ref().is_some_and(|key| known.is_mine(key)),
+                key,
+                certified: None,
             }
         })
         .collect();
+    let fingerprints: Vec<&str> = people
+        .iter()
+        .filter_map(|person| Some(person.key.as_ref()?.fingerprint.as_str()))
+        .collect();
+    let dates = known.certified(&fingerprints);
+    for person in &mut people {
+        let key = person.key.as_ref();
+        person.certified = key.and_then(|key| dates.get(&key.fingerprint).copied());
+    }
     Ok(Sharing {
         folder: folder.to_string(),
         decided_by,
@@ -192,8 +198,7 @@ fn write_key(file: &Path, key: &[u8]) -> Result<()> {
     write_atomically(file, key)
 }
 
-/// A key found in a shared folder that its list does not name: someone who
-/// joined it and asks to read it.
+/// A key a shared folder carries, to check with its owner.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Request {
     pub key: Key,
@@ -202,36 +207,65 @@ pub struct Request {
     pub data: Vec<u8>,
 }
 
-/// Who asks to read the shared folder `folder`.
-pub fn requests(store: &Store, keys: &dyn Keys, folder: &str) -> Result<Vec<Request>> {
-    let (_, recipients) = store.folder_recipients(folder)?;
-    let known: Vec<String> = recipients
-        .iter()
-        .map(|recipient| {
-            keys.public_key(recipient)
-                .map_or_else(|| recipient.clone(), |key| key.fingerprint)
-        })
-        .collect();
-    Ok(carried(store, keys, folder)?
-        .into_iter()
-        .filter(|request| !known.iter().any(|known| names(known, &request.key)))
-        .collect())
+/// Who is at the door of a shared folder: the keys it carries, and what
+/// each waits for.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Door {
+    /// People who joined and ask to read: the list does not name them.
+    pub requests: Vec<Request>,
+    /// People who already read, whose key is not known here: nothing can be
+    /// written for them before it is checked.
+    pub to_check: Vec<Request>,
+    /// Your own key, when you are the one who waits.
+    pub yours_waiting: Option<Key>,
 }
 
-/// The keys a shared folder carries for people already in its list, but
-/// that are not known here yet: what is missing to write in it. Each
-/// is to be checked with its owner, then given to [`add`].
-pub fn to_check(store: &Store, keys: &dyn Keys, folder: &str) -> Result<Vec<Request>> {
-    let (_, recipients) = store.folder_recipients(folder)?;
-    Ok(carried(store, keys, folder)?
+/// Who is at the door of the shared folder `folder`.
+pub fn door(store: &Store, known: &KnownKeys, folder: &str) -> Result<Door> {
+    let (_, lines) = store.folder_recipients(folder)?;
+    let mut readers: Vec<String> = Vec::new();
+    let mut others: Vec<String> = Vec::new();
+    for line in lines {
+        match known.listed(&line) {
+            Some(key) => readers.push(key.fingerprint.clone()),
+            None => others.push(line),
+        }
+    }
+    let carried: Vec<Request> = store
+        .space_keys(folder)?
         .into_iter()
-        .filter(|request| {
-            recipients
-                .iter()
-                .any(|recipient| names(recipient, &request.key))
-                && keys.public_key(&request.key.fingerprint).is_none()
+        // The key of a reader that is known here waits for nothing.
+        .filter(|(fingerprint, _)| !readers.contains(fingerprint))
+        .filter_map(|(_, data)| {
+            // What cannot be read is nobody's request.
+            let key = known.read_one(&data)?;
+            Some(Request { key, data })
         })
-        .collect())
+        .collect();
+    for line in others {
+        let mut named = carried
+            .iter()
+            .filter(|request| names(&line, &request.key))
+            .peekable();
+        if named.peek().is_none() {
+            readers.extend(known.ask(&line).map(|key| key.fingerprint));
+        }
+        readers.extend(named.map(|request| request.key.fingerprint.clone()));
+    }
+
+    let mut door = Door::default();
+    for request in carried {
+        if !readers.contains(&request.key.fingerprint) {
+            if known.is_mine(&request.key) {
+                door.yours_waiting.get_or_insert(request.key);
+            } else {
+                door.requests.push(request);
+            }
+        } else if !known.is_known(&request.key) {
+            door.to_check.push(request);
+        }
+    }
+    Ok(door)
 }
 
 /// Gives `folder` its own repository, with the public keys of the people
@@ -291,29 +325,182 @@ pub fn leave_key(store: &Store, keys: &dyn Keys, folder: &str, fingerprint: &str
     Ok(true)
 }
 
-fn carried(store: &Store, keys: &dyn Keys, folder: &str) -> Result<Vec<Request>> {
-    Ok(store
-        .space_keys(folder)?
-        .into_iter()
-        .filter_map(|data| {
-            // One key per file: what cannot be read is nobody's request.
-            let [key] = <[Key; 1]>::try_from(keys.read_keys(&data).ok()?).ok()?;
-            Some(Request { key, data })
-        })
-        .collect())
-}
-
-/// Whether `recipient`, as written in `.gpg-id`, is this key: a fingerprint
-/// or the end of one, or its address.
-fn names(recipient: &str, key: &Key) -> bool {
-    let id = recipient.trim_start_matches("0x").to_uppercase();
-    let is_id = id.len() >= 16 && id.chars().all(|c| c.is_ascii_hexdigit());
-    (is_id && key.fingerprint.to_uppercase().ends_with(&id))
-        || (!key.email().is_empty() && key.email().eq_ignore_ascii_case(recipient))
-}
-
 /// How a folder is written in a commit message: "/" for the root.
 fn folder_word(folder: &str) -> &str {
     let folder = folder.trim_matches('/');
     if folder.is_empty() { "/" } else { folder }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+    use std::sync::{Arc, Mutex};
+
+    use super::*;
+    use crate::crypto::rehearsal::stopping_after;
+
+    /// Keys written as they are: "ADA…" for a fingerprint. Notes what it is
+    /// asked, since each question costs a process with GnuPG.
+    #[derive(Default)]
+    struct Fake {
+        public: Vec<Key>,
+        own: Vec<Key>,
+        questions: Mutex<Vec<String>>,
+    }
+
+    impl Fake {
+        fn asked(&self, question: impl Into<String>) {
+            self.questions.lock().unwrap().push(question.into());
+        }
+    }
+
+    impl Keys for Fake {
+        fn public_keys(&self) -> Result<Vec<Key>> {
+            self.asked("public keys");
+            Ok(self.public.clone())
+        }
+
+        fn secret_keys(&self) -> Result<Vec<Key>> {
+            self.asked("own keys");
+            Ok(self.own.clone())
+        }
+
+        fn public_key(&self, key: &str) -> Option<Key> {
+            self.asked(format!("who is {key}"));
+            // The id of a subkey: only GnuPG knows whose it is.
+            (key == "5UBKEY").then(|| self.public[1].clone())
+        }
+
+        fn has_secret_key(&self, _key: &str) -> bool {
+            unreachable!()
+        }
+
+        fn public_key_text(&self, _fingerprint: &str) -> Result<Vec<u8>> {
+            unreachable!()
+        }
+
+        fn read_keys(&self, data: &[u8]) -> Result<Vec<Key>> {
+            let name = String::from_utf8_lossy(data).into_owned();
+            self.asked(format!("read {name}"));
+            match name.as_str() {
+                "broken" => Err(Error::NoKeyFound),
+                name => Ok(vec![key(name)]),
+            }
+        }
+
+        fn trust(&self, _data: &[u8], _fingerprint: &str) -> Result<()> {
+            unreachable!()
+        }
+
+        fn certified(&self, fingerprints: &[&str]) -> HashMap<String, u64> {
+            self.asked("certified");
+            fingerprints
+                .iter()
+                .map(|key| (key.to_string(), 7))
+                .collect()
+        }
+    }
+
+    /// "ada" has the fingerprint "ADA0000…" in hexadecimal digits only.
+    fn key(name: &str) -> Key {
+        Key {
+            fingerprint: fingerprint(name),
+            user_id: format!("{name} <{name}@example.com>"),
+            created: None,
+            expires: None,
+            algorithm: String::new(),
+        }
+    }
+
+    fn fingerprint(name: &str) -> String {
+        let id: String = name.bytes().map(|byte| format!("{byte:02X}")).collect();
+        format!("{id:0<40}")
+    }
+
+    fn store_with(lines: &[String], carried: &[&str]) -> (tempfile::TempDir, Store) {
+        let folder = tempfile::tempdir().unwrap();
+        let store =
+            Store::create_with(folder.path(), lines, false, stopping_after(9, || ())).unwrap();
+        fs::create_dir(folder.path().join("acme")).unwrap();
+        for name in carried {
+            let file = store.space_key_file("acme", &fingerprint(name)).unwrap();
+            write_key(&file, name.as_bytes()).unwrap();
+        }
+        (folder, store)
+    }
+
+    #[test]
+    fn who_is_at_the_door_is_found_with_few_questions() {
+        let keys = Arc::new(Fake {
+            public: vec![key("ada"), key("indigo")],
+            own: vec![key("ada"), key("vela")],
+            ..Fake::default()
+        });
+        let lines = [
+            fingerprint("ada"),
+            "5UBKEY".to_string(),
+            "nour@example.com".to_string(),
+        ];
+        let carried = ["ada", "indigo", "nour", "camille", "vela", "broken"];
+        let (_folder, store) = store_with(&lines, &carried);
+        let shared: Arc<dyn Keys> = keys.clone();
+        let door = door(&store, &shared.into(), "acme").unwrap();
+
+        let names = |requests: &[Request]| -> Vec<String> {
+            requests
+                .iter()
+                .map(|request| request.key.name().to_string())
+                .collect()
+        };
+        assert_eq!(names(&door.requests), ["camille"]);
+        assert_eq!(names(&door.to_check), ["nour"]);
+        assert_eq!(door.yours_waiting, Some(key("vela")));
+
+        let mut questions = keys.questions.lock().unwrap().clone();
+        questions.sort();
+        assert_eq!(
+            questions,
+            [
+                "own keys",
+                "public keys",
+                "read broken",
+                "read camille",
+                "read indigo",
+                "read nour",
+                "read vela",
+                "who is 5UBKEY",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_door_where_nobody_waits_costs_one_question() {
+        let keys = Arc::new(Fake {
+            public: vec![key("ada"), key("indigo")],
+            own: vec![key("ada")],
+            ..Fake::default()
+        });
+        let lines = [fingerprint("ada"), fingerprint("indigo")];
+        let (_folder, store) = store_with(&lines, &["ada", "indigo"]);
+        let shared: Arc<dyn Keys> = keys.clone();
+        let known = KnownKeys::from(shared);
+        for _ in 0..2 {
+            assert_eq!(door(&store, &known, "acme").unwrap(), Door::default());
+        }
+        assert_eq!(*keys.questions.lock().unwrap(), ["public keys"]);
+
+        let people = sharing(&store, &known, "acme").unwrap().people;
+        assert_eq!((people[0].is_mine, people[1].is_mine), (true, false));
+        assert_eq!(people[1].certified, Some(7));
+        assert_eq!(keys.questions.lock().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn readers_are_listed_with_nobody_to_ask() {
+        let (_folder, store) = store_with(&[fingerprint("ada")], &["nour"]);
+        let known = KnownKeys::default();
+        let people = sharing(&store, &known, "").unwrap().people;
+        assert_eq!(people[0].name(), fingerprint("ada"));
+        assert_eq!(door(&store, &known, "acme").unwrap(), Door::default());
+    }
 }

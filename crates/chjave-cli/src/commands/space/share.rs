@@ -11,6 +11,7 @@ use chjave_core::Error;
 use chjave_core::dev::quote;
 use chjave_core::github::{GitHub, repository_of};
 use chjave_core::gpg::Gpg;
+use chjave_core::keys::KnownKeys;
 use chjave_core::share;
 use chjave_core::store::Store;
 use serde::Serialize;
@@ -70,7 +71,7 @@ pub fn run(ctx: &Ctx, args: &ShareArgs) -> Outcome {
         .map(|typed| login(ctx, typed))
         .transpose()?;
 
-    if is_space && let Some(url) = store.space_of(folder)?.repository.status()?.remote_url {
+    if is_space && let Some(url) = store.space_of(folder)?.repository.remote_url() {
         return already_there(ctx, &store, folder, &url, login.as_deref(), args);
     }
 
@@ -97,7 +98,7 @@ pub fn run(ctx: &Ctx, args: &ShareArgs) -> Outcome {
         Target::New { owner, name }
     };
 
-    let place = Place::read(&store, &gpg, folder)?;
+    let place = Place::read(&store, &KnownKeys::from(&gpg), folder)?;
     let entries = places::entries_in(&store, folder)?.len();
     show_plan(ctx, folder, entries, &place, &target, login.as_deref());
     if args.owner.is_none()

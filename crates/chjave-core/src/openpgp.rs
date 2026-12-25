@@ -14,6 +14,7 @@
 //! [`Keyring::lock`] drops that copy, which wipes it. Decrypting never asks
 //! for the passphrase again: an iPhone unlocks once, with Face ID.
 
+use std::collections::HashMap;
 use std::io::Cursor;
 use std::sync::RwLock;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -302,6 +303,15 @@ impl Keyring {
 /// Being in the keyring is being trusted: a key enters it once its
 /// fingerprint was read aloud, and nothing else puts one there.
 impl Keys for Keyring {
+    fn public_keys(&self) -> Result<Vec<Key>> {
+        let others = self.read().public.iter().map(describe).collect();
+        Ok([Keyring::secret_keys(self), others].concat())
+    }
+
+    fn secret_keys(&self) -> Result<Vec<Key>> {
+        Ok(Keyring::secret_keys(self))
+    }
+
     fn public_key(&self, key: &str) -> Option<Key> {
         self.find(key).as_ref().map(describe)
     }
@@ -343,8 +353,8 @@ impl Keys for Keyring {
     }
 
     /// The keyring keeps no dates.
-    fn certified(&self, _key: &str) -> Option<u64> {
-        None
+    fn certified(&self, _fingerprints: &[&str]) -> HashMap<String, u64> {
+        HashMap::new()
     }
 }
 

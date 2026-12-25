@@ -395,7 +395,7 @@ fn fill(
 mod tests {
     use super::*;
     use chjave_core::secret::Secret;
-    use chjave_core::store::list_entries;
+    use chjave_core::store::Store;
     use serde_json::json;
     use std::fs;
 
@@ -419,7 +419,7 @@ mod tests {
             fs::create_dir_all(file.parent().unwrap()).unwrap();
             fs::write(file, "").unwrap();
         }
-        list_entries(folder.path()).unwrap()
+        Store::open(folder.path()).unwrap().entries().unwrap()
     }
 
     fn page(origin: &str) -> Page {

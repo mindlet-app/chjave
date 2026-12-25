@@ -1069,7 +1069,7 @@ impl Vault {
 
     /// Who can decrypt `folder` ("" for the whole store).
     pub fn sharing(&self, folder: String) -> Result<FolderSharing> {
-        let sharing = share::sharing(&self.store, &*self.keys()?, &folder)?;
+        let sharing = share::sharing(&self.store, &self.keys()?.into(), &folder)?;
         Ok(FolderSharing {
             folder: sharing.folder,
             decided_by: sharing.decided_by,

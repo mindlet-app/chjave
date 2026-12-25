@@ -242,10 +242,7 @@ impl Library {
             .recurse_untracked_dirs(false)
             .include_ignored(false);
         status.uncommitted = repository.statuses(Some(&mut options)).map_err(git)?.len() as u32;
-        status.remote_url = repository
-            .find_remote("origin")
-            .ok()
-            .and_then(|remote| remote.url().ok().map(without_credentials));
+        status.remote_url = remote_url(&repository);
         status.last_sync = self.last_sync();
         Ok(status)
     }
@@ -718,6 +715,10 @@ impl Library {
         Ok(blob.content().to_vec())
     }
 
+    pub fn remote_url(&self) -> Option<String> {
+        remote_url(&self.open().ok()?)
+    }
+
     pub fn author(&self) -> Option<String> {
         let repository = self.open().ok()?;
         let name = repository.config().ok()?.get_string("user.name").ok()?;
@@ -969,6 +970,11 @@ fn upstream(repository: &git2::Repository) -> Option<Upstream> {
         merge: merge.as_str().ok()?.to_string(),
         reference,
     })
+}
+
+fn remote_url(repository: &git2::Repository) -> Option<String> {
+    let remote = repository.find_remote("origin").ok()?;
+    remote.url().ok().map(without_credentials)
 }
 
 /// "main", even before the first commit.

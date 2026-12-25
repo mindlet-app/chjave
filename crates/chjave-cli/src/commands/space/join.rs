@@ -9,12 +9,12 @@ use chjave_core::Error;
 use chjave_core::dev::quote;
 use chjave_core::github::{GitHub, Invitation};
 use chjave_core::gpg::Gpg;
+use chjave_core::keys::KnownKeys;
 use chjave_core::share;
 use chjave_core::store::Store;
 use serde::Serialize;
 
 use super::list::waiting;
-use super::state::Door;
 use super::{JoinArgs, github, is_folder_name, refuse_overlap, repository_named, unreachable};
 use crate::commands::share::while_waiting;
 use crate::commands::sync::{sync_space, told};
@@ -96,7 +96,7 @@ pub fn run(ctx: &Ctx, args: &JoinArgs) -> Outcome {
     // Your key has to reach the others, or nobody sees that you ask.
     let sent = sync_space(&store, &folder);
     let rest = told(ctx, &store, sync_space(&store, ""));
-    let door = Door::of(&store, &gpg, &folder)?;
+    let door = share::door(&store, &KnownKeys::from(&gpg), &folder)?;
     let entries = places::entries_in(&store, &folder)?.len();
     if ctx.json {
         ctx.print_json(&Report {

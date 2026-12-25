@@ -38,7 +38,7 @@ pub fn run(ctx: &Ctx, args: &LeaveArgs) -> Outcome {
     let store = ctx.store()?;
     let space = find(ctx, &store, &args.space)?;
     let entries = places::entries_in(&store, &space)?;
-    let url = store.space_of(&space)?.repository.status()?.remote_url;
+    let url = store.space_of(&space)?.repository.remote_url();
     let label = url.as_deref().map(remote_label);
     if label.is_none() && !args.force {
         // Never sent anywhere: there is nothing to ask, and all to lose.

@@ -10,7 +10,9 @@ mod common;
 use std::fs;
 
 use chjave_core::gpg::Gpg;
+use chjave_core::keys::KnownKeys;
 use chjave_core::secret::Secret;
+use chjave_core::store::Store;
 use chjave_core::{Error, audit, share};
 use common::{Someone, git, is_clean, last_message, only_our_git, sync};
 
@@ -20,6 +22,8 @@ fn a_folder_shared_through_its_own_repository() {
     let here = temporary.path();
     only_our_git();
     let gpg = Gpg::find().unwrap();
+    let door =
+        |store: &Store, folder: &str| share::door(store, &KnownKeys::from(&gpg), folder).unwrap();
     let ada = Someone::new(here, "Ada");
     let nour = Someone::new(here, "Nour");
 
@@ -137,15 +141,23 @@ fn a_folder_shared_through_its_own_repository() {
     assert!(theirs.contains("work/team/clients/ovh"));
     assert!(theirs.read("work/team/clients/ovh").is_err());
     assert!(!share::leave_key(theirs, &gpg, "work/team", &nour.fingerprint).unwrap());
+    let waiting = door(theirs, "work/team");
+    assert_eq!(
+        waiting.yours_waiting.map(|key| key.fingerprint),
+        Some(nour.fingerprint.clone())
+    );
+    assert!(waiting.requests.is_empty());
     sync(theirs);
 
     // --- Ada sees the request, checks the key, accepts
     let store = ada.acts();
     sync(store);
-    let requests = share::requests(store, &gpg, "acme").unwrap();
+    let share::Door {
+        requests, to_check, ..
+    } = door(store, "acme");
     assert_eq!(requests.len(), 1);
     assert_eq!(requests[0].key.fingerprint, nour.fingerprint);
-    assert!(share::to_check(store, &gpg, "acme").unwrap().is_empty());
+    assert!(to_check.is_empty());
     let count = share::add(
         store,
         &gpg,
@@ -156,7 +168,7 @@ fn a_folder_shared_through_its_own_repository() {
     .unwrap();
     assert_eq!(count, 5);
     assert_eq!(last_message(&acme), "Share / with Nour");
-    assert!(share::requests(store, &gpg, "acme").unwrap().is_empty());
+    assert_eq!(door(store, "acme"), share::Door::default());
     sync(store);
 
     // --- Nour reads; to write, Ada's key is in the folder, to be checked
@@ -167,7 +179,7 @@ fn a_folder_shared_through_its_own_repository() {
         theirs.add("work/team/dev/new", &secret("n1")),
         Err(Error::RecipientUnusable { .. })
     ));
-    let to_check = share::to_check(theirs, &gpg, "work/team").unwrap();
+    let to_check = door(theirs, "work/team").to_check;
     assert_eq!(to_check.len(), 1);
     assert_eq!(to_check[0].key.fingerprint, ada.fingerprint);
     let count = share::add(
@@ -255,7 +267,7 @@ fn a_folder_shared_through_its_own_repository() {
     let report = audit::audit(store, 0).unwrap();
     assert_eq!(report.to_change.len(), 1);
     assert_eq!(report.to_change[0].path, "company/clients/ovh");
-    assert!(share::requests(store, &gpg, "company").unwrap().is_empty());
+    assert!(door(store, "company").requests.is_empty());
     sync(store);
 
     // --- and leaves, once nothing of theirs would be lost
@@ -275,6 +287,16 @@ fn a_folder_shared_through_its_own_repository() {
         Err(Error::AccessDenied { .. })
     ));
     assert!(theirs.contains("work/team/clients/ovh"));
+    // One that does not answer keeps no other from being exchanged.
+    let personal = here.join("nour.git");
+    let personal = personal.to_str().unwrap();
+    git(here, &["init", "-q", "--bare", "-b", "main", personal]);
+    theirs.repository().unwrap().connect(personal).unwrap();
+    theirs.add("late", &secret("l1")).unwrap();
+    let results = theirs.sync().unwrap();
+    assert_eq!((results[0].0.as_str(), results.len()), ("", 2));
+    assert_eq!(results[0].1.as_ref().unwrap().sent.len(), 1);
+    assert!(matches!(results[1].1, Err(Error::AccessDenied { .. })));
     fs::rename(&elsewhere, &remote).unwrap();
     theirs.leave_space("work/team").unwrap();
     assert!(!theirs.root().join("work").exists());

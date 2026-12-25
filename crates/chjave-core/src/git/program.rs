@@ -216,10 +216,7 @@ impl Program {
         if !self.exists() {
             return Err(Error::NotARepository);
         }
-        let before = self.status()?;
-        let Some(upstream) = before.upstream.clone() else {
-            return Err(Error::NoRemote);
-        };
+        let upstream = self.upstream()?.ok_or(Error::NoRemote)?;
 
         check_network(self.run(&["fetch", "--quiet"])?)?;
         let received = self.log_range(&format!("HEAD..{upstream}"))?;
@@ -338,9 +335,7 @@ impl Program {
     /// The files this Mac and the remote both changed since they parted,
     /// and differently. Reads what the last sync fetched: no network.
     pub fn conflicts(&self) -> Result<Vec<Conflict>> {
-        let Some(upstream) = self.status()?.upstream else {
-            return Err(Error::NoRemote);
-        };
+        let upstream = self.upstream()?.ok_or(Error::NoRemote)?;
         let tip = |name: &str| -> Result<String> {
             let output = check(self.run(&["rev-parse", "--verify", "--quiet", name])?)?;
             Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
@@ -402,9 +397,7 @@ impl Program {
     /// Starts merging the remote into this Mac's history, without
     /// committing: the files both sides changed are left to `settle`.
     pub fn begin_merge(&self) -> Result<()> {
-        let Some(upstream) = self.status()?.upstream else {
-            return Err(Error::NoRemote);
-        };
+        let upstream = self.upstream()?.ok_or(Error::NoRemote)?;
         // Fails when files conflict: that is expected, they are settled next.
         let output = self.run(&["merge", "--no-ff", "--no-commit", "--quiet", &upstream])?;
         let merging = self.root.join(".git/MERGE_HEAD").exists();
@@ -480,7 +473,7 @@ impl Program {
 
     /// The changes waiting to be sent, newest first.
     pub fn unsent(&self) -> Result<Vec<Commit>> {
-        match self.status()?.upstream {
+        match self.upstream()? {
             Some(upstream) => self.log_range(&format!("{upstream}..HEAD")),
             None => Ok(Vec::new()),
         }
@@ -491,7 +484,29 @@ impl Program {
         Ok(parse_log(&String::from_utf8_lossy(&output.stdout)))
     }
 
-    fn remote_url(&self) -> Option<String> {
+    /// The branch this one follows, "origin/main". A part of `status`, for
+    /// half the time: the files are not looked at.
+    fn upstream(&self) -> Result<Option<String>> {
+        if !self.exists() {
+            return Ok(None);
+        }
+        let output = self.run(&[
+            "status",
+            "--porcelain=v2",
+            "--branch",
+            "--untracked-files=no",
+        ])?;
+        Ok(String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .find_map(|line| line.strip_prefix("# branch.upstream "))
+            .map(str::to_string))
+    }
+
+    pub fn remote_url(&self) -> Option<String> {
+        // Without a repository here, Git would answer for the one around.
+        if !self.exists() {
+            return None;
+        }
         let output = self.run(&["config", "--get", "remote.origin.url"]).ok()?;
         let url = String::from_utf8_lossy(&output.stdout).trim().to_string();
         (output.status.success() && !url.is_empty()).then(|| without_credentials(&url))

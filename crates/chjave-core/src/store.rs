@@ -5,6 +5,7 @@
 //! every change is committed.
 
 mod attachments;
+mod contents;
 mod moving;
 mod past;
 mod removal;
@@ -25,6 +26,7 @@ use crate::space::{Event, Space, full_name};
 use zeroize::Zeroizing;
 
 pub use attachments::Attachment;
+use contents::{Contents, is_folder};
 pub use past::Gone;
 
 /// The keys a `.gpg-id` lists, without comments. None when there is no
@@ -101,50 +103,17 @@ impl Entry {
     }
 }
 
-/// Lists every entry of a password store, sorted by path. The files kept
-/// with an entry are not entries: see `crate::attachment`.
-pub fn list_entries(root: &Path) -> io::Result<Vec<Entry>> {
-    let mut paths = Vec::new();
-    walk(root, root, &mut paths)?;
-    paths.sort();
-    Ok(paths.into_iter().map(Entry::from_path).collect())
-}
-
-fn walk(root: &Path, dir: &Path, entries: &mut Vec<String>) -> io::Result<()> {
-    for item in fs::read_dir(dir)? {
-        let path = item?.path();
-
-        let hidden = path
-            .file_name()
-            .is_some_and(|name| name.to_string_lossy().starts_with('.'));
-        if hidden {
-            continue;
-        }
-
-        if path.is_dir() {
-            if !attachments::holds_files_of_an_entry(&path) {
-                walk(root, &path, entries)?;
-            }
-        } else if path.extension().is_some_and(|ext| ext == "gpg")
-            && let Ok(relative) = path.strip_prefix(root)
-        {
-            entries.push(relative.with_extension("").display().to_string());
-        }
-    }
-    Ok(())
-}
-
 /// Every file under `folder`, `.gpg-id` included, sorted. Skips `.git`.
 pub(crate) fn files_in(folder: &Path) -> io::Result<Vec<PathBuf>> {
     let mut files = Vec::new();
     let mut folders = vec![folder.to_path_buf()];
     while let Some(folder) = folders.pop() {
         for item in fs::read_dir(&folder)? {
-            let path = item?.path();
-            if !path.is_dir() {
-                files.push(path);
-            } else if path.file_name().is_none_or(|name| name != ".git") {
-                folders.push(path);
+            let item = item?;
+            if !is_folder(&item) {
+                files.push(item.path());
+            } else if item.file_name() != ".git" {
+                folders.push(item.path());
             }
         }
     }
@@ -226,7 +195,13 @@ impl Store {
 
     /// Every entry, sorted by path.
     pub fn entries(&self) -> Result<Vec<Entry>> {
-        list_entries(&self.root).map_err(|source| Error::StoreUnreadable {
+        let paths = self.contents()?.entries;
+        Ok(paths.into_iter().map(Entry::from_path).collect())
+    }
+
+    /// What the folders hold now. Neither GnuPG nor Git is needed.
+    pub(crate) fn contents(&self) -> Result<Contents> {
+        Contents::read(&self.root).map_err(|source| Error::StoreUnreadable {
             path: self.root.clone(),
             source,
         })
@@ -672,22 +647,15 @@ impl Store {
     /// Every folder with its own `.gpg-id`, and how many keys it lists.
     /// The root is "".
     pub fn id_files(&self) -> Result<Vec<(String, usize)>> {
-        let mut found = Vec::new();
-        let mut folders = vec![self.root.clone()];
-        while let Some(folder) = folders.pop() {
-            if let Some(keys) = read_ids(&folder.join(".gpg-id")) {
-                found.push((self.relative(&folder), keys.len()));
-            }
-            for item in fs::read_dir(&folder)?.flatten() {
-                let name = item.file_name();
-                let is_folder = !name.to_string_lossy().starts_with('.') && item.path().is_dir();
-                if is_folder && !attachments::holds_files_of_an_entry(&item.path()) {
-                    folders.push(item.path());
-                }
-            }
-        }
-        found.sort();
-        Ok(found)
+        Ok(self
+            .contents()?
+            .lists
+            .into_iter()
+            .filter_map(|folder| {
+                let keys = read_ids(&self.directory(&folder).join(".gpg-id"))?;
+                Some((folder, keys.len()))
+            })
+            .collect())
     }
 
     /// Writes who `folder` is encrypted for, then encrypts again every
@@ -896,23 +864,6 @@ impl Store {
 mod tests {
     use super::*;
     use crate::crypto::rehearsal;
-
-    #[test]
-    fn lists_only_gpg_files_recursively() {
-        let dir = tempfile::tempdir().unwrap();
-        let root = dir.path();
-        fs::create_dir_all(root.join("mindlet")).unwrap();
-        fs::create_dir_all(root.join(".git")).unwrap();
-        fs::write(root.join("mindlet/github.gpg"), "").unwrap();
-        fs::write(root.join("qonto.gpg"), "").unwrap();
-        fs::write(root.join(".gpg-id"), "").unwrap();
-        fs::write(root.join(".git/config.gpg"), "").unwrap();
-        fs::write(root.join("notes.txt"), "").unwrap();
-
-        let entries = list_entries(root).unwrap();
-        let paths: Vec<&str> = entries.iter().map(|entry| entry.path.as_str()).collect();
-        assert_eq!(paths, ["mindlet/github", "qonto"]);
-    }
 
     /// A store read by "ME", with two entries in `clients`.
     fn two_clients(root: &Path, backend: Backend) -> Store {

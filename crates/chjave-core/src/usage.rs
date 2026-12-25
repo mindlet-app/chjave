@@ -10,6 +10,7 @@
 //! The favorites are here too: they are the choice of one person, on this
 //! Mac, and the store may be shared.
 
+use std::cmp::Reverse;
 use std::collections::BTreeMap;
 use std::env;
 use std::fs::{self, File};
@@ -229,13 +230,11 @@ impl Usage {
     /// in both, and leaves the others after them in the order given. A
     /// search keeps this order between entries that match as well.
     pub fn sort(&self, entries: &mut [Entry], now: u64) {
-        // `sort_by` is stable: equal scores keep their order.
-        entries.sort_by(|a, b| {
-            let favorites = self.is_favorite(&b.path).cmp(&self.is_favorite(&a.path));
-            favorites.then_with(|| {
-                self.score(&b.path, now)
-                    .total_cmp(&self.score(&a.path, now))
-            })
+        // Each score is worked out once, and equal ones keep their order.
+        // The bits of a float order as it does, as long as none is below 0.
+        entries.sort_by_cached_key(|entry| {
+            let score = self.score(&entry.path, now);
+            Reverse((self.is_favorite(&entry.path), score.to_bits()))
         });
     }
 
@@ -245,7 +244,7 @@ impl Usage {
             .iter()
             .filter(|entry| self.last_used(&entry.path) > 0)
             .collect();
-        used.sort_by_key(|entry| std::cmp::Reverse(self.last_used(&entry.path)));
+        used.sort_by_key(|entry| Reverse(self.last_used(&entry.path)));
         used.into_iter().take(limit).cloned().collect()
     }
 

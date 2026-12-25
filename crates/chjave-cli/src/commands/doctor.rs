@@ -17,13 +17,14 @@ use std::process::Command;
 
 use chjave_core::dev::quote;
 use chjave_core::git::SyncStatus;
-use chjave_core::gpg::Gpg;
 use chjave_core::health::{self, Health};
+use chjave_core::keys::KnownKeys;
+use chjave_core::share::door;
 use chjave_core::store::Store;
 use serde::Serialize;
 
 use super::DOT;
-use super::space::state::{self, Door, State};
+use super::space::state::{self, State};
 use super::status::top_folders;
 use crate::clipboard;
 use crate::context::{self, Ctx, quoted_path};
@@ -394,23 +395,22 @@ fn spaces(ctx: &Ctx, health: &Health) -> Vec<Check> {
         return Vec::new();
     };
     let states = state::all(&store).unwrap_or_default();
+    let known = KnownKeys::of_gnupg();
     states
         .iter()
         .skip(1)
-        .map(|state| space(ctx, &store, state).about(&state.folder))
+        .map(|state| space(ctx, &store, &known, state).about(&state.folder))
         .collect()
 }
 
 /// The people first: somebody who waits is what the person can act on.
-fn space(ctx: &Ctx, store: &Store, state: &State) -> Check {
+fn space(ctx: &Ctx, store: &Store, known: &KnownKeys, state: &State) -> Check {
     let m = &ctx.m;
     let folder = &state.folder;
     let quoted = quote(folder);
     let look = |summary: String| Check::problem("space", folder, Level::Look, summary);
 
-    let door = Gpg::find()
-        .and_then(|gpg| Door::of(store, &gpg, folder))
-        .unwrap_or_default();
+    let door = door(store, known, folder).unwrap_or_default();
     if door.yours_waiting.is_some() {
         return look(m.space_waiting(folder)).fixed_by(format!("chjave space {quoted}"));
     }

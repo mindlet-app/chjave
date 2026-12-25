@@ -12,6 +12,7 @@ use std::process::{Command, Stdio};
 use chjave_core::attachment::{LIMIT, NewFile};
 use chjave_core::change::Kind;
 use chjave_core::gpg::Gpg;
+use chjave_core::keys::KnownKeys;
 use chjave_core::secret::Secret;
 use chjave_core::store::Store;
 use chjave_core::{Error, audit, share};
@@ -344,7 +345,10 @@ fn files_follow_their_entry() {
     sync(theirs);
     let store = ada.acts();
     sync(store);
-    let request = share::requests(store, &gpg, "acme").unwrap().remove(0);
+    let request = share::door(store, &KnownKeys::from(&gpg), "acme")
+        .unwrap()
+        .requests
+        .remove(0);
     let count = share::add(store, &gpg, "acme", &request.data, &request.key.fingerprint).unwrap();
     assert_eq!(count, 1, "entries only");
     store.rename("clients/stripe", "acme/stripe").unwrap();
@@ -353,7 +357,10 @@ fn files_follow_their_entry() {
     sync(theirs);
     assert_eq!(read(theirs, "team/ovh", "Contrat signé.pdf"), contract);
     assert_eq!(read(theirs, "team/stripe", "X.txt"), b"two");
-    let to_check = share::to_check(theirs, &gpg, "team").unwrap().remove(0);
+    let to_check = share::door(theirs, &KnownKeys::from(&gpg), "team")
+        .unwrap()
+        .to_check
+        .remove(0);
     share::add(theirs, &gpg, "team", &to_check.data, &ada.fingerprint).unwrap();
 
     // --- what came from the internet says so when it comes out, even after

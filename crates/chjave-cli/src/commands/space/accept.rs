@@ -6,11 +6,11 @@
 //! `--yes` does not answer that, only `--fingerprint` does.
 
 use chjave_core::gpg::Gpg;
-use chjave_core::share::Request;
+use chjave_core::keys::KnownKeys;
+use chjave_core::share::{Request, door};
 use chjave_core::store::Store;
 use unicode_width::UnicodeWidthStr;
 
-use super::state::Door;
 use super::{AcceptArgs, find};
 use crate::commands::share::add::{self, Answers, Offer};
 use crate::commands::share::{Place, spoken};
@@ -24,18 +24,19 @@ pub fn run(ctx: &Ctx, args: &AcceptArgs) -> Outcome {
     let store = ctx.store()?;
     let gpg = Gpg::find()?;
     let space = find(ctx, &store, &args.space)?;
-    let mut waiting = at_the_door(&store, &gpg, &space)?;
+    let known = KnownKeys::from(&gpg);
+    let mut waiting = at_the_door(&store, &known, &space)?;
     if waiting.is_empty() {
         // They may have joined a minute ago.
         match sync::sync_space(&store, &space) {
-            Ok(_) => waiting = at_the_door(&store, &gpg, &space)?,
+            Ok(_) => waiting = at_the_door(&store, &known, &space)?,
             // On this Mac only: nobody can have joined.
             Err(failed) if matches!(failed.error, chjave_core::Error::NoRemote) => {}
             Err(failed) => return Err(failed.into()),
         }
     }
     let request = choose(ctx, &space, waiting, args.fingerprint.as_deref())?;
-    let place = Place::read(&store, &gpg, &space)?;
+    let place = Place::read(&store, &known, &space)?;
     let offer = Offer {
         data: &request.data,
         origin: &m.space_in(&space),
@@ -49,8 +50,8 @@ pub fn run(ctx: &Ctx, args: &AcceptArgs) -> Outcome {
 }
 
 /// Those who ask to read first, then those whose key is to be checked.
-fn at_the_door(store: &Store, gpg: &Gpg, space: &str) -> Result<Vec<Request>, Failure> {
-    let door = Door::of(store, gpg, space)?;
+fn at_the_door(store: &Store, known: &KnownKeys, space: &str) -> Result<Vec<Request>, Failure> {
+    let door = door(store, known, space)?;
     let mut waiting = door.requests;
     waiting.extend(door.to_check);
     Ok(waiting)

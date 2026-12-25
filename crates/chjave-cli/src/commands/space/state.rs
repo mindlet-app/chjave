@@ -1,11 +1,7 @@
 //! Where each space stands: how many entries, which repository, what is
-//! left to send, who is at the door. `chjave status` says a part of it too.
-
-use std::thread;
+//! left to send. `chjave status` says a part of it too.
 
 use chjave_core::git::SyncStatus;
-use chjave_core::gpg::{Gpg, Key};
-use chjave_core::share::{self, Request};
 use chjave_core::store::Store;
 use serde::Serialize;
 use unicode_width::UnicodeWidthStr;
@@ -26,26 +22,15 @@ pub struct State {
 /// Reads them all. No network: what is known of a remote is what the last
 /// sync learned.
 pub fn all(store: &Store) -> chjave_core::Result<Vec<State>> {
-    let spaces = store.spaces()?;
-    // Git takes a few milliseconds each time: they are asked together.
-    let statuses: Vec<chjave_core::Result<SyncStatus>> = thread::scope(|scope| {
-        let asked: Vec<_> = spaces
-            .iter()
-            .map(|space| scope.spawn(|| space.repository.status()))
-            .collect();
-        asked
-            .into_iter()
-            .map(|status| status.join().unwrap_or_else(|_| Ok(SyncStatus::default())))
-            .collect()
-    });
-    let mut states = Vec::new();
-    for (space, sync) in spaces.into_iter().zip(statuses) {
-        states.push(State {
-            folder: space.folder,
+    let mut states: Vec<State> = store
+        .space_statuses()?
+        .into_iter()
+        .map(|(folder, sync)| State {
+            folder,
             entries: 0,
-            sync: sync?,
-        });
-    }
+            sync,
+        })
+        .collect();
     for entry in store.entries()? {
         let is_inside = |state: &State| {
             entry
@@ -170,30 +155,4 @@ fn against(ctx: &Ctx, sync: &SyncStatus, said: impl Fn(&str) -> String) -> Line 
         line = line.dim(format!("{DOT}{}", m.uncommitted(sync.uncommitted as usize)));
     }
     line
-}
-
-/// Who is at the door of a space: the keys it carries, and what each waits
-/// for.
-#[derive(Default)]
-pub struct Door {
-    /// People who joined and ask to read.
-    pub requests: Vec<Request>,
-    /// People who already read, whose key was never checked here: nothing
-    /// can be written for them yet.
-    pub to_check: Vec<Request>,
-    /// Your own key, when you are the one who waits.
-    pub yours_waiting: Option<Key>,
-}
-
-impl Door {
-    pub fn of(store: &Store, gpg: &Gpg, folder: &str) -> chjave_core::Result<Self> {
-        let (mine, requests): (Vec<_>, Vec<_>) = share::requests(store, gpg, folder)?
-            .into_iter()
-            .partition(|request| gpg.has_secret_key(&request.key.fingerprint));
-        Ok(Self {
-            requests,
-            to_check: share::to_check(store, gpg, folder)?,
-            yours_waiting: mine.into_iter().next().map(|request| request.key),
-        })
-    }
 }

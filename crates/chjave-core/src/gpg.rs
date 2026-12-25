@@ -8,6 +8,7 @@
 //! `[GNUPG:]` for programs, which never change. We ask for the second
 //! (`--status-fd`) and read only that to understand what happened.
 
+use std::collections::HashMap;
 use std::env;
 use std::fs;
 use std::io::Write;
@@ -184,6 +185,15 @@ impl Gpg {
         Ok(output.stdout)
     }
 
+    /// Every public key GnuPG knows, the person's own included.
+    pub fn public_keys(&self) -> Result<Vec<Key>> {
+        let output = self
+            .command()
+            .args(["--batch", "--with-colons", "--list-keys"])
+            .output()?;
+        Ok(parse_keys(&String::from_utf8_lossy(&output.stdout)))
+    }
+
     /// The key pairs whose private half is here.
     pub fn secret_keys(&self) -> Result<Vec<Key>> {
         let output = self
@@ -265,21 +275,25 @@ impl Gpg {
         Ok(())
     }
 
-    /// When the key `key` was certified by one of your keys, Unix time:
-    /// the most recent signature made with a key whose private half is here.
-    pub fn certified(&self, key: &str) -> Option<u64> {
+    /// When each of these keys was certified by one of your keys, Unix
+    /// time, by fingerprint: the most recent signature made with a key whose
+    /// private half is here.
+    pub fn certified(&self, fingerprints: &[&str]) -> HashMap<String, u64> {
         let mine: Vec<String> = self
             .secret_keys()
-            .ok()?
+            .unwrap_or_default()
             .into_iter()
             .map(|key| key.fingerprint)
             .collect();
-        let output = self
+        let listed = self
             .command()
-            .args(["--batch", "--with-colons", "--list-sigs", key])
-            .output()
-            .ok()?;
-        parse_certified(&String::from_utf8_lossy(&output.stdout), &mine)
+            .args(["--batch", "--with-colons", "--list-sigs"])
+            .args(fingerprints)
+            .output();
+        listed.map_or_else(
+            |_| HashMap::new(),
+            |output| parse_certified(&String::from_utf8_lossy(&output.stdout), &mine),
+        )
     }
 
     /// Creates a key pair for "name <email>": an Ed25519 key to sign and a
@@ -597,15 +611,16 @@ fn algorithm(fields: &[&str]) -> String {
     }
 }
 
-/// The date of the newest signature on the first key of `listing` made by
-/// one of `mine` (fingerprints), its own signatures left out.
-fn parse_certified(listing: &str, mine: &[String]) -> Option<u64> {
+/// The date of the newest signature on each key of `listing` made by one of
+/// `mine` (fingerprints), by fingerprint, its own signatures left out.
+fn parse_certified(listing: &str, mine: &[String]) -> HashMap<String, u64> {
+    let mut dates: HashMap<String, u64> = HashMap::new();
     let mut own = String::new();
-    let mut newest: Option<u64> = None;
     for line in listing.lines() {
         let fields: Vec<&str> = line.split(':').collect();
         match fields.first().copied() {
-            Some("pub") if !own.is_empty() => break,
+            Some("pub") => own.clear(),
+            // The first one after "pub"; the others are its subkeys.
             Some("fpr") if own.is_empty() => {
                 own = fields.get(9).copied().unwrap_or_default().to_string()
             }
@@ -616,13 +631,14 @@ fn parse_certified(listing: &str, mine: &[String]) -> Option<u64> {
                     && !own.ends_with(signer)
                     && mine.iter().any(|fingerprint| fingerprint.ends_with(signer));
                 if by_me && let Some(date) = date {
-                    newest = Some(newest.map_or(date, |newest| newest.max(date)));
+                    let newest = dates.entry(own.clone()).or_default();
+                    *newest = date.max(*newest);
                 }
             }
             _ => {}
         }
     }
-    newest
+    dates
 }
 
 /// GnuPG writes a colon inside a name as `\x3a`.
@@ -680,10 +696,18 @@ fpr:::::::::00000000000000000000000051C077E29B4F1A6D:
 uid:f::::1764806400::HASH::Ada <a@example.com>::::::::::0:
 sig:::22:51C077E29B4F1A6D:1764806400::::Ada <a@example.com>:13x::::::8:
 sig:::22:A8283691723DCDD4:1773446400::::Ada Example <ada@example.com>:10l::::::8:
+pub:-:255:22:2222222222222222:1764806400:::-:::scESC::::::ed25519:::0:
+fpr:::::::::0000000000000000000000002222222222222222:
+uid:-::::1764806400::HASH::Nour <n@example.com>::::::::::0:
+sig:::22:2222222222222222:1764806400::::Nour <n@example.com>:13x::::::8:
 ";
         let mine = ["0123456789ABCDEF0123A8283691723DCDD4".to_string()];
-        assert_eq!(parse_certified(listing, &mine), Some(1773446400));
-        assert_eq!(parse_certified(listing, &[]), None);
+        let ada = "00000000000000000000000051C077E29B4F1A6D".to_string();
+        assert_eq!(
+            parse_certified(listing, &mine),
+            HashMap::from([(ada, 1773446400)])
+        );
+        assert!(parse_certified(listing, &[]).is_empty());
     }
 
     #[test]

@@ -4,10 +4,11 @@
 
 use chjave_core::dev::quote;
 use chjave_core::gpg::{Gpg, Key};
-use chjave_core::share::Request;
+use chjave_core::keys::KnownKeys;
+use chjave_core::share::{Door, Request, door};
 use serde::Serialize;
 
-use super::state::{self, Door, StateJson};
+use super::state::{self, StateJson};
 use crate::commands::share::spoken;
 use crate::context::Ctx;
 use crate::exit::{Exit, Outcome};
@@ -53,13 +54,13 @@ pub fn run(ctx: &Ctx) -> Outcome {
     let m = &ctx.m;
     let store = ctx.store()?;
     let states = state::all(&store)?;
-    let gpg = Gpg::find()?;
+    let known = KnownKeys::from(&Gpg::find()?);
     let doors: Vec<Door> = states
         .iter()
         .map(|state| match state.folder.as_str() {
             // The store itself has no door: nobody joins it.
             "" => Ok(Door::default()),
-            folder => Door::of(&store, &gpg, folder),
+            folder => door(&store, &known, folder),
         })
         .collect::<Result<_, _>>()?;
 

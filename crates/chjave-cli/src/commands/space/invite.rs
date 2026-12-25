@@ -32,7 +32,7 @@ pub fn run(ctx: &Ctx, args: &InviteArgs) -> Outcome {
 /// Invites `login` to a space that already has its repository.
 pub fn invite(ctx: &Ctx, store: &Store, space: &str, login: &str, yes: bool) -> Outcome {
     let m = &ctx.m;
-    let url = store.space_of(space)?.repository.status()?.remote_url;
+    let url = store.space_of(space)?.repository.remote_url();
     let Some(url) = url else {
         return Err(Failure::Message {
             text: m.space_has_no_repository(space),

@@ -59,9 +59,9 @@ pub fn run(ctx: &Ctx) -> Outcome {
     let m = &ctx.m;
     let store = ctx.store()?;
     let remotes: Vec<String> = store
-        .space_statuses()?
-        .into_iter()
-        .filter_map(|(_, status)| status.remote_url)
+        .spaces()?
+        .iter()
+        .filter_map(|space| space.repository.remote_url())
         .map(|url| remote_label(&url))
         .collect();
     let remote = match remotes.as_slice() {
@@ -304,9 +304,8 @@ pub fn told(ctx: &Ctx, store: &Store, result: Result<Synced, NotSynced>) -> Send
         Error::Offline => {
             let url = store
                 .space_of(&failed.spaces[0])
-                .and_then(|space| space.repository.status())
                 .ok()
-                .and_then(|status| status.remote_url)
+                .and_then(|space| space.repository.remote_url())
                 .unwrap_or_default();
             let host = remote_host(&url).unwrap_or_else(|| remote_label(&url));
             later(m.not_sent_offline(&host))

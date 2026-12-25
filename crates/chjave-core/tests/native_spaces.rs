@@ -18,7 +18,7 @@ use chjave_core::backend::Backend;
 use chjave_core::crypto::Crypto;
 use chjave_core::git::{Access, Repository};
 use chjave_core::gpg::{Gpg, Protection};
-use chjave_core::keys::Keys;
+use chjave_core::keys::{Keys, KnownKeys};
 use chjave_core::openpgp::Keyring;
 use chjave_core::secret::Secret;
 use chjave_core::store::Store;
@@ -132,6 +132,10 @@ fn a_shared_folder_on_the_iphone() {
         remote
     };
     let secret = Secret::parse;
+    let door = |store: &Store, keys: &Arc<Keyring>, folder: &str| {
+        let keys: Arc<dyn Keys> = keys.clone();
+        share::door(store, &keys.into(), folder).unwrap()
+    };
 
     // --- Ada's Mac: a store on its remote, and a folder shared on another
     let mac = Store::create(here.join("mac"), std::slice::from_ref(&ada), true).unwrap();
@@ -151,11 +155,7 @@ fn a_shared_folder_on_the_iphone() {
     assert!(phone.absent_spaces().unwrap().is_empty());
     assert_eq!(phone.space_folders().unwrap(), ["acme"]);
     // Her key was there since the folder was shared: nothing to ask.
-    assert!(
-        share::requests(&phone, &*ada_keys, "acme")
-            .unwrap()
-            .is_empty()
-    );
+    assert_eq!(door(&phone, &ada_keys, "acme"), share::Door::default());
     assert_eq!(phone.read("acme/clients/ovh").unwrap().password, "o1");
     phone.add("acme/dev/api", &secret("a1")).unwrap();
     sync(&phone);
@@ -178,21 +178,24 @@ fn a_shared_folder_on_the_iphone() {
         hers.read("work/clients/ovh"),
         Err(Error::KeyMissing { .. })
     ));
-    let waiting = share::requests(&hers, &*nour_keys, "work").unwrap();
-    assert_eq!(waiting.len(), 1);
-    assert!(nour_keys.has_secret_key(&waiting[0].key.fingerprint));
+    let waiting = door(&hers, &nour_keys, "work");
+    assert_eq!(waiting.yours_waiting.unwrap().fingerprint, nour);
+    assert!(waiting.requests.is_empty());
     sync(&hers);
 
     // GnuPG reads the key this process wrote.
     sync(&mac);
-    let seen = share::requests(&mac, &gpg, "acme").unwrap();
-    assert_eq!(seen.len(), 1);
-    assert_eq!(seen[0].key.fingerprint, nour);
-    assert_eq!(seen[0].key.user_id, "Nour <nour@example.com>");
+    // This GnuPG made both keys: for it, Nour is the person who waits.
+    let seen = share::door(&mac, &KnownKeys::from(&gpg), "acme")
+        .unwrap()
+        .yours_waiting
+        .unwrap();
+    assert_eq!(seen.fingerprint, nour);
+    assert_eq!(seen.user_id, "Nour <nour@example.com>");
 
     // --- Ada accepts from her iPhone
     sync(&phone);
-    let requests = share::requests(&phone, &*ada_keys, "acme").unwrap();
+    let requests = door(&phone, &ada_keys, "acme").requests;
     assert_eq!(requests.len(), 1);
     assert!(matches!(
         share::add(&phone, &*ada_keys, "acme", &requests[0].data, &ada),
@@ -210,16 +213,12 @@ fn a_shared_folder_on_the_iphone() {
         hers.add("work/dev/new", &secret("n1")),
         Err(Error::PublicKeyMissing { .. })
     ));
-    let to_check = share::to_check(&hers, &*nour_keys, "work").unwrap();
+    let to_check = door(&hers, &nour_keys, "work").to_check;
     assert_eq!(to_check.len(), 1);
     assert_eq!(to_check[0].key.fingerprint, ada);
     let count = share::add(&hers, &*nour_keys, "work", &to_check[0].data, &ada).unwrap();
     assert_eq!(count, 0, "she reads already: nothing to encrypt again");
-    assert!(
-        share::to_check(&hers, &*nour_keys, "work")
-            .unwrap()
-            .is_empty()
-    );
+    assert!(door(&hers, &nour_keys, "work").to_check.is_empty());
     hers.add("work/dev/new", &secret("n1")).unwrap();
     sync(&hers);
     sync(&mac);

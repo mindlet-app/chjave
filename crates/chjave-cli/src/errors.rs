@@ -16,8 +16,8 @@ use chjave_core::Error;
 use chjave_core::attachment::LIMIT;
 use chjave_core::dev::quote;
 use chjave_core::git::Repository;
-use chjave_core::gpg::Gpg;
-use chjave_core::share;
+use chjave_core::keys::KnownKeys;
+use chjave_core::share::door;
 use chjave_core::store::Store;
 
 use crate::context::{self, Ctx, quoted_path};
@@ -204,11 +204,12 @@ fn core(ctx: &Ctx, verb: &str, error: &Error, root: &Path) -> Vec<Line> {
 /// it waits to be checked: whoever just joined reads, and cannot write yet.
 fn to_check(key: &str) -> Option<(String, String)> {
     let store = Store::open(Store::default_root()).ok()?;
-    let gpg = Gpg::find().ok()?;
+    let known = KnownKeys::of_gnupg();
     let key = key.to_ascii_uppercase();
     store.space_folders().ok()?.into_iter().find_map(|space| {
-        let waiting = share::to_check(&store, &gpg, &space).ok()?;
-        let found = waiting
+        let found = door(&store, &known, &space)
+            .ok()?
+            .to_check
             .into_iter()
             .find(|request| request.key.fingerprint.ends_with(&key))?;
         Some((space, found.key.name().to_string()))
@@ -322,8 +323,7 @@ fn offline(ctx: &Ctx, root: &Path) -> Vec<Line> {
     let repository = Repository::at(root).ok();
     let url = repository
         .as_ref()
-        .and_then(|repository| repository.status().ok())
-        .and_then(|status| status.remote_url)
+        .and_then(Repository::remote_url)
         .unwrap_or_default();
     let host = remote_host(&url).unwrap_or_else(|| remote_label(&url));
     let pending = repository

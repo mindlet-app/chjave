@@ -46,6 +46,18 @@ impl Backend {
         }
     }
 
+    /// How many repositories may talk to their remotes at the same time.
+    /// Not all of them: a server refuses a crowd at its door (ten, for
+    /// OpenSSH). And one by one in this process, where they share the file
+    /// of the servers they know, and write in it.
+    pub(crate) fn exchanges_at_once(&self) -> usize {
+        match &self.git {
+            GitEngine::Program => 8,
+            #[cfg(feature = "native")]
+            GitEngine::Library(_) => 1,
+        }
+    }
+
     /// The repository at `root`, worked on by this backend's Git.
     pub fn repository(&self, root: &Path) -> Result<Repository> {
         match &self.git {

@@ -5,13 +5,15 @@
 //! names entries and reasons, never a value: an interface can show it, a
 //! log can keep it, an assistant can read it.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::{BuildHasher, RandomState};
 
 use crate::Result;
 use crate::change::{Change, Kind};
 use crate::generate::estimate_entropy;
-use crate::gpg::{Gpg, Key};
+use crate::git::Commit;
+use crate::gpg::Key;
+use crate::keys::KnownKeys;
 use crate::space::full_name;
 use crate::store::Store;
 
@@ -92,17 +94,21 @@ pub fn audit(store: &Store, now: u64) -> Result<Audit> {
     let hasher = RandomState::new();
     let mut by_password: HashMap<u64, Vec<String>> = HashMap::new();
     let mut dated: Vec<String> = Vec::new();
+
+    // The entries of a folder are encrypted for the same people.
     let mut recipients: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut folders = HashSet::new();
+    for folder in entries.iter().map(|entry| &entry.folder) {
+        if !folders.insert(folder) {
+            continue;
+        }
+        let (_, keys) = store.folder_recipients(folder).unwrap_or_default();
+        for key in keys {
+            recipients.entry(key).or_default().push(folder.clone());
+        }
+    }
 
     for entry in &entries {
-        if let Ok(keys) = store.recipients(&entry.path) {
-            for key in keys {
-                let folders = recipients.entry(key).or_default();
-                if !folders.contains(&entry.folder) {
-                    folders.push(entry.folder.clone());
-                }
-            }
-        }
         // Probably a contract or a key: nothing a password check can say.
         if store.is_orphan(&entry.path) {
             audit.orphans.push(entry.path.clone());
@@ -160,7 +166,7 @@ pub fn audit(store: &Store, now: u64) -> Result<Audit> {
                 .map(|path| full_name(&space.folder, path))
                 .collect()
         };
-        let of_space = |events: Vec<(crate::git::Commit, Vec<String>)>| {
+        let of_space = |events: Vec<(Commit, Vec<String>)>| {
             events
                 .into_iter()
                 .map(|(commit, paths)| (commit, named(paths)))
@@ -172,11 +178,13 @@ pub fn audit(store: &Store, now: u64) -> Result<Audit> {
     // Newest first: a path named twice keeps the latest removal.
     touched.sort_by_key(|(commit, _)| std::cmp::Reverse(commit.date));
     unshared.sort_by_key(|(commit, _)| std::cmp::Reverse(commit.date));
+    let changed = passwords_changed(&touched);
     for (commit, paths) in unshared {
         let person = Change::read(&commit.message).previous;
         for path in paths {
-            let changed_since =
-                password_changed(&touched, &path).is_some_and(|date| date > commit.date);
+            let changed_since = changed
+                .get(path.as_str())
+                .is_some_and(|date| *date > commit.date);
             let known = audit.to_change.iter().any(|item| item.path == path);
             if !changed_since && !known && entries.iter().any(|entry| entry.path == path) {
                 audit.to_change.push(ToChange {
@@ -188,7 +196,7 @@ pub fn audit(store: &Store, now: u64) -> Result<Audit> {
         }
     }
     for path in dated {
-        if let Some(since) = password_changed(&touched, &path)
+        if let Some(since) = changed.get(path.as_str()).copied()
             && now.saturating_sub(since) > OLD_AFTER
         {
             audit.old.push(Aged { path, since });
@@ -197,11 +205,11 @@ pub fn audit(store: &Store, now: u64) -> Result<Audit> {
     audit.to_change.sort_by(|a, b| a.path.cmp(&b.path));
     audit.old.sort_by_key(|aged| aged.since);
 
-    let gpg = Gpg::find().ok();
+    let known = KnownKeys::of_gnupg();
     audit.keys = recipients
         .into_iter()
         .map(|(recipient, folders)| KeyCheck {
-            key: gpg.as_ref().and_then(|gpg| gpg.public_key(&recipient)),
+            key: known.find(&recipient),
             recipient,
             folders,
         })
@@ -209,36 +217,36 @@ pub fn audit(store: &Store, now: u64) -> Result<Audit> {
     Ok(audit)
 }
 
-/// When the password of `path` last changed, from the commit messages.
-/// None when the history does not say: an entry written by `pass`, or
-/// renamed since.
-fn password_changed(touched: &[(crate::git::Commit, Vec<String>)], path: &str) -> Option<u64> {
-    let file = format!("{path}.gpg");
-    touched
-        .iter()
-        .filter(|(_, files)| files.contains(&file))
-        .find_map(|(commit, _)| {
-            let change = Change::read(&commit.message);
-            let password = match change.kind {
-                Kind::Added | Kind::Settled | Kind::Imported => true,
-                Kind::Edited | Kind::Restored => {
-                    change.fields.iter().any(|field| field == "password")
-                }
-                Kind::Renamed
-                | Kind::Removed
-                | Kind::Shared
-                | Kind::Unshared
-                | Kind::Opened
-                | Kind::Joined
-                | Kind::Left
-                | Kind::FileAdded
-                | Kind::FileReplaced
-                | Kind::FileRemoved
-                | Kind::FileRenamed
-                | Kind::Other => false,
-            };
-            password.then_some(commit.date)
-        })
+/// When the password of each entry last changed, from the commit messages,
+/// the newest first in `touched`. An entry is left out when the history does
+/// not say: it was written by `pass`, or renamed since.
+fn passwords_changed(touched: &[(Commit, Vec<String>)]) -> HashMap<&str, u64> {
+    let mut dates = HashMap::new();
+    for (commit, files) in touched {
+        let change = Change::read(&commit.message);
+        let is_password = match change.kind {
+            Kind::Added | Kind::Settled | Kind::Imported => true,
+            Kind::Edited | Kind::Restored => change.fields.iter().any(|field| field == "password"),
+            Kind::Renamed
+            | Kind::Removed
+            | Kind::Shared
+            | Kind::Unshared
+            | Kind::Opened
+            | Kind::Joined
+            | Kind::Left
+            | Kind::FileAdded
+            | Kind::FileReplaced
+            | Kind::FileRemoved
+            | Kind::FileRenamed
+            | Kind::Other => false,
+        };
+        if is_password {
+            for path in files.iter().filter_map(|file| file.strip_suffix(".gpg")) {
+                dates.entry(path).or_insert(commit.date);
+            }
+        }
+    }
+    dates
 }
 
 /// Why a password is weak, if it is. A short code made only of digits is
@@ -391,7 +399,7 @@ mod tests {
 
     #[test]
     fn dates_a_password_by_its_last_change() {
-        let commit = |date, message: &str| crate::git::Commit {
+        let commit = |date, message: &str| Commit {
             id: String::new(),
             author: String::new(),
             date,
@@ -403,7 +411,6 @@ mod tests {
             (commit(20, "Edit a/b: password, url"), file.clone()),
             (commit(10, "Add a/b"), file.clone()),
         ];
-        assert_eq!(password_changed(&touched, "a/b"), Some(20));
-        assert_eq!(password_changed(&touched, "a/c"), None);
+        assert_eq!(passwords_changed(&touched), HashMap::from([("a/b", 20)]));
     }
 }

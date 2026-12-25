@@ -168,7 +168,7 @@ impl Vault {
 
     /// Who asks to read `folder`, and whose key is still to be checked.
     pub fn space_keys(&self, folder: String) -> Result<SpaceKeys> {
-        let keys = self.keys()?;
+        let door = share::door(&self.store, &self.keys()?.into(), &folder)?;
         let offers = |requests: Vec<share::Request>| -> Vec<KeyOffer> {
             requests
                 .into_iter()
@@ -178,14 +178,10 @@ impl Vault {
                 })
                 .collect()
         };
-        // Your own key among the requests is you, waiting.
-        let (mine, others): (Vec<_>, Vec<_>) = share::requests(&self.store, &*keys, &folder)?
-            .into_iter()
-            .partition(|request| keys.has_secret_key(&request.key.fingerprint));
         Ok(SpaceKeys {
-            requests: offers(others),
-            to_check: offers(share::to_check(&self.store, &*keys, &folder)?),
-            yours_waiting: mine.into_iter().next().map(|request| request.key.into()),
+            requests: offers(door.requests),
+            to_check: offers(door.to_check),
+            yours_waiting: door.yours_waiting.map(KeyInfo::from),
         })
     }
 }

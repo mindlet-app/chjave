@@ -14,7 +14,10 @@
 
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
+use std::panic::resume_unwind;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread;
 
 use crate::attachment::SUFFIX;
 use crate::change::{Change, FIRST_OF_SPACE, Kind};
@@ -177,26 +180,7 @@ impl Store {
     /// The folders with a repository of their own, sorted. Reads folders
     /// only: Git is not needed.
     pub fn space_folders(&self) -> Result<Vec<String>> {
-        let mut found = Vec::new();
-        let mut folders = vec![String::new()];
-        while let Some(folder) = folders.pop() {
-            for item in fs::read_dir(self.directory(&folder))?.flatten() {
-                let name = item.file_name().to_string_lossy().into_owned();
-                if name.starts_with('.') || !item.path().is_dir() {
-                    continue;
-                }
-                let inside = full_name(&folder, &name);
-                if item.path().join(".git").exists() {
-                    // `pass` goes to the innermost repository; one level of
-                    // sharing is what a person can follow.
-                    found.push(inside);
-                } else {
-                    folders.push(inside);
-                }
-            }
-        }
-        found.sort();
-        Ok(found)
+        Ok(self.contents()?.spaces)
     }
 
     /// The space an entry or a folder belongs to, whether it exists yet or
@@ -251,14 +235,18 @@ impl Store {
         Ok(())
     }
 
-    /// Exchanges every space with its remote. One that fails does not keep
-    /// the others waiting: each has its own result. Those without a remote
-    /// are left out.
+    /// Exchanges every space with its remote, side by side: most of the time
+    /// goes in waiting for a server. One that fails does not keep the others
+    /// waiting: each has its own result. Those without a remote are left out.
     pub fn sync(&self) -> Result<Vec<(String, Result<SyncReport>)>> {
-        let results = self
-            .spaces()?
+        let spaces = self.spaces()?;
+        let exchanged = side_by_side(&spaces, self.backend().exchanges_at_once(), |space| {
+            self.sync_space(space)
+        });
+        let results = spaces
             .into_iter()
-            .filter_map(|space| match self.sync_space(&space) {
+            .zip(exchanged)
+            .filter_map(|(space, result)| match result {
                 Err(Error::NoRemote | Error::NotARepository) => None,
                 result => Some((space.folder, result)),
             })
@@ -279,9 +267,13 @@ impl Store {
 
     /// Where every space stands against its remote. No network.
     pub fn space_statuses(&self) -> Result<Vec<(String, SyncStatus)>> {
-        self.spaces()?
+        let spaces = self.spaces()?;
+        // Git takes a few milliseconds each time: they are asked together.
+        let statuses = side_by_side(&spaces, spaces.len(), |space| space.repository.status());
+        spaces
             .into_iter()
-            .map(|space| Ok((space.folder, space.repository.status()?)))
+            .zip(statuses)
+            .map(|(space, status)| Ok((space.folder, status?)))
             .collect()
     }
 
@@ -637,9 +629,10 @@ impl Store {
 
     // ------------------------------------------ the public keys of a space
 
-    /// The public keys a space carries, each as an exported key. Whoever is
-    /// in the folder, and whoever asks to be.
-    pub fn space_keys(&self, folder: &str) -> Result<Vec<Vec<u8>>> {
+    /// The public keys a space carries, each as an exported key with the
+    /// fingerprint its file is named after. Whoever is in the folder, and
+    /// whoever asks to be.
+    pub fn space_keys(&self, folder: &str) -> Result<Vec<(String, Vec<u8>)>> {
         let keys = self.directory(folder.trim_matches('/')).join(KEYS_FOLDER);
         let mut files: Vec<PathBuf> = match fs::read_dir(keys) {
             Ok(items) => items.flatten().map(|item| item.path()).collect(),
@@ -648,7 +641,13 @@ impl Store {
         };
         files.retain(|file| file.extension().is_some_and(|extension| extension == "asc"));
         files.sort();
-        files.into_iter().map(|file| Ok(fs::read(file)?)).collect()
+        files
+            .into_iter()
+            .map(|file| {
+                let name = file.file_stem().unwrap_or_default();
+                Ok((name.to_string_lossy().to_uppercase(), fs::read(&file)?))
+            })
+            .collect()
     }
 
     /// Puts a public key in a space, for the others to find. `message` says
@@ -679,6 +678,41 @@ impl Store {
             .join(KEYS_FOLDER)
             .join(format!("{}.asc", fingerprint.to_uppercase())))
     }
+}
+
+/// What `work` gives for each of `items`, in their order, with up to
+/// `at_once` of them under way at the same time.
+fn side_by_side<T: Sync, R: Send>(
+    items: &[T],
+    at_once: usize,
+    work: impl Fn(&T) -> R + Sync,
+) -> Vec<R> {
+    if at_once < 2 || items.len() < 2 {
+        return items.iter().map(work).collect();
+    }
+    let next = AtomicUsize::new(0);
+    // Each takes the next one as soon as it is free.
+    let worker = || {
+        let mut done = Vec::new();
+        loop {
+            let index = next.fetch_add(1, Ordering::Relaxed);
+            let Some(item) = items.get(index) else {
+                return done;
+            };
+            done.push((index, work(item)));
+        }
+    };
+    let mut done = thread::scope(|scope| {
+        let workers: Vec<_> = (0..at_once.min(items.len()))
+            .map(|_| scope.spawn(worker))
+            .collect();
+        workers
+            .into_iter()
+            .flat_map(|worker| worker.join().unwrap_or_else(|panic| resume_unwind(panic)))
+            .collect::<Vec<_>>()
+    });
+    done.sort_by_key(|(index, _)| *index);
+    done.into_iter().map(|(_, result)| result).collect()
 }
 
 /// A file `pass` or Chjave put in the store.
@@ -807,6 +841,25 @@ mod tests {
         // The whole space is "/" for itself.
         assert_eq!(event("Share / with Nour Test").change().path, "acme");
         assert_eq!(event(FIRST_OF_SPACE).change().path, "acme");
+    }
+
+    #[test]
+    fn side_by_side_keeps_the_order_and_the_limit() {
+        let items: Vec<u64> = (0..12).collect();
+        let (under_way, most) = (AtomicUsize::new(0), AtomicUsize::new(0));
+        let work = |item: &u64| {
+            let now = under_way.fetch_add(1, Ordering::SeqCst) + 1;
+            most.fetch_max(now, Ordering::SeqCst);
+            // The first ones end last.
+            thread::sleep(std::time::Duration::from_millis(24 - 2 * item));
+            under_way.fetch_sub(1, Ordering::SeqCst);
+            item * 10
+        };
+        let expected: Vec<u64> = items.iter().map(|item| item * 10).collect();
+        assert_eq!(side_by_side(&items, 4, work), expected);
+        assert_eq!(most.swap(0, Ordering::SeqCst), 4);
+        assert_eq!(side_by_side(&items, 1, work), expected);
+        assert_eq!(most.load(Ordering::SeqCst), 1);
     }
 
     #[test]

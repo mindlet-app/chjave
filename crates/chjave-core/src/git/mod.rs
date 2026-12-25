@@ -182,6 +182,12 @@ impl Repository {
         dispatch!(self.status())
     }
 
+    /// The address of the remote, without any password it may contain. The
+    /// same as in `status`, when nothing else is asked.
+    pub fn remote_url(&self) -> Option<String> {
+        dispatch!(self.remote_url())
+    }
+
     /// Records a change: stages `paths` (added, changed or removed) and
     /// commits them. Does nothing if the store is not a repository.
     pub fn commit(&self, paths: &[&Path], message: &str) -> Result<()> {

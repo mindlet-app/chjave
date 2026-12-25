@@ -6,6 +6,7 @@ use std::path::Path;
 
 use chjave_core::Error;
 use chjave_core::gpg::{Gpg, Key};
+use chjave_core::keys::KnownKeys;
 use chjave_core::share::sharing;
 use chjave_core::store::Store;
 use serde::Serialize;
@@ -67,7 +68,7 @@ fn own_key(ctx: &Ctx, gpg: &Gpg, file: &Path, wanted: Option<&str>) -> Result<Ke
         });
     } else if keys.len() > 1 {
         let used: Vec<String> = Store::open(Store::default_root())
-            .and_then(|store| sharing(&store, gpg, ""))
+            .and_then(|store| sharing(&store, &KnownKeys::from(gpg), ""))
             .map(|sharing| sharing.people)
             .unwrap_or_default()
             .into_iter()

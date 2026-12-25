@@ -18,14 +18,14 @@ use std::path::PathBuf;
 
 use chjave_core::dev::quote;
 use chjave_core::gpg::Gpg;
-use chjave_core::share::{Person, Sharing, sharing};
+use chjave_core::keys::KnownKeys;
+use chjave_core::share::{Door, Person, Sharing, door, sharing};
 use chjave_core::store::Store;
 use clap::Args;
 use serde::Serialize;
 use unicode_width::UnicodeWidthStr;
 
 use super::places::word;
-use super::space::state::Door;
 use super::{DOT, places};
 use crate::context::Ctx;
 use crate::exit::{Exit, Failure, Outcome};
@@ -68,8 +68,9 @@ pub fn run(ctx: &Ctx, args: &ShareArgs) -> Outcome {
     }
     let store = ctx.store()?;
     let gpg = Gpg::find()?;
+    let known = KnownKeys::from(&gpg);
     let Some(typed) = args.folder.as_deref() else {
-        return overview(ctx, &store, &gpg);
+        return overview(ctx, &store, &known);
     };
     // "/" is the whole store.
     let folder = typed.trim_matches('/');
@@ -80,13 +81,13 @@ pub fn run(ctx: &Ctx, args: &ShareArgs) -> Outcome {
             Failure::not_found(ctx.m.no_such_folder(folder))
         });
     }
-    let place = Place::read(&store, &gpg, folder)?;
+    let place = Place::read(&store, &known, folder)?;
     if let Some(file) = &args.with {
         add::run(ctx, &store, &gpg, &place, file, args)
     } else if let Some(person) = &args.revoke {
         revoke::run(ctx, &store, &gpg, &place, person, args)
     } else {
-        people(ctx, &store, &gpg, &place)
+        people(ctx, &store, &known, &place)
     }
 }
 
@@ -104,8 +105,8 @@ pub struct Place {
 }
 
 impl Place {
-    pub fn read(store: &Store, gpg: &Gpg, folder: &str) -> Result<Self, Failure> {
-        let sharing = sharing(store, gpg, folder)?;
+    pub fn read(store: &Store, known: &KnownKeys, folder: &str) -> Result<Self, Failure> {
+        let sharing = sharing(store, known, folder)?;
         let is_inside = |path: &str| folder.is_empty() || path.starts_with(&format!("{folder}/"));
         let mut entries = Vec::new();
         for path in places::entries_in(store, folder)? {
@@ -176,13 +177,7 @@ pub fn spoken(fingerprint: &str) -> String {
 /// Says where the repository of `folder` is, since reading an entry takes
 /// both the key and the files. Empty when it stays on this Mac.
 fn remote(store: &Store, folder: &str) -> Option<String> {
-    let url = store
-        .space_of(folder)
-        .ok()?
-        .repository
-        .status()
-        .ok()?
-        .remote_url?;
+    let url = store.space_of(folder).ok()?.repository.remote_url()?;
     Some(remote_label(&url))
 }
 
@@ -261,12 +256,12 @@ impl FolderJson {
 }
 
 /// `chjave share`: every folder with a list of its own.
-fn overview(ctx: &Ctx, store: &Store, gpg: &Gpg) -> Outcome {
+fn overview(ctx: &Ctx, store: &Store, known: &KnownKeys) -> Outcome {
     let m = &ctx.m;
     let places: Vec<Place> = store
         .id_files()?
         .into_iter()
-        .map(|(folder, _)| Place::read(store, gpg, &folder))
+        .map(|(folder, _)| Place::read(store, known, &folder))
         .collect::<Result<_, _>>()?;
     if places.is_empty() {
         return Err(chjave_core::Error::NoRecipients.into());
@@ -313,7 +308,7 @@ fn overview(ctx: &Ctx, store: &Store, gpg: &Gpg) -> Outcome {
 }
 
 /// `chjave share clients`: its people, and what is known of their keys.
-fn people(ctx: &Ctx, store: &Store, gpg: &Gpg, place: &Place) -> Outcome {
+fn people(ctx: &Ctx, store: &Store, known: &KnownKeys, place: &Place) -> Outcome {
     let m = &ctx.m;
     if ctx.json {
         ctx.print_json(&FolderJson::of(ctx, place));
@@ -357,7 +352,7 @@ fn people(ctx: &Ctx, store: &Store, gpg: &Gpg, place: &Place) -> Outcome {
     // In a space, those who come leave their key there.
     let door = match store.space_of(&place.folder)? {
         space if !space.is_store() && space.folder == place.folder => {
-            Door::of(store, gpg, &place.folder)?
+            door(store, known, &place.folder)?
         }
         _ => Door::default(),
     };

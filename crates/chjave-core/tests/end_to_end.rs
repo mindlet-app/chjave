@@ -16,6 +16,7 @@ use chjave_core::git::Repository;
 use chjave_core::gpg::{Gpg, Protection};
 use chjave_core::health;
 use chjave_core::import;
+use chjave_core::keys::KnownKeys;
 use chjave_core::otp::Totp;
 use chjave_core::secret::Secret;
 use chjave_core::share;
@@ -626,7 +627,8 @@ fn a_store_from_creation_to_sync() {
         Err(Error::NoKeyFound)
     ));
 
-    let before = share::sharing(&copy, &gpg, "imported").unwrap();
+    let sharing = |folder: &str| share::sharing(&copy, &KnownKeys::from(&gpg), folder).unwrap();
+    let before = sharing("imported");
     assert_eq!(before.decided_by, "");
     assert_eq!(before.people.len(), 1);
     assert!(before.people[0].is_mine);
@@ -640,7 +642,7 @@ fn a_store_from_creation_to_sync() {
     )
     .unwrap();
     assert_eq!(count, 2);
-    let after = share::sharing(&copy, &gpg, "imported").unwrap();
+    let after = sharing("imported");
     assert_eq!(after.decided_by, "imported");
     assert_eq!(after.people.len(), 2);
     let camille = &after.people[1];
@@ -659,7 +661,7 @@ fn a_store_from_creation_to_sync() {
         "Share imported with Camille Example"
     );
     // Other folders did not change.
-    assert_eq!(share::sharing(&copy, &gpg, "web").unwrap().people.len(), 1);
+    assert_eq!(sharing("web").people.len(), 1);
 
     // Taking yourself off would lock you out.
     assert!(matches!(
@@ -674,13 +676,7 @@ fn a_store_from_creation_to_sync() {
         &["imported/one".to_string()],
     )
     .unwrap();
-    assert_eq!(
-        share::sharing(&copy, &gpg, "imported")
-            .unwrap()
-            .people
-            .len(),
-        1
-    );
+    assert_eq!(sharing("imported").people.len(), 1);
     assert_eq!(copy.read("imported/one").unwrap().password, "p1");
     let to_change = audit::audit(&copy, now).unwrap().to_change;
     assert_eq!(to_change.len(), 1);
