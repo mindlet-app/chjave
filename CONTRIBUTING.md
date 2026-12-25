@@ -142,3 +142,14 @@ The disk image opens on a window that shows the app, Applications and an arrow b
 them. Finder lays it out, so the first release on a Mac may ask to let the terminal
 control Finder. The background is drawn in `design/board_installation.py`; after a change,
 `python3 design/board_installation.py --export` writes it again to `scripts/dmg/`.
+
+### The iPhone app
+
+```bash
+./scripts/testflight.sh --upload
+```
+
+sends a build to App Store Connect, for the testers of the team in TestFlight. Without
+`--upload`, it stops at a signed app in `dist/testflight/`. Before each upload,
+`CURRENT_PROJECT_VERSION` goes up by one in `app/project.yml`, for `ChjaveMobile` and
+`ChjaveAutoFill`.
