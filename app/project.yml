@@ -3,7 +3,7 @@
 name: Chjave
 
 options:
-  bundleIdPrefix: app.mindlet
+  bundleIdPrefix: app.chjave
   deploymentTarget:
     macOS: "15.0"
     # The AutoFill APIs the iPhone app is built for (save and generate a
@@ -65,7 +65,7 @@ targets:
         basedOnDependencyAnalysis: false
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.mindlet.chjave
+        PRODUCT_BUNDLE_IDENTIFIER: app.chjave
         PRODUCT_NAME: Chjave
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
@@ -113,7 +113,7 @@ targets:
       - target: ChjaveAutoFill
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.mindlet.chjave
+        PRODUCT_BUNDLE_IDENTIFIER: app.chjave
         PRODUCT_NAME: Chjave
         # The iPhone's own build number, apart from the Mac's above, which
         # Sparkle compares: it goes up by one at each upload to App Store Connect.
@@ -162,7 +162,7 @@ targets:
       - package: ChjaveKit
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.mindlet.chjave.autofill
+        PRODUCT_BUNDLE_IDENTIFIER: app.chjave.autofill
         PRODUCT_NAME: ChjaveAutoFill
         # The same as the app that holds it.
         CURRENT_PROJECT_VERSION: "1"

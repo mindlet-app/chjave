@@ -300,7 +300,7 @@ fn installs_for_the_browsers_of_this_mac_and_leaves_no_trace_after() {
     assert!(said.contains("chrome://extensions"), "{said}");
     let mut written = files_under(home.path());
     written.sort();
-    let file = "NativeMessagingHosts/app.mindlet.chjave.json";
+    let file = "NativeMessagingHosts/app.chjave.json";
     assert_eq!(
         written,
         [

@@ -7,9 +7,9 @@
     /// Lets a script drive the app and look at it. Debug builds only: this
     /// file is not compiled into a release.
     ///
-    /// A command is a distributed notification named `app.mindlet.chjave.debug`
+    /// A command is a distributed notification named `app.chjave.debug`
     /// whose object is a line of text. With `CHJAVE_DEBUG_CHANNEL=ada`, the
-    /// app answers to `app.mindlet.chjave.debug.ada` alone: two copies can
+    /// app answers to `app.chjave.debug.ada` alone: two copies can
     /// be driven at once.
     ///
     ///     show | hide | toggle          the search panel
@@ -57,7 +57,7 @@
         /// What this copy of the app listens to. Its test pasteboard too.
         nonisolated static let channel: String = {
             let own = ProcessInfo.processInfo.environment["CHJAVE_DEBUG_CHANNEL"]
-            return "app.mindlet.chjave.debug" + (own.map { "." + $0 } ?? "")
+            return "app.chjave.debug" + (own.map { "." + $0 } ?? "")
         }()
 
         static func start(panel: PanelController, island: IslandController?, manager: ManagerWindowController, services: Services) {

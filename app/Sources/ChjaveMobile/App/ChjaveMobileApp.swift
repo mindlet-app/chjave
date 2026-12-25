@@ -7,7 +7,7 @@ import SwiftUI
 struct ChjaveMobileApp: App {
     /// The identifier of the refresh iOS grants now and then: declared in
     /// Info.plist, under `BGTaskSchedulerPermittedIdentifiers`.
-    nonisolated static let refresh = "app.mindlet.chjave.refresh"
+    nonisolated static let refresh = "app.chjave.refresh"
 
     @State private var vault = PhoneVault()
     @Environment(\.scenePhase) private var scenePhase

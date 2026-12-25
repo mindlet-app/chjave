@@ -12,6 +12,10 @@ import ChjaveKit
 enum ChjaveApp {
     @MainActor
     static func main() {
+        #if !DEBUG
+            // A debug build leaves the settings of the installed app alone.
+            FormerIdentity.moveSettings()
+        #endif
         let delegate = AppDelegate()
         // The application does not keep its delegate alive: this variable
         // does, for as long as `run` runs.

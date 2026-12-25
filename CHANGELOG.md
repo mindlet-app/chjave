@@ -16,6 +16,10 @@ follow [Semantic Versioning](https://semver.org).
 
 ### Changed
 
+- **Chjave has its own domain, chjave.app, and is now `app.chjave` for macOS and iOS**, no
+  longer `app.mindlet.chjave`. The Mac app updates itself as before, and keeps its settings
+  and the browsers set up. macOS asks once before giving it the key of the assistant, and
+  *Open at login* and the notices are to allow again: macOS ties them to the former name.
 - **The Mac app says less.** The sentences under the settings, the fields and the titles are
   gone or shorter. What still needs explaining waits behind an « i », and `ESC` closes it
   without closing the form behind. What warns of a loss stays in plain sight.

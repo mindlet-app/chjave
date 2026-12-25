@@ -2,7 +2,7 @@
 // that need no page and no window. Tested by browser/tests/logic.test.mjs.
 
 /** The name `chjave browser install` gives to the browser. */
-export const HOST = "app.mindlet.chjave";
+export const HOST = "app.chjave";
 
 /** The version of the messages. It goes with `PROTOCOL` in host.rs. */
 export const PROTOCOL = 1;

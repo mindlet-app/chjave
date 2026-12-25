@@ -59,7 +59,7 @@ enum Keychain {
         }
     }
 
-    private static let service = "app.mindlet.chjave"
+    private static let service = "app.chjave"
 
     /// Stores `data` as `item`, replacing what was there.
     static func save(_ data: Data, as item: Item) throws(KeychainError) {

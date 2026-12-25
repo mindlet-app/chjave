@@ -67,9 +67,9 @@ export async function startBrowser(store, { lang = "en-US", scheme = "light", ho
     const hosts = join(profile, "NativeMessagingHosts");
     mkdirSync(hosts, { recursive: true });
     writeFileSync(
-      join(hosts, "app.mindlet.chjave.json"),
+      join(hosts, "app.chjave.json"),
       JSON.stringify({
-        name: "app.mindlet.chjave",
+        name: "app.chjave",
         description: "Chjave",
         path: program,
         type: "stdio",

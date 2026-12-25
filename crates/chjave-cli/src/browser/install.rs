@@ -16,7 +16,7 @@ use clap::ValueEnum;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::{EXTENSIONS, HOST_NAME, is_app_path, origin};
+use super::{EXTENSIONS, FORMER_HOST_NAME, HOST_NAME, is_app_path, origin};
 
 /// The browsers Chjave knows, all built on Chromium.
 #[derive(ValueEnum, Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -73,10 +73,14 @@ impl Browser {
 
     /// Where the file goes.
     pub fn file(self, support: &Path) -> PathBuf {
+        self.file_of(HOST_NAME, support)
+    }
+
+    fn file_of(self, host: &str, support: &Path) -> PathBuf {
         support
             .join(self.folder())
             .join("NativeMessagingHosts")
-            .join(format!("{HOST_NAME}.json"))
+            .join(format!("{host}.json"))
     }
 
     /// Whether the browser was ever opened on this Mac.
@@ -141,26 +145,51 @@ pub fn install(browser: Browser, support: &Path, program: &Path) -> Result<PathB
 /// works: one that names another `chjave` is a choice of the person, and one
 /// open to another extension is not ours.
 pub fn repair(browser: Browser, support: &Path, program: &Path) -> Result<bool> {
+    let is_renamed = rename(browser, support)?;
     let State::Broken {
         program: Some(named),
     } = state(browser, support)
     else {
-        return Ok(false);
+        return Ok(is_renamed);
     };
     let is_stale = named == program || !can_run(&named);
-    if is_app_path(&named) && is_stale && is_ours(&fs::read(browser.file(support))?) {
+    if is_app_path(&named) && is_stale && is_ours(&fs::read(browser.file(support))?, HOST_NAME) {
         install(browser, support, program)?;
         return Ok(true);
     }
-    Ok(false)
+    Ok(is_renamed)
 }
 
-/// Whether Chjave wrote this file, now or in an older version: our name, and
-/// no extension but ours.
-fn is_ours(text: &[u8]) -> bool {
+/// Gives a browser set up under the former name the file of today, for the
+/// same program. The former file goes one start later: a browser left open
+/// still runs the extension it loaded, which asks for that name.
+fn rename(browser: Browser, support: &Path) -> Result<bool> {
+    let former = browser.file_of(FORMER_HOST_NAME, support);
+    let text = match fs::read(&former) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+        text => text?,
+    };
+    if !is_ours(&text, FORMER_HOST_NAME) {
+        return Ok(false);
+    }
+    if browser.file(support).exists() {
+        fs::remove_file(&former)?;
+        return Ok(true);
+    }
+    let written: Value = serde_json::from_slice(&text).unwrap_or_default();
+    let Some(program) = written["path"].as_str() else {
+        return Ok(false);
+    };
+    install(browser, support, Path::new(program))?;
+    Ok(true)
+}
+
+/// Whether Chjave wrote this file for `host`, now or in an older version:
+/// that name, and no extension but ours.
+fn is_ours(text: &[u8], host: &str) -> bool {
     let written: Value = serde_json::from_slice(text).unwrap_or_default();
     let ours: Vec<String> = EXTENSIONS.iter().map(|id| origin(id)).collect();
-    written["name"] == HOST_NAME
+    written["name"] == host
         && written["allowed_origins"].as_array().is_some_and(|list| {
             !list.is_empty()
                 && list.iter().all(|one| {
@@ -170,14 +199,19 @@ fn is_ours(text: &[u8]) -> bool {
         })
 }
 
-/// Takes the file away. False when there was none. The folder stays: it
-/// belongs to the browser, and other programs have theirs there.
+/// Takes the file away, and the one of the former name. False when there was
+/// none. The folder stays: it belongs to the browser, and other programs have
+/// theirs there.
 pub fn uninstall(browser: Browser, support: &Path) -> io::Result<bool> {
-    match fs::remove_file(browser.file(support)) {
-        Ok(()) => Ok(true),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
-        Err(error) => Err(error),
+    let mut is_removed = false;
+    for host in [HOST_NAME, FORMER_HOST_NAME] {
+        match fs::remove_file(browser.file_of(host, support)) {
+            Ok(()) => is_removed = true,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
     }
+    Ok(is_removed)
 }
 
 fn manifest(program: &Path) -> Value {
@@ -251,7 +285,7 @@ mod tests {
         assert_eq!(state(Browser::Chrome, support.path()), State::Off);
 
         let file = install(Browser::Chrome, support.path(), &program).unwrap();
-        assert!(file.ends_with("Google/Chrome/NativeMessagingHosts/app.mindlet.chjave.json"));
+        assert!(file.ends_with("Google/Chrome/NativeMessagingHosts/app.chjave.json"));
         assert_eq!(
             state(Browser::Chrome, support.path()),
             State::On { program }
@@ -355,6 +389,46 @@ mod tests {
             json!(["chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/"]);
         fs::write(Browser::Chrome.file(support.path()), written.to_string()).unwrap();
         assert!(!repair());
+    }
+
+    #[test]
+    fn a_browser_set_up_under_the_former_name_follows() {
+        let support = support();
+        let program = this_program();
+        let former = Browser::Chrome.file_of(FORMER_HOST_NAME, support.path());
+        let write = |origin: &str| {
+            fs::create_dir_all(former.parent().unwrap()).unwrap();
+            let mut written = manifest(&program);
+            written["name"] = json!(FORMER_HOST_NAME);
+            written["allowed_origins"] = json!([origin]);
+            fs::write(&former, written.to_string()).unwrap();
+        };
+        let now = || state(Browser::Chrome, support.path());
+        let repair = || repair(Browser::Chrome, support.path(), &program).unwrap();
+        let on = State::On {
+            program: program.clone(),
+        };
+
+        write(&origin(EXTENSIONS[0]));
+        assert!(repair());
+        assert_eq!(now(), on);
+        assert!(former.exists(), "a browser left open still asks for it");
+        assert!(repair());
+        assert!(!former.exists());
+        assert_eq!(now(), on);
+        assert!(!repair(), "nothing is left to do");
+
+        // Taken away under both names.
+        write(&origin(EXTENSIONS[0]));
+        assert!(uninstall(Browser::Chrome, support.path()).unwrap());
+        assert!(!former.exists());
+        assert_eq!(now(), State::Off);
+
+        // Open to another extension: not ours.
+        write("chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/");
+        assert!(!repair());
+        assert_eq!(now(), State::Off);
+        assert!(former.exists());
     }
 
     #[test]

@@ -7,7 +7,7 @@
 	<!-- The store, and in the keychain the key and its passphrase. -->
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.app.mindlet.chjave</string>
+		<string>group.app.chjave</string>
 	</array>
 </dict>
 </plist>

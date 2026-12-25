@@ -6,7 +6,7 @@ import Foundation
 /// A build signed without the group still works: it keeps everything to
 /// itself, as before, and AutoFill then has nothing to fill.
 enum AppGroup {
-    static let id = "group.app.mindlet.chjave"
+    static let id = "group.app.chjave"
 
     static let container: URL? = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id)
 

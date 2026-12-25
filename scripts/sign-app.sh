@@ -37,6 +37,6 @@ if [ -d "$SPARKLE" ]; then
 fi
 # The command the terminal and the browsers start. A program of its own, so it
 # needs a signature of its own: Apple checks it like the app.
-codesign "$@" --identifier app.mindlet.chjave.command "$APP/Contents/Helpers/chjave"
+codesign "$@" --identifier app.chjave.command "$APP/Contents/Helpers/chjave"
 codesign "$@" "$APP"
 codesign --verify --strict --deep "$APP"

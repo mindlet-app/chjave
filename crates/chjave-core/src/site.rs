@@ -470,7 +470,7 @@ mod tests {
             "https://evil.example\\@github.com",
             "github.com/login",
             "me@github.com",
-            "app.mindlet.chjave://open",
+            "app.chjave://open",
             "file:///etc/hosts",
         ] {
             assert_eq!(asking(text), Err(Refused::Malformed), "{text}");

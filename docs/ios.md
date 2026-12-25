@@ -56,12 +56,12 @@ Shipped by others on 26.2: RoboForm (save and generate in Safari and apps), 1Pas
 
 ### What the app and the extension share
 
-`ChjaveAutoFill` (`app.mindlet.chjave.autofill`) opens the same store as the app. It never
+`ChjaveAutoFill` (`app.chjave.autofill`) opens the same store as the app. It never
 syncs, and keeps nothing: the keys are forgotten as soon as it answered.
 
 | What | Where |
 | --- | --- |
-| The store, the usage notes | App Group `group.app.mindlet.chjave`, `Library/Application Support/Chjave` |
+| The store, the usage notes | App Group `group.app.chjave`, `Library/Application Support/Chjave` |
 | The private key, its passphrase behind Face ID | Keychain, same group used as access group |
 | Whether Face ID is on | `UserDefaults` of the group |
 | SSH keys, tokens, the public keys checked | Keychain of the app alone |
@@ -80,12 +80,12 @@ team `H852PCKRZ7` that may edit identifiers (Account Holder or Admin), on
 https://developer.apple.com/account/resources/identifiers:
 
 1. **Identifiers › + › App Groups**: description `Chjave`, identifier
-   `group.app.mindlet.chjave`.
-2. **Identifiers › App IDs › `app.mindlet.chjave`** (create it if it is not there, explicit,
-   not a wildcard): turn on **App Groups**, *Configure*, choose `group.app.mindlet.chjave`;
+   `group.app.chjave`.
+2. **Identifiers › App IDs › `app.chjave`** (create it if it is not there, explicit,
+   not a wildcard): turn on **App Groups**, *Configure*, choose `group.app.chjave`;
    turn on **AutoFill Credential Provider**; save.
 3. **Identifiers › + › App IDs › App**: description `Chjave AutoFill`, explicit bundle ID
-   `app.mindlet.chjave.autofill`; the same two capabilities, the same group.
+   `app.chjave.autofill`; the same two capabilities, the same group.
 4. Changing capabilities makes the existing profiles invalid. With automatic signing, Xcode
    makes new ones: *Settings › Accounts*, sign in, then build the scheme `ChjaveMobile`
    on the iPhone. Xcode can also do steps 1 to 3 itself, from *Signing & Capabilities* of

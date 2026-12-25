@@ -25,7 +25,7 @@ if [ ! -e "$HELPER" ] || [ "$PROGRAM" -nt "$HELPER" ]; then
     # Removed first: see the end of scripts/build-core.sh.
     rm -f "$HELPER"
     cp "$PROGRAM" "$HELPER"
-    codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" --identifier app.mindlet.chjave.command "$HELPER"
+    codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" --identifier app.chjave.command "$HELPER"
 fi
 
 mkdir -p "$CONTENTS/Resources/browser-extension"

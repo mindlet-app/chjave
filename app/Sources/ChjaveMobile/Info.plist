@@ -12,7 +12,7 @@
 	     decrypted. See ChjaveMobileApp.refresh. -->
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
-		<string>app.mindlet.chjave.refresh</string>
+		<string>app.chjave.refresh</string>
 	</array>
 	<key>UIBackgroundModes</key>
 	<array>

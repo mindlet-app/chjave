@@ -98,7 +98,7 @@ test("chjave is asked with the version, and any strange answer is a failure", as
   const good = { v: 1, ok: true, host: "github.com", entries: [] };
   assert.deepEqual(await answers(good), good);
   assert.deepEqual(asked[0], [
-    "app.mindlet.chjave",
+    "app.chjave",
     { v: 1, do: "match", origin: "https://github.com" },
   ]);
   const no = { v: 1, ok: false, error: "locked" };

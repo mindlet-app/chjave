@@ -19,7 +19,10 @@ pub mod host;
 pub mod install;
 
 /// The name the extension calls, and the name of the file browsers look for.
-pub const HOST_NAME: &str = "app.mindlet.chjave";
+pub const HOST_NAME: &str = "app.chjave";
+
+/// That name until version 0.6, before Chjave had a domain of its own.
+const FORMER_HOST_NAME: &str = "app.mindlet.chjave";
 
 /// The extensions allowed to ask. The first one comes from the `key` of
 /// `browser/extension/manifest.json`: a browser derives the same id from it

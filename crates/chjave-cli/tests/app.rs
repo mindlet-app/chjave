@@ -107,7 +107,7 @@ fn copy_folder(from: &Path, to: &Path) {
 
 const CHROME: &str = "home/Library/Application Support/Google/Chrome";
 const CHROME_FILE: &str =
-    "home/Library/Application Support/Google/Chrome/NativeMessagingHosts/app.mindlet.chjave.json";
+    "home/Library/Application Support/Google/Chrome/NativeMessagingHosts/app.chjave.json";
 
 #[test]
 fn nothing_is_written_until_asked_and_nothing_stays_after() {
