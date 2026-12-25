@@ -18,9 +18,5 @@
 	<array>
 		<string>fetch</string>
 	</array>
-	<!-- The app encrypts with OpenPGP, a standard algorithm: declared at the
-	     first TestFlight, with the French declaration. -->
-	<key>ITSAppUsesNonExemptEncryption</key>
-	<true/>
 </dict>
 </plist>

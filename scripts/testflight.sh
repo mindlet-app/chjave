@@ -15,6 +15,10 @@
 #
 # Before each upload, CURRENT_PROJECT_VERSION goes up by one in app/project.yml, for
 # ChjaveMobile and ChjaveAutoFill: App Store Connect takes a number only once.
+#
+# Encryption. Info.plist says nothing of it, so App Store Connect asks for each build:
+# standard algorithms, beside those of iOS. ITSAppUsesNonExemptEncryption, without the
+# code Apple gives once it has approved a document, makes it refuse the build.
 set -eu
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
