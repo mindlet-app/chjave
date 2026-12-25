@@ -59,7 +59,7 @@ NUMBER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Contents/Inf
 # key, Sparkle would refuse every one, and the app would never update again.
 KEY="$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$APP/Contents/Info.plist" 2>/dev/null || true)"
 if [ -z "$KEY" ] && [ "$IDENTITY" != "-" ]; then
-    echo "No update key: set CHJAVE_UPDATE_KEY in app/project.yml (see Releasing in README.md)." >&2
+    echo "No update key: set CHJAVE_UPDATE_KEY in app/project.yml (see Releasing in CONTRIBUTING.md)." >&2
     exit 2
 fi
 
