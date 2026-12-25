@@ -15,11 +15,7 @@ struct DeleteSheet: View {
         let hasHistory = model.vault.syncStatus?.isRepository == true
         let isSent = model.vault.syncStatus?.upstream != nil
         SheetFrame(kicker: .deleteKicker, title: Text(.deleteTitle(path: entry.path)), width: 600) {
-            Text(isSent ? .deleteLeadGit : .deleteLeadLocal)
-                .font(Theme.sans(14))
-                .foregroundStyle(Color.ink)
-                .lineSpacing(4)
-                .fixedSize(horizontal: false, vertical: true)
+            if isSent { DeletedForEveryone() }
             if model.files.entry == entry.path, !model.files.files.isEmpty {
                 Text(.filesDeletedWith(count: model.files.files.count))
                     .font(Theme.sans(14, weight: .medium))
@@ -38,7 +34,7 @@ struct DeleteSheet: View {
             .background(Color.surface)
             .border(Color.hairline, width: 1)
         } info: {
-            Text(.deleteReminder).font(Theme.sans(12)).foregroundStyle(Color.secondaryInk)
+            EmptyView()
         } buttons: {
             ActionButton(title: .editCancel, kind: .secondary, key: "ESC") { model.closeSheet() }
             ActionButton(title: .deleteConfirm, kind: .danger, key: "⌘⌫", icon: .Icons.trash) { model.confirmDelete() }
@@ -51,6 +47,17 @@ struct DeleteSheet: View {
             return .deleteKeptDetail
         }
         return .deleteKeptDetailSite(site: site)
+    }
+}
+
+/// What is deleted here is deleted for the others too. Said when the store
+/// has a remote.
+struct DeletedForEveryone: View {
+    var body: some View {
+        Text(.deleteLeadGit)
+            .font(Theme.sans(14))
+            .foregroundStyle(Color.ink)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

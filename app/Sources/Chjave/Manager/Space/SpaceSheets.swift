@@ -42,13 +42,12 @@ struct AddSpaceSheet: View {
 
     @ViewBuilder
     private var share: some View {
-        words(.spaceShareDetail)
         VStack(alignment: .leading, spacing: 8) {
             Field(
                 .spaceShareFolder, text: $add.folder, prompt: "societe", mono: true, error: problem,
                 help: add.trimmedFolder.isEmpty || problem != nil
                     ? nil : add.entryCount == 0 ? .spaceShareNewFolder : .spaceShareCount(count: add.entryCount),
-                id: .folder, focus: $focus)
+                info: .spaceShareDetail, id: .folder, focus: $focus)
             let completions = add.completions
             if !completions.isEmpty {
                 HStack(spacing: 6) {
@@ -93,7 +92,7 @@ struct AddSpaceSheet: View {
                     .frame(width: 200)
                     Field(
                         .spaceRepository, text: Binding { add.repository } set: { add.nameRepository($0) }, mono: true,
-                        help: .spaceRepositoryHelp, id: .repository, focus: $focus)
+                        id: .repository, focus: $focus)
                 }
                 Field(
                     .spaceInviteLogin, text: $add.login, prompt: "camille", mono: true, help: .spaceInviteLoginHelp,
@@ -108,7 +107,6 @@ struct AddSpaceSheet: View {
 
     @ViewBuilder
     private var join: some View {
-        words(.spaceJoinDetail)
         if add.gitHub == nil {
             words(.spaceGithubAsking)
         } else if !add.invitations.isEmpty {
@@ -126,16 +124,15 @@ struct AddSpaceSheet: View {
                 }
             }
         }
-        if add.gitHub != nil, add.invitation == nil { address(help: .spaceAddressHelpJoin) }
+        if add.gitHub != nil, add.invitation == nil { address(help: nil) }
         Field(
             .spaceJoinName, text: Binding { add.name } set: { add.nameFolder($0) }, mono: true, error: problem,
-            help: .spaceJoinNameHelp, id: .name, focus: $focus)
-        Banner(.spaceJoinThen)
+            id: .name, focus: $focus)
     }
 
     // MARK: Both
 
-    private func address(help: LocalizedStringResource) -> some View {
+    private func address(help: LocalizedStringResource?) -> some View {
         Field(
             .spaceAddress, text: $add.address, prompt: "git@gitlab.com:societe/pass.git", mono: true, help: help,
             id: .address, focus: $focus)

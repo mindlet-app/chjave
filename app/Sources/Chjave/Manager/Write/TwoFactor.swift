@@ -82,7 +82,7 @@ struct TwoFactorField<ID: Hashable>: View {
         VStack(alignment: .leading, spacing: 8) {
             Field(
                 label: label, text: $text, prompt: String(localized: .otpPrompt), mono: true, error: error,
-                help: address == nil && error == nil ? .editOtpHelp : nil, id: id, focus: focus
+                info: .editOtpHelp, id: id, focus: focus
             ) {
                 if text.isEmpty {
                     Button(action: paste) {

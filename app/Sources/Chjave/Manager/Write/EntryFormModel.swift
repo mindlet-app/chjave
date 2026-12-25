@@ -15,20 +15,13 @@ final class EntryFormModel: EntryForm {
     /// place of the line that sums up the current setup.
     var isEditingOtp: Bool
 
-    /// How many versions the entry has today.
-    let versionCount: Int
-    /// True when saving also sends the change to a remote.
-    let isSent: Bool
-
     private let savedPassword: String
 
-    init(entry: Entry, secret: SecretData, versionCount: Int, isSent: Bool) {
+    init(entry: Entry, secret: SecretData) {
         self.entry = entry
         isDevSecret = secret.isDevSecret || entry.isDevSecret
         isEditingOtp = secret.otpUri?.nonBlank == nil
         savedPassword = secret.password
-        self.versionCount = versionCount
-        self.isSent = isSent
         super.init(path: entry.path, draft: SecretDraft(secret))
     }
 

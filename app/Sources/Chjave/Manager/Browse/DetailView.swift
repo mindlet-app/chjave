@@ -65,7 +65,7 @@ struct DetailView: View {
         } else if model.section == .dev {
             Message(label: .sidebarDev, title: .listNoDevTitle, detail: .listNoDevDetail)
         } else if model.section == .recents {
-            Message(label: .menuRecents, title: .listNoRecentsTitle, detail: .listNoRecentsDetail)
+            Message(label: .menuRecents, title: .listNoRecentsTitle)
         } else if case .found = model.section {
             Message(label: .healthKicker, title: .healthFoundEmptyTitle, detail: .healthFoundEmptyDetail)
         } else {

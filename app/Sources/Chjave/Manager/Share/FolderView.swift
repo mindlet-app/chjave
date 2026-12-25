@@ -3,7 +3,7 @@ import ChjaveKit
 import SwiftUI
 
 /// A folder shown for itself: what it holds, then who can decrypt its
-/// entries, and what that means with `pass`, limits included.
+/// entries.
 struct FolderView: View {
     let model: ManagerModel
     let folder: FolderModel
@@ -47,10 +47,12 @@ struct FolderView: View {
                     }
                     FolderOverviewView(model: model, folder: folder)
                     if let sharing = folder.sharing {
-                        HStack {
+                        HStack(spacing: 6) {
                             SystemLabel(
                                 verbatim: String(localized: .shareCanDecrypt(count: folder.entryCount)) + " · "
                                     + String(localized: .sharePeople(count: sharing.people.count)), color: .ink)
+                            // The limit of `pass`: the names are not encrypted.
+                            InfoButton(.shareNamesDetail)
                             Spacer(minLength: 0)
                         }
                         .padding(.bottom, 7)
@@ -73,7 +75,6 @@ struct FolderView: View {
                         if folder.isSpace {
                             SpaceStateView(model: model, folder: folder)
                         }
-                        meaning(sharing)
                     }
                 }
                 .padding(.leading, 28)
@@ -108,46 +109,6 @@ struct FolderView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.top, 14)
-    }
-
-    /// Three sentences on what "shared" really means with `pass`.
-    private func meaning(_ sharing: FolderSharing) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SystemLabel(.shareMeaning)
-                .padding(.top, 28)
-                .padding(.bottom, 8)
-            VStack(alignment: .leading, spacing: 18) {
-                point(
-                    .Icons.lock, title: Text(.shareMeaningKeysTitle(count: sharing.people.count)),
-                    detail: Text(.shareMeaningKeysDetail(count: folder.entryCount, file: listFile(sharing))))
-                point(.Icons.eye, title: Text(.shareMeaningNamesTitle), detail: Text(.shareMeaningNamesDetail))
-                // A space says who reaches its repository just above.
-                if !folder.isSpace {
-                    point(.Icons.branch, title: Text(.shareMeaningAccessTitle), detail: Text(.shareMeaningAccessDetail))
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 18)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.surface)
-            .border(Color.hairline, width: 1)
-        }
-    }
-
-    /// The `.gpg-id` that decides, as a path in the store.
-    private func listFile(_ sharing: FolderSharing) -> String {
-        (sharing.decidedBy.isEmpty ? "" : sharing.decidedBy + "/") + ".gpg-id"
-    }
-
-    private func point(_ icon: ImageResource, title: Text, detail: Text) -> some View {
-        HStack(alignment: .top, spacing: 14) {
-            Icon(icon, size: 16).foregroundStyle(Color.ink).padding(.top, 1)
-            VStack(alignment: .leading, spacing: 3) {
-                title.font(Theme.sans(14.5, weight: .semibold)).foregroundStyle(Color.ink)
-                detail.font(Theme.sans(13.5)).foregroundStyle(Color.secondaryInk)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
     }
 }
 

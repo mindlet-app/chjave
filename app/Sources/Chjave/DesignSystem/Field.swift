@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A text field of the kit: its label above, a bordered box, and under it
-/// an error or a word of help.
+/// an error or a short fact. What explains the field goes behind its "i".
 ///
 /// At rest the box sits on the surface colour with a hairline. With the
 /// keyboard in it, it takes the paper colour and a 2 point ink border: you
@@ -19,6 +19,7 @@ struct Field<ID: Hashable, Trailing: View>: View {
     var isSecret = false
     var error: LocalizedStringResource?
     var help: LocalizedStringResource?
+    var info: LocalizedStringResource?
     /// For a sentence: the field grows from the first number of lines to
     /// the second as the text wraps. Nil keeps it to one line that scrolls.
     var lines: ClosedRange<Int>?
@@ -30,7 +31,10 @@ struct Field<ID: Hashable, Trailing: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            SystemLabel(label)
+            HStack(spacing: 6) {
+                SystemLabel(label)
+                if let info { InfoButton(info) }
+            }
             HStack(spacing: 8) {
                 input
                     .textFieldStyle(.plain)
@@ -83,11 +87,12 @@ extension Field where Trailing == EmptyView {
     init(
         _ label: LocalizedStringResource, text: Binding<String>, prompt: String = "", mono: Bool = false,
         error: LocalizedStringResource? = nil, help: LocalizedStringResource? = nil,
-        selection: Binding<TextSelection?>? = nil, id: ID, focus: FocusState<ID?>.Binding
+        info: LocalizedStringResource? = nil, selection: Binding<TextSelection?>? = nil, id: ID,
+        focus: FocusState<ID?>.Binding
     ) {
         self.init(
-            label: label, text: text, prompt: prompt, mono: mono, error: error, help: help, selection: selection,
-            id: id, focus: focus, trailing: { EmptyView() })
+            label: label, text: text, prompt: prompt, mono: mono, error: error, help: help, info: info,
+            selection: selection, id: id, focus: focus, trailing: { EmptyView() })
     }
 }
 

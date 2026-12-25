@@ -58,9 +58,8 @@ struct HealthView: View {
         return count == 0 ? String(localized: .healthAllFine) : String(localized: .healthPointsTitle(count: count))
     }
 
-    private var detail: LocalizedStringResource {
-        if health.isAnalyzing { return .healthAnalyzingDetail }
-        guard let at = health.analyzedAt else { return .healthNotAnalyzedDetail }
+    private var detail: LocalizedStringResource? {
+        guard !health.isAnalyzing, let at = health.analyzedAt else { return nil }
         return .healthAnalyzedDetail(when: Formats.moment(at))
     }
 

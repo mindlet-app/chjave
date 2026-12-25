@@ -127,11 +127,13 @@ extension SettingsWindowModel.Section {
 
 // MARK: - One line
 
-/// A setting: its name and one sentence on the left, its control on the
-/// right, a hairline under it.
+/// A setting: its name on the left, its control on the right, a hairline
+/// under it. The line under the name says a state, never what the name says
+/// already.
 struct SettingRow<Control: View>: View {
     let title: LocalizedStringResource
     var detail: Text?
+    var info: LocalizedStringResource?
     var isLast = false
     @ViewBuilder var control: () -> Control
 
@@ -139,9 +141,12 @@ struct SettingRow<Control: View>: View {
         VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 24) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(Theme.sans(14, weight: .medium))
-                        .foregroundStyle(Color.ink)
+                    HStack(spacing: 8) {
+                        Text(title)
+                            .font(Theme.sans(14, weight: .medium))
+                            .foregroundStyle(Color.ink)
+                        if let info { InfoButton(info) }
+                    }
                     if let detail {
                         detail
                             .font(Theme.sans(12.5))
@@ -161,8 +166,8 @@ struct SettingRow<Control: View>: View {
 
 extension SettingRow where Control == EmptyView {
     /// A line that only says something.
-    init(title: LocalizedStringResource, detail: Text?, isLast: Bool = false) {
-        self.init(title: title, detail: detail, isLast: isLast) { EmptyView() }
+    init(title: LocalizedStringResource, detail: Text? = nil, info: LocalizedStringResource? = nil, isLast: Bool = false) {
+        self.init(title: title, detail: detail, info: info, isLast: isLast) { EmptyView() }
     }
 }
 
@@ -211,7 +216,10 @@ private struct GeneralSection: View {
 
     var body: some View {
         @Bindable var settings = settings
-        SettingRow(title: .settingsLoginTitle, detail: Text(loginDetail)) {
+        SettingRow(
+            title: .settingsLoginTitle,
+            detail: loginItem.state == .needsApproval ? Text(.settingsLoginNeedsApproval) : nil
+        ) {
             HStack(spacing: 12) {
                 if loginItem.state == .needsApproval {
                     ActionButton(title: .settingsLoginApprove, kind: .secondary, size: .small) {
@@ -226,16 +234,16 @@ private struct GeneralSection: View {
         if let failure = loginItem.failure {
             Banner(failure).padding(.vertical, 10)
         }
-        NoticeRow(model: model, topic: .changes, title: .settingsNoticeChangesTitle, detail: .settingsNoticeChangesDetail)
-        NoticeRow(model: model, topic: .expiry, title: .settingsNoticeExpiryTitle, detail: .settingsNoticeExpiryDetail)
-        SettingRow(title: .settingsAppearanceTitle, detail: Text(.settingsAppearanceDetail)) {
+        NoticeRow(model: model, topic: .changes, title: .settingsNoticeChangesTitle, info: .settingsNoticeChangesDetail)
+        NoticeRow(model: model, topic: .expiry, title: .settingsNoticeExpiryTitle)
+        SettingRow(title: .settingsAppearanceTitle) {
             Segmented(
                 options: [(.system, .settingsAppearanceSystem), (.light, .settingsAppearanceLight), (.dark, .settingsAppearanceDark)],
                 selection: $settings.appearance
             )
             .fixedSize()
         }
-        SettingRow(title: .settingsAccentTitle, detail: Text(.settingsAccentDetail)) {
+        SettingRow(title: .settingsAccentTitle) {
             AccentPicker(selection: $settings.accent)
         }
         SettingRow(title: .settingsShortcutTitle, detail: shortcutDetail, isLast: true) {
@@ -243,16 +251,9 @@ private struct GeneralSection: View {
         }
     }
 
-    private var loginDetail: LocalizedStringResource {
-        switch loginItem.state {
-        case .needsApproval: .settingsLoginNeedsApproval
-        case .on, .off: .settingsLoginDetail
-        }
-    }
-
-    /// What the shortcut does, or why it does nothing: the refusal of the
-    /// last try first, since it is the freshest news.
-    private var shortcutDetail: Text {
+    /// Why the shortcut does nothing: the refusal of the last try first,
+    /// since it is the freshest news.
+    private var shortcutDetail: Text? {
         if let refusal = model.refusal {
             let sentence: LocalizedStringResource =
                 switch refusal {
@@ -264,7 +265,7 @@ private struct GeneralSection: View {
         }
         if model.isRecording { return Text(.settingsShortcutRecording) }
         if !hotKey.isFree { return Text(.settingsShortcutNotFree(shortcut: hotKey.current.label)).foregroundStyle(Color.danger) }
-        return Text(.settingsShortcutDetail)
+        return nil
     }
 }
 
@@ -274,12 +275,12 @@ private struct NoticeRow: View {
     let model: SettingsWindowModel
     let topic: Topic
     let title: LocalizedStringResource
-    let detail: LocalizedStringResource
+    var info: LocalizedStringResource?
 
     private var notices: Notices { model.services.notices }
 
     var body: some View {
-        SettingRow(title: title, detail: Text(notices.isBlocked ? .settingsNoticeBlocked : detail)) {
+        SettingRow(title: title, detail: notices.isBlocked ? Text(.settingsNoticeBlocked) : nil, info: info) {
             HStack(spacing: 12) {
                 if notices.isBlocked {
                     ActionButton(title: .settingsLoginApprove, kind: .secondary, size: .small) {
@@ -340,20 +341,18 @@ private struct SecuritySection: View {
 
     var body: some View {
         @Bindable var settings = settings
-        SettingRow(title: .settingsIdleTitle, detail: Text(.settingsIdleDetail)) {
+        SettingRow(title: .settingsIdleTitle) {
             Segmented(options: choices(SettingsModel.idleLimits), selection: $settings.idleLimit).fixedSize()
         }
-        SettingRow(title: .settingsSleepTitle, detail: Text(.settingsSleepDetail)) {
+        SettingRow(title: .settingsSleepTitle) {
             Switch(isOn: $settings.locksOnSleep, label: .settingsSleepTitle)
         }
-        SettingRow(title: .settingsClipboardTitle, detail: Text(.settingsClipboardDetail)) {
+        SettingRow(title: .settingsClipboardTitle) {
             Segmented(options: choices(SettingsModel.clipboardLifetimes), selection: $settings.clipboardLifetime).fixedSize()
         }
-        SettingRow(title: .settingsRevealTitle, detail: Text(.settingsRevealDetail)) {
+        SettingRow(title: .settingsRevealTitle, isLast: true) {
             Segmented(options: choices(SettingsModel.revealLifetimes), selection: $settings.revealLifetime).fixedSize()
         }
-        // Said here because one looks for it here: the passphrase is not Chjave's to keep.
-        SettingRow(title: .settingsPassphraseTitle, detail: Text(.settingsPassphraseDetail), isLast: true)
     }
 }
 
@@ -367,13 +366,13 @@ private struct SyncSection: View {
 
     var body: some View {
         if let status, status.isRepository, let remote = status.remoteUrl {
-            SettingRow(title: .settingsSyncRemote, detail: Text(.settingsSyncRemoteDetail)) {
+            SettingRow(title: .settingsSyncRemote) {
                 Value(text: Formats.remote(remote)).frame(maxWidth: 320, alignment: .trailing)
             }
-            SettingRow(title: .settingsSyncBranch, detail: nil) {
+            SettingRow(title: .settingsSyncBranch) {
                 Value(text: status.branch ?? String(localized: .syncViewNone))
             }
-            SettingRow(title: .settingsSyncLast, detail: Text(.settingsSyncLastDetail), isLast: true) {
+            SettingRow(title: .settingsSyncLast, isLast: true) {
                 HStack(spacing: 12) {
                     Value(text: lastExchange, quiet: true)
                     ActionButton(title: .menuSync, kind: .secondary, size: .small, key: "⌘S") { model.synchronize() }
@@ -408,9 +407,9 @@ private struct KeysSection: View {
                 Value(text: key.name)
             }
         } else {
-            SettingRow(title: .settingsKeyInUse, detail: Text(.settingsKeyNone)) { EmptyView() }
+            SettingRow(title: .settingsKeyInUse, detail: Text(.settingsKeyNone))
         }
-        SettingRow(title: .settingsReaders, detail: Text(.settingsReadersDetail(count: model.readers.count))) {
+        SettingRow(title: .settingsReaders) {
             VStack(alignment: .trailing, spacing: 4) {
                 ForEach(model.readers, id: \.fingerprint) { reader in
                     HStack(spacing: 8) {
@@ -423,7 +422,7 @@ private struct KeysSection: View {
                 }
             }
         }
-        SettingRow(title: .settingsPublicKeyTitle, detail: Text(.settingsPublicKeyDetail)) {
+        SettingRow(title: .settingsPublicKeyTitle, info: .settingsPublicKeyDetail) {
             ActionButton(title: .settingsPublicKeySave, kind: .secondary, size: .small, icon: .Icons.exportFile) {
                 model.savePublicKey()
             }
@@ -448,7 +447,7 @@ private struct KeysSection: View {
 // MARK: - Assistant
 
 /// The assistant that files a new entry from a sentence: who runs it, its
-/// key, and what may leave the Mac. Each line says what it sends.
+/// key, and what may leave the Mac.
 private struct AssistantSection: View {
     let assistant: AssistantModel
 
@@ -462,14 +461,14 @@ private struct AssistantSection: View {
 
     var body: some View {
         @Bindable var assistant = assistant
-        SettingRow(title: .settingsAssistantProviderTitle, detail: Text(.settingsAssistantProviderDetail)) {
+        SettingRow(title: .settingsAssistantProviderTitle) {
             Segmented(
                 options: assistant.providers.map { ($0.id, .verbatim($0.name)) },
                 selection: Binding(get: { assistant.provider.id }, set: { assistant.choose(provider: $0) })
             )
             .fixedSize()
         }
-        SettingRow(title: .settingsAssistantModelTitle, detail: Text(.settingsAssistantModelDetail)) {
+        SettingRow(title: .settingsAssistantModelTitle) {
             Segmented(
                 options: assistant.provider.models.map { ($0.id, .verbatim($0.name)) },
                 selection: Binding(get: { assistant.model.id }, set: { assistant.choose(model: $0) })
@@ -505,7 +504,12 @@ private struct AssistantSection: View {
         if let failure {
             Banner(failure).padding(.vertical, 10)
         }
-        SettingRow(title: .settingsAssistantSharingTitle(provider: provider), detail: Text(sharingDetail)) {
+        SettingRow(
+            title: .settingsAssistantSharingTitle(provider: provider),
+            // Every name is a choice to make with this in sight.
+            detail: assistant.sharing == .names ? Text(.settingsAssistantSharingNamesDetail) : nil,
+            info: .settingsAssistantNeverDetail, isLast: true
+        ) {
             Segmented(
                 options: [
                     (.sentence, .settingsAssistantSharingSentence), (.folders, .settingsAssistantSharingFolders),
@@ -515,20 +519,11 @@ private struct AssistantSection: View {
             )
             .fixedSize()
         }
-        SettingRow(title: .settingsAssistantNeverTitle, detail: Text(.settingsAssistantNeverDetail), isLast: true)
     }
 
     private var keyDetail: LocalizedStringResource {
         assistant.hasKey
-            ? .settingsAssistantKeySaved(provider: provider) : .settingsAssistantKeyMissing(provider: provider)
-    }
-
-    private var sharingDetail: LocalizedStringResource {
-        switch assistant.sharing {
-        case .sentence: .settingsAssistantSharingSentenceDetail
-        case .folders: .settingsAssistantSharingFoldersDetail
-        case .names: .settingsAssistantSharingNamesDetail
-        }
+            ? .settingsAssistantKeySaved : .settingsAssistantKeyMissing(provider: provider)
     }
 
     private func save() {
@@ -565,11 +560,11 @@ private struct UpdateRows: View {
                     .disabled(!updates.canCheck && updates.state == .idle)
             }
         }
-        SettingRow(title: .settingsUpdatesAuto, detail: Text(.settingsUpdatesAutoDetail)) {
+        SettingRow(title: .settingsUpdatesAuto) {
             Switch(isOn: $updates.checksAutomatically, label: .settingsUpdatesAuto)
                 .disabled(!updates.isWorking)
         }
-        SettingRow(title: .settingsUpdatesInstallAuto, detail: Text(.settingsUpdatesInstallAutoDetail)) {
+        SettingRow(title: .settingsUpdatesInstallAuto) {
             Switch(isOn: $updates.installsAutomatically, label: .settingsUpdatesInstallAuto)
                 .disabled(!updates.isWorking || !updates.checksAutomatically)
         }
@@ -620,7 +615,7 @@ private struct AboutSection: View {
         SettingRow(title: .settingsAboutPublisher, detail: Text(.settingsAboutCopyright)) {
             Value(text: "SAS Mindlet")
         }
-        SettingRow(title: .settingsAboutSource, detail: nil) {
+        SettingRow(title: .settingsAboutSource) {
             HStack(spacing: 12) {
                 Value(text: (SettingsWindowModel.sourceAddress.host() ?? "") + SettingsWindowModel.sourceAddress.path())
                 ActionButton(title: .settingsAboutOpen, kind: .secondary, size: .small, key: "⌘O", icon: .Icons.ext) {
@@ -633,8 +628,7 @@ private struct AboutSection: View {
         SettingRow(title: .settingsAboutCodeLicence, detail: Text(.settingsAboutCodeLicenceDetail)) {
             ActionButton(title: .settingsAboutLicence, kind: .ghost, size: .small) { model.openCodeLicence() }
         }
-        SettingRow(title: .settingsAboutFormat, detail: Text(.settingsAboutFormatDetail))
-        SettingRow(title: .settingsAboutTools, detail: nil) {
+        SettingRow(title: .settingsAboutTools) {
             Value(text: tools, quiet: true)
         }
         SettingRow(title: .settingsAboutFonts, detail: Text(.settingsAboutFontsDetail)) {

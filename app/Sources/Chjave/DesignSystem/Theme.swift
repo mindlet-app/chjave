@@ -172,11 +172,11 @@ struct SyncIndicator: View {
 struct Message: View {
     let label: LocalizedStringResource
     let title: LocalizedStringResource
-    let detail: LocalizedStringResource
+    let detail: LocalizedStringResource?
     var technical: String?
     var isError = false
 
-    init(label: LocalizedStringResource, title: LocalizedStringResource, detail: LocalizedStringResource) {
+    init(label: LocalizedStringResource, title: LocalizedStringResource, detail: LocalizedStringResource? = nil) {
         self.label = label
         self.title = title
         self.detail = detail
@@ -199,11 +199,13 @@ struct Message: View {
             Text(title)
                 .font(Theme.sans(20, weight: .medium))
                 .foregroundStyle(Color.ink)
-            Text(detail)
-                .font(Theme.sans(14))
-                .foregroundStyle(Color.secondaryInk)
-                .lineSpacing(4)
-                .frame(maxWidth: 520, alignment: .leading)
+            if let detail {
+                Text(detail)
+                    .font(Theme.sans(14))
+                    .foregroundStyle(Color.secondaryInk)
+                    .lineSpacing(4)
+                    .frame(maxWidth: 520, alignment: .leading)
+            }
             if let technical, !technical.isEmpty {
                 Text(verbatim: technical)
                     .font(Theme.mono(11, weight: .regular))

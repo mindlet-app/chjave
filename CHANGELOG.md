@@ -6,6 +6,12 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Changed
+
+- **The Mac app says less.** The sentences under the settings, the fields and the titles are
+  gone or shorter. What still needs explaining waits behind an « i », and `ESC` closes it
+  without closing the form behind. What warns of a loss stays in plain sight.
+
 ## [0.6.0] - 2026-12-25
 
 A version to make what exists quicker and safer: no new screen, but the menu, the quick

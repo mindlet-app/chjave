@@ -422,13 +422,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%(name)@ and you each changed this entry on your own side. An encrypted file does not merge by itself: say, field by field, what is true on the site. What you set aside stays in the history."
+            "value": "%(name)@ and you each changed this entry. Choose, field by field, the right value: the other stays in the history."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%(name)@ et toi avez modifié cette entrée chacun de votre côté. Un fichier chiffré ne se fusionne pas tout seul : dis, champ par champ, ce qui est vrai sur le site. Ce que tu écartes reste dans l’historique."
+            "value": "%(name)@ et toi avez modifié cette entrée chacun de votre côté. Choisis, champ par champ, la bonne valeur : l’autre reste dans l’historique."
           }
         }
       }
@@ -439,13 +439,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This Mac and another one each changed this entry on their own side. An encrypted file does not merge by itself: say, field by field, what is true on the site. What you set aside stays in the history."
+            "value": "This Mac and another one each changed this entry. Choose, field by field, the right value: the other stays in the history."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce Mac et un autre ont modifié cette entrée chacun de leur côté. Un fichier chiffré ne se fusionne pas tout seul : dis, champ par champ, ce qui est vrai sur le site. Ce que tu écartes reste dans l’historique."
+            "value": "Ce Mac et un autre ont modifié cette entrée. Choisis, champ par champ, la bonne valeur : l’autre reste dans l’historique."
           }
         }
       }
@@ -694,13 +694,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The encrypted file stays in the Git history, for everyone who has the repository. If this password must not be used any more, change it or close the account."
+            "value": "The encrypted file stays in the Git history. If this password must not be used any more, change it."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le fichier chiffré reste dans l’historique Git, chez tous ceux qui ont le dépôt. Si ce mot de passe ne doit plus servir, change-le ou ferme le compte."
+            "value": "Le fichier chiffré reste dans l’historique Git. Si ce mot de passe ne doit plus servir, change-le."
           }
         }
       }
@@ -711,13 +711,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The encrypted file stays in the Git history, for everyone who has the repository. If this password must not be used any more, change it or close the account on %(site)@."
+            "value": "The encrypted file stays in the Git history. If this password must not be used any more, change it on %(site)@."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le fichier chiffré reste dans l’historique Git, chez tous ceux qui ont le dépôt. Si ce mot de passe ne doit plus servir, change-le ou ferme le compte sur %(site)@."
+            "value": "Le fichier chiffré reste dans l’historique Git. Si ce mot de passe ne doit plus servir, change-le sur %(site)@."
           }
         }
       }
@@ -762,30 +762,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The entry leaves the list, here and for everyone who shares the repository, at the next send."
+            "value": "Also deleted for everyone who shares the repository."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L’entrée disparaît de la liste, chez toi et chez tous ceux qui partagent le dépôt, dès le prochain envoi."
-          }
-        }
-      }
-    },
-    "delete.lead.local": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The entry leaves the list of this store."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L’entrée disparaît de la liste de ce coffre."
+            "value": "La suppression vaut aussi pour toutes les personnes qui partagent le dépôt."
           }
         }
       }
@@ -796,13 +779,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The history keeps it. In Synchronization, select the line of this deletion: ↵ puts the entry back, with its files."
+            "value": "In Synchronization, ↵ on the line of this deletion."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L’historique la garde. Dans Synchronisation, sélectionne la ligne de cette suppression : ↵ remet l’entrée, avec ses fichiers."
+            "value": "Dans Synchronisation, ↵ sur la ligne de cette suppression."
           }
         }
       }
@@ -820,23 +803,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Elle peut revenir"
-          }
-        }
-      }
-    },
-    "delete.reminder": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "↵ never deletes."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "↵ ne supprime jamais."
           }
         }
       }
@@ -1409,40 +1375,6 @@
         }
       }
     },
-    "edit.note.local": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saving creates version %(next)lld. Version %(current)lld stays in the history."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enregistrer crée la version %(next)lld. La version %(current)lld reste dans l’historique."
-          }
-        }
-      }
-    },
-    "edit.note.sent": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saving creates version %(next)lld and sends it to the remote. Version %(current)lld stays in the history."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enregistrer crée la version %(next)lld et l’envoie au dépôt. La version %(current)lld reste dans l’historique."
-          }
-        }
-      }
-    },
     "edit.otp.configured": {
       "extractionState": "manual",
       "localizations": {
@@ -1568,13 +1500,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Change the name or the folder to move the entry. If the new folder is read by other people, Chjave encrypts the entry again for them."
+            "value": "Another folder moves the entry: whoever reads that folder can then read it."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Change le nom ou le dossier pour déplacer l’entrée. Si le nouveau dossier est lu par d’autres personnes, Chjave la chiffre de nouveau pour elles."
+            "value": "Changer de dossier déplace l’entrée : qui lit ce dossier pourra la lire."
           }
         }
       }
@@ -2732,23 +2664,6 @@
         }
       }
     },
-    "folder.move.help": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Type another name to rename it, or the folder to put it in. Everything inside follows, history included."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tape un autre nom pour le renommer, ou le dossier où le ranger. Tout ce qu’il contient suit, historique compris."
-          }
-        }
-      }
-    },
     "folder.move.inside": {
       "extractionState": "manual",
       "localizations": {
@@ -2809,13 +2724,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "There, %(count)lld person can read: the entries will be encrypted again for that list."
+                  "value": "There, %(count)lld person can read these entries."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "There, %(count)lld people can read: the entries will be encrypted again for that list."
+                  "value": "There, %(count)lld people can read these entries."
                 }
               }
             }
@@ -2827,13 +2742,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Là-bas, %(count)lld personne peut lire : les entrées seront chiffrées de nouveau pour cette liste."
+                  "value": "Là-bas, %(count)lld personne peut lire ces entrées."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Là-bas, %(count)lld personnes peuvent lire : les entrées seront chiffrées de nouveau pour cette liste."
+                  "value": "Là-bas, %(count)lld personnes peuvent lire ces entrées."
                 }
               }
             }
@@ -3578,30 +3493,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Last analysis: %(when)@. Everything is decrypted in memory, nothing is written or sent."
+            "value": "Last analysis: %(when)@."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dernière analyse : %(when)@. Tout est déchiffré en mémoire, rien n’est écrit ni envoyé."
-          }
-        }
-      }
-    },
-    "health.analyzing.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Every entry is decrypted in memory. Nothing is written or sent."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chaque entrée est déchiffrée en mémoire. Rien n’est écrit ni envoyé."
+            "value": "Dernière analyse : %(when)@."
           }
         }
       }
@@ -3772,13 +3670,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%(names)@. Renew them before the programs that use them stop."
+            "value": "%(names)@."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%(names)@. Renouvelle-les avant que les programmes qui s’en servent ne s’arrêtent."
+            "value": "%(names)@."
           }
         }
       }
@@ -3830,13 +3728,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Every entry of this list was fixed or removed. ESC goes back to the health."
+            "value": "ESC goes back to the health."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chaque entrée de cette liste a été réglée ou supprimée. ESC revient à la santé."
+            "value": "ESC revient à la santé."
           }
         }
       }
@@ -4079,36 +3977,19 @@
         }
       }
     },
-    "health.notAnalyzed.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The entries are not analysed yet. Nothing leaves this Mac."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les entrées ne sont pas encore analysées. Rien ne quitte ce Mac."
-          }
-        }
-      }
-    },
     "health.old.detail": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The oldest: %(path)@, unchanged since %(since)@. Only worth changing if it is also weak or shared."
+            "value": "The oldest: %(path)@, unchanged since %(since)@."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le plus ancien : %(path)@, inchangé depuis %(since)@. À changer seulement s’il est aussi faible ou partagé."
+            "value": "Le plus ancien : %(path)@, inchangé depuis %(since)@."
           }
         }
       }
@@ -4177,13 +4058,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%(names)@. Chjave does not know whether the site offers it: check."
+            "value": "%(names)@. Check whether the site offers it."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%(names)@. Chjave ne sait pas si le site le propose : à toi de vérifier."
+            "value": "%(names)@. Vérifie si le site le propose."
           }
         }
       }
@@ -4351,13 +4232,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%(names)@. If one leaks, the others fall with it."
+            "value": "%(names)@."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%(names)@. Si l’un fuit, les autres tombent avec."
+            "value": "%(names)@."
           }
         }
       }
@@ -5183,23 +5064,6 @@
         }
       }
     },
-    "history.explained": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Each save is a Git commit, signed by its author. Nothing is ever overwritten: you can always go back."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chaque enregistrement est un commit Git, signé par son auteur. Rien n’est jamais écrasé : on peut toujours revenir en arrière."
-          }
-        }
-      }
-    },
     "history.field.env": {
       "extractionState": "manual",
       "localizations": {
@@ -5461,13 +5325,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is the entry as it is today. Pick an older version to compare it."
+            "value": "This is the current version."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "C’est l’entrée telle qu’elle est aujourd’hui. Choisis une version plus ancienne pour la comparer."
+            "value": "C’est la version actuelle."
           }
         }
       }
@@ -5659,53 +5523,19 @@
         }
       }
     },
-    "history.restore.lead": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chjave does not rewrite history. It makes a version %(next)lld with what you tick; version %(current)lld stays in the history, and can be restored too."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chjave ne réécrit pas l’histoire. Il crée une version %(next)lld avec ce que tu coches ; la version %(current)lld reste dans l’historique, restaurable elle aussi."
-          }
-        }
-      }
-    },
-    "history.restore.restSame": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The other fields are the same in both versions."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les autres champs sont identiques dans les deux versions."
-          }
-        }
-      }
-    },
     "history.restore.site": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The website may still expect today’s password. Sign in to check before you close this window."
+            "value": "The website may still expect today’s password: sign in to check."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le site, lui, attend peut-être le mot de passe actuel. Connecte-toi pour vérifier avant de fermer cette fenêtre."
+            "value": "Le site attend peut-être le mot de passe actuel : connecte-toi pour vérifier."
           }
         }
       }
@@ -6350,13 +6180,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The file is deleted. It does not go through the Trash."
+            "value": "The file is deleted."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le fichier est supprimé. Il ne passe pas par la Corbeille."
+            "value": "Le fichier est supprimé."
           }
         }
       }
@@ -6449,23 +6279,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "import.done.sourceKept": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nothing was deleted in the manager you come from: once you trust Chjave, empty it yourself."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rien n’a été supprimé dans le gestionnaire d’où tu viens : quand tu feras confiance à Chjave, vide-le toi-même."
           }
         }
       }
@@ -6766,23 +6579,6 @@
         }
       }
     },
-    "import.lead": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chjave proposes a folder from the username. Nothing is written until you confirm."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chjave propose un dossier d’après l’identifiant. Rien n’est écrit tant que tu n’as pas validé."
-          }
-        }
-      }
-    },
     "import.none": {
       "extractionState": "manual",
       "localizations": {
@@ -7028,6 +6824,23 @@
         }
       }
     },
+    "info.label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More information"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En savoir plus"
+          }
+        }
+      }
+    },
     "island.clearNow": {
       "extractionState": "manual",
       "localizations": {
@@ -7242,23 +7055,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "synchronisé"
-          }
-        }
-      }
-    },
-    "journal.empty.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Every change of the store will be written here, as a sentence."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chaque changement du coffre s’écrira ici, en une phrase."
           }
         }
       }
@@ -8096,13 +7892,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "An API key, a token: create it with ⌘N, Dev secret, and give it the variable programs read it from. In a project, one line in .env.chjave names it, and chjave run -- npm run dev gives it to the program alone."
+            "value": "Create one with ⌘N, Dev secret."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Une clé d'API, un jeton : crée-le avec ⌘N, Secret de dev, et donne-lui la variable que les programmes lisent. Dans un projet, une ligne de .env.chjave le nomme, et chjave run -- npm run dev le donne au seul programme."
+            "value": "Crée-en un avec ⌘N, Secret de dev."
           }
         }
       }
@@ -8120,23 +7916,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aucun secret de dev pour l'instant."
-          }
-        }
-      }
-    },
-    "list.noRecents.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The entries you copy from will show up here."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les entrées que tu copies apparaîtront ici."
           }
         }
       }
@@ -8246,40 +8025,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "verrouillé"
-          }
-        }
-      }
-    },
-    "locked.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chjave locks after %(delay)@ without use, and when the Mac goes to sleep. No secret is left in memory; the list itself is hidden."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chjave se verrouille après %(delay)@ sans usage, et quand le Mac se met en veille. Plus aucun secret n’est en mémoire ; la liste elle-même est cachée."
-          }
-        }
-      }
-    },
-    "locked.detailNoSleep": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chjave locks after %(delay)@ without use. No secret is left in memory; the list itself is hidden."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chjave se verrouille après %(delay)@ sans usage. Plus aucun secret n’est en mémoire ; la liste elle-même est cachée."
           }
         }
       }
@@ -9518,13 +9263,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chjave suggests a name and fills in the fields. Describe the account, never the password: this sentence goes to %(provider)@."
+            "value": "Never the password: this sentence goes to %(provider)@."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chjave propose un nom et remplit les champs. Décris le compte, jamais le mot de passe : cette phrase part chez %(provider)@."
+            "value": "Jamais le mot de passe : cette phrase part chez %(provider)@."
           }
         }
       }
@@ -9603,13 +9348,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The name programs read it from. In a project: %(line)@ in .env.chjave."
+            "value": "In .env.chjave: %(line)@"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le nom sous lequel les programmes le lisent. Dans un projet : %(line)@ dans .env.chjave."
+            "value": "Dans .env.chjave : %(line)@"
           }
         }
       }
@@ -9644,23 +9389,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Expire le (facultatif)"
-          }
-        }
-      }
-    },
-    "new.expires.help": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chjave shows it in Dev secrets 30 days before."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chjave le signale dans Secrets de dev 30 jours avant."
           }
         }
       }
@@ -9722,13 +9450,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "new entry"
+            "value": "store"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "nouvelle entrée"
+            "value": "coffre"
           }
         }
       }
@@ -9807,13 +9535,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The name and the folder stay readable in the Git repository. Only the content of the file is encrypted: no secret in a name."
+            "value": "The name and the folder stay readable in the Git repository: no secret in a name."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le nom et le dossier restent lisibles en clair dans le dépôt Git. Seul le contenu du fichier est chiffré : pas de secret dans un nom."
+            "value": "Le nom et le dossier restent lisibles dans le dépôt Git : pas de secret dans un nom."
           }
         }
       }
@@ -9831,23 +9559,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "dossier/nom"
-          }
-        }
-      }
-    },
-    "new.nameHelpDev": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The first folder says who can read it, dev groups the secrets of a team: mindlet/dev/stripe-test. No secret in a name."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le premier dossier dit qui peut le lire, dev regroupe les secrets d'une équipe : mindlet/dev/stripe-test. Pas de secret dans un nom."
           }
         }
       }
@@ -9882,23 +9593,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Colle-le ou tape-le, ou ⌘G pour en fabriquer un"
-          }
-        }
-      }
-    },
-    "new.suggestion.check": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Check the fields before creating."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vérifie les champs avant de créer."
           }
         }
       }
@@ -9943,13 +9637,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "One account, one file."
+            "value": "New entry"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un compte, un fichier."
+            "value": "Nouvelle entrée"
           }
         }
       }
@@ -10470,13 +10164,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Free software, under the GNU GPL, version 3 or later. You may use, study, change and share Chjave. Whoever shares it, changed or not, shares it under the same licence, with its source code."
+            "value": "GNU GPL, version 3 or later."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Logiciel libre, sous licence GNU GPL, version 3 ou ultérieure. Tu peux utiliser, étudier, modifier et partager Chjave. Qui le partage, modifié ou non, le partage sous la même licence, avec son code source."
+            "value": "GNU GPL, version 3 ou ultérieure."
           }
         }
       }
@@ -10528,40 +10222,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Inter et JetBrains Mono, sous licence SIL Open Font License."
-          }
-        }
-      }
-    },
-    "settings.about.format": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Format"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Format"
-          }
-        }
-      }
-    },
-    "settings.about.formatDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The one of pass: one .gpg file per entry, one Git repository. You can switch with the command line, or leave tomorrow without losing anything."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Celui de pass : un fichier .gpg par entrée, un dépôt Git. Tu peux alterner avec la ligne de commande, ou partir demain sans rien perdre."
           }
         }
       }
@@ -10640,13 +10300,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No account, no audience measurement. Chjave only talks to your Git repository, to GitHub to look for a new version, and to the assistant you choose in Settings › Assistant, when you ask it."
+            "value": "No account, no audience measurement. Chjave only talks to your Git repository, to GitHub for its updates, and to the assistant when you ask it."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucun compte, aucune mesure d’audience. Chjave ne parle qu’à ton dépôt Git, à GitHub pour chercher une nouvelle version, et à l’assistant que tu choisis dans Réglages › Assistant, quand tu le lui demandes."
+            "value": "Aucun compte, aucune mesure d’audience. Chjave ne parle qu’à ton dépôt Git, à GitHub pour ses mises à jour, et à l’assistant quand tu le lui demandes."
           }
         }
       }
@@ -10770,23 +10430,6 @@
         }
       }
     },
-    "settings.accent.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The colour of the selection and of actions. Everything else stays the same."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La couleur de la sélection et des actions. Le reste ne change pas."
-          }
-        }
-      }
-    },
     "settings.accent.graphite": {
       "extractionState": "manual",
       "localizations": {
@@ -10868,23 +10511,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sombre"
-          }
-        }
-      }
-    },
-    "settings.appearance.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Light, dark, or like the rest of the Mac."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clair, sombre, ou comme le reste du Mac."
           }
         }
       }
@@ -10980,13 +10606,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Create one in the %(provider)@ console, then paste it here. It stays in the keychain of this Mac: never in the store, never in the settings."
+            "value": "Create one in the %(provider)@ console. It stays in the keychain of this Mac."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Crée-la dans la console de %(provider)@, puis colle-la ici. Elle reste dans le trousseau de ce Mac : jamais dans le coffre, jamais dans les réglages."
+            "value": "À créer dans la console de %(provider)@. Elle reste dans le trousseau de ce Mac."
           }
         }
       }
@@ -11031,13 +10657,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saved in the keychain of this Mac. Chjave only sends it to %(provider)@."
+            "value": "Saved in the keychain of this Mac."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enregistrée dans le trousseau de ce Mac. Chjave ne l’envoie qu’à %(provider)@."
+            "value": "Enregistrée dans le trousseau de ce Mac."
           }
         }
       }
@@ -11055,23 +10681,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clé d’API"
-          }
-        }
-      }
-    },
-    "settings.assistant.model.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Haiku is enough to file an entry: the fastest and the cheapest."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Haiku suffit pour ranger une entrée : c’est le plus rapide et le moins cher."
           }
         }
       }
@@ -11099,47 +10708,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Passwords, 2FA codes, notes and the encrypted files. The assistant only fills in the fields: you check them before creating."
+            "value": "Never sent: passwords, 2FA codes, notes and encrypted files."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les mots de passe, les codes 2FA, les notes et les fichiers chiffrés. L’assistant ne fait que remplir les champs : tu vérifies avant de créer."
-          }
-        }
-      }
-    },
-    "settings.assistant.never.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Never sent"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jamais envoyé"
-          }
-        }
-      }
-    },
-    "settings.assistant.provider.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The service that runs the model. Others will come."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le service qui fait tourner le modèle. D’autres viendront."
+            "value": "Jamais envoyés : les mots de passe, les codes 2FA, les notes et les fichiers chiffrés."
           }
         }
       }
@@ -11178,23 +10753,6 @@
         }
       }
     },
-    "settings.assistant.sharing.folders.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The sentence and the names of your folders, so the suggestion follows them. No entry is named."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La phrase et les noms de tes dossiers, pour que la proposition les suive. Aucune entrée n’est nommée."
-          }
-        }
-      }
-    },
     "settings.assistant.sharing.names": {
       "extractionState": "manual",
       "localizations": {
@@ -11218,13 +10776,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The sentence and the name of every entry: the suggestion follows your habits and spots the accounts already there. These names tell which services you use."
+            "value": "These names tell which services you use."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La phrase et le nom de chaque entrée : la proposition suit tes habitudes et repère les comptes déjà là. Ces noms disent quels services tu utilises."
+            "value": "Ces noms disent quels services tu utilises."
           }
         }
       }
@@ -11242,23 +10800,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "La phrase"
-          }
-        }
-      }
-    },
-    "settings.assistant.sharing.sentence.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only the sentence you type. Chjave still spots, on this Mac, the entries of the same site."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seulement la phrase que tu tapes. Chjave repère quand même, sur ce Mac, les entrées du même site."
           }
         }
       }
@@ -11286,13 +10827,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Last saved on %(day)@. The file stays protected by the passphrase."
+            "value": "Last saved on %(day)@."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dernière sauvegarde le %(day)@. Le fichier reste protégé par la phrase de passe."
+            "value": "Dernière sauvegarde le %(day)@."
           }
         }
       }
@@ -11344,23 +10885,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sauvegarde de la clé"
-          }
-        }
-      }
-    },
-    "settings.clipboard.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The copy is marked secret: clipboard histories skip it."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La copie est marquée secrète : les historiques de presse-papiers l’ignorent."
           }
         }
       }
@@ -11429,23 +10953,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%(count)lld h"
-          }
-        }
-      }
-    },
-    "settings.idle.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Without use of Chjave. Opening again asks for Touch ID or your session password."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sans usage de Chjave. Pour rouvrir, Touch ID ou ton mot de passe de session."
           }
         }
       }
@@ -11552,23 +11059,6 @@
         }
       }
     },
-    "settings.login.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chjave waits in the menu bar from the start, ready for the shortcut."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chjave attend dans la barre des menus dès le départ, prêt pour le raccourci."
-          }
-        }
-      }
-    },
     "settings.login.needsApproval": {
       "extractionState": "manual",
       "localizations": {
@@ -11620,40 +11110,6 @@
         }
       }
     },
-    "settings.passphrase.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "It belongs to GnuPG, which asks for it itself. Chjave never sees it and never keeps it."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elle appartient à GnuPG, qui la demande lui-même. Chjave ne la voit jamais et ne la garde jamais."
-          }
-        }
-      }
-    },
-    "settings.passphrase.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Passphrase of the key"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Phrase de passe de la clé"
-          }
-        }
-      }
-    },
     "settings.readers": {
       "extractionState": "manual",
       "localizations": {
@@ -11667,40 +11123,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Qui peut lire le coffre"
-          }
-        }
-      }
-    },
-    "settings.readersDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keys the store is encrypted for: %(count)lld. Each one opens every entry."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clés pour lesquelles le coffre est chiffré : %(count)lld. Chacune ouvre toutes les entrées."
-          }
-        }
-      }
-    },
-    "settings.reveal.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Counted from the moment you show it."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Compté à partir du moment où tu l’affiches."
           }
         }
       }
@@ -11786,23 +11208,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Changer"
-          }
-        }
-      }
-    },
-    "settings.shortcut.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opens the search panel from any app."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ouvre le panneau de recherche depuis n’importe quelle app."
           }
         }
       }
@@ -11926,23 +11331,6 @@
         }
       }
     },
-    "settings.sleep.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "And when its screen turns off or its session locks."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Et quand son écran s’éteint ou que sa session se verrouille."
-          }
-        }
-      }
-    },
     "settings.sleep.title": {
       "extractionState": "manual",
       "localizations": {
@@ -12011,23 +11399,6 @@
         }
       }
     },
-    "settings.sync.lastDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chjave also sends by itself after each change you make."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chjave envoie aussi de lui-même après chacun de tes changements."
-          }
-        }
-      }
-    },
     "settings.sync.never": {
       "extractionState": "manual",
       "localizations": {
@@ -12062,23 +11433,6 @@
         }
       }
     },
-    "settings.sync.remoteDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chjave talks to it with git, and to nothing else."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chjave lui parle avec git, et à rien d’autre."
-          }
-        }
-      }
-    },
     "settings.updates": {
       "extractionState": "manual",
       "localizations": {
@@ -12109,23 +11463,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vérifier automatiquement"
-          }
-        }
-      }
-    },
-    "settings.updates.autoDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Once a day, Chjave asks GitHub for a newer version. The request carries the version of Chjave, nothing else."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Une fois par jour, Chjave demande à GitHub s’il existe une version plus récente. La demande ne porte que le numéro de version de Chjave."
           }
         }
       }
@@ -12232,23 +11569,6 @@
         }
       }
     },
-    "settings.updates.installAutoDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A new version downloads in the background and installs when Chjave quits. Each one is signed by Mindlet: Chjave refuses any other."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Une nouvelle version se télécharge en arrière-plan et s’installe quand Chjave quitte. Chacune est signée par Mindlet : Chjave refuse toute autre."
-          }
-        }
-      }
-    },
     "settings.updates.never": {
       "extractionState": "manual",
       "localizations": {
@@ -12289,13 +11609,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Version %(version)@ is downloaded and checked. It is installed when Chjave quits, or now if you restart."
+            "value": "Version %(version)@ is downloaded. It is installed when Chjave quits."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La version %(version)@ est téléchargée et vérifiée. Elle s’installe quand Chjave quitte, ou tout de suite si tu redémarres."
+            "value": "La version %(version)@ est téléchargée. Elle s’installe quand Chjave quitte."
           }
         }
       }
@@ -12391,13 +11711,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "USB stick or external disk. Unreadable without your passphrase."
+            "value": "USB stick or external disk."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clé USB ou disque externe. Illisible sans ta phrase de passe."
+            "value": "Clé USB ou disque externe."
           }
         }
       }
@@ -12432,23 +11752,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "J’ai noté ma phrase de passe sur papier, hors de cet ordinateur."
-          }
-        }
-      }
-    },
-    "setup.backup.text": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This is the only way to lose everything: the key must exist in two places at least. Chjave remembers the date of the last backup."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "C’est la seule façon de tout perdre : la clé doit exister à deux endroits au moins. Chjave retient la date de la dernière sauvegarde."
           }
         }
       }
@@ -12527,13 +11830,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "GnuPG makes it and asks for its passphrase in its own window. Chjave never sees the passphrase."
+            "value": "GnuPG will ask you for a passphrase."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "GnuPG la fabrique et demande sa phrase de passe dans sa propre fenêtre. Chjave ne voit jamais cette phrase."
+            "value": "GnuPG te demandera une phrase de passe."
           }
         }
       }
@@ -12629,13 +11932,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "An .asc file, exported from another Mac or from GnuPG."
+            "value": "An .asc file."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un fichier .asc, exporté d’un autre Mac ou de GnuPG."
+            "value": "Un fichier .asc."
           }
         }
       }
@@ -12721,23 +12024,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "celle du coffre"
-          }
-        }
-      }
-    },
-    "setup.key.text": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The store is encrypted for a GPG key. Its private half does not leave this Mac, and Chjave copies it nowhere."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le coffre est chiffré pour une clé GPG. Sa partie privée ne quitte pas ce Mac, et Chjave ne la copie nulle part."
           }
         }
       }
@@ -12878,23 +12164,6 @@
         }
       }
     },
-    "setup.mac.hotkey.text": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The quick search window appears over the app you are in."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La fenêtre de recherche rapide apparaît par-dessus l’app en cours."
-          }
-        }
-      }
-    },
     "setup.mac.hotkey.title": {
       "extractionState": "manual",
       "localizations": {
@@ -12942,23 +12211,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lancer Chjave à l’ouverture de session"
-          }
-        }
-      }
-    },
-    "setup.mac.text": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The shortcut that opens Chjave from anywhere, and whether it starts with your session. Nothing here is required."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le raccourci qui ouvre Chjave de partout, et son lancement avec ta session. Rien ici n’est obligatoire."
           }
         }
       }
@@ -13044,23 +12296,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "coffre neuf"
-          }
-        }
-      }
-    },
-    "setup.resume": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You can close this window: Chjave will pick up at the same step."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu peux fermer cette fenêtre : Chjave reprendra à la même étape."
           }
         }
       }
@@ -13207,13 +12442,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You have the address of a Git repository: Chjave copies it here. You will need the key that opens it."
+            "value": "You will need the key that opens it."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tu as l’adresse d’un dépôt Git : Chjave le copie ici. Il te faudra la clé qui l’ouvre."
+            "value": "Il te faudra la clé qui l’ouvre."
           }
         }
       }
@@ -13231,23 +12466,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Créer un coffre neuf"
-          }
-        }
-      }
-    },
-    "setup.store.create.text": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "An empty folder, a key, a local Git repository. The remote is linked later."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un dossier vide, une clé, un dépôt Git local. Le dépôt distant se branche plus tard."
           }
         }
       }
@@ -13378,23 +12596,6 @@
         }
       }
     },
-    "setup.store.found.text": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You already use pass. Chjave reads the same files: nothing to import, nothing to convert. You can uninstall it tomorrow and lose nothing."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu utilises déjà pass. Chjave lit les mêmes fichiers : rien à importer, rien à convertir. Tu peux le désinstaller demain sans rien perdre."
-          }
-        }
-      }
-    },
     "setup.store.found.title": {
       "extractionState": "manual",
       "localizations": {
@@ -13435,13 +12636,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chjave looked in %(path)@. Create one here, or bring the one you already have elsewhere. Either way it is a plain pass store: nothing ties you to Chjave."
+            "value": "Chjave looked in %(path)@."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chjave a cherché dans %(path)@. Crée-en un ici, ou récupère celui que tu as déjà ailleurs. Dans les deux cas c’est un coffre pass ordinaire : rien ne t’attache à Chjave."
+            "value": "Chjave a cherché dans %(path)@."
           }
         }
       }
@@ -13469,13 +12670,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In the repository, the names of the entries (mindlet/github…) are readable in clear. Only their content is encrypted."
+            "value": "The names of the entries stay readable in the Git repository. Only their content is encrypted."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dans le dépôt, les noms des entrées (mindlet/github…) sont lisibles en clair. Seul leur contenu est chiffré."
+            "value": "Les noms des entrées restent lisibles dans le dépôt Git. Seul leur contenu est chiffré."
           }
         }
       }
@@ -13574,13 +12775,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Call %(name)@, or meet, and have them read this %(count)lld character from their own computer. A message or an email proves nothing: this check, and it alone, makes sure the key is theirs."
+                  "value": "Call %(name)@ and have them read this %(count)lld character from their own computer. A message or an email proves nothing."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Call %(name)@, or meet, and have them read these %(count)lld characters from their own computer. A message or an email proves nothing: this check, and it alone, makes sure the key is theirs."
+                  "value": "Call %(name)@ and have them read these %(count)lld characters from their own computer. A message or an email proves nothing."
                 }
               }
             }
@@ -13592,13 +12793,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Appelle %(name)@, ou voyez-vous, et fais lire ce %(count)lld caractère depuis son ordinateur. Un message ou un e-mail ne prouve rien : c’est ce contrôle, et lui seul, qui garantit que la clé est la sienne."
+                  "value": "Appelle %(name)@ et fais lire ce %(count)lld caractère depuis son ordinateur. Un message ou un e-mail ne prouve rien."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Appelle %(name)@, ou voyez-vous, et fais lire ces %(count)lld caractères depuis son ordinateur. Un message ou un e-mail ne prouve rien : c’est ce contrôle, et lui seul, qui garantit que la clé est la sienne."
+                  "value": "Appelle %(name)@ et fais lire ces %(count)lld caractères depuis son ordinateur. Un message ou un e-mail ne prouve rien."
                 }
               }
             }
@@ -13779,13 +12980,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ask the person for their public key. In their Chjave: Settings › Keys. Otherwise, with GnuPG, as below. There is nothing secret in it."
+            "value": "Ask for their public key: Settings › Keys in their Chjave, or with GnuPG:"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Demande à la personne sa clé publique. Dans son Chjave : Réglages › Clés. Sinon, avec GnuPG, comme ci-dessous. Elle ne contient rien de secret."
+            "value": "Demande-lui sa clé publique : Réglages › Clés dans son Chjave, ou avec GnuPG :"
           }
         }
       }
@@ -13854,88 +13055,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Coller depuis le presse-papiers"
-          }
-        }
-      }
-    },
-    "share.add.then": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%(count)lld entry of %(folder)@ encrypted again for %(keys)lld keys, one commit."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%(count)lld entries of %(folder)@ encrypted again for %(keys)lld keys, one commit."
-                }
-              }
-            }
-          }
-        },
-        "fr": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%(count)lld entrée de %(folder)@ re-chiffrée pour %(keys)lld clés, un commit."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%(count)lld entrées de %(folder)@ re-chiffrées pour %(keys)lld clés, un commit."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "share.add.thenSent": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%(count)lld entry of %(folder)@ encrypted again for %(keys)lld keys, one commit, sent to %(names)@."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%(count)lld entries of %(folder)@ encrypted again for %(keys)lld keys, one commit, sent to %(names)@."
-                }
-              }
-            }
-          }
-        },
-        "fr": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%(count)lld entrée de %(folder)@ re-chiffrée pour %(keys)lld clés, un commit, envoyé à %(names)@."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%(count)lld entrées de %(folder)@ re-chiffrées pour %(keys)lld clés, un commit, envoyé à %(names)@."
-                }
-              }
-            }
           }
         }
       }
@@ -14154,13 +13273,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This folder follows the list of %(folder)@. Adding a person gives it a list of its own."
+            "value": "This folder follows the list of %(folder)@."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce dossier suit la liste de %(folder)@. Ajouter une personne lui donne la sienne."
+            "value": "Ce dossier suit la liste de %(folder)@."
           }
         }
       }
@@ -14171,13 +13290,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This folder follows the list of the whole store. Adding a person gives it a list of its own."
+            "value": "This folder follows the list of the whole store."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce dossier suit la liste de tout le coffre. Ajouter une personne lui donne la sienne."
+            "value": "Ce dossier suit la liste de tout le coffre."
           }
         }
       }
@@ -14216,140 +13335,7 @@
         }
       }
     },
-    "share.meaning": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "what it means"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ce que ça veut dire"
-          }
-        }
-      }
-    },
-    "share.meaning.accessDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Decrypting is not enough: one also needs the repository. Its access is managed where it is hosted, not here."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Déchiffrer ne suffit pas, il faut aussi avoir le dépôt. Ses accès se gèrent là où il est hébergé, pas ici."
-          }
-        }
-      }
-    },
-    "share.meaning.accessTitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Receiving the files is settled elsewhere"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recevoir les fichiers se règle ailleurs"
-          }
-        }
-      }
-    },
-    "share.meaning.keysDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%(count)lld entry is encrypted for these keys. The list is in the file %(file)@."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Each of the %(count)lld entries is encrypted for these keys. The list is in the file %(file)@."
-                }
-              }
-            }
-          }
-        },
-        "fr": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%(count)lld entrée est chiffrée pour ces clés. La liste est dans le fichier %(file)@."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Chacune des %(count)lld entrées est chiffrée pour ces clés. La liste est dans le fichier %(file)@."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "share.meaning.keysTitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Encrypted for %(count)lld key, and for it alone"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Encrypted for %(count)lld keys, and for them alone"
-                }
-              }
-            }
-          }
-        },
-        "fr": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Chiffré pour %(count)lld clé, et pour elle seule"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Chiffré pour %(count)lld clés, et pour elles seules"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "share.meaning.namesDetail": {
+    "share.namesDetail": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14362,23 +13348,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Toute personne qui a accès au dépôt Git lit les noms des entrées, même sans clé."
-          }
-        }
-      }
-    },
-    "share.meaning.namesTitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The names stay visible"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les noms restent visibles"
           }
         }
       }
@@ -14537,73 +13506,15 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Their copy of the repository holds the entry, and their key still opens it. Removing them protects what is written next, not what exists already. The only real revocation is changing the password."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Their copy of the repository holds the %(count)lld entries, and their key still opens them. Removing them protects what is written next, not what exists already. The only real revocation is changing the passwords."
-                }
-              }
-            }
-          }
-        },
-        "fr": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Sa copie du dépôt contient l’entrée, et sa clé l’ouvre toujours. La retirer protège ce qui sera écrit ensuite, pas ce qui existe déjà. La seule vraie révocation, c’est de changer le mot de passe."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Sa copie du dépôt contient les %(count)lld entrées, et sa clé les ouvre toujours. La retirer protège ce qui sera écrit ensuite, pas ce qui existe déjà. La seule vraie révocation, c’est de changer les mots de passe."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "share.remove.enterNever": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "↵ never removes."
+            "value": "The only real revocation is changing each password."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "↵ ne retire jamais."
-          }
-        }
-      }
-    },
-    "share.remove.health": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chjave lists them in Health as “to change” and ticks them off as you renew them."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chjave les inscrit dans Santé comme « à changer » et les coche à mesure que tu les renouvelles."
+            "value": "La seule vraie révocation, c’est de changer chaque mot de passe."
           }
         }
       }
@@ -14764,23 +13675,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "clé publique"
-          }
-        }
-      }
-    },
-    "share.then": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "then"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ensuite"
           }
         }
       }
@@ -15618,13 +14512,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The store is on this Mac: everything stays readable and editable. Your changes will be sent at the next sync, in order."
+            "value": "Your changes will be sent at the next sync."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le coffre est sur ce Mac : tout reste lisible et modifiable. Les changements partiront à la prochaine synchro, dans l’ordre."
+            "value": "Tes changements partiront à la prochaine synchro."
           }
         }
       }
@@ -15714,23 +14608,6 @@
         }
       }
     },
-    "syncView.syncing.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chjave receives what the remote has, then sends what it lacks."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chjave reçoit ce que le dépôt a, puis envoie ce qui lui manque."
-          }
-        }
-      }
-    },
     "syncView.syncing.title": {
       "extractionState": "manual",
       "localizations": {
@@ -15782,23 +14659,6 @@
         }
       }
     },
-    "syncView.toSend.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "They leave at the next sync. ⌘S sends them now."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ils partiront à la prochaine synchronisation. ⌘S les envoie maintenant."
-          }
-        }
-      }
-    },
     "syncView.toSend.title": {
       "extractionState": "manual",
       "localizations": {
@@ -15846,30 +14706,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Last exchange %(when)@. Chjave sends after every change."
+            "value": "Last exchange %(when)@."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dernier échange %(when)@. Chjave envoie après chaque modification."
-          }
-        }
-      }
-    },
-    "syncView.upToDate.detailNever": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chjave sends after every change."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chjave envoie après chaque modification."
+            "value": "Dernier échange %(when)@."
           }
         }
       }
@@ -15963,39 +14806,15 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "One entry, one plan: a few seconds."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%(count)lld entries, one plan: this can take a minute."
-                }
-              }
-            }
+          "stringUnit": {
+            "state": "translated",
+            "value": "This can take a minute."
           }
         },
         "fr": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Une entrée, un plan : cela prend quelques secondes."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%(count)lld entrées, un plan : cela peut prendre une minute."
-                }
-              }
-            }
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cela peut prendre une minute."
           }
         }
       }
@@ -16178,39 +14997,15 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "The assistant reads the name of your entry (%(count)lld) and proposes where to file it. You accept or skip: nothing moves without you."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "The assistant reads the names of your %(count)lld entries and proposes moves to make the store clearer. You accept or skip each one, one at a time: nothing moves without you."
-                }
-              }
-            }
+          "stringUnit": {
+            "state": "translated",
+            "value": "The assistant proposes moves. You accept or skip each one."
           }
         },
         "fr": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "L’assistant lit le nom de ton entrée (%(count)lld) et propose où la ranger. Tu acceptes ou tu passes : rien ne bouge sans toi."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "L’assistant lit les noms de tes %(count)lld entrées et propose des déplacements pour y voir plus clair. Tu acceptes ou tu passes chacun, un par un : rien ne bouge sans toi."
-                }
-              }
-            }
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’assistant propose des déplacements. Tu acceptes ou tu passes, un par un."
           }
         }
       }
@@ -16654,23 +15449,6 @@
         }
       }
     },
-    "settings.notice.expiry.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A notification once a day, during the last week. It gives the name of the entry, never its content."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Une notification par jour, pendant la dernière semaine. Elle donne le nom de l’entrée, jamais son contenu."
-          }
-        }
-      }
-    },
     "settings.notice.expiry.title": {
       "extractionState": "manual",
       "localizations": {
@@ -16735,23 +15513,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Garder sa clé"
-          }
-        }
-      }
-    },
-    "share.add.learnThen": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "They can already read this folder. With their key, you can write in it. Nothing is encrypted again."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cette personne lit déjà ce dossier. Avec sa clé, tu pourras y écrire. Rien n’est re-chiffré."
           }
         }
       }
@@ -16956,13 +15717,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The folder gets its own Git repository. The people you invite see that one, never the rest of your store."
+            "value": "The folder gets its own private repository: the people you invite never see the rest of your store."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le dossier reçoit son propre dépôt Git. Les personnes que tu invites voient celui-là, jamais le reste de ton coffre."
+            "value": "Le dossier reçoit son propre dépôt privé : les personnes que tu invites ne voient jamais le reste de ton coffre."
           }
         }
       }
@@ -16990,13 +15751,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A new folder, empty for now."
+            "value": "New folder."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un nouveau dossier, vide pour l’instant."
+            "value": "Nouveau dossier."
           }
         }
       }
@@ -17144,23 +15905,6 @@
         }
       }
     },
-    "space.repository.help": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Private. Chjave creates it."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Privé. Chjave le crée."
-          }
-        }
-      }
-    },
     "space.invite.login": {
       "extractionState": "manual",
       "localizations": {
@@ -17184,13 +15928,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Optional: you can invite people later."
+            "value": "Optional."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Facultatif : tu peux inviter plus tard."
+            "value": "Facultatif."
           }
         }
       }
@@ -17218,30 +15962,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "An empty, private repository. Git must already be able to reach it from this Mac."
+            "value": "An empty, private repository."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un dépôt vide et privé, que Git sait déjà joindre depuis ce Mac."
-          }
-        }
-      }
-    },
-    "space.address.helpJoin": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The one the person who shares the space gives you."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Celle que te donne la personne qui partage l’espace."
+            "value": "Un dépôt vide et privé."
           }
         }
       }
@@ -17314,23 +16041,6 @@
         }
       }
     },
-    "space.join.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Someone shares a folder with you. It comes into your store beside your own folders, and stays separate from them."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quelqu’un partage un dossier avec toi. Il arrive dans ton coffre, à côté de tes dossiers, sans jamais s’y mélanger."
-          }
-        }
-      }
-    },
     "space.join.name": {
       "extractionState": "manual",
       "localizations": {
@@ -17344,40 +16054,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "son nom ici"
-          }
-        }
-      }
-    },
-    "space.join.nameHelp": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only on this Mac: the others keep theirs."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sur ce Mac seulement : les autres gardent le leur."
-          }
-        }
-      }
-    },
-    "space.join.then": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your public key goes in the space. Someone who is already in it checks it with you, then you can read."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ta clé publique part dans l’espace. Une personne qui y est déjà la vérifie avec toi, et tu peux lire."
           }
         }
       }
@@ -17565,13 +16241,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "They get an invitation from GitHub, then open Chjave and choose “Add a space”. They see the names first. You then check their key: only then can they read."
+            "value": "They then open Chjave and choose “Add a space”."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La personne reçoit une invitation de GitHub, puis ouvre Chjave et choisit « Ajouter un espace ». Elle voit d’abord les noms. Tu vérifies ensuite sa clé : c’est là qu’elle peut lire."
+            "value": "La personne ouvre ensuite Chjave et choisit « Ajouter un espace »."
           }
         }
       }
@@ -17610,23 +16286,6 @@
         }
       }
     },
-    "space.leave.hint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The space leaves this Mac. The repository and the others keep everything."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L’espace quitte ce Mac. Le dépôt et les autres gardent tout."
-          }
-        }
-      }
-    },
     "space.leave.detail": {
       "extractionState": "manual",
       "localizations": {
@@ -17636,13 +16295,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Its %(count)lld entry leaves this Mac. The repository and the others keep it, and you can join again."
+                  "value": "Its %(count)lld entry leaves this Mac. The repository keeps it."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Its %(count)lld entries leave this Mac. The repository and the others keep them, and you can join again."
+                  "value": "Its %(count)lld entries leave this Mac. The repository keeps them."
                 }
               }
             }
@@ -17654,13 +16313,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Son %(count)lld entrée quitte ce Mac. Le dépôt et les autres la gardent, et tu peux revenir."
+                  "value": "Son %(count)lld entrée quitte ce Mac. Le dépôt la garde."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Ses %(count)lld entrées quittent ce Mac. Le dépôt et les autres les gardent, et tu peux revenir."
+                  "value": "Ses %(count)lld entrées quittent ce Mac. Le dépôt les garde."
                 }
               }
             }
@@ -17759,13 +16418,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Call someone who is in the space. In their Chjave, your request is waiting: read them this fingerprint."
+            "value": "Call someone who is in the space and read them this fingerprint."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Appelle quelqu’un qui est dans l’espace. Ta demande l’attend dans son Chjave : lis‑lui cette empreinte."
+            "value": "Appelle une personne qui est dans l’espace et lis-lui cette empreinte."
           }
         }
       }
@@ -18351,13 +17010,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "For all your spaces. Also in the settings."
+            "value": "For all your spaces."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pour tous tes espaces. Aussi dans les réglages."
+            "value": "Pour tous tes espaces."
           }
         }
       }
@@ -18490,13 +17149,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Chjave learns the website, the 2FA code and the expiry of an entry when you open it on this Mac. %(count)lld is left to open."
+                  "value": "%(count)lld entry not opened on this Mac yet."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Chjave learns the website, the 2FA code and the expiry of an entry when you open it on this Mac. %(count)lld are left to open."
+                  "value": "%(count)lld entries not opened on this Mac yet."
                 }
               }
             }
@@ -18508,13 +17167,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Chjave retient le site, le code 2FA et l’expiration d’une entrée quand tu l’ouvres sur ce Mac. Il en reste %(count)lld à ouvrir."
+                  "value": "%(count)lld entrée pas encore ouverte sur ce Mac."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Chjave retient le site, le code 2FA et l’expiration d’une entrée quand tu l’ouvres sur ce Mac. Il en reste %(count)lld à ouvrir."
+                  "value": "%(count)lld entrées pas encore ouvertes sur ce Mac."
                 }
               }
             }
@@ -18787,13 +17446,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your key no longer opens this space: someone took you off it. You still see the names. You can take it off this Mac, at the bottom of this page."
+            "value": "Your key no longer opens this space: someone took you off it."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ta clé n’ouvre plus cet espace : quelqu’un t’en a retiré. Tu vois encore les noms. Tu peux le retirer de ce Mac, en bas de cette page."
+            "value": "Ta clé n’ouvre plus cet espace : quelqu’un t’en a retiré."
           }
         }
       }
@@ -18957,13 +17616,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Everything Chjave does, from the terminal and from scripts. Installing makes a link in %(folder)@."
+            "value": "Installing makes a link in %(folder)@."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tout ce que fait Chjave, depuis le terminal et les scripts. L’installer crée un lien dans %(folder)@."
+            "value": "L’installer crée un lien dans %(folder)@."
           }
         }
       }
@@ -18974,13 +17633,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Installed: %(link)@. It is updated with the app."
+            "value": "Installed: %(link)@."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Installée : %(link)@. Elle se met à jour avec l’app."
+            "value": "Installée : %(link)@."
           }
         }
       }
@@ -19076,13 +17735,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chjave writes the username, the password and the 2FA code in the page, when you ask it to. A browser has to know Chjave first."
+            "value": "Chjave writes the username, the password and the 2FA code in the page, when you ask it to."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chjave écrit l’identifiant, le mot de passe et le code 2FA dans la page, quand tu le demandes. Le navigateur doit d’abord connaître Chjave."
+            "value": "Chjave écrit l’identifiant, le mot de passe et le code 2FA dans la page, quand tu le demandes."
           }
         }
       }
@@ -19093,13 +17752,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chjave fills them in Chrome, Brave, Edge, Arc and Chromium. None of them is on this Mac."
+            "value": "None of Chrome, Brave, Edge, Arc and Chromium is on this Mac."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chjave les remplit dans Chrome, Brave, Edge, Arc et Chromium. Aucun n’est sur ce Mac."
+            "value": "Ni Chrome, ni Brave, ni Edge, ni Arc, ni Chromium sur ce Mac."
           }
         }
       }
@@ -19127,13 +17786,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Set up. Only the extension of Chjave may ask."
+            "value": "Set up."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Installé. Seule l’extension de Chjave peut demander."
+            "value": "Installé."
           }
         }
       }
@@ -19212,13 +17871,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "To add once in each browser. Chjave keeps this folder up to date: leave it where it is."
+            "value": "To add once in each browser. Leave this folder where it is."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "À ajouter une fois dans chaque navigateur. Chjave garde ce dossier à jour : laisse-le où il est."
+            "value": "À ajouter une fois dans chaque navigateur. Laisse ce dossier où il est."
           }
         }
       }
@@ -19314,13 +17973,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "It runs from a place that will not last, such as its disk image. Then open it from there."
+            "value": "Then open it from there."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Il tourne depuis un endroit qui ne va pas durer, comme son image disque. Ensuite, ouvre-le depuis Applications."
+            "value": "Ensuite, ouvre-le depuis Applications."
           }
         }
       }
@@ -19399,13 +18058,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "None. Drop a contract, a key or recovery codes here."
+            "value": "None. Drop a file here."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucun. Dépose ici un contrat, une clé ou des codes de secours."
+            "value": "Aucun. Dépose un fichier ici."
           }
         }
       }
@@ -19621,23 +18280,6 @@
         }
       }
     },
-    "files.add.names": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The content is encrypted, not the name: whoever sees the Git repository can read it, and the history keeps it. If it says too much, change it now."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le contenu est chiffré, pas le nom : qui voit le dépôt Git peut le lire, et l’historique le garde. S’il en dit trop, change-le maintenant."
-          }
-        }
-      }
-    },
     "files.add.reminder": {
       "extractionState": "manual",
       "localizations": {
@@ -19729,13 +18371,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%(size)@: too big, the limit is %(limit)@. Git keeps every file for ever, and everyone who syncs downloads it."
+            "value": "%(size)@: too big, the limit is %(limit)@."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%(size)@ : trop gros, la limite est de %(limit)@. Git garde chaque fichier pour toujours, et chaque personne qui synchronise le télécharge."
+            "value": "%(size)@ : trop gros, la limite est de %(limit)@."
           }
         }
       }
@@ -19746,13 +18388,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%(size)@ is a lot for this: Git keeps every file for ever, even deleted, and everyone who syncs downloads it."
+            "value": "%(size)@: Git keeps it for ever, even deleted."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%(size)@, c’est beaucoup ici : Git garde chaque fichier pour toujours, même supprimé, et chaque personne qui synchronise le télécharge."
+            "value": "%(size)@ : Git le garde pour toujours, même supprimé."
           }
         }
       }
@@ -19842,23 +18484,6 @@
         }
       }
     },
-    "files.replace.help": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The one that is there stays in the history."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Celui qui est là reste dans l’historique."
-          }
-        }
-      }
-    },
     "files.rename.title": {
       "extractionState": "manual",
       "localizations": {
@@ -19893,23 +18518,6 @@
         }
       }
     },
-    "files.delete.lead": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The file leaves %(path)@, here and for everyone who shares the repository, at the next send."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le fichier quitte %(path)@, chez toi et chez tous ceux qui partagent le dépôt, dès le prochain envoi."
-          }
-        }
-      }
-    },
     "files.delete.recover.title": {
       "extractionState": "manual",
       "localizations": {
@@ -19923,23 +18531,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Il peut revenir"
-          }
-        }
-      }
-    },
-    "files.delete.recover.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The history keeps it. In Synchronization, select the line of this deletion: ↵ puts the file back."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L’historique le garde. Dans Synchronisation, sélectionne la ligne de cette suppression : ↵ remet le fichier."
           }
         }
       }
@@ -19967,13 +18558,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "It stays encrypted in the Git history, for everyone who has the repository. If it holds a key or codes that must not be used any more, revoke them too."
+            "value": "It stays encrypted in the Git history. If it holds a key or codes, revoke them too."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Il reste chiffré dans l’historique Git, chez tous ceux qui ont le dépôt. S’il contient une clé ou des codes qui ne doivent plus servir, révoque-les aussi."
+            "value": "Il reste chiffré dans l’historique Git. S’il contient une clé ou des codes, révoque-les aussi."
           }
         }
       }
@@ -20406,13 +18997,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Someone invited you to a shared folder? Create a new store: only you can open it. You join the folder right after, with “Add a space”."
+            "value": "Invited to a shared folder? Create a new store first, then use “Add a space”."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "On t’a invité dans un dossier partagé ? Crée un coffre neuf : personne d’autre ne peut l’ouvrir. Tu rejoins le dossier juste après, avec « Ajouter un espace »."
+            "value": "Une invitation à un dossier partagé ? Crée d’abord un coffre neuf, puis utilise « Ajouter un espace »."
           }
         }
       }

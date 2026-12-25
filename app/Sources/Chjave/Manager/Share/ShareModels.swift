@@ -182,9 +182,6 @@ final class AddPersonModel: SheetModel {
         }
     }
 
-    /// The others who will receive the change: the people who are not you.
-    var others: [String] { people.filter { !$0.isMine }.map(\.name) }
-
     var isReading: Bool { step == .key && isWorking }
 
     var canConfirm: Bool { step == .fingerprint && key != nil && hasRead && !isAlreadyThere }

@@ -100,7 +100,8 @@ struct ToolsSection: View {
         let ready = state.browsers.filter { $0.state == .on }
         SettingRow(
             title: .settingsToolsBrowsersTitle,
-            detail: Text(state.browsers.isEmpty ? .settingsToolsBrowsersNone : .settingsToolsBrowsersDetail),
+            detail: state.browsers.isEmpty ? Text(.settingsToolsBrowsersNone) : nil,
+            info: .settingsToolsBrowsersDetail,
             isLast: state.browsers.isEmpty)
         ForEach(state.browsers) { browser in
             SettingRow(

@@ -33,7 +33,7 @@ struct TidySheet: View {
 
     private var consent: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text(.tidyIntro(count: tidy.entries.count))
+            Text(.tidyIntro)
                 .font(Theme.sans(14.5))
                 .foregroundStyle(Color.ink)
                 .fixedSize(horizontal: false, vertical: true)
@@ -68,7 +68,7 @@ struct TidySheet: View {
     private var asking: some View {
         HStack(spacing: 12) {
             ProgressView().controlSize(.small)
-            Text(.tidyAskingDetail(count: tidy.entries.count))
+            Text(.tidyAskingDetail)
                 .font(Theme.sans(14))
                 .foregroundStyle(Color.secondaryInk)
         }

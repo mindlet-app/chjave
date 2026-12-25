@@ -46,12 +46,13 @@ struct SetupView: View {
                 .kerning(-0.45)
                 .foregroundStyle(Color.ink)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(text)
-                .font(Theme.sans(15))
-                .foregroundStyle(Color.secondaryInk)
-                .lineSpacing(5)
-                .frame(maxWidth: 640, alignment: .leading)
-                .fixedSize(horizontal: false, vertical: true)
+            // Where Chjave looked: a store kept elsewhere is not lost.
+            if model.step == .store, !storeExists {
+                Text(.setupStoreMissingText(path: Formats.tilde(model.storePath)))
+                    .font(Theme.sans(15))
+                    .foregroundStyle(Color.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
@@ -95,15 +96,6 @@ struct SetupView: View {
         }
     }
 
-    private var text: LocalizedStringResource {
-        switch model.step {
-        case .store: storeExists ? .setupStoreFoundText : .setupStoreMissingText(path: Formats.tilde(model.storePath))
-        case .key: .setupKeyText
-        case .backup: .setupBackupText
-        case .mac: .setupMacText
-        }
-    }
-
     /// What `↵` does, in the words of the choice that is selected.
     private var action: LocalizedStringResource {
         switch model.step {
@@ -140,14 +132,6 @@ private struct SetupRail: View {
             Rule()
             ForEach(SetupModel.Step.allCases, id: \.self) { step in row(step) }
             Spacer(minLength: 0)
-            Text(.setupResume)
-                .font(Theme.sans(12))
-                .foregroundStyle(Color.secondaryInk)
-                .lineSpacing(2)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 24)
-                .padding(.top, 16)
-                .padding(.bottom, 20)
         }
         .frame(width: 300, alignment: .leading)
         .frame(maxHeight: .infinity)
@@ -313,7 +297,7 @@ private struct StoreStep: View {
         } else {
             OptionCard(
                 isOn: model.storeChoice == .create, title: String(localized: .setupStoreCreate),
-                text: .setupStoreCreateText, pick: { model.storeChoice = .create })
+                pick: { model.storeChoice = .create })
             OptionCard(
                 isOn: model.storeChoice == .clone, title: String(localized: .setupStoreClone),
                 text: .setupStoreCloneText,
@@ -455,11 +439,6 @@ private struct MacStep: View {
                 VStack(alignment: .leading, spacing: 4) {
                     SystemLabel(.setupMacHotkeyLabel)
                     Text(.setupMacHotkeyTitle).font(Theme.sans(16, weight: .semibold)).foregroundStyle(Color.ink)
-                    Text(.setupMacHotkeyText)
-                        .font(Theme.sans(13))
-                        .foregroundStyle(Color.secondaryInk)
-                        .lineSpacing(3)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 // The shortcut in use: ⌥ Space, unless another one was recorded in the settings.

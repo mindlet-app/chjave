@@ -91,9 +91,7 @@ extension ManagerModel {
     func beginEdit() {
         guard let entry = detail.entry, let secret = detail.secret, sheet == nil else { return }
         detail.reveal.hide()
-        form = EntryFormModel(
-            entry: entry, secret: secret, versionCount: detail.versions.count,
-            isSent: vault.syncStatus?.upstream != nil)
+        form = EntryFormModel(entry: entry, secret: secret)
     }
 
     func cancelEdit() {
