@@ -220,6 +220,7 @@ mod tests {
     use super::*;
     use crate::lang::Lang;
     use crate::style::Paint;
+    use chjave_core::secret::Secret;
     use jiff::tz::TimeZone;
 
     const NOW: u64 = 1_794_488_400;
@@ -227,9 +228,10 @@ mod tests {
     fn details() -> Details {
         let mut usage = Usage::default();
         usage.mark_used("mindlet/github", NOW - 120);
-        usage.set_has_otp("mindlet/github", true);
+        let with_code = Secret::parse("x\notpauth://totp/x?secret=GEZDGNBV");
+        usage.learn("mindlet/github", &with_code);
         usage.mark_used("perso/github", NOW - 23 * 86_400);
-        usage.set_has_otp("perso/github", true);
+        usage.learn("perso/github", &with_code);
         Details {
             usage,
             sync: Line::new().dim("synchronisé ").text("■"),

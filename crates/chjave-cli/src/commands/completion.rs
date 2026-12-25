@@ -1076,8 +1076,9 @@ mod tests {
         let store = Store::open(&root).unwrap();
         let mut usage = Usage::default();
         usage.mark_used("perso/github", 1_000_000);
-        usage.set_has_otp("perso/github", true);
-        usage.set_has_otp("banque/qonto", false);
+        let with_code = Secret::parse("x\notpauth://totp/x?secret=GEZDGNBV");
+        usage.learn("perso/github", &with_code);
+        usage.learn("banque/qonto", &Secret::default());
         let mut stripe = Secret::default();
         stripe.env = Some("STRIPE_SECRET_KEY".to_string());
         usage.learn("mindlet/dev/stripe", &stripe);

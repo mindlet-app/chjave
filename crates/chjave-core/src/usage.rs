@@ -127,11 +127,6 @@ impl Usage {
         record.last_used = now;
     }
 
-    /// Notes whether `path` has a two-factor code.
-    pub fn set_has_otp(&mut self, path: &str, has_otp: bool) {
-        self.records.entry(path.to_string()).or_default().has_otp = Some(has_otp);
-    }
-
     /// Notes what decrypting `path` taught: its two-factor code, its
     /// variable, its expiry, its website. Names and dates only, never a value.
     pub fn learn(&mut self, path: &str, secret: &Secret) {
@@ -238,20 +233,6 @@ impl Usage {
         });
     }
 
-    /// The `limit` entries used last, newest first.
-    pub fn recent(&self, entries: &[Entry], limit: usize) -> Vec<Entry> {
-        let mut used: Vec<&Entry> = entries
-            .iter()
-            .filter(|entry| self.last_used(&entry.path) > 0)
-            .collect();
-        used.sort_by_key(|entry| Reverse(self.last_used(&entry.path)));
-        used.into_iter().take(limit).cloned().collect()
-    }
-
-    fn last_used(&self, path: &str) -> u64 {
-        self.records.get(path).map_or(0, |record| record.last_used)
-    }
-
     /// "Frecency": how often, weighed by how recently.
     fn score(&self, path: &str, now: u64) -> f64 {
         let Some(record) = self.records.get(path) else {
@@ -318,22 +299,15 @@ mod tests {
     }
 
     #[test]
-    fn lists_the_last_ones_used() {
-        let mut usage = Usage::default();
-        usage.mark_used("a", 10);
-        usage.mark_used("b", 30);
-        usage.mark_used("c", 20);
-        let recent = usage.recent(&entries(&["a", "b", "c", "d"]), 2);
-        assert_eq!(paths(&recent), ["b", "c"]);
-    }
-
-    #[test]
     fn survives_a_round_trip_on_disk() {
         let folder = tempfile::tempdir().unwrap();
         let file = folder.path().join("deep/usage.json");
         Usage::update(&file, |usage| {
             usage.mark_used("mindlet/github", 42);
-            usage.set_has_otp("mindlet/github", true);
+            usage.learn(
+                "mindlet/github",
+                &Secret::parse("x\notpauth://totp/x?secret=GEZDGNBV"),
+            );
         })
         .unwrap();
 

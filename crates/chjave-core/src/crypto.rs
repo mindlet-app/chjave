@@ -29,11 +29,11 @@ pub struct GnuPg;
 
 impl Crypto for GnuPg {
     fn decrypt(&self, ciphertext: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
-        Gpg::find()?.decrypt_data(ciphertext)
+        Gpg::find()?.decrypt(ciphertext)
     }
 
     fn encrypt(&self, plaintext: &[u8], recipients: &[String]) -> Result<Vec<u8>> {
-        Gpg::find()?.encrypt_data(plaintext, recipients)
+        Gpg::find()?.encrypt(plaintext, recipients)
     }
 }
 

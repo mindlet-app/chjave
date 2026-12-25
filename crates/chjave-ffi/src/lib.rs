@@ -861,27 +861,12 @@ impl Vault {
         }))
     }
 
-    pub fn store_path(&self) -> String {
-        self.store.root().display().to_string()
-    }
-
     /// Every entry, the most used first, then the others by path.
     pub fn entries(&self) -> Result<Vec<Entry>> {
         let usage = self.usage();
         let mut entries = self.store.entries()?;
         usage.sort(&mut entries, now());
         Ok(entries
-            .into_iter()
-            .map(|entry| Entry::annotated(entry, &usage))
-            .collect())
-    }
-
-    /// The entries used last, newest first.
-    pub fn recent(&self, limit: u32) -> Result<Vec<Entry>> {
-        let usage = self.usage();
-        let entries = self.store.entries()?;
-        Ok(usage
-            .recent(&entries, limit as usize)
             .into_iter()
             .map(|entry| Entry::annotated(entry, &usage))
             .collect())
@@ -935,10 +920,6 @@ impl Vault {
                 .flatten()
                 .map(Commit::from),
         })
-    }
-
-    pub fn folders(&self) -> Result<Vec<String>> {
-        Ok(self.store.folders()?)
     }
 
     pub fn contains(&self, path: String) -> bool {
@@ -1323,18 +1304,10 @@ impl Keyring {
         keys(self.inner.secret_keys())
     }
 
-    pub fn public_keys(&self) -> Vec<KeyInfo> {
-        keys(self.inner.public_keys())
-    }
-
     /// The public key `fingerprint`, as text: what the app keeps of a
     /// person whose key was checked, to give back at the next launch.
     pub fn public_key_text(&self, fingerprint: String) -> Result<Vec<u8>> {
         Ok(self.inner.public_key_text(&fingerprint)?)
-    }
-
-    pub fn is_locked(&self) -> bool {
-        self.inner.is_locked()
     }
 
     /// Opens the private keys with their passphrase, until `lock`.
@@ -1356,13 +1329,6 @@ impl Keyring {
 
 fn keys(keys: Vec<gpg::Key>) -> Vec<KeyInfo> {
     keys.into_iter().map(KeyInfo::from).collect()
-}
-
-/// The keys in an OpenPGP export, read without keeping them: what to show
-/// before importing it. Private keys are listed by their public half.
-#[uniffi::export]
-pub fn read_openpgp_keys(data: Vec<u8>) -> Result<Vec<KeyInfo>> {
-    Ok(keys(openpgp::read_keys(&data)?))
 }
 
 // ------------------------------------------------------------------ Git access

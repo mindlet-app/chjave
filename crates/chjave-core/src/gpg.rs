@@ -203,32 +203,9 @@ impl Gpg {
         Ok(first.rsplit(' ').next().unwrap_or_default().to_string())
     }
 
-    /// Decrypts a file. The result is wiped from memory when dropped.
-    pub fn decrypt(&self, file: &Path) -> Result<Zeroizing<Vec<u8>>> {
-        let output = self
-            .command()
-            .args([
-                "--quiet",
-                "--batch",
-                "--yes",
-                "--status-fd",
-                "2",
-                "--decrypt",
-            ])
-            .arg(file)
-            .output()?;
-        let plaintext = Zeroizing::new(output.stdout);
-        let status = Status::read(&output.stderr);
-        if output.status.success() && status.has("DECRYPTION_OKAY") {
-            Ok(plaintext)
-        } else {
-            Err(status.into_error())
-        }
-    }
-
     /// Decrypts an encrypted entry given as bytes: an old version, read from
     /// the history. Wiped from memory when dropped.
-    pub fn decrypt_data(&self, ciphertext: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
+    pub fn decrypt(&self, ciphertext: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
         let mut command = self.command();
         command.args([
             "--quiet",
@@ -248,18 +225,8 @@ impl Gpg {
         }
     }
 
-    /// Encrypts `plaintext` for `recipients` and writes it to `file`.
-    ///
-    /// The file appears in one step: the content goes to a temporary file
-    /// first, which then takes the final name. A crash never leaves half an
-    /// entry behind.
-    pub fn encrypt(&self, plaintext: &[u8], recipients: &[String], file: &Path) -> Result<()> {
-        let ciphertext = self.encrypt_data(plaintext, recipients)?;
-        crate::files::write_atomically(file, &ciphertext)
-    }
-
     /// `plaintext` encrypted for `recipients`, as bytes.
-    pub fn encrypt_data(&self, plaintext: &[u8], recipients: &[String]) -> Result<Vec<u8>> {
+    pub fn encrypt(&self, plaintext: &[u8], recipients: &[String]) -> Result<Vec<u8>> {
         if recipients.is_empty() {
             return Err(Error::NoRecipients);
         }

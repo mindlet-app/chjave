@@ -57,11 +57,6 @@ impl Vault {
             .collect())
     }
 
-    /// Reads the sync state of the store itself. No network.
-    pub fn sync_status(&self) -> Result<SyncStatus> {
-        Ok(self.store.repository()?.status()?.into())
-    }
-
     /// Exchanges every space with its remote. One that fails does not stop
     /// the others.
     pub fn sync_spaces(&self) -> Result<Vec<SpaceSync>> {
@@ -93,32 +88,6 @@ impl Vault {
                 }
             })
             .collect())
-    }
-
-    /// The same as one answer: everything received and sent, or the first
-    /// failure once every space had its turn.
-    pub fn sync(&self) -> Result<SyncReport> {
-        let results = self.sync_spaces()?;
-        if results.is_empty() {
-            return Err(match self.store.repository()?.exists() {
-                true => VaultError::NoRemote,
-                false => VaultError::NotARepository,
-            });
-        }
-        let mut whole = SyncReport {
-            received: Vec::new(),
-            sent: Vec::new(),
-        };
-        for result in results {
-            if let Some(failure) = result.failure {
-                return Err(failure);
-            }
-            if let Some(report) = result.report {
-                whole.received.extend(report.received);
-                whole.sent.extend(report.sent);
-            }
-        }
-        Ok(whole)
     }
 
     /// Gives `folder` its own repository, so that it can be shared without

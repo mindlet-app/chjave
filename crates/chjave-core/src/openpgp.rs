@@ -118,17 +118,6 @@ impl Keyring {
             .collect()
     }
 
-    /// The public keys of other people.
-    pub fn public_keys(&self) -> Vec<Key> {
-        self.read().public.iter().map(describe).collect()
-    }
-
-    /// True while the private keys cannot decrypt.
-    pub fn is_locked(&self) -> bool {
-        let inner = self.read();
-        inner.unlocked.len() < inner.secret.len() || inner.secret.is_empty()
-    }
-
     /// Opens the private keys with `passphrase`, for as long as the vault
     /// stays open. A key without a passphrase opens with "". Fails, and
     /// stays locked, if the passphrase opens none of them.
@@ -360,7 +349,7 @@ impl Keys for Keyring {
 
 /// The keys in an export, read without adding them anywhere: what to show
 /// before trusting one. Private keys are listed by their public half.
-pub fn read_keys(data: &[u8]) -> Result<Vec<Key>> {
+fn read_keys(data: &[u8]) -> Result<Vec<Key>> {
     if let Ok(keys) = parse_secret_keys(data) {
         return Ok(keys
             .iter()

@@ -20,7 +20,8 @@ use chjave_core::attachment::NewFile;
 use chjave_core::backend::Backend;
 use chjave_core::crypto::Crypto;
 use chjave_core::git::{Access, Repository};
-use chjave_core::openpgp::{self, Keyring};
+use chjave_core::keys::Keys;
+use chjave_core::openpgp::Keyring;
 use chjave_core::secret::Secret;
 use chjave_core::store::Store;
 
@@ -204,20 +205,19 @@ fn a_mac_and_an_iphone_share_a_store() {
         "--export-secret-keys",
         &ada,
     ]);
-    let listed = openpgp::read_keys(export.as_bytes()).unwrap();
+    let keyring = Arc::new(Keyring::new());
+    let listed = keyring.read_keys(export.as_bytes()).unwrap();
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0].fingerprint, ada);
+    assert!(keyring.public_keys().unwrap().is_empty(), "read, not kept");
 
-    let keyring = Arc::new(Keyring::new());
     let imported = keyring.import_secret_keys(export.as_bytes()).unwrap();
     assert_eq!(imported[0].fingerprint, ada);
     assert_eq!(keyring.secret_keys().len(), 1);
-    assert!(keyring.is_locked());
     assert!(matches!(
         keyring.unlock("not the passphrase"),
         Err(Error::KeyLocked { .. })
     ));
-    assert!(keyring.is_locked());
 
     // --- the iPhone clones the store, with libgit2
     let access = Arc::new(Access {
@@ -254,7 +254,6 @@ fn a_mac_and_an_iphone_share_a_store() {
         Err(Error::KeyLocked { .. })
     ));
     keyring.unlock(PASSPHRASE).unwrap();
-    assert!(!keyring.is_locked());
     assert_eq!(phone.read("mindlet/github").unwrap(), github);
 
     // --- the iPhone writes; GnuPG on the Mac reads it
@@ -404,7 +403,7 @@ fn a_mac_and_an_iphone_share_a_store() {
     ));
     let bob_key = gpg(&["--armor", "--export", &bob]);
     keyring.import_public_keys(bob_key.as_bytes()).unwrap();
-    assert_eq!(keyring.public_keys().len(), 1);
+    assert_eq!(keyring.public_keys().unwrap().len(), 2);
     phone.add("shared/wifi", &Secret::parse("hunter2")).unwrap();
     // For both of them, and GnuPG reads it.
     let wifi = phone_root.join("shared/wifi.gpg");
@@ -548,7 +547,6 @@ fn a_mac_and_an_iphone_share_a_store() {
 
     // --- locked again: nothing reads, and the copy without passphrase is gone
     keyring.lock();
-    assert!(keyring.is_locked());
     assert!(matches!(
         phone.read("shared/perso/mail"),
         Err(Error::KeyLocked { .. })

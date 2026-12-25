@@ -203,7 +203,7 @@ fn a_shared_folder_on_the_iphone() {
     ));
     let count = share::add(&phone, &*ada_keys, "acme", &requests[0].data, &nour).unwrap();
     assert_eq!(count, 2);
-    assert_eq!(ada_keys.public_keys().len(), 1);
+    assert_eq!(ada_keys.public_keys().unwrap().len(), 2);
     sync(&phone);
 
     // --- Nour reads. To write, Ada's key is there, to be checked.
