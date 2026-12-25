@@ -1,5 +1,6 @@
 import AppKit
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 
 /// What the menu bar icon says, by its shape.
@@ -88,7 +89,19 @@ final class StatusItemController {
         item.button?.target = self
         item.button?.action = #selector(toggle)
         item.button?.setAccessibilityLabel("Chjave")
-        observe()
+        // The icon and the menu follow what they show.
+        follow(self) {
+            _ = $0.services.vault.syncBadge
+            _ = $0.services.vault.failure
+            _ = $0.services.lock.isLocked
+            _ = $0.services.vault.entries
+            _ = $0.services.updates.state
+            _ = $0.services.expiry.isPressing
+            _ = $0.services.expiry.summary
+        } change: {
+            $0.refreshIcon()
+            $0.refreshMenu()
+        }
         refreshIcon()
         #if DEBUG
             DebugDriver.windows["menu"] = menu
@@ -113,7 +126,7 @@ final class StatusItemController {
         model.select(nil)
         model.favoriteLimit = QuickEntries.limit(in: (window.screen ?? .main)?.visibleFrame.height ?? 0)
         model.list(services.vault.entries)
-        Task { await services.vault.reload() }
+        Task { await services.vault.catchUp() }
         menu.setContentSize(menu.contentView?.fittingSize ?? .zero)
         let anchor = window.convertToScreen(button.convert(button.bounds, to: nil))
         menu.setFrameOrigin(NSPoint(x: anchor.minX, y: anchor.minY - menu.frame.height - 4))
@@ -137,26 +150,7 @@ final class StatusItemController {
         return true
     }
 
-    /// Redraws the icon and resizes the menu when what they show changes.
-    private func observe() {
-        withObservationTracking {
-            _ = services.vault.syncBadge
-            _ = services.vault.failure
-            _ = services.lock.isLocked
-            _ = services.vault.entries
-            _ = services.updates.state
-            _ = services.expiry.isPressing
-            _ = services.expiry.summary
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                self?.refreshIcon()
-                self?.refreshMenu()
-                self?.observe()
-            }
-        }
-    }
-
-    /// Closed, the menu is made up to date when it opens.
+    /// Its lines and its size. Closed, it is made up to date when it opens.
     private func refreshMenu() {
         guard menu.isVisible else { return }
         model.list(services.vault.entries)

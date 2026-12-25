@@ -208,7 +208,6 @@ extension ManagerModel {
         return true
     }
 
-    /// Same rule as deleting: `⌘⌫` confirms, `↵` does nothing.
     /// `↵` asks, then moves; `⌫` skips; `↑↓` go from move to move.
     private func handleTidy(_ stroke: KeyStroke, _ tidy: TidyModel) -> Bool {
         switch stroke {
@@ -227,6 +226,7 @@ extension ManagerModel {
         return true
     }
 
+    /// Same rule as deleting: `⌘⌫` confirms, `↵` does nothing.
     private func handleRemovePerson(_ stroke: KeyStroke, _ remove: RemovePersonModel) -> Bool {
         switch stroke {
         case KeyStroke(key: .escape): if !remove.isWorking { closeSheet() }
@@ -348,11 +348,11 @@ extension ManagerModel {
         switch stroke {
         case KeyStroke(key: .escape): cancelEdit()
         case KeyStroke(key: .enter, command: true), .command("s"): save()
-        case .command("g"): form?.generate(with: services.generator)
-        case .command("r"): form?.isRevealed.toggle()
-        case .command("-"): services.generator.changeLength(by: -1)
+        case .command("g"): form?.password.generate(with: services.generator)
+        case .command("r"): form?.password.isRevealed.toggle()
+        case .command("-"): services.generator.length -= 1
         case .command("+"), .command("="), KeyStroke(key: .character("+"), command: true, shift: true):
-            services.generator.changeLength(by: 1)
+            services.generator.length += 1
         default: return false
         }
         return true
@@ -374,10 +374,10 @@ extension ManagerModel {
         case KeyStroke(key: .tab, shift: true): new.moveFocus(by: -1)
         case .command("g"): new.password.generate(with: services.generator)
         case .command("r"): new.password.isRevealed.toggle()
-        case .command("-"): services.generator.changeLength(by: -1)
+        case .command("-"): services.generator.length -= 1
         // On most layouts + is ⇧=: both are the same key.
         case .command("+"), .command("="), KeyStroke(key: .character("+"), command: true, shift: true):
-            services.generator.changeLength(by: 1)
+            services.generator.length += 1
         default: return false
         }
         return true

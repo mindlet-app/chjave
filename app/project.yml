@@ -28,6 +28,9 @@ settings:
 packages:
   ChjaveCore:
     path: Packages/ChjaveCore
+  # What the apps have in common above the core: the vault, its rules.
+  ChjaveKit:
+    path: Packages/ChjaveKit
   ChjaveAssistant:
     path: Packages/ChjaveAssistant
   ChjaveNotices:
@@ -50,6 +53,7 @@ targets:
         buildPhase: resources
     dependencies:
       - package: ChjaveCore
+      - package: ChjaveKit
       - package: ChjaveAssistant
       - package: ChjaveNotices
       - package: Sparkle
@@ -105,6 +109,7 @@ targets:
         buildPhase: resources
     dependencies:
       - package: ChjaveCore
+      - package: ChjaveKit
       - target: ChjaveAutoFill
     settings:
       base:
@@ -150,6 +155,7 @@ targets:
         buildPhase: resources
     dependencies:
       - package: ChjaveCore
+      - package: ChjaveKit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.mindlet.chjave.autofill

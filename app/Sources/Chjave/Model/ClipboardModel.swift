@@ -109,12 +109,6 @@ final class ClipboardModel {
         }
     }
 
-    /// Hides the banner. The clipboard keeps its content and its deadline.
-    func dismissBanner() {
-        if case .cleared = banner { expiry?.cancel() }
-        banner = nil
-    }
-
     private func write(_ value: String, concealed: Bool) {
         expiry?.cancel()
         pasteboard.clearContents()

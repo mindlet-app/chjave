@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import Foundation
 import Observation
 
@@ -28,7 +29,7 @@ final class HealthModel {
         case showDev
     }
 
-    struct Point: Identifiable {
+    struct Point: Identifiable, Equatable {
         let id: String
         let severity: Severity
         let title: String
@@ -48,38 +49,43 @@ final class HealthModel {
 
     private(set) var audit: Audit?
     private(set) var analyzedAt: Date?
-    private(set) var isAnalyzing = false
+    /// The points to look at, the most serious first.
+    private(set) var points: [Point] = []
+    private let analysis = Work()
     /// The entries changed since the analysis: it runs again when the
     /// screen is opened.
     private(set) var isStale = false
-    private(set) var failure: Failure?
     /// The index of the point the keys act on.
     private(set) var selection = 0
 
-    private let vault: VaultModel
+    private let services: Services
     private let setup: SetupModel
-    private let unlock: @MainActor () async -> Bool
+    private var vault: VaultModel { services.vault }
 
-    init(vault: VaultModel, setup: SetupModel, unlock: @escaping @MainActor () async -> Bool) {
-        self.vault = vault
+    init(services: Services, setup: SetupModel) {
+        self.services = services
         self.setup = setup
-        self.unlock = unlock
+        // The sidebar counts them at each redraw: worked out once, when what
+        // they say changes.
+        follow(self) { $0.updatePoints() } change: { _ in }
     }
+
+    var isAnalyzing: Bool { analysis.isRunning }
+    var failure: Failure? { analysis.failure }
 
     /// Decrypts every entry in memory and reads what deserves a look.
     func analyze() async {
-        guard !isAnalyzing, await unlock() else { return }
-        isAnalyzing = true
-        defer { isAnalyzing = false }
-        do {
-            audit = try await vault.audit()
-            analyzedAt = .now
-            isStale = false
-            failure = nil
-        } catch {
-            failure = Failure(error)
-        }
-        selection = min(selection, max(points.count - 1, 0))
+        guard let fresh = await analysis.run({ try await services.unlocked { try await vault.audit() } }) else { return }
+        audit = fresh
+        analyzedAt = .now
+        isStale = false
+        updatePoints()
+    }
+
+    private func updatePoints() {
+        let fresh = makePoints()
+        if fresh != points { points = fresh }
+        if selection >= fresh.count { selection = max(fresh.count - 1, 0) }
     }
 
     func markStale() {
@@ -95,7 +101,7 @@ final class HealthModel {
 
     // MARK: The points
 
-    var points: [Point] {
+    private func makePoints() -> [Point] {
         var points: [Point] = []
         if setup.exportedAt == nil, setup.backupKey != nil {
             points.append(
@@ -175,7 +181,7 @@ final class HealthModel {
                     button: .healthShow(count: audit.orphans.count),
                     action: .show(title: String(localized: .healthOrphansList), paths: audit.orphans)))
         }
-        let due = vault.entries.filter { $0.expiry?.isDue == true }
+        let due = vault.entries.due().map(\.entry)
         if !due.isEmpty {
             points.append(
                 Point(
@@ -193,7 +199,7 @@ final class HealthModel {
                         action: .show(title: String(localized: .healthOtpList), paths: audit.withoutOtp)))
             }
             if let oldest = audit.old.first {
-                let since = Date(timeIntervalSince1970: TimeInterval(oldest.since)).formatted(.dateTime.month(.wide).year())
+                let since = Date(unixSeconds: oldest.since).formatted(.dateTime.month(.wide).year())
                 points.append(
                     Point(
                         id: "old", severity: .tip, title: String(localized: .healthOldTitle(count: audit.old.count)),
@@ -226,7 +232,7 @@ final class HealthModel {
             facts.append(
                 Fact(
                     id: "key-\(check.recipient)", kind: .fine,
-                    title: String(localized: .healthKeyValid(name: Formats.name(of: key.userId))),
+                    title: String(localized: .healthKeyValid(name: Identity.name(of: key.userId))),
                     detail: key.expires.map { String(localized: .healthKeyUntil(day: Formats.day($0))) }
                         ?? String(localized: .healthKeyNoExpiry)))
         }
@@ -251,8 +257,7 @@ final class HealthModel {
     }
 
     var selectedPoint: Point? {
-        let points = points
-        return points.indices.contains(selection) ? points[selection] : nil
+        points.indices.contains(selection) ? points[selection] : nil
     }
 
     // MARK: Words
@@ -269,8 +274,8 @@ final class HealthModel {
                 detail: String(localized: .healthKeyUnknownDetail(folders: where_)), button: nil, action: nil)
         }
         guard let expires = key.expires else { return nil }
-        let left = Date(timeIntervalSince1970: TimeInterval(expires)).timeIntervalSinceNow
-        let name = Formats.name(of: key.userId)
+        let left = Date(unixSeconds: expires).timeIntervalSinceNow
+        let name = Identity.name(of: key.userId)
         if left < 0 {
             return Point(
                 id: "key-\(check.recipient)", severity: .todo, title: String(localized: .healthKeyExpiredTitle(name: name)),

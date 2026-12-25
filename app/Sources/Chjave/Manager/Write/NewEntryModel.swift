@@ -1,13 +1,13 @@
 import ChjaveAssistant
 import ChjaveCore
-import CoreGraphics
+import ChjaveKit
 import Foundation
 import Observation
 
 /// The entry being created in the "new entry" sheet.
 @MainActor
 @Observable
-final class NewEntryModel {
+final class NewEntryModel: EntryForm {
     /// An account on a site, or a secret for developers: an API key, a
     /// token. They differ by their fields, not by how they are stored.
     enum Kind: Hashable {
@@ -21,27 +21,6 @@ final class NewEntryModel {
         }
     }
 
-    /// Where the entry goes, folder included: "mindlet/notion".
-    var path: String
-    var username = ""
-    var url = ""
-    /// What the site gives for two-factor codes, if anything: the
-    /// `otpauth://` address, or the secret alone.
-    var otpUri = "" {
-        didSet { qrProblem = nil }
-    }
-    /// Why the last QR code gave nothing.
-    var qrProblem: LocalizedStringResource?
-    /// Free text: recovery codes, a security question, why the account exists.
-    var notes = ""
-    /// The variable programs read a secret for developers from.
-    var env = ""
-    /// The day it stops working: "2027-03-01". Optional.
-    var expires = ""
-
-    /// The password, or the value of a secret for developers. Empty at
-    /// first: an account that already exists is pasted, `⌘G` makes one.
-    let password = PasswordDraft()
     /// The folders that already exist, offered as the name is typed.
     let folders: [String]
     /// The folders that hold secrets for developers: offered first for one.
@@ -51,8 +30,6 @@ final class NewEntryModel {
     let recentFolder: String?
     /// Who will be able to read the entry, given its folder.
     var readers: [KeyInfo] = []
-    var failure: Failure?
-    var isSaving = false
 
     // MARK: The assistant
 
@@ -99,8 +76,8 @@ final class NewEntryModel {
         self.recentFolder = recentFolder.flatMap(\.nonBlank)
         self.canDescribe = canDescribe
         self.kind = kind
-        path = folder.isEmpty ? "" : folder + "/"
         focus = canDescribe ? .describe : .path
+        super.init(path: folder.isEmpty ? "" : folder + "/")
     }
 
     /// An account, or a secret for developers: `⌃⇥` goes from one to the other.
@@ -120,7 +97,8 @@ final class NewEntryModel {
             let recent = recentFolder.map { [$0] } ?? []
             // For a secret, the folders of secrets come first.
             let offered = kind == .dev ? recent.filter(devFolders.contains) + devFolders + recent : recent
-            return Array(unique(offered).prefix(3))
+            var seen = Set<String>()
+            return Array(offered.filter { seen.insert($0).inserted }.prefix(3))
         }
         let lower = typed.lowercased()
         // The folder and its slash start with what is typed, and go further.
@@ -147,11 +125,6 @@ final class NewEntryModel {
             let (depthA, depthB) = (a.split(separator: "/").count, b.split(separator: "/").count)
             return depthA != depthB ? depthA < depthB : a.localizedStandardCompare(b) == .orderedAscending
         }
-    }
-
-    private func unique(_ folders: [String]) -> [String] {
-        var seen = Set<String>()
-        return folders.filter { seen.insert($0).inserted }
     }
 
     /// Counts the completions, so the view puts the caret after each one.
@@ -188,62 +161,39 @@ final class NewEntryModel {
         // A variable means a secret for developers.
         if let env = suggestion.env.nonBlank {
             kind = .dev
-            if self.env.nonBlank == nil { self.env = env }
+            if draft.env.nonBlank == nil { draft.env = env }
         }
-        if username.nonBlank == nil { username = suggestion.username }
-        if url.nonBlank == nil { url = suggestion.url }
-        if notes.nonBlank == nil { notes = suggestion.notes }
+        if draft.username.nonBlank == nil { draft.username = suggestion.username }
+        if draft.url.nonBlank == nil { draft.url = suggestion.url }
+        if draft.notes.nonBlank == nil { draft.notes = suggestion.notes }
         focus = .path
     }
 
-    var trimmedPath: String { path.trimmingCharacters(in: .whitespaces) }
-
     /// The folder part of what was typed: "mindlet" for "mindlet/notion".
-    var folder: String {
-        guard let slash = trimmedPath.lastIndex(of: "/") else { return "" }
-        return String(trimmedPath[..<slash])
-    }
-
-    /// The address the codes come from: as pasted, or built from the
-    /// secret alone, named after the entry.
-    var otpAddress: String? { TwoFactor.address(otpUri, entryPath: trimmedPath) }
-
-    var otpIsInvalid: Bool { otpUri.nonBlank != nil && otpAddress == nil }
-
-    /// Fills the code from a picture of its QR code.
-    func readQr(_ image: CGImage?) async {
-        guard let image else { return qrProblem = .otpQrNoImage }
-        switch await TwoFactor.read(image) {
-        case .address(let address): otpUri = address
-        case .problem(let problem): qrProblem = problem
-        }
-    }
-
-    var envIsInvalid: Bool { env.nonBlank.map { !isVariableName(name: $0) } ?? false }
-
-    var expiresIsInvalid: Bool { expires.nonBlank.map { !isDay(text: $0) } ?? false }
+    var folder: String { FolderTree.parent(of: trimmedPath) }
 
     /// The variable the entry will have: the one typed, else the one the
     /// name suggests ("STRIPE_TEST" for "mindlet/dev/stripe-test").
-    var variable: String { env.nonBlank ?? variableFor(path: trimmedPath) }
+    var variable: String { draft.env.nonBlank ?? variableFor(path: trimmedPath) }
 
     var canCreate: Bool {
-        let name = trimmedPath.split(separator: "/", omittingEmptySubsequences: false).last ?? ""
-        let fieldsAreValid = kind == .dev ? !envIsInvalid && !expiresIsInvalid : !otpIsInvalid
-        return !name.isEmpty && !password.text.isEmpty && fieldsAreValid
+        let fieldsAreValid = kind == .dev ? !draft.envIsInvalid && !draft.expiresIsInvalid : !otpIsInvalid
+        return !FolderTree.name(of: trimmedPath).isEmpty && !password.text.isEmpty && fieldsAreValid
     }
 
-    /// What will be encrypted: only the fields of the kind chosen.
-    var secret: SecretData {
+    /// Only the fields of the kind chosen.
+    override var secret: SecretData {
+        var draft = draft
         switch kind {
         case .account:
-            SecretData(
-                password: password.text, username: username.nonBlank, url: url.nonBlank,
-                otpUri: otpAddress, env: nil, expires: nil, notes: notes)
+            draft.env = ""
+            draft.expires = ""
         case .dev:
-            SecretData(
-                password: password.text, username: nil, url: nil, otpUri: nil, env: variable,
-                expires: expires.nonBlank, notes: notes)
+            draft.username = ""
+            draft.url = ""
+            draft.otp = ""
+            draft.env = variable
         }
+        return secret(of: draft)
     }
 }

@@ -10,8 +10,6 @@ struct SidebarRow: View {
     /// Something to act on, in orange beside the shortcut: an icon that
     /// says what, and how many.
     var reminder: Reminder?
-    /// The colour of the count: grey, or a colour when it asks for action.
-    var countColor: Color = .secondaryInk
     /// How many people can decrypt it, for a shared folder.
     var people: Int?
     /// How deep in a tree: each level is one step to the right.
@@ -48,8 +46,7 @@ struct SidebarRow: View {
                     .help(Text(.sidebarSharedWith(count: people)))
                 }
                 if let count {
-                    Text(verbatim: "\(count)").font(Theme.mono(11, weight: countColor == .secondaryInk ? .regular : .semibold))
-                        .foregroundStyle(countColor)
+                    Text(verbatim: "\(count)").font(Theme.mono(11)).foregroundStyle(Color.secondaryInk)
                 }
             }
             .padding(.leading, 16 + Self.indent * CGFloat(depth))

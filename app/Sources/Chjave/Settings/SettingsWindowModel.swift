@@ -1,5 +1,6 @@
 import AppKit
 import ChjaveCore
+import ChjaveKit
 import Observation
 
 /// What the Settings window holds: the section in front, the shortcut

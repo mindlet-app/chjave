@@ -1,3 +1,4 @@
+import ChjaveKit
 import SwiftUI
 
 /// The content of the main window. It only decides which of the four faces
@@ -160,9 +161,9 @@ struct FooterView: View {
     private var hints: some View {
         if model.form != nil {
             KeyHint(key: "⇥", action: .footerNextField)
-            KeyHintButton(key: "⌘G", label: .footerGenerate) { model.form?.generate(with: model.services.generator) }
-            KeyHintButton(key: "⌘R", label: model.form?.isRevealed == true ? .detailHide : .footerReveal) {
-                model.form?.isRevealed.toggle()
+            KeyHintButton(key: "⌘G", label: .footerGenerate) { model.form?.password.generate(with: model.services.generator) }
+            KeyHintButton(key: "⌘R", label: model.form?.password.isRevealed == true ? .detailHide : .footerReveal) {
+                model.form?.password.isRevealed.toggle()
             }
             KeyHintButton(key: "⌘↵", label: .footerSave) { model.save() }
             KeyHintButton(key: "ESC", label: .footerCancel) { model.cancelEdit() }
@@ -170,7 +171,7 @@ struct FooterView: View {
             KeyHint(key: "↑↓", action: .footerBrowseVersions)
             if history.selectedSecret != nil {
                 KeyHintButton(key: "↵", label: .footerCopyVersionPassword) { model.copyVersionPassword() }
-                KeyHintButton(key: "⌘R", label: history.isRevealed ? .detailHide : .footerReveal) { history.toggleReveal() }
+                KeyHintButton(key: "⌘R", label: history.reveal.isOn ? .detailHide : .footerReveal) { history.toggleReveal() }
             }
             if !history.isCurrent, history.selectedSecret != nil {
                 KeyHintButton(key: "⌘⇧R", label: .footerRestore) { model.askRestore() }

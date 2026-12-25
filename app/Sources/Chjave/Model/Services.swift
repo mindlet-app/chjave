@@ -1,4 +1,6 @@
 import AppKit
+import ChjaveCore
+import ChjaveKit
 import ChjaveNotices
 
 /// The long-lived objects of the app, in one place: every window gets the
@@ -55,5 +57,26 @@ final class Services {
             }
         #endif
         return SystemNoticeCenter()
+    }
+}
+
+/// Decrypting, which always goes through the lock.
+extension Services {
+    /// Runs `work` once Chjave is unlocked. When it locked again meanwhile,
+    /// what `work` gave is dropped: nothing in clear comes back behind the
+    /// locked screen.
+    func unlocked<Result: Sendable>(_ work: @MainActor () async throws -> Result) async throws -> Result {
+        guard await lock.ensureUnlocked() else { throw Locked() }
+        let result = try await work()
+        guard !lock.isLocked else { throw Locked() }
+        return result
+    }
+
+    func read(_ path: String) async throws -> SecretData {
+        try await unlocked { try await vault.read(path) }
+    }
+
+    func read(_ version: Version) async throws -> SecretData {
+        try await unlocked { try await vault.read(version) }
     }
 }

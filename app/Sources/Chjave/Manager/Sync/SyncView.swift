@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 
 /// The sync view: where the store stands against its remote, then the
@@ -32,18 +33,23 @@ struct SyncView: View {
                     Rule()
                 }
             }
-            if case .failed(let failure) = vault.syncActivity {
+            if let failure {
                 Banner(failure).padding(.horizontal, 24).padding(.top, 16)
-            } else if let failure = journal.restoreFailure {
-                Banner(failure).padding(.horizontal, 24).padding(.top, 16)
-            } else if vault.syncActivity == .conflict {
-                Banner(Failure(VaultError.Conflict)).padding(.horizontal, 24).padding(.top, 16)
             }
             lines
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         // A sync, a change: the journal is read again.
         .onChange(of: vault.syncStatus) { Task { await journal.refresh() } }
+    }
+
+    /// What stops the sync, or why something did not come back.
+    private var failure: Failure? {
+        switch vault.syncActivity {
+        case .failed(let error): Failure(error)
+        case .conflict: journal.restoring.failure ?? Failure(VaultError.Conflict)
+        case .idle, .syncing, .offline: journal.restoring.failure
+        }
     }
 
     // MARK: The head
@@ -60,7 +66,7 @@ struct SyncView: View {
     /// Git notes when it last tried to reach the remote, even when nothing
     /// answered: offline, that time is the last attempt, not the last contact.
     private var lastAttempt: Date? {
-        status?.lastSync.map { Date(timeIntervalSince1970: TimeInterval($0)) }
+        status?.lastSync.map(Date.init(unixSeconds:))
     }
 
     private var title: LocalizedStringResource {
@@ -174,7 +180,8 @@ struct SyncView: View {
 
     @ViewBuilder
     private var lines: some View {
-        if journal.lines.isEmpty {
+        let lines = journal.journal
+        if lines.lines.isEmpty {
             if status?.isRepository == true {
                 Message(label: .journalEmptyLabel, title: .journalEmptyTitle, detail: .journalEmptyDetail)
             }
@@ -183,11 +190,11 @@ struct SyncView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 0) {
-                        if !journal.pending.isEmpty {
-                            GroupTitle(text: String(localized: .syncViewPending(count: journal.pending.count)))
-                            ForEach(journal.pending, id: \.rowId) { line in row(line) }
+                        if !lines.pending.isEmpty {
+                            GroupTitle(text: String(localized: .syncViewPending(count: lines.pending.count)))
+                            ForEach(lines.pending, id: \.rowId) { line in row(line) }
                         }
-                        ForEach(journal.days) { day in
+                        ForEach(lines.days) { day in
                             GroupTitle(text: Formats.journalDay(day.date))
                             ForEach(day.lines, id: \.rowId) { line in row(line) }
                         }
@@ -201,7 +208,7 @@ struct SyncView: View {
         }
     }
 
-    private func row(_ line: JournalModel.Line) -> some View {
+    private func row(_ line: Journal.Line) -> some View {
         JournalRow(line: line, isSelected: line.id == journal.selection)
             .id(line.rowId)
             .contentShape(Rectangle())
@@ -228,7 +235,7 @@ private struct GroupTitle: View {
 
 /// One change, as a sentence: when, which way it went, who, what.
 private struct JournalRow: View {
-    let line: JournalModel.Line
+    let line: Journal.Line
     let isSelected: Bool
 
     var body: some View {

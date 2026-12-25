@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import Foundation
 import Observation
 
@@ -41,14 +42,13 @@ final class ImportModel {
     let preview: ImportPreview
     private(set) var lines: [Line] = []
     private(set) var selection = 0
-    private(set) var isImporting = false
-    private(set) var failure: Failure?
+    private let work = Work()
 
     private let vault: VaultModel
 
-    init(file: URL, preview: ImportPreview, vault: VaultModel, failure: Failure? = nil) {
+    init(file: URL, preview: ImportPreview, vault: VaultModel, error: (any Error)? = nil) {
         self.file = file
-        self.failure = failure
+        if let error { work.fail(error) }
         self.preview = preview
         self.vault = vault
         lines = preview.rows.enumerated().map { index, row in
@@ -74,6 +74,9 @@ final class ImportModel {
         refreshStates()
         for index in lines.indices { lines[index].isOn = lines[index].canImport }
     }
+
+    var isImporting: Bool { work.isRunning }
+    var failure: Failure? { work.failure }
 
     // MARK: What the file holds
 
@@ -153,10 +156,8 @@ final class ImportModel {
     /// Writes the chosen lines in one change, then sends it.
     func run() async -> ImportResult? {
         let chosen = toImport
-        guard !chosen.isEmpty, !isImporting else { return nil }
-        isImporting = true
-        defer { isImporting = false }
-        do {
+        guard !chosen.isEmpty else { return nil }
+        return await work.run {
             try await vault.importEntries(chosen.map { ImportEntry(path: $0.path, secret: $0.row.secret) })
             let byFolder = Dictionary(grouping: chosen, by: \.folder)
                 .map { (folder: $0.key, count: $0.value.count) }
@@ -165,9 +166,6 @@ final class ImportModel {
                 file: file, total: lines.count { !$0.row.secret.password.isEmpty }, created: chosen.count, byFolder: byFolder,
                 codes: chosen.count { $0.row.secret.otpUri != nil },
                 skipped: lines.count - chosen.count - unreadableCount, unreadable: unreadableCount)
-        } catch {
-            failure = Failure(error)
-            return nil
         }
     }
 

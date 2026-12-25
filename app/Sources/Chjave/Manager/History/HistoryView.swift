@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 
 /// The middle column while the versions of an entry are open: one line per
@@ -119,13 +120,13 @@ private struct VersionRow: View {
 @MainActor
 enum VersionWords {
     static func who(_ version: Version, in history: HistoryModel) -> String {
-        history.isMine(version) ? String(localized: .detailYou) : Formats.name(of: version.commit.author)
+        history.isMine(version) ? String(localized: .detailYou) : Identity.name(of: version.commit.author)
     }
 
     /// "password and notes", "created", "renamed from perso/github".
     static func summary(of version: Version) -> String {
         let change = describeChange(commit: version.commit)
-        let fields = ListFormatter.localizedString(byJoining: change.fields.compactMap(field))
+        let fields = EntryField.list(change.fields) { $0.name }
         switch change.kind {
         case .added: return String(localized: .historyAdded)
         case .edited: return fields.isEmpty ? String(localized: .historyEdited) : fields
@@ -137,19 +138,6 @@ enum VersionWords {
         case .unshared: return String(localized: .historyUnshared(person: change.previous))
         case .removed, .opened, .joined, .left, .other, .fileAdded, .fileReplaced, .fileRemoved, .fileRenamed:
             return version.commit.message
-        }
-    }
-
-    static func field(_ name: String) -> String? {
-        switch name {
-        case "password": String(localized: .historyFieldPassword)
-        case "username": String(localized: .historyFieldUsername)
-        case "url": String(localized: .historyFieldUrl)
-        case "otp": String(localized: .historyFieldOtp)
-        case "env": String(localized: .historyFieldEnv)
-        case "expires": String(localized: .historyFieldExpires)
-        case "notes": String(localized: .historyFieldNotes)
-        default: nil
         }
     }
 }
@@ -254,10 +242,10 @@ struct VersionDetailView: View {
 
     /// The fields worth a line: the usual ones, and those of a secret for
     /// developers when either version has them.
-    private func rows(_ old: SecretData, _ current: SecretData) -> [String] {
-        HistoryModel.fields.filter { field in
-            guard field == "env" || field == "expires" else { return true }
-            return !HistoryModel.value(of: field, in: old).isEmpty || !HistoryModel.value(of: field, in: current).isEmpty
+    private func rows(_ old: SecretData, _ current: SecretData) -> [EntryField] {
+        EntryField.allCases.filter { field in
+            guard field == .env || field == .expires else { return true }
+            return !field.value(in: old).isEmpty || !field.value(in: current).isEmpty
         }
     }
 
@@ -287,17 +275,17 @@ struct VersionDetailView: View {
 private struct CompareRow: View {
     let model: ManagerModel
     let history: HistoryModel
-    let field: String
+    let field: EntryField
     let old: SecretData
     let current: SecretData
     let isDifferent: Bool
 
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
-            SystemLabel(label).frame(width: 110, alignment: .leading).padding(.top, 3)
+            SystemLabel(field.label(isDev: old.isDevSecret)).frame(width: 110, alignment: .leading).padding(.top, 3)
             VStack(alignment: .leading, spacing: 8) {
                 value(old, isThen: true)
-                if field == "password", isDifferent {
+                if field == .password, isDifferent {
                     // Side by side, or one under the other in a narrow window.
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 16) { actions }
@@ -330,29 +318,17 @@ private struct CompareRow: View {
     @ViewBuilder
     private var actions: some View {
         RowAction(
-            label: history.isRevealed ? .detailHide : .detailReveal, key: "⌘R",
-            icon: history.isRevealed ? .Icons.eyeoff : .Icons.eye
+            label: history.reveal.isOn ? .detailHide : .detailReveal, key: "⌘R",
+            icon: history.reveal.isOn ? .Icons.eyeoff : .Icons.eye
         ) { history.toggleReveal() }
         RowAction(label: .detailCopy, key: "↵", icon: .Icons.copy) { model.copyVersionPassword() }
     }
 
-    private var label: LocalizedStringResource {
-        switch field {
-        case "password": old.isDevSecret ? .detailValue : .detailPassword
-        case "username": .detailUsername
-        case "url": .detailUrl
-        case "otp": .detailOtp
-        case "env": .historyFieldEnv
-        case "expires": .historyFieldExpires
-        default: .detailNotes
-        }
-    }
-
     @ViewBuilder
     private func value(_ secret: SecretData, isThen: Bool) -> some View {
-        let text = HistoryModel.value(of: field, in: secret).trimmingCharacters(in: .whitespacesAndNewlines)
-        if field == "password" {
-            if isThen, history.isRevealed {
+        let text = field.value(in: secret)
+        if field == .password {
+            if isThen, history.reveal.isOn {
                 Text(verbatim: text).font(Theme.mono(14)).foregroundStyle(Color.ink).textSelection(.enabled)
             } else {
                 Text(verbatim: String(repeating: "•", count: 6))
@@ -364,9 +340,9 @@ private struct CompareRow: View {
             }
         } else if text.isEmpty {
             Text(verbatim: "—").font(Theme.sans(14)).foregroundStyle(Color.tertiaryInk)
-        } else if field == "otp" {
+        } else if field == .otp {
             // The secret of the code is never shown: only whose code it is.
-            Text(verbatim: !isThen && !isDifferent ? String(localized: .historySameKey) : HistoryModel.otpName(text))
+            Text(verbatim: !isThen && !isDifferent ? String(localized: .historySameKey) : Formats.otpName(text))
                 .font(Theme.sans(14)).foregroundStyle(Color.ink)
         } else {
             Text(verbatim: text)
@@ -401,14 +377,14 @@ struct RestoreSheet: View {
                 SystemLabel(.historyRestoreWhat(day: day))
                 ForEach(history.differences, id: \.self) { field in
                     HStack(spacing: 16) {
-                        Checkbox(isOn: binding(field), label: label(field))
+                        Checkbox(isOn: binding(field), label: field.title)
                             .frame(width: 170, alignment: .leading)
                         Text(history.fieldsToRestore.contains(field) ? .historyRestoreBack : .historyRestoreKeep)
                             .font(Theme.sans(13))
                             .foregroundStyle(Color.secondaryInk)
                     }
                 }
-                if history.differences.count < HistoryModel.fields.count {
+                if history.differences.count < EntryField.allCases.count {
                     Rule()
                     Text(.historyRestoreRestSame)
                         .font(Theme.sans(12.5))
@@ -418,10 +394,10 @@ struct RestoreSheet: View {
             .padding(16)
             .background(Color.surface)
             .border(Color.hairline, width: 1)
-            if history.fieldsToRestore.contains("password") {
+            if history.fieldsToRestore.contains(.password) {
                 Banner(.historyRestoreSite, kind: .warning)
             }
-            if let failure = history.restoreFailure {
+            if let failure = history.restoring.failure {
                 Banner(failure)
             }
         } info: {
@@ -429,28 +405,16 @@ struct RestoreSheet: View {
         } buttons: {
             ActionButton(title: .editCancel, kind: .secondary, key: "ESC") { model.closeSheet() }
             ActionButton(title: .historyRestoreConfirm(next: next), key: "⌘↵") { model.confirmRestore() }
-                .disabled(history.fieldsToRestore.isEmpty || history.isRestoring)
+                .disabled(history.fieldsToRestore.isEmpty || history.restoring.isRunning)
         }
     }
 
-    private func binding(_ field: String) -> Binding<Bool> {
+    private func binding(_ field: EntryField) -> Binding<Bool> {
         Binding(
             get: { history.fieldsToRestore.contains(field) },
             set: { isOn in
                 if isOn { history.fieldsToRestore.insert(field) } else { history.fieldsToRestore.remove(field) }
             })
-    }
-
-    private func label(_ field: String) -> LocalizedStringResource {
-        switch field {
-        case "password": .historyFieldPasswordTitle
-        case "username": .historyFieldUsernameTitle
-        case "url": .historyFieldUrlTitle
-        case "otp": .historyFieldOtpTitle
-        case "env": .historyFieldEnvTitle
-        case "expires": .historyFieldExpiresTitle
-        default: .historyFieldNotesTitle
-        }
     }
 }
 

@@ -1,5 +1,6 @@
 import AppKit
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 
 /// Shows and hides the search panel, and turns its keys into actions:
@@ -32,7 +33,7 @@ final class PanelController {
     func show() {
         model.reset()
         services.lock.lockIfIdle()
-        Task { await services.vault.reload() }
+        Task { await services.vault.catchUp() }
         place()
         panel.makeKeyAndOrderFront(nil)
     }
@@ -94,12 +95,10 @@ final class PanelController {
             do {
                 // The system dialog, then GnuPG's, may take the keyboard:
                 // the panel hides by itself and comes back only on failure.
-                guard await services.lock.ensureUnlocked() else { return }
-                let secret = try await services.vault.read(entry.path)
+                let secret = try await services.read(entry.path)
                 switch kind {
                 case .otp:
-                    guard let uri = secret.otpUri else { throw VaultError.NoOtp }
-                    let code = try otpCode(uri: uri, unixSeconds: UInt64(Date.now.timeIntervalSince1970))
+                    let code = try secret.oneTimeCode()
                     services.clipboard.copySecret(
                         code.code, kind: .otp, entryPath: entry.path, lifetime: TimeInterval(code.remaining))
                 case .password, .username, .export, .reference, .commit:
@@ -109,6 +108,7 @@ final class PanelController {
                 }
                 hide()
                 await services.vault.markUsed(entry.path)
+            } catch is Locked {
             } catch {
                 model.failure = Failure(error)
                 if !panel.isVisible {

@@ -1,5 +1,6 @@
 import AppKit
 import ChjaveCore
+import ChjaveKit
 import Observation
 
 /// The files of the entry in the detail column, and the one the keys act
@@ -12,9 +13,8 @@ final class FilesModel {
     private(set) var files: [EntryFile] = []
     /// The name of the file the keys act on. Nil while they act on the entry.
     private(set) var selection: String?
-    /// True while a file is decrypted.
-    private(set) var isWorking = false
-    private(set) var failure: Failure?
+    /// Decrypting a file, or reading their list.
+    private let work = Work()
     /// Where a file was just written in clear, for the person to know.
     private(set) var saved: URL?
 
@@ -30,16 +30,19 @@ final class FilesModel {
 
     @ObservationIgnored let previewer = FilePreviewer()
 
-    private let vault: VaultModel
-    private let unlock: @MainActor () async -> Bool
+    private let services: Services
+    private var vault: VaultModel { services.vault }
     /// Goes up when what was asked no longer matters: locked, or closed.
     private var generation = 0
 
-    init(vault: VaultModel, unlock: @escaping @MainActor () async -> Bool) {
-        self.vault = vault
-        self.unlock = unlock
+    init(services: Services) {
+        self.services = services
         previewer.closed = { [weak self] in self?.preview = nil }
     }
+
+    /// True while a file is decrypted.
+    var isWorking: Bool { work.isRunning }
+    var failure: Failure? { work.failure }
 
     var selected: EntryFile? { files.first { $0.name == selection } }
 
@@ -54,13 +57,13 @@ final class FilesModel {
         } catch {
             guard path == entry, !Task.isCancelled else { return }
             files = []
-            failure = Failure(error)
+            work.fail(error)
         }
     }
 
     func select(_ name: String?) {
         selection = name
-        failure = nil
+        work.forgetError()
         saved = nil
     }
 
@@ -88,7 +91,7 @@ final class FilesModel {
         entry = path
         files = []
         selection = nil
-        failure = nil
+        work.forgetError()
         saved = nil
     }
 
@@ -132,19 +135,12 @@ final class FilesModel {
         }
     }
 
-    private func write(_ work: @escaping @MainActor (String) async throws -> Void) {
+    private func write(_ job: @escaping @MainActor (String) async throws -> Void) {
         guard let path = entry, !isWorking else { return }
-        isWorking = true
-        failure = nil
         saved = nil
         Task {
-            defer { isWorking = false }
-            guard await unlock() else { return }
-            do {
-                try await work(path)
-            } catch {
-                if path == entry { failure = Failure(error) }
-            }
+            await work.run { try await services.unlocked { try await job(path) } }
+            if path != entry { work.forgetError() }
         }
     }
 }

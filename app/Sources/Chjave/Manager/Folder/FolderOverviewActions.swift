@@ -1,5 +1,6 @@
 import AppKit
 import ChjaveCore
+import ChjaveKit
 
 /// What the lines of a folder do.
 extension ManagerModel {

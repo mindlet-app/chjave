@@ -1,5 +1,6 @@
 import AppKit
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 import UniformTypeIdentifiers
 import Vision
@@ -10,14 +11,6 @@ import Vision
 /// Vision: no picture leaves it, and no permission to record the screen is
 /// needed, since the person makes the capture.
 enum TwoFactor {
-    /// The address for what was typed: kept as it is, or built from the
-    /// secret alone and named after the entry. Nil when empty or not valid.
-    static func address(_ text: String, entryPath: String) -> String? {
-        guard let text = text.nonBlank else { return nil }
-        let name = entryPath.split(separator: "/").last.map(String.init) ?? ""
-        return try? otpAddress(text: text, issuer: name)
-    }
-
     /// What a picture held.
     enum Reading: Equatable {
         /// The address of one account.
@@ -28,14 +21,14 @@ enum TwoFactor {
 
     /// Reads the QR code of a picture.
     static func read(_ image: CGImage) async -> Reading {
-        let payloads = await Task.detached(priority: .userInitiated) { () -> [String] in
+        let payloads = await offMain { () -> [String] in
             let request = VNDetectBarcodesRequest()
             request.symbologies = [.qr]
             try? VNImageRequestHandler(cgImage: image).perform([request])
             return (request.results ?? []).compactMap(\.payloadStringValue)
-        }.value
+        }
         guard !payloads.isEmpty else { return .problem(.otpQrNone) }
-        if let found = payloads.first(where: { $0.hasPrefix("otpauth://") && address($0, entryPath: "") != nil }) {
+        if let found = payloads.first(where: { $0.hasPrefix("otpauth://") && SecretDraft.otpAddress($0, for: "") != nil }) {
             return .address(found)
         }
         if payloads.contains(where: { $0.hasPrefix("otpauth-migration://") }) { return .problem(.otpQrMigration) }
@@ -128,7 +121,7 @@ struct OtpPreview: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { timeline in
-            if let code = try? otpCode(uri: address, unixSeconds: UInt64(timeline.date.timeIntervalSince1970)) {
+            if let code = OtpCode.from(address, at: timeline.date) {
                 HStack(spacing: 10) {
                     Icon(.Icons.check, size: 13).foregroundStyle(Color.ink)
                     Text(code.issuer?.nonBlank.map { .otpPreviewIssuer(issuer: $0) } ?? .otpPreview)
@@ -136,7 +129,7 @@ struct OtpPreview: View {
                         .foregroundStyle(Color.ink)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                    Text(verbatim: Formats.code(code.code))
+                    Text(verbatim: code.spaced)
                         .font(Theme.mono(15, weight: .semibold))
                         .foregroundStyle(Color.ink)
                         .textSelection(.enabled)

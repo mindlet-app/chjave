@@ -1,5 +1,6 @@
 import ChjaveAssistant
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 
 /// The sheet for a new entry: the fields of an entry being edited, in the
@@ -28,25 +29,25 @@ struct NewEntrySheet: View {
             switch new.kind {
             case .account:
                 HStack(alignment: .top, spacing: 12) {
-                    Field(.detailUsername, text: $new.username, id: Input.username, focus: $focus).id(Input.username)
-                    Field(.detailUrl, text: $new.url, prompt: "https://…", id: Input.url, focus: $focus).id(Input.url)
+                    Field(.detailUsername, text: $new.draft.username, id: Input.username, focus: $focus).id(Input.username)
+                    Field(.detailUrl, text: $new.draft.url, prompt: "https://…", id: Input.url, focus: $focus).id(Input.url)
                 }
             case .dev:
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(alignment: .top, spacing: 12) {
                         Field(
-                            .newEnv, text: $new.env, prompt: variableFor(path: new.trimmedPath), mono: true,
-                            error: new.envIsInvalid ? .newEnvInvalid : nil, id: Input.env, focus: $focus
+                            .newEnv, text: $new.draft.env, prompt: variableFor(path: new.trimmedPath), mono: true,
+                            error: new.draft.envIsInvalid ? .newEnvInvalid : nil, id: Input.env, focus: $focus
                         )
                         .id(Input.env)
                         Field(
-                            .newExpires, text: $new.expires, prompt: "2027-03-01", mono: true,
-                            error: new.expiresIsInvalid ? .newExpiresInvalid : nil,
-                            help: new.expiresIsInvalid ? nil : .newExpiresHelp, id: Input.expires, focus: $focus
+                            .newExpires, text: $new.draft.expires, prompt: "2027-03-01", mono: true,
+                            error: new.draft.expiresIsInvalid ? .newExpiresInvalid : nil,
+                            help: new.draft.expiresIsInvalid ? nil : .newExpiresHelp, id: Input.expires, focus: $focus
                         )
                         .id(Input.expires)
                     }
-                    if !new.envIsInvalid, !new.trimmedPath.hasSuffix("/"), !new.trimmedPath.isEmpty {
+                    if !new.draft.envIsInvalid, !new.trimmedPath.hasSuffix("/"), !new.trimmedPath.isEmpty {
                         Text(.newEnvHelp(line: Formats.reference(variable: new.variable, path: new.trimmedPath)))
                             .font(Theme.sans(12))
                             .foregroundStyle(Color.secondaryInk)
@@ -64,15 +65,15 @@ struct NewEntrySheet: View {
             .id(Input.password)
             if new.kind == .account {
                 TwoFactorField(
-                    label: .newOtp, text: $new.otpUri, address: new.otpAddress, problem: new.qrProblem,
+                    label: .newOtp, text: $new.draft.otp, address: new.otpAddress, problem: new.qrProblem,
                     id: Input.otp, focus: $focus, paste: { model.pasteQr() },
                     drop: { image in Task { await new.readQr(image) } }
                 )
                 .id(Input.otp)
             }
             // `↵` goes to the next line here; `⌘↵` still creates the entry.
-            TextArea(label: .detailNotes, text: $new.notes, lines: 3, id: Input.notes, focus: $focus).id(Input.notes)
-            if let failure = new.failure { Banner(failure) }
+            TextArea(label: .detailNotes, text: $new.draft.notes, lines: 3, id: Input.notes, focus: $focus).id(Input.notes)
+            if let failure = new.saving.failure { Banner(failure) }
         } info: {
             if !new.readers.isEmpty {
                 HStack(spacing: 8) {
@@ -90,7 +91,7 @@ struct NewEntrySheet: View {
             ActionButton(
                 title: new.trimmedPath.isEmpty ? .newCreateEmpty : .newCreate(path: new.trimmedPath), key: "⌘↵"
             ) { model.create() }
-            .disabled(!new.canCreate || new.isSaving)
+            .disabled(!new.canCreate || new.saving.isRunning)
         }
         .onAppear {
             if new.focus == .describe { focus = .describe } else { focusName() }

@@ -1,5 +1,7 @@
 #if DEBUG
     import AppKit
+    import ChjaveCore
+    import ChjaveKit
     import ChjaveNotices
 
     /// Lets a script drive the app and look at it. Debug builds only: this
@@ -82,7 +84,7 @@
             }
             facts["vault"] = {
                 [
-                    "store": services.vault.storePath, "entries": services.vault.entries.count,
+                    "store": defaultStorePath(), "entries": services.vault.entries.count,
                     "failure": services.vault.failure.map { "\($0)" } ?? "",
                     "sync": "\(services.vault.syncBadge)", "locked": services.lock.isLocked,
                 ]
@@ -91,7 +93,7 @@
             actions["notice-off"] = { Task { await services.notices.set(.expiry, on: false) } }
             facts["expiry"] = {
                 [
-                    "due": services.expiry.due.map(\.path), "pressing": services.expiry.isPressing,
+                    "due": services.expiry.due.map(\.entry.path), "pressing": services.expiry.isPressing,
                     "summary": services.expiry.summary.map { String(localized: $0) } ?? "",
                     "on": services.notices.isOn(.expiry), "blocked": services.notices.isBlocked,
                 ]

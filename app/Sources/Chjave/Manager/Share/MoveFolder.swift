@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import Observation
 import SwiftUI
 
@@ -6,13 +7,12 @@ import SwiftUI
 /// "mindlet/clients", with all it holds.
 @MainActor
 @Observable
-final class MoveFolderModel {
+final class MoveFolderModel: SheetModel {
     let folder: String
     /// Where it goes: the full path of the folder, as typed.
     var target: String
     private(set) var completionCount = 0
-    var failure: Failure?
-    var isWorking = false
+    let work = Work()
 
     private let vault: VaultModel
     /// Every folder of the store, those above another included.
@@ -22,16 +22,13 @@ final class MoveFolderModel {
         self.folder = folder
         self.vault = vault
         target = folder
-        folders = Set(vault.entries.flatMap { FolderTree.lineage(of: $0.folder) })
-            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        folders = vault.folders
     }
 
     var name: String { FolderTree.name(of: folder) }
-    var entryCount: Int { vault.entries.count { FolderTree.contains(folder, $0.folder) } }
+    var entryCount: Int { vault.entryCount(in: folder) }
 
-    var trimmedTarget: String {
-        target.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
-    }
+    var trimmedTarget: String { FolderTree.trimmed(target) }
 
     /// The folders it can go in, for what is typed: "min" offers
     /// "mindlet/clients" when "clients" moves.
@@ -62,9 +59,7 @@ final class MoveFolderModel {
     var problem: Problem? {
         let path = trimmedTarget
         if path != folder, FolderTree.contains(folder, path) { return .insideItself }
-        let isValid = path.split(separator: "/", omittingEmptySubsequences: false)
-            .allSatisfy { !$0.isEmpty && !$0.hasPrefix(".") && $0 == $0.trimmingCharacters(in: .whitespaces) }
-        return path.isEmpty || isValid ? nil : .invalid
+        return path.isEmpty || FolderTree.isValid(path) ? nil : .invalid
     }
 
     var canMove: Bool { !isWorking && !trimmedTarget.isEmpty && trimmedTarget != folder && problem == nil }
@@ -91,23 +86,20 @@ extension ManagerModel {
 
     func confirmMoveFolder() {
         guard case .moveFolder(let move) = sheet, move.canMove else { return }
-        move.isWorking = true
-        move.failure = nil
+        let target = move.trimmedTarget
+        let wasOpen = openFolders.contains(move.folder)
+        // Entries whose readers change are decrypted, then encrypted again.
+        let needsUnlock = move.newReaders != nil
         Task {
-            defer { move.isWorking = false }
-            // Entries whose readers change are decrypted, then encrypted again.
-            if move.newReaders != nil { guard await services.lock.ensureUnlocked() else { return } }
-            do {
-                let target = move.trimmedTarget
-                let wasOpen = openFolders.contains(move.folder)
-                _ = try await vault.moveFolder(move.folder, to: target)
-                if case .moveFolder = sheet { sheet = nil }
-                section = .folder(target)
-                if wasOpen { setFolder(target, open: true) }
-                await journal.refresh()
-            } catch {
-                move.failure = Failure(error)
+            let isDone = await move.work.completes {
+                if needsUnlock { guard await services.lock.ensureUnlocked() else { throw Locked() } }
+                try await vault.moveFolder(move.folder, to: target)
             }
+            guard isDone else { return }
+            if case .moveFolder = sheet { sheet = nil }
+            section = .folder(target)
+            if wasOpen { setFolder(target, open: true) }
+            await journal.refresh()
         }
     }
 }

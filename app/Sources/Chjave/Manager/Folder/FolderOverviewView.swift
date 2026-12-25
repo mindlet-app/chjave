@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 
 /// What a folder holds: its secrets for developers, its accounts by
@@ -55,7 +56,7 @@ struct FolderOverviewView: View {
         }
     }
 
-    private func lastChange(_ change: JournalModel.Line) -> some View {
+    private func lastChange(_ change: Journal.Line) -> some View {
         part([String(localized: .overviewLastChange)]) {
             if overview.changedEntry == nil {
                 // About something that is not an entry of this folder: nothing to open.
@@ -257,7 +258,7 @@ private struct PlaceLine: View {
 
 /// The last change: who, what, when.
 private struct ChangeLine: View {
-    let change: JournalModel.Line
+    let change: Journal.Line
     let isSelected: Bool
 
     var body: some View {

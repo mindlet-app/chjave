@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 
 /// `⌘⇧A`: their public key, its fingerprint read aloud by them, then the
@@ -143,7 +144,7 @@ struct AddPersonSheet: View {
 
                 VStack(alignment: .leading, spacing: 8) {
                     SystemLabel(.shareFingerprintLabel(count: key.fingerprint.count))
-                    ForEach(Formats.fingerprintLines(key.fingerprint), id: \.self) { line in
+                    ForEach(Fingerprint.lines(key.fingerprint), id: \.self) { line in
                         Text(verbatim: line)
                             .font(Theme.mono(30, weight: .medium))
                             .foregroundStyle(Color.ink)

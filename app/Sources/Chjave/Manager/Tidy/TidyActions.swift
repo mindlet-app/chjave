@@ -1,5 +1,6 @@
 import ChjaveAssistant
 import ChjaveCore
+import ChjaveKit
 import Foundation
 
 /// "Tidy my store": asking the assistant for a plan, then each move.
@@ -39,7 +40,8 @@ extension ManagerModel {
     /// the two places are not encrypted for the same keys.
     private func readerChanges(_ moves: [Move]) async -> [String: (new: [String], lost: [String], reencrypts: Bool)] {
         var changes: [String: (new: [String], lost: [String], reencrypts: Bool)] = [:]
-        for move in moves where Set(vault.recipients(of: move.from)) != Set(vault.recipients(of: move.to)) {
+        for move in moves {
+            guard Set(await vault.recipients(of: move.from)) != Set(await vault.recipients(of: move.to)) else { continue }
             let before = await vault.readers(of: move.from)
             let after = await vault.readers(of: move.to)
             let kept = Set(before.map(\.fingerprint))
@@ -54,7 +56,7 @@ extension ManagerModel {
     }
 
     private static func name(of key: KeyInfo) -> String {
-        key.userId.isEmpty ? Formats.fingerprint(key.fingerprint) : Formats.name(of: key.userId)
+        key.userId.isEmpty ? Fingerprint.short(key.fingerprint) : Identity.name(of: key.userId)
     }
 
     /// `↵`: makes the move in focus. One commit, sent at once.

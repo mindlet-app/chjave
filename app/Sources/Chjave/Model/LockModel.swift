@@ -1,4 +1,5 @@
 import AppKit
+import ChjaveKit
 import LocalAuthentication
 import Observation
 
@@ -21,6 +22,8 @@ final class LockModel {
     private let settings: SettingsModel
     private var lastUse = Date.distantPast
     private var observers: [NSObjectProtocol] = []
+    /// The system dialog on screen: whoever asks meanwhile waits for its answer.
+    private var unlocking: Task<Bool, Never>?
     /// Waits for the idle limit, then locks. Nil while locked.
     private var idleWait: Task<Void, Never>?
     private var useMonitor: Any?
@@ -62,7 +65,11 @@ final class LockModel {
     func ensureUnlocked() async -> Bool {
         lockIfIdle()
         if isLocked {
-            guard await authenticate() else { return false }
+            let unlocking = unlocking ?? Task { await authenticate() }
+            self.unlocking = unlocking
+            let isAllowed = await unlocking.value
+            self.unlocking = nil
+            guard isAllowed else { return false }
             isLocked = false
             lockedSince = nil
         }
@@ -117,16 +124,10 @@ final class LockModel {
     /// A shorter limit chosen in the settings counts from now on, not from
     /// the next use.
     private func followTheLimit() {
-        withObservationTracking {
-            _ = settings.idleLimit
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                guard let self else { return }
-                self.idleWait?.cancel()
-                self.idleWait = nil
-                self.waitForIdle()
-                self.followTheLimit()
-            }
+        follow(self) { _ = $0.settings.idleLimit } change: {
+            $0.idleWait?.cancel()
+            $0.idleWait = nil
+            $0.waitForIdle()
         }
     }
 

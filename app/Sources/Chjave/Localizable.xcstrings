@@ -994,23 +994,6 @@
         }
       }
     },
-    "detail.noEnv": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No variable: add one to use it with chjave run."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pas de variable : ajoutes-en une pour t'en servir avec chjave run."
-          }
-        }
-      }
-    },
     "detail.none.notes": {
       "extractionState": "manual",
       "localizations": {

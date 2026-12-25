@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import ChjaveNotices
 import Foundation
 import Observation
@@ -33,24 +34,16 @@ final class ExpiryModel {
 
     /// Those expired, or due within 30 days: the soonest first, in the
     /// order of the Dev secrets of the window.
-    var due: [Entry] {
-        vault.entries
-            .compactMap { entry in Expiry(entry.expires, now: now).map { (entry, $0) } }
-            .filter(\.1.isDue)
-            .sorted { $0.1.daysLeft < $1.1.daysLeft }
-            .map(\.0)
-    }
+    var due: [(entry: Entry, expiry: Expiry)] { vault.entries.due(at: now) }
 
     /// True when one expired, or will within 7 days.
-    var isPressing: Bool {
-        due.first.flatMap { Expiry($0.expires, now: now) }.map { $0.daysLeft <= Self.pressingDays } ?? false
-    }
+    var isPressing: Bool { due.first.map { $0.expiry.daysLeft <= Self.pressingDays } ?? false }
 
     /// "2 keys expire soon". Nil when nothing is due. The last day still
     /// works: it is not called expired yet.
     var summary: LocalizedStringResource? {
         let due = due
-        let past = due.count { (Expiry($0.expires, now: now)?.daysLeft ?? 0) < 0 }
+        let past = due.count { $0.expiry.daysLeft < 0 }
         if due.isEmpty { return nil }
         if past == 0 { return .menuExpirySoon(count: due.count) }
         return past == due.count ? .menuExpiryPast(count: past) : .menuExpiryMixed(count: due.count)
@@ -65,17 +58,13 @@ final class ExpiryModel {
         clock.tolerance = 300
         RunLoop.main.add(clock, forMode: .common)
         self.clock = clock
-        observe()
-    }
-
-    /// Looks for a reminder to send each time something changes: the
-    /// entries, the hour, the switch in the settings.
-    private func observe() {
-        withObservationTracking {
-            _ = due
-            _ = notices.isOn(.expiry)
-        } onChange: { [weak self] in
-            Task { @MainActor in self?.observe() }
+        // A reminder may be to send each time something changes: the
+        // entries, the hour, the switch in the settings.
+        follow(self) {
+            _ = $0.due
+            _ = $0.notices.isOn(.expiry)
+        } change: { model in
+            Task { await model.remind() }
         }
         Task { await remind() }
     }
@@ -84,11 +73,11 @@ final class ExpiryModel {
     /// core says when. It holds the name of the entry and its date.
     private func remind() async {
         guard notices.isOn(.expiry) else { return }
-        for entry in due {
-            guard let expires = entry.expires, let expiry = entry.expiry else { continue }
+        for (entry, expiry) in due {
+            guard let expires = entry.expires else { continue }
             let id = "expiry/" + entry.path
-            let last = notices.lastSent(id).map { UInt64($0.timeIntervalSince1970) }
-            guard remindsOfExpiry(expires: expires, last: last, unixSeconds: UInt64(Date.now.timeIntervalSince1970))
+            let last = notices.lastSent(id)?.unixSeconds
+            guard remindsOfExpiry(expires: expires, last: last, unixSeconds: Date.now.unixSeconds)
             else { continue }
             let title: LocalizedStringResource = expiry.daysLeft < 0 ? .noticeExpiryPast : .noticeExpirySoon
             await notices.send(

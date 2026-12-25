@@ -1,5 +1,6 @@
 import ChjaveAssistant
 import ChjaveCore
+import ChjaveKit
 import ChjaveNotices
 import SwiftUI
 
@@ -390,7 +391,7 @@ private struct SyncSection: View {
     /// Git notes the last time it reached the remote.
     private var lastExchange: String {
         guard let seconds = status?.lastSync else { return String(localized: .settingsSyncNever) }
-        return Formats.moment(Date(timeIntervalSince1970: TimeInterval(seconds)))
+        return Formats.moment(Date(unixSeconds: seconds))
     }
 }
 
@@ -404,7 +405,7 @@ private struct KeysSection: View {
     var body: some View {
         if let key = setup.backupKey {
             SettingRow(title: .settingsKeyInUse, detail: Text(verbatim: Formats.key(key))) {
-                Value(text: Formats.name(of: key.userId))
+                Value(text: Identity.name(of: key.userId))
             }
         } else {
             SettingRow(title: .settingsKeyInUse, detail: Text(.settingsKeyNone)) { EmptyView() }
@@ -413,11 +414,11 @@ private struct KeysSection: View {
             VStack(alignment: .trailing, spacing: 4) {
                 ForEach(model.readers, id: \.fingerprint) { reader in
                     HStack(spacing: 8) {
-                        Text(verbatim: Formats.name(of: reader.userId))
+                        Text(verbatim: Identity.name(of: reader.userId))
                             .font(Theme.sans(13))
                             .foregroundStyle(Color.ink)
                             .lineLimit(1)
-                        Value(text: String(Formats.fingerprint(reader.fingerprint).suffix(9)), quiet: true)
+                        Value(text: String(Fingerprint.short(reader.fingerprint).suffix(9)), quiet: true)
                     }
                 }
             }
@@ -582,7 +583,7 @@ private struct UpdateRows: View {
         case .ready(let version): return .settingsUpdatesReady(version: version)
         case .idle:
             guard let last = updates.lastCheck else { return .settingsUpdatesNever }
-            return .settingsUpdatesChecked(when: Formats.ago(UInt64(last.timeIntervalSince1970)))
+            return .settingsUpdatesChecked(when: Formats.ago(last.unixSeconds))
         }
     }
 

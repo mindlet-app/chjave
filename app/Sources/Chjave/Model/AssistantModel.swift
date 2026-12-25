@@ -1,4 +1,5 @@
 import ChjaveAssistant
+import ChjaveKit
 import Foundation
 import Observation
 
@@ -94,7 +95,7 @@ final class AssistantModel {
     /// the window.
     private func apiKey() async throws -> String {
         let account = provider.id
-        guard let key = await Task.detached(operation: { Keychain.read(account) }).value else {
+        guard let key = await offMain({ Keychain.read(account) }) else {
             hasKey = false
             throw AssistantError.noKey
         }

@@ -1,5 +1,6 @@
 import AppKit
 import ChjaveCore
+import ChjaveKit
 
 /// Spaces: what the window can do with them.
 extension ManagerModel {
@@ -24,12 +25,6 @@ extension ManagerModel {
                 folder: space,
                 lines: FolderTree.lines(of: bySpace[space] ?? [], open: openFolders, under: space))
         }
-    }
-
-    /// Whether an entry belongs to a folder of the sidebar. "" there is the
-    /// store without its spaces.
-    func isIn(_ folder: String, _ entry: Entry) -> Bool {
-        folder.isEmpty ? vault.space(of: entry.folder).isEmpty : FolderTree.contains(folder, entry.folder)
     }
 
     /// What a folder is called on screen: the store itself has no name.

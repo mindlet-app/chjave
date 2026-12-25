@@ -1,4 +1,5 @@
 import AppKit
+import ChjaveKit
 import Observation
 import SwiftUI
 
@@ -44,25 +45,19 @@ final class IslandController {
         lastNews = vault.news
         wasLocked = lock.isLocked
         island.contentView = FirstClickHostingView(rootView: IslandView(state: state) { [weak self] in self?.clicked() })
-        observe()
-        observeNews()
+        follow(self) {
+            _ = $0.clipboard.banner
+            _ = $0.clipboard.isShownInWindow
+        } change: { $0.update() }
+        // The sync and the lock have news too.
+        follow(self) {
+            _ = $0.vault.syncActivity
+            _ = $0.vault.news
+            _ = $0.lock.isLocked
+        } change: { $0.newsChanged() }
     }
 
     // MARK: What to show
-
-    /// Observation, from outside SwiftUI: run `update` each time the banner
-    /// changes. The system calls `onChange` once, so we subscribe again.
-    private func observe() {
-        withObservationTracking {
-            _ = clipboard.banner
-            _ = clipboard.isShownInWindow
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                self?.update()
-                self?.observe()
-            }
-        }
-    }
 
     private func update() {
         nextStep?.cancel()
@@ -153,19 +148,6 @@ final class IslandController {
 
     // MARK: News from the sync and the lock
 
-    private func observeNews() {
-        withObservationTracking {
-            _ = vault.syncActivity
-            _ = vault.news
-            _ = lock.isLocked
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                self?.newsChanged()
-                self?.observeNews()
-            }
-        }
-    }
-
     private func newsChanged() {
         let activity = vault.syncActivity
         if activity != lastActivity, let notice = Self.notice(for: activity, waiting: Int(vault.syncStatus?.ahead ?? 0)) {
@@ -193,8 +175,8 @@ final class IslandController {
                 : nil
         case .conflict:
             .init(title: String(localized: .islandConflictTitle), detail: String(localized: .islandConflictDetail), tone: .warning, action: .openSync)
-        case .failed(let failure):
-            .init(title: String(localized: .islandFailedTitle), detail: String(localized: failure.title), tone: .warning, action: .openSync)
+        case .failed(let error):
+            .init(title: String(localized: .islandFailedTitle), detail: String(localized: Failure(error).title), tone: .warning, action: .openSync)
         }
     }
 

@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import Foundation
 import Observation
 
@@ -25,18 +26,17 @@ final class DetailModel {
     private(set) var readers: [KeyInfo] = []
     /// The name Git gives your own changes, to write "you" in their place.
     private(set) var author: String?
-    /// Until when the password shows in clear. Nil when it is masked.
-    private(set) var revealedUntil: Date?
+    /// Shows the password in clear, for the time chosen in the settings.
+    let reveal = Reveal()
 
     /// How to decrypt. Set by the window's model, which also checks the lock.
     @ObservationIgnored var read: @MainActor (String) async throws -> SecretData = { _ in
-        throw ManagerModel.Locked()
+        throw Locked()
     }
 
     private let vault: VaultModel
     private let settings: SettingsModel
     private var loading: Task<Void, Never>?
-    private var masking: Task<Void, Never>?
 
     init(vault: VaultModel, settings: SettingsModel) {
         self.vault = vault
@@ -47,13 +47,11 @@ final class DetailModel {
         if case .loaded(let secret) = state { secret } else { nil }
     }
 
-    var isRevealed: Bool { revealedUntil != nil }
-
     /// Shows an entry: decrypts it, then reads its history. Nil empties the
     /// column, and forgets what was decrypted.
     func show(_ entry: Entry?) {
         loading?.cancel()
-        hide()
+        reveal.hide()
         if entry?.path != self.entry?.path {
             versions = []
             lastChange = nil
@@ -74,7 +72,7 @@ final class DetailModel {
                 let secret = try await read(entry.path)
                 guard !Task.isCancelled else { return }
                 state = .loaded(secret)
-            } catch is ManagerModel.Locked {
+            } catch is Locked {
                 guard !Task.isCancelled else { return }
                 state = .empty
             } catch {
@@ -102,34 +100,12 @@ final class DetailModel {
     func fail(_ failure: Failure, for entry: Entry) {
         guard entry.path == self.entry?.path else { return }
         loading?.cancel()
-        hide()
+        reveal.hide()
         state = .failed(failure)
     }
 
-    /// Shows the password in clear for the time chosen in the settings, or
-    /// masks it again.
+    /// Shows the password in clear, or masks it again.
     func toggleReveal() {
-        guard secret != nil, !isRevealed else {
-            hide()
-            return
-        }
-        let lifetime = settings.revealLifetime
-        revealedUntil = .now.addingTimeInterval(lifetime)
-        masking = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(lifetime))
-            guard !Task.isCancelled else { return }
-            self?.revealedUntil = nil
-        }
-    }
-
-    func hide() {
-        masking?.cancel()
-        revealedUntil = nil
-    }
-
-    /// The two-factor code valid at `date`, if the entry has one.
-    func code(at date: Date) -> OtpCode? {
-        guard let uri = secret?.otpUri?.nonBlank else { return nil }
-        return try? otpCode(uri: uri, unixSeconds: UInt64(max(date.timeIntervalSince1970, 0)))
+        if secret == nil { reveal.hide() } else { reveal.toggle(for: settings.revealLifetime) }
     }
 }

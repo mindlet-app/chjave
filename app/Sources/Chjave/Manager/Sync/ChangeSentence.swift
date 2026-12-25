@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import Foundation
 
 /// A change of the history, said as a person would: "You changed the
@@ -6,8 +7,8 @@ import Foundation
 enum ChangeSentence {
     /// A commit Chjave did not write keeps its own words.
     static func text(of commit: Commit, change: Change, isMine: Bool) -> String {
-        let name = Formats.name(of: commit.author)
-        let fields = ListFormatter.localizedString(byJoining: change.fields.compactMap(Self.field))
+        let name = Identity.name(of: commit.author)
+        let fields = EntryField.list(change.fields) { $0.nameInSentence }
         let files = ListFormatter.localizedString(byJoining: change.fields)
         let resource: LocalizedStringResource
         switch (change.kind, isMine) {
@@ -64,25 +65,5 @@ enum ChangeSentence {
     /// "clients/", or "/" for the whole store.
     private static func folder(_ path: String) -> String {
         path == "/" ? "/" : path + "/"
-    }
-
-    private static func field(_ name: String) -> String? {
-        switch name {
-        case "password": String(localized: .journalFieldPassword)
-        case "username": String(localized: .journalFieldUsername)
-        case "url": String(localized: .journalFieldUrl)
-        case "otp": String(localized: .journalFieldOtp)
-        case "notes": String(localized: .journalFieldNotes)
-        case "env": String(localized: .journalFieldEnv)
-        case "expires": String(localized: .journalFieldExpires)
-        default: nil
-        }
-    }
-}
-
-extension Change {
-    /// True when a file of the entry changed, and not the entry.
-    var isAboutFiles: Bool {
-        [.fileAdded, .fileReplaced, .fileRemoved, .fileRenamed].contains(kind)
     }
 }

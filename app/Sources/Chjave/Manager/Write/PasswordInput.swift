@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import Observation
 import SwiftUI
 
@@ -10,6 +11,8 @@ import SwiftUI
 final class PasswordDraft {
     var text: String
     var isRevealed: Bool
+    /// The recipe of the generator is unfolded under the field.
+    var showsRecipe = false
     /// The last password drawn, kept for its exact count of bits.
     private var generated: GeneratedPassword?
 
@@ -84,7 +87,7 @@ struct PasswordInput<ID: Hashable>: View {
                     recipeToggle
                 }
             }
-            if settings.isOpen {
+            if draft.showsRecipe {
                 GeneratorRecipeView(settings: settings)
             }
         }
@@ -101,12 +104,12 @@ struct PasswordInput<ID: Hashable>: View {
 
     private var recipeToggle: some View {
         Button {
-            settings.isOpen.toggle()
+            draft.showsRecipe.toggle()
         } label: {
             HStack(spacing: 6) {
                 Icon(.Icons.sliders, size: 12)
                 SystemLabel(verbatim: settings.summary)
-                Icon(settings.isOpen ? .Icons.up : .Icons.down, size: 10)
+                Icon(draft.showsRecipe ? .Icons.up : .Icons.down, size: 10)
             }
             .foregroundStyle(Color.secondaryInk)
             .contentShape(Rectangle())

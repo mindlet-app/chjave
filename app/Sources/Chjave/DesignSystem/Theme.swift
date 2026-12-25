@@ -1,3 +1,4 @@
+import ChjaveKit
 import SwiftUI
 
 /// The fixed measures and the two voices of the interface.
@@ -54,17 +55,6 @@ struct SystemLabel: View {
     }
 }
 
-/// A 1 point line. `strong` uses the ink, otherwise the quiet hairline.
-struct Rule: View {
-    var strong = false
-
-    var body: some View {
-        Rectangle()
-            .fill(strong ? Color.ink : Color.hairline)
-            .frame(height: 1)
-    }
-}
-
 /// A keyboard key, drawn as a small bordered box. `solid` fills it, for the
 /// key of the selected line: the colours of the selection, swapped.
 struct KeyCap: View {
@@ -112,24 +102,6 @@ struct Tag: View {
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
             .border(color ?? .hairline, width: 1)
-    }
-}
-
-/// An icon of the kit, in its 16 point square, tinted like text.
-struct Icon: View {
-    let image: ImageResource
-    var size: CGFloat = 16
-
-    init(_ image: ImageResource, size: CGFloat = 16) {
-        self.image = image
-        self.size = size
-    }
-
-    var body: some View {
-        Image(image)
-            .resizable()
-            .frame(width: size, height: size)
-            .accessibilityHidden(true)
     }
 }
 

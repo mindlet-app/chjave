@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import ChjaveNotices
 import SwiftUI
 
@@ -18,25 +19,25 @@ struct SpaceKeysView: View {
                     waiting(mine)
                 }
                 ForEach(keys.requests, id: \.key.fingerprint) { offer in
-                    line(offer, text: .spaceRequest(name: Formats.name(of: offer.key.userId)), button: .spaceRequestCheck)
+                    line(offer, text: .spaceRequest(name: Identity.name(of: offer.key.userId)))
                 }
                 ForEach(keys.toCheck, id: \.key.fingerprint) { offer in
-                    line(offer, text: .spaceToCheck(name: Formats.name(of: offer.key.userId)), button: .spaceRequestCheck)
+                    line(offer, text: .spaceToCheck(name: Identity.name(of: offer.key.userId)))
                 }
             }
             .padding(.bottom, 12)
         }
     }
 
-    private func line(_ offer: KeyOffer, text: LocalizedStringResource, button: LocalizedStringResource) -> some View {
+    private func line(_ offer: KeyOffer, text: LocalizedStringResource) -> some View {
         HStack(spacing: 14) {
-            Avatar(name: Formats.name(of: offer.key.userId), size: 34)
+            Avatar(name: Identity.name(of: offer.key.userId), size: 34)
             Text(text)
                 .font(Theme.sans(14))
                 .foregroundStyle(Color.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            ActionButton(title: button, size: .small) { model.check(offer) }
+            ActionButton(title: .spaceRequestCheck, size: .small) { model.check(offer) }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
@@ -56,7 +57,7 @@ struct SpaceKeysView: View {
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 4) {
-                ForEach(Formats.fingerprintLines(key.fingerprint), id: \.self) { line in
+                ForEach(Fingerprint.lines(key.fingerprint), id: \.self) { line in
                     Text(verbatim: line)
                         .font(Theme.mono(19, weight: .medium))
                         .foregroundStyle(Color.ink)

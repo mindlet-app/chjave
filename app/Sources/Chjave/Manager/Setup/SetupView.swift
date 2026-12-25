@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 
 /// The first launch: the four steps on the left, the current one on the
@@ -203,7 +204,7 @@ private struct SetupRail: View {
         case .store:
             guard model.hasStore, let health = model.health else { return String(localized: .setupResultNewStore) }
             return Formats.tilde(model.storePath) + " · " + String(localized: .listCount(count: Int(health.entryCount)))
-        case .key: return model.chosenKey.map { Formats.fingerprint($0.fingerprint) }
+        case .key: return model.chosenKey.map { Fingerprint.short($0.fingerprint) }
         case .backup:
             guard let date = model.exportedAt else { return String(localized: .setupResultLater) }
             return String(localized: .setupResultExported(day: Formats.shortDay(date)))
@@ -294,8 +295,8 @@ private struct StoreStep: View {
                     Found(title: Formats.tilde(model.storePath), detail: names(health))
                     if let key = health.usableKeys.first {
                         Found(
-                            title: String(localized: .setupStoreFoundKey(name: Formats.name(of: key.userId))),
-                            detail: Formats.fingerprint(key.fingerprint) + " · " + Formats.expiry(of: key))
+                            title: String(localized: .setupStoreFoundKey(name: Identity.name(of: key.userId))),
+                            detail: Fingerprint.short(key.fingerprint) + " · " + Formats.expiry(of: key))
                     } else {
                         Found(title: String(localized: .setupStoreFoundNoKey), detail: nil, isMissing: true)
                     }
@@ -376,7 +377,7 @@ private struct KeyStep: View {
     var body: some View {
         ForEach(model.keyOptions) { option in
             OptionCard(
-                isOn: model.keyChoice == .existing(option.key.fingerprint), title: Formats.name(of: option.key.userId),
+                isOn: model.keyChoice == .existing(option.key.fingerprint), title: Identity.name(of: option.key.userId),
                 verbatim: describe(option), tag: option.opensStore ? .setupKeyOfStore : nil,
                 isDisabled: !option.isSelectable, pick: { model.keyChoice = .existing(option.key.fingerprint) })
         }

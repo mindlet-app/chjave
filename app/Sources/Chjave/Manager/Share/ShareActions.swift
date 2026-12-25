@@ -1,5 +1,6 @@
 import AppKit
 import ChjaveCore
+import ChjaveKit
 import UniformTypeIdentifiers
 
 /// Who can decrypt a folder, and changing that.
@@ -76,14 +77,9 @@ extension ManagerModel {
             folderDetail.canRemove(person)
         else { return }
         let remove = RemovePersonModel(
-            folder: folder, person: person, entries: vault.entries(decidedBy: folder), vault: vault,
-            read: { [weak self] path in
-                guard let self else { throw Locked() }
-                return try await read(path)
-            })
+            folder: folder, person: person, entries: vault.entries(decidedBy: folder), services: services)
         sheet = .removePerson(remove)
-        Task { await remove.loadWebsites() }
-        Task { await remove.loadAccounts(of: folderDetail.repository) }
+        remove.open(repository: folderDetail.repository)
     }
 
     func confirmRemovePerson() {

@@ -1,22 +1,7 @@
 import ChjaveCore
+import ChjaveKit
 import Foundation
 import Observation
-
-/// One line of the list column: a title, or an entry.
-enum ListRow: Identifiable, Equatable {
-    /// The pinned entries, on top of the whole store.
-    case favorites(count: Int)
-    case group(folder: String, count: Int)
-    case entry(Entry)
-
-    var id: String {
-        switch self {
-        case .favorites: "favorites"
-        case .group(let folder, _): "group:" + folder
-        case .entry(let entry): entry.path
-        }
-    }
-}
 
 /// What Chjave learnt about an entry by decrypting it, kept while the window
 /// is unlocked: enough to label a line and compute a code, never the
@@ -84,6 +69,15 @@ final class ManagerModel {
         case invite(InviteModel)
         case leaveSpace(LeaveSpaceModel)
         case file(FileSheet)
+
+        /// The sheet left the screen: what it was still reading stops.
+        @MainActor func close() {
+            switch self {
+            case .conflict(let conflict): conflict.close()
+            case .removePerson(let remove): remove.close()
+            default: break
+            }
+        }
     }
 
     let services: Services
@@ -123,14 +117,20 @@ final class ManagerModel {
     var isFiltering = false
 
     /// The lines of the list column, for the current section and filter.
-    private(set) var rows: [ListRow] = []
+    private(set) var rows: [ListRow] = [] {
+        didSet { entryRows = rows.compactMap(\.entry) }
+    }
+    /// Those that are entries.
+    private(set) var entryRows: [Entry] = []
     /// The path of the selected entry.
     private(set) var selection: String?
 
     /// The form that replaces the detail while an entry is edited.
     var form: EntryFormModel?
     /// The versions of an entry, in place of the list and the detail.
-    var history: HistoryModel?
+    var history: HistoryModel? {
+        didSet { if history !== oldValue { oldValue?.close() } }
+    }
     /// An export of another password manager, in place of the whole
     /// window until it is written or dropped.
     var importing: ImportModel?
@@ -139,7 +139,9 @@ final class ManagerModel {
     var folderDetail: FolderModel?
     /// The same, kept while one of its entries is looked at.
     var lastFolder: FolderModel?
-    var sheet: Sheet?
+    var sheet: Sheet? {
+        didSet { if sheet == nil { oldValue?.close() } }
+    }
 
     private(set) var facts: [String: EntryFacts] = [:]
     /// Why the codes of the two-factor view could not all be computed.
@@ -157,10 +159,8 @@ final class ManagerModel {
         openFolders = Set(services.settings.defaults.stringArray(forKey: Self.openFoldersKey) ?? [])
         setup = SetupModel(services: services)
         journal = JournalModel(vault: services.vault)
-        health = HealthModel(vault: services.vault, setup: setup) { [services] in
-            await services.lock.ensureUnlocked()
-        }
-        files = FilesModel(vault: services.vault) { [services] in await services.lock.ensureUnlocked() }
+        health = HealthModel(services: services, setup: setup)
+        files = FilesModel(services: services)
         detail = DetailModel(vault: services.vault, settings: services.settings)
         // The detail decrypts through `read`, so what it learns is shared.
         detail.read = { [weak self] path in
@@ -171,11 +171,11 @@ final class ManagerModel {
 
     var vault: VaultModel { services.vault }
 
-    /// True from the moment the window is asked for until Touch ID has been
-    /// requested for that opening.
     /// The name of a new entry asked for while the window could not show
     /// its sheet yet. Nil when none is waiting.
     private var awaitedNewEntry: String?
+    /// True from the moment the window is asked for until Touch ID has been
+    /// requested for that opening.
     private var unlockIsWanted = false
     private var windowIsKey = false
 
@@ -199,7 +199,7 @@ final class ManagerModel {
         unlockIsWanted = true
         Task {
             await setup.refresh()
-            await vault.reload()
+            if vault.isLoaded { await vault.catchUp() } else { await vault.reload() }
             if section == .sync { await journal.refresh() }
             unlockIfWanted()
         }
@@ -252,10 +252,10 @@ final class ManagerModel {
 
     /// The window is no longer in front: nothing stays in clear behind it.
     func resignedKey() {
-        detail.hide()
-        history?.hide()
-        if case .conflict(let conflict) = sheet { conflict.hide() }
-        form?.isRevealed = false
+        detail.reveal.hide()
+        history?.reveal.hide()
+        if case .conflict(let conflict) = sheet { conflict.reveal.hide() }
+        form?.password.isRevealed = false
     }
 
     /// Unlocks, from the locked screen. The system shows its own dialog.
@@ -264,7 +264,7 @@ final class ManagerModel {
     }
 
     private func forgetSecrets() {
-        codes?.cancel()
+        stopLoadingCodes()
         facts = [:]
         codesFailure = nil
         detail.show(nil)
@@ -279,14 +279,8 @@ final class ManagerModel {
 
     // MARK: The list
 
-    var entryRows: [Entry] {
-        rows.compactMap {
-            if case .entry(let entry) = $0 { entry } else { nil }
-        }
-    }
-
     var selectedEntry: Entry? {
-        entryRows.first { $0.path == selection }
+        selection.flatMap { path in entryRows.first { $0.path == path } }
     }
 
     /// True when the lines mix folders, so each one has to say its own.
@@ -384,10 +378,10 @@ final class ManagerModel {
             showFolder()
         }
         rebuild()
+        if section != .otp { stopLoadingCodes() }
         switch section {
         case .otp: loadCodes()
         case .sync: Task { await journal.refresh(fromTheTop: true) }
-        // Opened for the first time: the analysis is what the screen is for.
         // Opened for the first time, or the entries changed since: the
         // analysis is what the screen is for.
         case .health: if health.audit == nil || health.isStale { Task { await health.analyze() } }
@@ -406,93 +400,70 @@ final class ManagerModel {
     }
 
     private func rebuild() {
-        let entries = vault.entries
         // A folder that lost its last entry no longer exists. A space does.
-        if case .folder(let folder) = section, !entries.contains(where: { isIn(folder, $0) }), vault.isLoaded,
+        if case .folder(let folder) = section, vault.isLoaded, vault.entries(in: folder).isEmpty,
             folder.isEmpty ? vault.sharedSpaces.isEmpty : !vault.sharedSpaces.contains(folder)
         {
             section = .all
             return
         }
-        let scoped: [Entry] =
-            switch section {
-            case .all, .sync, .health: entries
-            case .found(let found): found.paths.compactMap { path in entries.first { $0.path == path } }
-            case .otp: entries.filter { $0.hasOtp == true }
-            case .dev: entries.filter(\.isDevSecret)
-            case .recents: Array(vault.entries.lastUsed.prefix(20))
-            case .folder(let folder): entries.filter { isIn(folder, $0) }
-            }
-        let byName: (Entry, Entry) -> Bool = { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-
-        if !filter.isEmpty {
-            rows = searchEntries(entries: scoped, query: filter).map { .entry($0.entry) }
-        } else if let top = sectionFolder {
-            // One block per folder, in alphabetical order; what sits right
-            // there comes first, without a title.
-            // Of the whole store, the favorites come before, and only there.
-            let pinned = section == .all ? scoped.favorites : []
-            let band: [ListRow] = pinned.isEmpty ? [] : [.favorites(count: pinned.count)] + pinned.map { .entry($0) }
-            let folders = Dictionary(grouping: pinned.isEmpty ? scoped : scoped.filter { !$0.isFavorite }, by: \.folder)
-            rows = band + folders.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }.flatMap { folder in
-                let lines = (folders[folder] ?? []).sorted(by: byName)
-                // Inside "mindlet", "mindlet/prod" is called "prod".
-                let name = top.isEmpty ? folder : String(folder.dropFirst(top.count + 1))
-                // Under the favorites, the root of the store needs a title too.
-                let isBare = folder == top && pinned.isEmpty
-                let title: [ListRow] = isBare ? [] : [.group(folder: name.isEmpty ? "/" : name, count: lines.count)]
-                return title + lines.map { .entry($0) }
-            }
-        } else if section == .dev {
-            // What needs renewing first, the soonest on top; then by name.
-            rows = scoped.sorted { a, b in
-                let (left, right) = (a.expiry.map(\.daysLeft) ?? .max, b.expiry.map(\.daysLeft) ?? .max)
-                return left != right ? left < right : byName(a, b)
-            }
-            .map { .entry($0) }
-        } else {
-            rows = scoped.map { .entry($0) }
-        }
+        let fresh = makeRows()
+        if fresh != rows { rows = fresh }
 
         // The folder itself is on screen: no entry is selected.
         if folderDetail != nil, filter.isEmpty {
             if selection != nil { select(nil) }
             return
         }
-        let paths = entryRows.map(\.path)
-        if let selection, paths.contains(selection) { return }
-        select(paths.first)
+        if selectedEntry == nil { select(entryRows.first?.path) }
+    }
+
+    /// The lines of the section, or those the filter keeps.
+    private func makeRows() -> [ListRow] {
+        let entries = sectionEntries
+        if !filter.isEmpty { return searchEntries(entries: entries, query: filter).map { .entry($0.entry) } }
+        // Of the whole store, the favorites come before, and only there.
+        if let top = sectionFolder {
+            return ListRow.byFolder(entries, under: top, pinned: section == .all ? entries.favorites : [])
+        }
+        return section == .dev ? ListRow.byExpiry(entries) : entries.map { .entry($0) }
+    }
+
+    private var sectionEntries: [Entry] {
+        let entries = vault.entries
+        switch section {
+        case .all, .sync, .health: return entries
+        case .found(let found):
+            let byPath = Dictionary(entries.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
+            return found.paths.compactMap { byPath[$0] }
+        case .otp: return entries.filter { $0.hasOtp == true }
+        case .dev: return entries.filter(\.isDevSecret)
+        case .recents: return Array(entries.lastUsed.prefix(20))
+        case .folder(let folder): return vault.entries(in: folder)
+        }
     }
 
     // MARK: Decrypting
 
-    /// Thrown when Chjave stayed locked: there is nothing to say, the locked
-    /// screen already says it.
-    struct Locked: Error {}
-
-    /// Decrypts an entry, after making sure Chjave is unlocked, and
-    /// remembers what its line in the list can show.
+    /// Decrypts an entry, once Chjave is unlocked, and remembers what its
+    /// line in the list can show.
     func read(_ path: String) async throws -> SecretData {
-        guard await services.lock.ensureUnlocked() else { throw Locked() }
-        let secret = try await vault.read(path)
-        facts[path] = EntryFacts(username: secret.username?.nonBlank, otpUri: secret.otpUri?.nonBlank)
+        let secret = try await learn(from: path)
         // The core just learnt whether this entry has a two-factor code, a
-        // variable, an expiry, a website: read the list again if its line said otherwise.
-        let known = vault.entries.first { $0.path == path }
-        let hasOtp = secret.otpUri?.nonBlank != nil
-        if known?.hasOtp != hasOtp || known?.env != secret.env?.nonBlank || known?.expires != secret.expires?.nonBlank
-            || known?.site == nil
-        {
-            await vault.reload()
-        }
+        // variable, an expiry, a website: when its line said otherwise, the
+        // list is read again. Nobody waits for that.
+        if let known = vault.entry(at: path), !known.says(what: secret) { Task { await vault.refresh() } }
+        return secret
+    }
+
+    private func learn(from path: String) async throws -> SecretData {
+        let secret = try await services.read(path)
+        facts[path] = EntryFacts(username: secret.username?.nonBlank, otpUri: secret.otpUri?.nonBlank)
         return secret
     }
 
     /// The two-factor code of an entry at `date`, once its setup is known.
-    func code(for path: String, at date: Date) -> OtpCode? {
-        guard let uri = facts[path]?.otpUri else { return nil }
-        return try? otpCode(uri: uri, unixSeconds: UInt64(max(date.timeIntervalSince1970, 0)))
-    }
+    func code(for path: String, at date: Date) -> OtpCode? { OtpCode.from(facts[path]?.otpUri, at: date) }
 
     /// Reads the two-factor setup of every entry that may have one.
     ///
@@ -500,34 +471,36 @@ final class ManagerModel {
     /// core remembers the answer once an entry was decrypted on this Mac; the
     /// first visit here decrypts the ones it does not know yet.
     private func loadCodes() {
-        codes?.cancel()
+        stopLoadingCodes()
+        codesFailure = nil
+        let unknown = vault.entries.filter { $0.hasOtp != false && facts[$0.path] == nil }
+        guard !unknown.isEmpty else { return }
+        isLoadingCodes = true
         codes = Task {
-            codesFailure = nil
-            let unknown = vault.entries.filter { $0.hasOtp != false && facts[$0.path] == nil }
-            guard !unknown.isEmpty else { return }
-            isLoadingCodes = true
-            defer { isLoadingCodes = false }
-            for entry in unknown {
-                guard !Task.isCancelled, section == .otp else { return }
-                do {
-                    _ = try await read(entry.path)
-                } catch is Locked {
-                    return
-                } catch {
-                    codesFailure = Failure(error)
-                    break
-                }
+            do {
+                for entry in unknown where !Task.isCancelled { _ = try await learn(from: entry.path) }
+            } catch is Locked {
+            } catch {
+                if !Task.isCancelled { codesFailure = Failure(error) }
             }
-            // The core now knows which entries have a code: read the list again.
-            await vault.reload()
+            // Stopped, or asked again: another reading says when it is done.
+            guard !Task.isCancelled else { return }
+            isLoadingCodes = false
+            // The core now knows which entries have a code.
+            await vault.refresh()
         }
+    }
+
+    private func stopLoadingCodes() {
+        codes?.cancel()
+        isLoadingCodes = false
     }
 }
 
-extension String {
-    /// Nil for a string that only holds spaces.
-    var nonBlank: String? {
-        let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : trimmed
+extension Entry {
+    /// Whether the line of an entry already says what `secret` holds.
+    fileprivate func says(what secret: SecretData) -> Bool {
+        hasOtp == (secret.otpUri?.nonBlank != nil) && env == secret.env?.nonBlank
+            && expires == secret.expires?.nonBlank && site != nil
     }
 }

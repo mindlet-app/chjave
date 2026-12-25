@@ -1,6 +1,7 @@
 import AppKit
 import ChjaveAssistant
 import ChjaveCore
+import ChjaveKit
 import ChjaveNotices
 import SwiftUI
 
@@ -51,9 +52,8 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
         Task {
             // A notice can be what started the app: the store is not read yet.
             if !model.vault.isLoaded { await model.vault.reload() }
-            guard let entry = model.vault.entries.first(where: { $0.path == path }) else {
-                let isFolder = model.vault.entries.contains { FolderTree.contains(path, $0.folder) }
-                if isFolder || model.vault.sharedSpaces.contains(path) { model.section = .folder(path) }
+            guard let entry = model.vault.entry(at: path) else {
+                if model.vault.holds(path) || model.vault.sharedSpaces.contains(path) { model.section = .folder(path) }
                 return
             }
             model.section = entry.isDevSecret ? .dev : entry.folder.isEmpty ? .all : .folder(entry.folder)
@@ -91,7 +91,7 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
     /// The section of the sidebar in front, for its check mark in the menu.
     var section: ManagerModel.Section { model.section }
     /// True while the password of the selected entry shows in clear.
-    var isRevealed: Bool { model.history?.isRevealed ?? model.detail.isRevealed }
+    var isRevealed: Bool { model.history?.reveal.isOn ?? model.detail.reveal.isOn }
     /// Whether the selected entry is a favorite: the menu then takes it off.
     var isFavorite: Bool { model.selectedEntry?.isFavorite == true }
 
@@ -122,13 +122,10 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
 
     /// The title says where you are: the first launch has its own.
     private func followScreen() {
-        withObservationTracking {
-            window?.title = model.screen == .setup ? String(localized: .setupWindowTitle) : "Chjave"
-        } onChange: { [weak self] in
-            Task { @MainActor in self?.followScreen() }
-        }
+        follow(self) {
+            $0.window?.title = $0.model.screen == .setup ? String(localized: .setupWindowTitle) : "Chjave"
+        } change: { _ in }
     }
-
 
     // MARK: NSWindowDelegate
 
@@ -177,15 +174,15 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
                 var facts: [String: Any] = ["ready": model.services.assistant.isReady]
                 if case .new(let new) = model.sheet {
                     facts["path"] = new.path
-                    facts["username"] = new.username
-                    facts["url"] = new.url
-                    facts["notes"] = new.notes
+                    facts["username"] = new.draft.username
+                    facts["url"] = new.draft.url
+                    facts["notes"] = new.draft.notes
                     facts["suggesting"] = new.isSuggesting
                     facts["similar"] = new.suggestion?.similar ?? []
                     facts["failure"] = new.suggestionFailure.map { String(localized: $0.title) } ?? ""
                     facts["focus"] = new.focus.map { "\($0)" } ?? ""
                     facts["kind"] = "\(new.kind)"
-                    facts["env"] = new.env
+                    facts["env"] = new.draft.env
                 }
                 return facts
             }
@@ -195,16 +192,19 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
                 let value = String(text[text.index(after: equals)...])
                 switch text[..<equals] {
                 case "path": new.path = value
-                case "env": new.env = value
-                case "expires": new.expires = value
-                case "otp": new.otpUri = value
+                case "env": new.draft.env = value
+                case "expires": new.draft.expires = value
+                case "otp": new.draft.otp = value
                 case "kind": new.kind = value == "dev" ? .dev : .account
                 default: break
                 }
             }
             DebugDriver.commands["create"] = { _ in model.create() }
             // "generator-recipe:open" unfolds the recipe under the password; "close" folds it.
-            DebugDriver.commands["generator-recipe"] = { model.services.generator.isOpen = $0 == "open" }
+            DebugDriver.commands["generator-recipe"] = { command in
+                let form: EntryForm? = if case .new(let new) = model.sheet { new } else { model.form }
+                form?.password.showsRecipe = command == "open"
+            }
             // A picture of a QR code, as if dropped: the driver does not touch the clipboard.
             DebugDriver.commands["qr"] = { path in
                 let image = TwoFactor.image(at: URL(fileURLWithPath: path))
@@ -214,11 +214,11 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
                     Task { await new.readQr(image) }
                 }
             }
-            DebugDriver.commands["form-otp"] = { model.form?.otpUri = $0 }
+            DebugDriver.commands["form-otp"] = { model.form?.draft.otp = $0 }
             // Whether a code is set up, and its issuer: never the secret.
             DebugDriver.facts["otp"] = {
                 func facts(_ address: String?, _ problem: LocalizedStringResource?) -> [String: Any] {
-                    let code = address.flatMap { try? otpCode(uri: $0, unixSeconds: 0) }
+                    let code = OtpCode.from(address)
                     return [
                         "valid": code != nil, "issuer": code?.issuer ?? "",
                         "problem": problem.map { String(localized: $0) } ?? "",
@@ -308,7 +308,7 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
                     "toCheck": model.folderDetail?.keys?.toCheck.map(\.key.userId) ?? [],
                     "waiting": model.folderDetail?.keys?.yoursWaiting?.fingerprint ?? "",
                 ]
-                facts["journal"] = model.journal.lines.map(\.sentence)
+                facts["journal"] = model.journal.journal.lines.map(\.sentence)
                 facts["members"] = model.folderDetail?.members.map { $0.login + ($0.isPending ? "?" : "") } ?? []
                 if case .removePerson(let remove) = model.sheet {
                     facts["remove"] = ["accounts": remove.accounts, "taken": remove.accountsToRemove.sorted()]
@@ -403,22 +403,22 @@ final class ManagerWindowController: NSObject, NSWindowDelegate {
                 facts["rows"] = model.entryRows.map(\.path)
                 facts["selection"] = model.selection ?? ""
                 facts["detail"] = String("\(model.detail.state)".prefix(7))
-                facts["revealed"] = model.detail.isRevealed
+                facts["revealed"] = model.detail.reveal.isOn
                 facts["editing"] = model.form != nil
-                facts["formRevealed"] = model.form?.isRevealed ?? false
-                facts["formFailure"] = model.form?.failure.map { String(localized: $0.title) } ?? ""
+                facts["formRevealed"] = model.form?.password.isRevealed ?? false
+                facts["formFailure"] = model.form?.saving.failure.map { String(localized: $0.title) } ?? ""
                 facts["sheet"] = model.sheet.map { String("\($0)".prefix(6)) } ?? ""
-                facts["journal"] = model.journal.lines.map { ($0.isPending ? "pending " : "done ") + $0.commit.message }
+                facts["journal"] = model.journal.journal.lines.map { ($0.isPending ? "pending " : "done ") + $0.commit.message }
                 facts["setupStep"] = "\(model.setup.step)"
                 facts["setupFailure"] = model.setup.failure.map { String(localized: $0.title) } ?? ""
                 facts["setupWorking"] = model.setup.isWorking
                 if case .new(let new) = model.sheet {
                     // The path and the recipe only: never the password.
                     facts["new"] = [
-                        "path": new.path, "username": new.username, "url": new.url, "otp": !new.otpUri.isEmpty,
+                        "path": new.path, "username": new.draft.username, "url": new.draft.url, "otp": !new.draft.otp.isEmpty,
                         "kind": "\(new.kind)", "completions": new.completions, "password": !new.password.text.isEmpty,
                         "generated": new.password.isGenerated,
-                        "failure": new.failure.map { String(localized: $0.title) } ?? "",
+                        "failure": new.saving.failure.map { String(localized: $0.title) } ?? "",
                     ]
                 }
                 return facts

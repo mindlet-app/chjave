@@ -1,5 +1,6 @@
 import AppKit
 import ChjaveCore
+import ChjaveKit
 import Observation
 
 /// A folder, shown for itself in place of an entry: what it holds, then who
@@ -54,7 +55,7 @@ final class FolderModel {
     func loadMembers() async {
         guard let repository else { return }
         do {
-            members = try await vault.gitHubMembers(of: repository)
+            members = try await GitHub.members(of: repository)
             membersFailure = nil
         } catch {
             membersFailure = Failure(error)
@@ -98,7 +99,7 @@ final class FolderModel {
         guard person.key == nil, let keys,
             let offer = (keys.toCheck + keys.requests).first(where: { $0.key.fingerprint == person.recipient })
         else { return person.name }
-        return Formats.name(of: offer.key.userId)
+        return Identity.name(of: offer.key.userId)
     }
 
     /// Your key opened it, and someone took it off: nothing waits either.
@@ -133,7 +134,7 @@ final class FolderModel {
 /// fingerprint read aloud by them, then the folder encrypted again.
 @MainActor
 @Observable
-final class AddPersonModel {
+final class AddPersonModel: SheetModel {
     enum Step { case key, fingerprint, working }
 
     let folder: String
@@ -145,8 +146,7 @@ final class AddPersonModel {
     private(set) var key: KeyInfo?
     /// The person read the fingerprint aloud, and it matched.
     var hasRead = false
-    private(set) var failure: Failure?
-    private(set) var isReading = false
+    let work = Work()
 
     private var data: Data?
     private let vault: VaultModel
@@ -160,12 +160,12 @@ final class AddPersonModel {
 
     /// "Camille", from "Camille Rossi <camille@exemple.fr>".
     var firstName: String {
-        let name = Formats.name(of: key?.userId ?? "")
+        let name = Identity.name(of: key?.userId ?? "")
         return name.split(separator: " ").first.map(String.init) ?? name
     }
 
-    var name: String { Formats.name(of: key?.userId ?? "") }
-    var email: String { Formats.email(of: key?.userId ?? "") ?? "" }
+    var name: String { Identity.name(of: key?.userId ?? "") }
+    var email: String { Identity.email(of: key?.userId ?? "") ?? "" }
 
     /// Already one of the people of the folder.
     var isAlreadyThere: Bool {
@@ -186,52 +186,43 @@ final class AddPersonModel {
     /// The others who will receive the change: the people who are not you.
     var others: [String] { people.filter { !$0.isMine }.map(\.name) }
 
+    var isReading: Bool { step == .key && isWorking }
+
     var canConfirm: Bool { step == .fingerprint && key != nil && hasRead && !isAlreadyThere }
 
     func readFile(_ url: URL) {
-        Task {
-            do {
-                let data = try Data(contentsOf: url)
-                await read(data, source: url.lastPathComponent)
-            } catch {
-                failure = Failure(error)
-            }
-        }
+        read(from: url.lastPathComponent) { try await offMain { try Data(contentsOf: url) } }
     }
 
     func readClipboard() {
-        guard let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else {
-            failure = Failure(VaultError.NoKeyFound)
-            return
+        guard let text = NSPasteboard.general.string(forType: .string)?.nonBlank else {
+            return work.fail(VaultError.NoKeyFound)
         }
-        Task { await read(Data(text.utf8), source: String(localized: .shareAddFromClipboard)) }
+        read(from: String(localized: .shareAddFromClipboard)) { Data(text.utf8) }
     }
 
     /// A key found in the space, ready to be checked.
     func show(_ offer: KeyOffer) {
-        data = offer.data
-        source = String(localized: .spaceKeySource)
-        key = offer.key
-        hasRead = false
-        failure = nil
-        step = .fingerprint
+        work.forgetError()
+        show(offer.key, offer.data, from: String(localized: .spaceKeySource))
     }
 
-    private func read(_ data: Data, source: String) async {
-        isReading = true
-        defer { isReading = false }
-        do {
-            let keys = try await vault.readPublicKey(data)
-            guard let first = keys.first else { throw VaultError.NoKeyFound }
-            self.data = data
-            self.source = source
-            key = first
-            hasRead = false
-            failure = nil
-            step = .fingerprint
-        } catch {
-            failure = Failure(error)
+    private func read(from source: String, _ load: @escaping @MainActor () async throws -> Data) {
+        Task {
+            await work.run {
+                let data = try await load()
+                guard let key = try await vault.readPublicKey(data).first else { throw VaultError.NoKeyFound }
+                show(key, data, from: source)
+            }
         }
+    }
+
+    private func show(_ key: KeyInfo, _ data: Data, from source: String) {
+        self.key = key
+        self.data = data
+        self.source = source
+        hasRead = false
+        step = .fingerprint
     }
 
     func back() {
@@ -246,14 +237,9 @@ final class AddPersonModel {
     func confirm() async -> Int? {
         guard canConfirm, let key, let data else { return nil }
         step = .working
-        failure = nil
-        do {
-            return try await vault.addPerson(to: folder, key: data, fingerprint: key.fingerprint)
-        } catch {
-            failure = Failure(error)
-            step = .fingerprint
-            return nil
-        }
+        let count = await work.run { try await vault.addPerson(to: folder, key: data, fingerprint: key.fingerprint) }
+        if count == nil { step = .fingerprint }
+        return count
     }
 }
 
@@ -261,7 +247,7 @@ final class AddPersonModel {
 /// them, so the passwords they could see are listed, to change.
 @MainActor
 @Observable
-final class RemovePersonModel {
+final class RemovePersonModel: SheetModel {
     let folder: String
     let person: Person
     let entries: [Entry]
@@ -270,8 +256,7 @@ final class RemovePersonModel {
     /// The website of each entry, once decrypted.
     private(set) var websites: [String: String] = [:]
     private(set) var focus = 0
-    private(set) var isWorking = false
-    private(set) var failure: Failure?
+    let work = Work()
     /// The GitHub accounts that reach the repository of the space, you
     /// aside: which one is this person, nobody but you can tell.
     private(set) var accounts: [String] = []
@@ -282,14 +267,15 @@ final class RemovePersonModel {
     private var isRemoved = false
 
     private let vault: VaultModel
-    private let read: (String) async throws -> SecretData
+    private let services: Services
+    private var loading: Task<Void, Never>?
 
-    init(folder: String, person: Person, entries: [Entry], vault: VaultModel, read: @escaping (String) async throws -> SecretData) {
+    init(folder: String, person: Person, entries: [Entry], services: Services) {
         self.folder = folder
         self.person = person
         self.entries = entries
-        self.vault = vault
-        self.read = read
+        self.services = services
+        vault = services.vault
         checked = Set(entries.map(\.path))
     }
 
@@ -297,20 +283,31 @@ final class RemovePersonModel {
         person.name.split(separator: " ").first.map(String.init) ?? person.name
     }
 
+    func open(repository: String?) {
+        self.repository = repository
+        loading = Task {
+            async let accounts: Void = loadAccounts()
+            await loadWebsites()
+            await accounts
+        }
+    }
+
+    /// The sheet closed: nothing more is decrypted for it.
+    func close() { loading?.cancel() }
+
     /// Reads where each password is used. Never the password itself.
-    func loadWebsites() async {
-        for entry in entries {
-            guard let secret = try? await read(entry.path) else { return }
+    private func loadWebsites() async {
+        for entry in entries where !Task.isCancelled {
+            guard let secret = try? await services.read(entry.path) else { return }
             if let url = secret.url?.nonBlank { websites[entry.path] = Formats.host(url) }
         }
     }
 
     /// Asks GitHub who can reach the space. The only one there is chosen.
-    func loadAccounts(of repository: String?) async {
+    private func loadAccounts() async {
         guard let repository else { return }
-        self.repository = repository
-        async let members = vault.gitHubMembers(of: repository)
-        async let state = vault.gitHubState()
+        async let members = GitHub.members(of: repository)
+        async let state = GitHub.state()
         guard let members = try? await members, let account = try? await state.account else { return }
         accounts = members.map(\.login).filter { $0 != account }
         if accounts.count == 1, vault.keyCount(of: folder) == 2 { accountsToRemove = Set(accounts) }
@@ -339,25 +336,18 @@ final class RemovePersonModel {
     }
 
     func confirm() async -> Bool {
-        guard !isWorking else { return false }
-        isWorking = true
-        defer { isWorking = false }
-        do {
-            let paths = entries.map(\.path).filter { checked.contains($0) }
+        await work.completes {
             if !isRemoved {
-                _ = try await vault.removePerson(person.recipient, from: folder, toChange: paths)
+                let toChange = entries.map(\.path).filter(checked.contains)
+                _ = try await vault.removePerson(person.recipient, from: folder, toChange: toChange)
                 isRemoved = true
             }
             // Then the repository: they would still see the names.
             for login in accountsToRemove.sorted() {
                 guard let repository else { break }
-                try await vault.gitHubRemove(login, from: repository)
+                try await GitHub.remove(login, from: repository)
                 accountsToRemove.remove(login)
             }
-            return true
-        } catch {
-            failure = Failure(error)
-            return false
         }
     }
 }

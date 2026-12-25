@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import Observation
 import SwiftUI
 
@@ -184,7 +185,7 @@ struct MenuView: View {
         case .ready(let version): note(NoteStrip(text: Text(.menuUpdateReady(version: version)), action: .menuUpdateRestart, run: act))
         }
         // The first key to renew: the others follow it in the window.
-        if let summary = expiry.summary, let first = expiry.due.first, let when = first.expiry {
+        if let summary = expiry.summary, let (first, when) = expiry.due.first {
             note(
                 NoteStrip(
                     text: Text(summary), detail: Text(verbatim: first.name + " · ") + Text(when.words), icon: .Icons.clock,

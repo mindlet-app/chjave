@@ -1,3 +1,4 @@
+import ChjaveKit
 import SwiftUI
 
 /// The left column: the views of the store, its folders, and at the bottom
@@ -156,9 +157,9 @@ struct SidebarView: View {
     }
 
     private func row(
-        _ section: ManagerModel.Section, icon: ImageResource, title: Text, key: String? = nil, count: Int? = nil
+        _ section: ManagerModel.Section, icon: ImageResource, title: Text, key: String? = nil
     ) -> some View {
-        SidebarRow(icon: icon, title: title, key: key, count: count, isOn: model.section == section) {
+        SidebarRow(icon: icon, title: title, key: key, isOn: model.section == section) {
             model.section = section
         }
     }

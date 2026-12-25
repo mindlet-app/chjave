@@ -1,39 +1,55 @@
 import ChjaveCore
+import ChjaveKit
 import Foundation
 
 /// How the window writes dates, keys and codes. One place, so a date reads
 /// the same in the detail, the journal and the first launch.
 enum Formats {
+    // Slow to make and safe to share: one of each, not one per line drawn.
+    private static let momentWriter = make(DateFormatter()) {
+        $0.dateStyle = .medium
+        $0.timeStyle = .short
+        $0.doesRelativeDateFormatting = true
+    }
+    private static let relativeDayWriter = make(DateFormatter()) {
+        $0.dateStyle = .medium
+        $0.timeStyle = .none
+        $0.doesRelativeDateFormatting = true
+    }
+    /// A day written in a file has no hour: read and written in UTC, it
+    /// stays the same day everywhere.
+    private static let utcDay: Date.FormatStyle = {
+        var style = Date.FormatStyle(date: .long, time: .omitted)
+        style.timeZone = .gmt
+        return style
+    }()
+
+    private static func make<Writer>(_ writer: Writer, _ setUp: (Writer) -> Void) -> Writer {
+        setUp(writer)
+        return writer
+    }
+
     /// "today at 11:15", "12 Nov 2026 at 09:14", in the system's language.
     static func moment(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .short
-        formatter.doesRelativeDateFormatting = true
-        return formatter.string(from: date)
+        momentWriter.string(from: date)
     }
 
     static func moment(_ unixSeconds: UInt64) -> String {
-        moment(Date(timeIntervalSince1970: TimeInterval(unixSeconds)))
+        moment(Date(unixSeconds: unixSeconds))
     }
 
     /// "2 min. ago", in the system's language.
     static func ago(_ unixSeconds: UInt64) -> String {
-        let date = Date(timeIntervalSince1970: TimeInterval(unixSeconds))
+        let date = Date(unixSeconds: unixSeconds)
         // Under a minute, a count of seconds would only flicker.
         guard Date.now.timeIntervalSince(date) >= 60 else { return String(localized: .timeJustNow) }
-        let formatter = RelativeDateTimeFormatter()
-        // `.short` reads "2 min. ago"; the abbreviated style gives "-2 min" in French.
-        formatter.unitsStyle = .short
-        return formatter.localizedString(for: date, relativeTo: .now)
+        // `.abbreviated` reads "2 min. ago"; the narrow style gives "-2 min" in French.
+        return date.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated))
     }
 
     /// A delay in full words: "10 minutes", "1 hour".
     static func duration(_ seconds: TimeInterval) -> String {
-        let formatter = DateComponentsFormatter()
-        formatter.unitsStyle = .full
-        formatter.allowedUnits = [.hour, .minute, .second]
-        return formatter.string(from: seconds) ?? ""
+        Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide))
     }
 
     /// "13:38".
@@ -48,12 +64,12 @@ enum Formats {
 
     /// "14 March 2025".
     static func day(_ unixSeconds: UInt64) -> String {
-        Date(timeIntervalSince1970: TimeInterval(unixSeconds)).formatted(date: .long, time: .omitted)
+        Date(unixSeconds: unixSeconds).formatted(date: .long, time: .omitted)
     }
 
     /// The same where there is little room: "24 Dec 2026".
     static func shortDay(_ unixSeconds: UInt64) -> String {
-        Date(timeIntervalSince1970: TimeInterval(unixSeconds)).formatted(date: .abbreviated, time: .omitted)
+        Date(unixSeconds: unixSeconds).formatted(date: .abbreviated, time: .omitted)
     }
 
     /// The title of a day in the journal: "today · Friday 4 December".
@@ -61,28 +77,7 @@ enum Formats {
         let full = date.formatted(.dateTime.weekday(.wide).day().month(.wide))
         let calendar = Calendar.current
         guard calendar.isDateInToday(date) || calendar.isDateInYesterday(date) else { return full }
-        let formatter = DateFormatter()
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .none
-        formatter.doesRelativeDateFormatting = true
-        return formatter.string(from: date) + " · " + full
-    }
-
-    /// The end of a fingerprint, as people compare keys: "A828 3691 723D CDD4".
-    static func fingerprint(_ fingerprint: String) -> String {
-        let end = Array(fingerprint.suffix(16))
-        return stride(from: 0, to: end.count, by: 4).map { String(end[$0..<min($0 + 4, end.count)]) }
-            .joined(separator: " ")
-    }
-
-    /// A whole fingerprint, in groups of four, as its owner reads it aloud:
-    /// two lines of five groups.
-    static func fingerprintLines(_ fingerprint: String) -> [String] {
-        let characters = Array(fingerprint.uppercased().filter { !$0.isWhitespace })
-        let groups = stride(from: 0, to: characters.count, by: 4).map {
-            String(characters[$0..<min($0 + 4, characters.count)])
-        }
-        return stride(from: 0, to: groups.count, by: 5).map { groups[$0..<min($0 + 5, groups.count)].joined(separator: " ") }
+        return relativeDayWriter.string(from: date) + " · " + full
     }
 
     /// The website of an address, as people say it: "github.com".
@@ -95,7 +90,7 @@ enum Formats {
     /// A key in one line: "ada@example.com · A828 3691 723D CDD4 · created
     /// on 14 March 2025 · no expiry".
     static func key(_ key: KeyInfo) -> String {
-        var parts = [email(of: key.userId), fingerprint(key.fingerprint)].compactMap(\.self)
+        var parts = [Identity.email(of: key.userId), Fingerprint.short(key.fingerprint)].compactMap(\.self)
         if let created = key.created { parts.append(String(localized: .setupKeyCreated(day: day(created)))) }
         parts.append(expiry(of: key))
         return parts.joined(separator: " · ")
@@ -106,25 +101,28 @@ enum Formats {
         key.expires.map { String(localized: .setupKeyExpires(day: day($0))) } ?? String(localized: .setupKeyNoExpiry)
     }
 
-    /// The name in "Ada Example <ada@example.com>".
-    static func name(of userID: String) -> String {
-        let name = userID.split(separator: "<").first.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? ""
-        return name.isEmpty ? userID : name
+    /// Whose code an `otpauth://` address gives: "GitHub · ada@example.com".
+    static func otpName(_ address: String) -> String {
+        let items = URLComponents(string: address)?.queryItems ?? []
+        let issuer = items.first { $0.name == "issuer" }?.value?.nonBlank
+        let digits = items.first { $0.name == "digits" }?.value.flatMap(Int.init) ?? 6
+        return issuer.map { String(localized: .historyOtpNamed(issuer: $0, digits: digits)) }
+            ?? String(localized: .historyOtpDigits(digits: digits))
     }
 
-    /// The address in "Ada Example <ada@example.com>".
-    static func email(of userID: String) -> String? {
-        guard let start = userID.firstIndex(of: "<"), let end = userID.lastIndex(of: ">"), start < end else {
-            return nil
+    /// "1 March 2027" for "2027-03-01"; the text as is if it is not a date.
+    static func expiryDay(_ expires: String) -> String {
+        guard let day = expires.nonBlank, let date = try? Date(day, strategy: .iso8601.year().month().day()) else {
+            return expires
         }
-        return String(userID[userID.index(after: start)..<end])
+        return date.formatted(utcDay)
     }
 
-    /// A two-factor code in two halves, easier to read and type: "482 913".
-    static func code(_ code: String) -> String {
-        let half = code.count / 2
-        guard code.count >= 6 else { return code }
-        return code.prefix(half) + " " + code.suffix(code.count - half)
+    /// The line of a project's `.env.chjave` that names an entry:
+    /// `STRIPE_SECRET_KEY=chjave://mindlet/dev/stripe-test`.
+    static func reference(variable: String, path: String) -> String {
+        let escaped = path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? path
+        return variable + "=chjave://" + escaped
     }
 
     /// A Git address as people say it: "https://github.com/example/store.git"

@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 
 /// The detail column while an entry is edited: the same fields, in the same
@@ -17,7 +18,7 @@ struct EditView: View {
             DetailHead(kicker: Text(.editKicker), title: form.entry.path) {
                 ActionButton(title: .editCancel, kind: .secondary, size: .small, key: "ESC") { model.cancelEdit() }
                 ActionButton(title: .editSave, size: .small, key: "⌘↵") { model.save() }
-                    .disabled(!form.canSave || form.isSaving)
+                    .disabled(!form.canSave || form.saving.isRunning)
             }
             ScrollViewReader { scroll in
                 ScrollView {
@@ -30,23 +31,23 @@ struct EditView: View {
                         if form.isDevSecret {
                             HStack(alignment: .top, spacing: 12) {
                                 Field(
-                                    .newEnv, text: $form.env, prompt: variableFor(path: form.trimmedPath), mono: true,
-                                    error: form.envIsInvalid ? .newEnvInvalid : nil, id: Input.env, focus: $focus)
+                                    .newEnv, text: $form.draft.env, prompt: variableFor(path: form.trimmedPath), mono: true,
+                                    error: form.draft.envIsInvalid ? .newEnvInvalid : nil, id: Input.env, focus: $focus)
                                 Field(
-                                    .newExpires, text: $form.expires, prompt: "2027-03-01", mono: true,
-                                    error: form.expiresIsInvalid ? .newExpiresInvalid : nil, id: Input.expires,
+                                    .newExpires, text: $form.draft.expires, prompt: "2027-03-01", mono: true,
+                                    error: form.draft.expiresIsInvalid ? .newExpiresInvalid : nil, id: Input.expires,
                                     focus: $focus)
                             }
                         }
                         HStack(alignment: .top, spacing: 12) {
-                            Field(.detailUsername, text: $form.username, id: Input.username, focus: $focus).id(Input.username)
-                            Field(.detailUrl, text: $form.url, prompt: "https://…", id: Input.url, focus: $focus).id(Input.url)
+                            Field(.detailUsername, text: $form.draft.username, id: Input.username, focus: $focus).id(Input.username)
+                            Field(.detailUrl, text: $form.draft.url, prompt: "https://…", id: Input.url, focus: $focus).id(Input.url)
                         }
                         password.id(Input.password)
                         otp.id(Input.otp)
-                        TextArea(label: .detailNotes, text: $form.notes, lines: 3, id: Input.notes, focus: $focus)
+                        TextArea(label: .detailNotes, text: $form.draft.notes, lines: 3, id: Input.notes, focus: $focus)
                             .id(Input.notes)
-                        if let failure = form.failure { Banner(failure) }
+                        if let failure = form.saving.failure { Banner(failure) }
                     }
                     .padding(.leading, 28)
                     .padding(.trailing, 24)
@@ -75,19 +76,19 @@ struct EditView: View {
         .onAppear { focus = .password }
         // Showing or masking swaps the field: put the keyboard back in it.
         // The new field only exists after this update: wait for it.
-        .onChange(of: form.isRevealed) { Task { focus = .password } }
+        .onChange(of: form.password.isRevealed) { Task { focus = .password } }
     }
 
     private var password: some View {
         PasswordInput(
-            label: form.isDevSecret ? .detailValue : .detailPassword, draft: form.draft,
-            settings: model.services.generator, error: form.password.isEmpty ? .editPasswordEmpty : nil,
+            label: form.isDevSecret ? .detailValue : .detailPassword, draft: form.password,
+            settings: model.services.generator, error: form.password.text.isEmpty ? .editPasswordEmpty : nil,
             showsStrength: !form.isDevSecret, isChanged: form.passwordChanged, id: Input.password, focus: $focus)
     }
 
     @ViewBuilder
     private var otp: some View {
-        if let code = form.otp, !form.isEditingOtp {
+        if let address = form.otpAddress, let code = OtpCode.from(address), !form.isEditingOtp {
             VStack(alignment: .leading, spacing: 6) {
                 SystemLabel(.detailOtp)
                 HStack(spacing: 10) {
@@ -98,13 +99,11 @@ struct EditView: View {
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     // The code of now: what a site asks for to finish turning codes on.
-                    if let address = form.otpAddress {
-                        TimelineView(.periodic(from: .now, by: 1)) { timeline in
-                            Text(verbatim: liveCode(address, at: timeline.date))
-                                .font(Theme.mono(14, weight: .semibold))
-                                .foregroundStyle(Color.ink)
-                                .textSelection(.enabled)
-                        }
+                    TimelineView(.periodic(from: .now, by: 1)) { timeline in
+                        Text(verbatim: OtpCode.from(address, at: timeline.date)?.spaced ?? "")
+                            .font(Theme.mono(14, weight: .semibold))
+                            .foregroundStyle(Color.ink)
+                            .textSelection(.enabled)
                     }
                     ActionButton(title: .editOtpReplace, kind: .ghost, size: .small) {
                         form.isEditingOtp = true
@@ -123,14 +122,10 @@ struct EditView: View {
             }
         } else {
             TwoFactorField(
-                label: .detailOtp, text: $form.otpUri, address: form.otpAddress, problem: form.qrProblem,
+                label: .detailOtp, text: $form.draft.otp, address: form.otpAddress, problem: form.qrProblem,
                 id: Input.otp, focus: $focus, paste: { model.pasteQr() },
                 drop: { image in Task { await form.readQr(image) } })
         }
-    }
-
-    private func liveCode(_ address: String, at date: Date) -> String {
-        (try? otpCode(uri: address, unixSeconds: UInt64(date.timeIntervalSince1970))).map { Formats.code($0.code) } ?? ""
     }
 
     private func summary(_ code: OtpCode) -> LocalizedStringResource {

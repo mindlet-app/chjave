@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import Observation
 
 /// What the search panel holds while it is open: the query, the matching

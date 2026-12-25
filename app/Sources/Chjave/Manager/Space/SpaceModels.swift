@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import Foundation
 import Observation
 
@@ -6,7 +7,7 @@ import Observation
 /// shares with you.
 @MainActor
 @Observable
-final class AddSpaceModel {
+final class AddSpaceModel: SheetModel {
     enum Mode: Hashable { case share, join }
     /// Where the repository lives: created on GitHub, or an address that is
     /// already there (GitLab, a server of your own).
@@ -34,8 +35,7 @@ final class AddSpaceModel {
     /// accept it twice.
     private var accepted: String?
 
-    private(set) var isWorking = false
-    private(set) var failure: Failure?
+    let work = Work()
 
     private let vault: VaultModel
     private var hasNamedRepository = false
@@ -50,20 +50,18 @@ final class AddSpaceModel {
 
     // MARK: Sharing
 
-    var trimmedFolder: String { folder.trimmingCharacters(in: CharacterSet(charactersIn: "/ ")) }
-    var trimmedName: String { name.trimmingCharacters(in: CharacterSet(charactersIn: "/ ")) }
+    var trimmedFolder: String { FolderTree.trimmed(folder) }
+    var trimmedName: String { FolderTree.trimmed(name) }
 
     /// The folder already has its own repository: it only has to be linked.
     var isSpaceAlready: Bool { vault.sharedSpaces.contains(trimmedFolder) }
 
-    var entryCount: Int { vault.entries.count { FolderTree.contains(trimmedFolder, $0.folder) } }
+    var entryCount: Int { vault.entryCount(in: trimmedFolder) }
 
     /// The folders that can become a space, for what is typed.
     var completions: [String] {
         let typed = trimmedFolder.lowercased()
-        let folders = Set(vault.entries.flatMap { FolderTree.lineage(of: $0.folder) })
-            .filter { folder in !vault.sharedSpaces.contains { FolderTree.contains($0, folder) } }
-            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        let folders = vault.folders.filter { vault.space(of: $0).isEmpty }
         if folders.contains(where: { $0.lowercased() == typed }) { return [] }
         return Array(folders.filter { typed.isEmpty ? !$0.contains("/") : $0.lowercased().contains(typed) }.prefix(4))
     }
@@ -102,11 +100,7 @@ final class AddSpaceModel {
     /// The name of the repository, without the "pass-" Chjave puts there.
     func suggestName() {
         guard !hasNamedFolder else { return }
-        let source = invitation?.repository ?? address
-        var last = source.split { "/:".contains($0) }.last.map(String.init) ?? ""
-        if last.hasSuffix(".git") { last.removeLast(4) }
-        if last.hasPrefix("pass-") { last.removeFirst(5) }
-        name = last
+        name = spaceName(for: invitation?.repository ?? address)
     }
 
     func nameFolder(_ name: String) {
@@ -122,13 +116,10 @@ final class AddSpaceModel {
     var problem: Problem? {
         let path = mode == .share ? trimmedFolder : trimmedName
         guard !path.isEmpty else { return nil }
-        let isValid = path.split(separator: "/", omittingEmptySubsequences: false)
-            .allSatisfy { !$0.isEmpty && !$0.hasPrefix(".") && $0 == $0.trimmingCharacters(in: .whitespaces) }
-        if !isValid { return .invalidName }
-        let overlaps = vault.sharedSpaces.contains { FolderTree.contains($0, path) || FolderTree.contains(path, $0) }
+        if !FolderTree.isValid(path) { return .invalidName }
+        let overlaps = vault.overlapsSpace(path)
         if mode == .share { return overlaps && !isSpaceAlready ? .insideSpace : nil }
-        if overlaps || vault.entries.contains(where: { FolderTree.contains(path, $0.folder) }) { return .taken }
-        return nil
+        return overlaps || vault.holds(path) ? .taken : nil
     }
 
     var canConfirm: Bool {
@@ -145,12 +136,12 @@ final class AddSpaceModel {
     /// Asks GitHub who is signed in, and who invited them.
     func load() async {
         do {
-            let state = try await vault.gitHubState()
+            let state = try await GitHub.state()
             gitHub = state
             if owner.isEmpty { owner = state.account ?? "" }
             if state.account == nil { place = .address }
             guard state.account != nil else { return }
-            invitations = (try? await vault.gitHubInvitations()) ?? []
+            invitations = (try? await GitHub.invitations()) ?? []
             // Accepting has an effect on GitHub: only what is known to be a
             // space is chosen beforehand.
             if invitation == nil, address.isEmpty { choose(invitations.first(where: \.isSpace)) }
@@ -164,10 +155,7 @@ final class AddSpaceModel {
     /// Does what the sheet says. Gives the folder of the space.
     func confirm() async -> String? {
         guard canConfirm else { return nil }
-        isWorking = true
-        failure = nil
-        defer { isWorking = false }
-        do {
+        return await work.run {
             switch mode {
             case .share:
                 let folder = trimmedFolder
@@ -176,7 +164,7 @@ final class AddSpaceModel {
                 if place == .github {
                     try await vault.publishSpace(folder, owner: owner, name: repository.trimmingCharacters(in: .whitespaces))
                     if let login = login.nonBlank {
-                        try await vault.gitHubInvite(login, to: owner + "/" + repository.trimmingCharacters(in: .whitespaces))
+                        try await GitHub.invite(login, to: owner + "/" + repository.trimmingCharacters(in: .whitespaces))
                     }
                 } else {
                     try await vault.connectSpace(folder, to: address)
@@ -185,15 +173,12 @@ final class AddSpaceModel {
             case .join:
                 var source = address
                 if let invitation {
-                    if accepted == nil { accepted = try await vault.gitHubAccept(invitation) }
+                    if accepted == nil { accepted = try await GitHub.accept(invitation) }
                     source = accepted ?? address
                 }
                 try await vault.joinSpace(at: source, as: trimmedName)
                 return trimmedName
             }
-        } catch {
-            failure = Failure(error)
-            return nil
         }
     }
 }
@@ -201,12 +186,11 @@ final class AddSpaceModel {
 /// Opening the repository of a space to someone, by their GitHub login.
 @MainActor
 @Observable
-final class InviteModel {
+final class InviteModel: SheetModel {
     let folder: String
     let repository: String
     var login = ""
-    private(set) var isWorking = false
-    private(set) var failure: Failure?
+    let work = Work()
 
     private let vault: VaultModel
 
@@ -220,27 +204,17 @@ final class InviteModel {
 
     func confirm() async -> Bool {
         guard canConfirm, let login = login.nonBlank else { return false }
-        isWorking = true
-        failure = nil
-        defer { isWorking = false }
-        do {
-            try await vault.gitHubInvite(login, to: repository)
-            return true
-        } catch {
-            failure = Failure(error)
-            return false
-        }
+        return await work.completes { try await GitHub.invite(login, to: repository) }
     }
 }
 
 /// Taking a space off this Mac.
 @MainActor
 @Observable
-final class LeaveSpaceModel {
+final class LeaveSpaceModel: SheetModel {
     let folder: String
     let entryCount: Int
-    private(set) var isWorking = false
-    private(set) var failure: Failure?
+    let work = Work()
     /// The repository did not say it has everything. The person was told what
     /// that means, and may still leave.
     private(set) var canLeaveAnyway = false
@@ -253,22 +227,14 @@ final class LeaveSpaceModel {
     init(folder: String, vault: VaultModel) {
         self.folder = folder
         self.vault = vault
-        entryCount = vault.entries.count { FolderTree.contains(folder, $0.folder) }
+        entryCount = vault.entryCount(in: folder)
     }
 
     func confirm() async -> Bool {
         guard !isWorking else { return false }
-        isWorking = true
-        failure = nil
-        defer { isWorking = false }
-        do {
-            try await vault.leaveSpace(folder, anyway: canLeaveAnyway)
-            return true
-        } catch {
-            failure = Failure(error)
-            canLeaveAnyway = true
-            if case VaultError.Unsent = error { isUnsent = true } else { isUnsent = false }
-            return false
-        }
+        if await work.completes({ try await vault.leaveSpace(folder, anyway: canLeaveAnyway) }) { return true }
+        canLeaveAnyway = true
+        if case VaultError.Unsent? = work.error { isUnsent = true } else { isUnsent = false }
+        return false
     }
 }

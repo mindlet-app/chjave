@@ -1,5 +1,6 @@
 import AppKit
 import ChjaveCore
+import ChjaveKit
 import UniformTypeIdentifiers
 
 /// What the import sheet keeps after the import: the result, and what
@@ -65,14 +66,14 @@ extension ManagerModel {
     func openImport(_ url: URL) {
         Task {
             do {
-                let text = try Self.readText(url)
+                let text = try await offMain { try Self.readText(url) }
                 let preview = try await vault.previewImport(text)
                 importing = ImportModel(file: url, preview: preview, vault: vault)
             } catch {
                 // Shown in place of the lines: what was tried, and why it failed.
                 importing = ImportModel(
                     file: url, preview: ImportPreview(format: .unknown, columns: [], rows: []), vault: vault,
-                    failure: Failure(error))
+                    error: error)
             }
         }
     }

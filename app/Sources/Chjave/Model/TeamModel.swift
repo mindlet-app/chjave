@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import ChjaveNotices
 import Foundation
 import Observation
@@ -35,7 +36,12 @@ final class TeamModel {
         RunLoop.main.add(clock, forMode: .common)
         self.clock = clock
         lastNews = vault.news
-        observe()
+        follow(self) {
+            _ = $0.vault.news
+            _ = $0.vault.spaceKeys
+            _ = $0.notices.isOn(.changes)
+        } change: { $0.somethingChanged() }
+        somethingChanged()
     }
 
     private func fetch() {
@@ -43,14 +49,7 @@ final class TeamModel {
         Task { await vault.synchronize() }
     }
 
-    private func observe() {
-        withObservationTracking {
-            _ = vault.news
-            _ = vault.spaceKeys
-            _ = notices.isOn(.changes)
-        } onChange: { [weak self] in
-            Task { @MainActor in self?.observe() }
-        }
+    private func somethingChanged() {
         let news = vault.news == lastNews ? nil : vault.news
         lastNews = vault.news
         Task {
@@ -76,7 +75,7 @@ final class TeamModel {
                 id: "change/" + first.commit.id, title: ManagerModel.title(of: first.commit.space),
                 body: ChangeSentence.text(of: first.commit, change: first.change, isMine: false), target: first.change.path)
         } else {
-            let names = Set(lines.map { Formats.name(of: $0.commit.author) }).sorted()
+            let names = Set(lines.map { Identity.name(of: $0.commit.author) }).sorted()
             let spaces = Set(lines.map(\.commit.space)).sorted()
             notice = Notice(
                 id: "change/" + first.commit.id, title: ListFormatter.localizedString(byJoining: spaces),
@@ -95,7 +94,7 @@ final class TeamModel {
                 await notices.send(
                     Notice(
                         id: id, title: space,
-                        body: String(localized: .spaceRequest(name: Formats.name(of: request.key.userId))), target: space),
+                        body: String(localized: .spaceRequest(name: Identity.name(of: request.key.userId))), target: space),
                     about: .changes)
             }
         }

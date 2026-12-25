@@ -1,5 +1,6 @@
 import AppKit
 import ChjaveCore
+import ChjaveKit
 import Observation
 import UniformTypeIdentifiers
 
@@ -75,7 +76,7 @@ final class SetupModel {
         passphraseNoted = record.passphraseNoted
     }
 
-    var storePath: String { services.vault.storePath }
+    let storePath = defaultStorePath()
     /// How many folders the store holds, once it was read.
     var folderCount: Int { services.vault.folders.count }
     var hotKey: HotKeyModel { services.hotKey }
@@ -349,7 +350,7 @@ final class SetupModel {
         guard let key = backupKey else { return nil }
         let panel = NSSavePanel()
         panel.nameFieldStringValue =
-            Formats.name(of: key.userId).lowercased().replacing(" ", with: "-") + "-public.asc"
+            Identity.name(of: key.userId).lowercased().replacing(" ", with: "-") + "-public.asc"
         panel.allowedContentTypes = [UTType(filenameExtension: "asc") ?? .data]
         return panel.runModal() == .OK ? panel.url : nil
     }

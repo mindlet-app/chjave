@@ -1,5 +1,6 @@
 import AppKit
 import ChjaveCore
+import ChjaveKit
 
 /// What the person can do with the files of an entry.
 extension ManagerModel {
@@ -60,20 +61,12 @@ extension ManagerModel {
 
     func confirmAddFiles() {
         guard case .file(.add(let add)) = sheet, add.canAdd else { return }
-        add.isWorking = true
-        add.failure = nil
         Task {
-            defer { add.isWorking = false }
-            do {
-                try await vault.addFiles(add.toAdd, to: add.path)
-                if case .file(.add) = sheet { sheet = nil }
-                await files.load(add.path)
-            } catch {
-                add.failure = Failure(error)
-                // Someone may have taken the name meanwhile: ask again.
-                await files.load(add.path)
-                add.taken = files.files.map(\.name)
-            }
+            let isDone = await add.work.completes { try await vault.addFiles(add.toAdd, to: add.path) }
+            if isDone, case .file(.add) = sheet { sheet = nil }
+            await files.load(add.path)
+            // Someone may have taken the name meanwhile: ask again.
+            if !isDone { add.taken = files.files.map(\.name) }
         }
     }
 
@@ -87,19 +80,15 @@ extension ManagerModel {
 
     func confirmRenameFile() {
         guard case .file(.rename(let rename)) = sheet, rename.canRename else { return }
-        rename.isWorking = true
-        rename.failure = nil
         Task {
-            defer { rename.isWorking = false }
-            do {
+            let isDone = await rename.work.completes {
                 try await vault.renameFile(rename.name, of: rename.path, to: rename.newName)
-                if case .file(.rename) = sheet { sheet = nil }
-                await files.load(rename.path)
-                let name = suggestedFileName(name: rename.newName)
-                if files.selection == nil, files.files.contains(where: { $0.name == name }) { files.select(name) }
-            } catch {
-                rename.failure = Failure(error)
             }
+            guard isDone else { return }
+            if case .file(.rename) = sheet { sheet = nil }
+            await files.load(rename.path)
+            let name = suggestedFileName(name: rename.newName)
+            if files.selection == nil, files.files.contains(where: { $0.name == name }) { files.select(name) }
         }
     }
 
@@ -109,30 +98,20 @@ extension ManagerModel {
     }
 
     func confirmDeleteFile() {
-        guard case .file(.delete(let delete)) = sheet, !delete.isWorking else { return }
-        delete.isWorking = true
-        delete.failure = nil
+        guard case .file(.delete(let delete)) = sheet else { return }
+        // The line below takes the place of the one that goes.
+        let next = files.files.map(\.name).neighbour(of: delete.name)
         Task {
-            defer { delete.isWorking = false }
-            do {
-                // The line below takes the place of the one that goes.
-                let names = files.files.map(\.name)
-                let index = names.firstIndex(of: delete.name) ?? 0
-                let next = names.indices.contains(index + 1) ? names[index + 1] : names[..<index].last
-                try await vault.removeFile(delete.name, of: delete.path)
-                if case .file(.delete) = sheet { sheet = nil }
-                await files.load(delete.path)
-                if files.entry == delete.path { files.select(next) }
-            } catch {
-                delete.failure = Failure(error)
-            }
+            guard await delete.work.completes({ try await vault.removeFile(delete.name, of: delete.path) }) else { return }
+            if case .file(.delete) = sheet { sheet = nil }
+            await files.load(delete.path)
+            if files.entry == delete.path { files.select(next) }
         }
     }
 
     /// From the journal: puts back the file a line says was deleted, and
     /// shows it with its entry.
     func undeleteFile(_ name: String, of path: String) {
-        guard !journal.isRestoring else { return }
         Task {
             guard await journal.undeleteFile(name, of: path) else { return }
             section = .all

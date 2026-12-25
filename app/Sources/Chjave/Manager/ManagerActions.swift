@@ -1,5 +1,6 @@
 import AppKit
 import ChjaveCore
+import ChjaveKit
 
 /// What the person can do in the main window. Every button and every key
 /// ends up in one of these.
@@ -18,8 +19,7 @@ extension ManagerModel {
     /// being valid.
     func copyCode() {
         copy { secret, entry in
-            guard let uri = secret.otpUri?.nonBlank else { throw VaultError.NoOtp }
-            let code = try otpCode(uri: uri, unixSeconds: UInt64(Date.now.timeIntervalSince1970))
+            let code = try secret.oneTimeCode()
             self.services.clipboard.copySecret(
                 code.code, kind: .otp, entryPath: entry.path, lifetime: TimeInterval(code.remaining))
         }
@@ -62,7 +62,8 @@ extension ManagerModel {
     func open(address: String) {
         // "github.com" is how people write it; a browser wants a scheme.
         let text = address.contains("://") ? address : "https://" + address
-        if let url = URL(string: text) { NSWorkspace.shared.open(url) }
+        // Never a file of this Mac: a shared entry was written by someone else.
+        if let url = URL(string: text), !url.isFileURL { NSWorkspace.shared.open(url) }
     }
 
     func clearClipboard() {
@@ -89,7 +90,7 @@ extension ManagerModel {
 
     func beginEdit() {
         guard let entry = detail.entry, let secret = detail.secret, sheet == nil else { return }
-        detail.hide()
+        detail.reveal.hide()
         form = EntryFormModel(
             entry: entry, secret: secret, versionCount: detail.versions.count,
             isSent: vault.syncStatus?.upstream != nil)
@@ -100,30 +101,24 @@ extension ManagerModel {
     }
 
     func save() {
-        guard let form, !form.isSaving, form.canSave else { return }
-        form.isSaving = true
+        guard let form, form.canSave else { return }
         Task {
-            do {
-                // The content first: if the move then fails, nothing typed is lost.
-                let moved = form.pathChanged ? form.trimmedPath : nil
-                try await vault.update(form.entry.path, form.secret, movingTo: moved)
-                if let path = moved {
-                    self.form = nil
-                    entriesChanged()
-                    // Moved out of what the list shows: show everything.
-                    if !entryRows.contains(where: { $0.path == path }) {
-                        section = .all
-                        filter = ""
-                    }
-                    select(path)
-                } else {
-                    self.form = nil
-                }
-                detail.reload()
-            } catch {
-                form.failure = Failure(error)
-                form.isSaving = false
+            let path = form.trimmedPath
+            let isSaved = await form.saving.completes {
+                try await vault.update(form.entry.path, form.secret, movingTo: path)
             }
+            guard isSaved else { return }
+            self.form = nil
+            if form.pathChanged {
+                entriesChanged()
+                // Moved out of what the list shows: show everything.
+                if !entryRows.contains(where: { $0.path == path }) {
+                    section = .all
+                    filter = ""
+                }
+                select(path)
+            }
+            detail.reload()
         }
     }
 
@@ -176,7 +171,7 @@ extension ManagerModel {
         let devFolders = Set(vault.entries.filter(\.isDevSecret).map(\.folder)).filter { !$0.isEmpty }
         let new = NewEntryModel(
             folders: vault.folders, folder: folder,
-            devFolders: devFolders.sorted { $0.localizedStandardCompare($1) == .orderedAscending },
+            devFolders: FolderTree.sorted(devFolders),
             recentFolder: lastCreatedFolder, canDescribe: services.assistant.isReady,
             kind: section == .dev ? .dev : .account)
         // A name with its own folder ("perso/figma") is taken as typed.
@@ -203,30 +198,24 @@ extension ManagerModel {
     }
 
     func create() {
-        guard case .new(let new) = sheet, !new.isSaving, new.canCreate else { return }
-        new.isSaving = true
+        guard case .new(let new) = sheet, new.canCreate else { return }
         Task {
-            do {
-                let path = new.trimmedPath
-                try await vault.add(path, new.secret)
-                sheet = nil
-                lastCreatedFolder = new.folder
-                // Show the new entry where it landed: in the same list when
-                // it belongs there, so that the next one is made from it too.
-                let staysHere =
-                    switch section {
-                    case .all: true
-                    case .dev: new.kind == .dev
-                    case .folder(let folder): FolderTree.contains(folder, new.folder)
-                    default: false
-                    }
-                if !staysHere { section = .all }
-                filter = ""
-                select(path)
-            } catch {
-                new.failure = Failure(error)
-                new.isSaving = false
-            }
+            let path = new.trimmedPath
+            guard await new.saving.completes({ try await vault.add(path, new.secret) }) else { return }
+            sheet = nil
+            lastCreatedFolder = new.folder
+            // Show the new entry where it landed: in the same list when
+            // it belongs there, so that the next one is made from it too.
+            let staysHere =
+                switch section {
+                case .all: true
+                case .dev: new.kind == .dev
+                case .folder(let folder): FolderTree.contains(folder, new.folder)
+                default: false
+                }
+            if !staysHere { section = .all }
+            filter = ""
+            select(path)
         }
     }
 
@@ -245,15 +234,13 @@ extension ManagerModel {
 
     func confirmDelete() {
         guard case .delete(let entry) = sheet else { return }
+        // The line below takes the place of the one that goes.
+        let next = entryRows.map(\.path).neighbour(of: entry.path)
         Task {
             do {
-                // The line below takes the place of the one that goes.
-                let entries = entryRows
-                let index = entries.firstIndex { $0.path == entry.path } ?? 0
-                let next = entries.indices.contains(index + 1) ? entries[index + 1] : entries[..<index].last
                 try await vault.remove(entry.path)
                 sheet = nil
-                select(next?.path)
+                select(next)
             } catch {
                 sheet = nil
                 detail.fail(Failure(error), for: entry)
@@ -280,23 +267,13 @@ extension ManagerModel {
     func openHistory() {
         guard canOpenHistory, let entry = selectedEntry else { return }
         let history = HistoryModel(
-            entry: entry, current: detail.entry?.path == entry.path ? detail.secret : nil, vault: vault,
-            settings: services.settings,
-            readCurrent: { [weak self] path in
-                guard let self else { throw Locked() }
-                return try await read(path)
-            },
-            readVersion: { [weak self] version in
-                guard let self, await services.lock.ensureUnlocked() else { throw Locked() }
-                return try await vault.read(version)
-            })
-        detail.hide()
+            entry: entry, current: detail.entry?.path == entry.path ? detail.secret : nil, services: services)
+        detail.reveal.hide()
         self.history = history
-        Task { await history.load() }
+        history.open()
     }
 
     func closeHistory() {
-        history?.hide()
         history = nil
     }
 
@@ -355,18 +332,9 @@ extension ManagerModel {
     func openConflict() {
         guard screen == .main, form == nil else { return }
         if case .conflict = sheet { return }
-        let conflict = ConflictModel(
-            vault: vault, settings: services.settings,
-            readVersion: { [weak self] version in
-                guard let self, await services.lock.ensureUnlocked() else { throw Locked() }
-                return try await vault.read(version)
-            })
+        let conflict = ConflictModel(services: services)
         sheet = .conflict(conflict)
-        Task {
-            await conflict.load()
-            // Locked while reading: nothing to choose on.
-            if conflict.items.isEmpty, conflict.failure == nil, services.lock.isLocked { closeSheet() }
-        }
+        conflict.open { [weak self] in self?.closeSheet() }
     }
 
     func confirmSettle() {
@@ -403,17 +371,14 @@ extension ManagerModel {
         if let path = journal.deleted { return undelete(path) }
         if let file = journal.deletedFile { return undeleteFile(file.name, of: file.path) }
         guard let change = journal.selectedLine?.change, ![.imported, .shared, .unshared].contains(change.kind),
-            vault.entries.contains(where: { $0.path == change.path })
-        else {
-            return
-        }
+            vault.entry(at: change.path) != nil
+        else { return }
         section = .all
         select(change.path)
     }
 
     /// Puts back what the selected line says was deleted, and shows it.
     private func undelete(_ path: String) {
-        guard !journal.isRestoring else { return }
         Task {
             guard let back = await journal.undelete(path), let first = back.first else { return }
             if first == path {

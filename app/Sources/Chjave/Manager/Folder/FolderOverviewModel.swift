@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import Foundation
 import Observation
 
@@ -43,7 +44,7 @@ final class FolderOverviewModel {
     /// How many entries were never opened here, or not since Chjave notes
     /// their website.
     private(set) var unknownCount = 0
-    private(set) var lastChange: JournalModel.Line?
+    private(set) var lastChange: Journal.Line?
     /// The entry the last change was about, when it is still there.
     private(set) var changedEntry: String?
 
@@ -81,14 +82,14 @@ final class FolderOverviewModel {
         }
 
         lastChange = overview.lastChange.map { commit in
-            JournalModel.Line(
+            Journal.Line(
                 commit: commit, change: inside(describeChange(commit: commit)),
                 isMine: commit.author == author, isPending: false)
         }
         changedEntry = overview.lastChange
             .map { describeChange(commit: $0).path }
             .flatMap { path in
-                (folder.isEmpty || path.hasPrefix(folder + "/")) && vault.entries.contains { $0.path == path } ? path : nil
+                (folder.isEmpty || path.hasPrefix(folder + "/")) && vault.entry(at: path) != nil ? path : nil
             }
         isLoaded = true
     }

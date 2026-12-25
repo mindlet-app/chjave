@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 
 /// The middle column: the entries of the view chosen in the sidebar.
@@ -10,26 +11,15 @@ struct EntryListView: View {
     @Bindable var model: ManagerModel
     @FocusState private var isFiltering: Bool
 
-
     var body: some View {
         VStack(spacing: 0) {
             header
             Rule()
-            if model.section == .otp {
-                // One countdown for the whole list: codes of 30 seconds all
-                // turn together.
-                TimelineView(.periodic(from: .now, by: 1)) { timeline in
-                    VStack(spacing: 0) {
-                        CodesClock(now: timeline.date)
-                        Rule()
-                        content(now: timeline.date)
-                    }
-                }
-            } else {
-                filterField
-                Rule()
-                content(now: .now)
-            }
+            // One countdown for the whole list: codes of 30 seconds all turn
+            // together.
+            if model.section == .otp { CodesClock() } else { filterField }
+            Rule()
+            content
         }
         .frame(width: width)
         .frame(maxHeight: .infinity, alignment: .top)
@@ -112,7 +102,7 @@ struct EntryListView: View {
     }
 
     @ViewBuilder
-    private func content(now: Date) -> some View {
+    private var content: some View {
         if let failure = model.vault.failure {
             note(Failure(failure).label, Failure(failure).title)
         } else if !model.vault.isLoaded {
@@ -120,7 +110,7 @@ struct EntryListView: View {
         } else if model.rows.isEmpty {
             empty
         } else {
-            list(now: now)
+            list
         }
     }
 
@@ -159,7 +149,7 @@ struct EntryListView: View {
         .padding(.top, 14)
     }
 
-    private func list(now: Date) -> some View {
+    private var list: some View {
         ScrollViewReader { scroll in
             ScrollView {
                 LazyVStack(spacing: 0) {
@@ -171,19 +161,10 @@ struct EntryListView: View {
                         case .group(let folder, let count):
                             band(SystemLabel(verbatim: folder), count: count) { Icon(.Icons.folder, size: 11) }
                         case .entry(let entry):
-                            ManagerEntryRow(
-                                entry: entry, subtitle: subtitle(entry), isSelected: entry.path == model.selection,
-                                code: model.section == .otp ? model.code(for: entry.path, at: now) : nil,
-                                showsCode: model.section == .otp,
-                                // Where both kinds meet, each line says which it is.
-                                showsKind: model.section != .otp && model.section != .dev,
-                                // The band of the favorites already says it.
-                                showsStar: entry.isFavorite && !isInBand(entry),
-                                toggleFavorite: { model.toggleFavorite(entry) }
-                            )
-                            .id(entry.path)
-                            .contentShape(Rectangle())
-                            .onTapGesture { model.select(entry.path) }
+                            ManagerEntryRow(model: model, entry: entry)
+                                .id(entry.path)
+                                .contentShape(Rectangle())
+                                .onTapGesture { model.select(entry.path) }
                         }
                         Rule()
                     }
@@ -192,16 +173,8 @@ struct EntryListView: View {
             .scrollIndicators(.never)
             // Another list starts at its top: a folder selects no entry.
             .onChange(of: model.section) { scroll.scrollTo(Self.top) }
-            .onChange(of: model.selection) { showSelection(scroll) }
-            // Pinned, or no longer: its line went elsewhere.
-            .onChange(of: model.selectedEntry?.isFavorite) { showSelection(scroll) }
+            .background { SelectionFollower(model: model, scroll: scroll) }
         }
-    }
-
-    private func showSelection(_ scroll: ScrollViewProxy) {
-        guard let selection = model.selection else { return }
-        // The first entry comes back with the title of its folder above it.
-        if selection == firstPath { scroll.scrollTo(Self.top) } else { scroll.scrollTo(selection) }
     }
 
     /// A grey band: a title is not an entry.
@@ -218,55 +191,49 @@ struct EntryListView: View {
         .background(Color.surface)
     }
 
-    /// True for a favorite of the whole store: it left its folder for the top.
-    private func isInBand(_ entry: Entry) -> Bool {
-        model.section == .all && model.filter.isEmpty && entry.isFavorite
-    }
-
     /// Marks the very top of the list, above the first folder title.
-    private static let top = "list.top"
+    fileprivate static let top = "list.top"
+}
 
-    private var firstPath: String? {
-        for case .entry(let entry) in model.rows { return entry.path }
-        return nil
+/// Keeps the selected line in sight. A view of its own: the list is not
+/// worked out again each time the selection moves.
+private struct SelectionFollower: View {
+    let model: ManagerModel
+    let scroll: ScrollViewProxy
+
+    var body: some View {
+        Color.clear
+            .onChange(of: model.selection) { show() }
+            // Pinned, or no longer: its line went elsewhere.
+            .onChange(of: model.selectedEntry?.isFavorite) { show() }
     }
 
-    /// The second line of an entry: its username once the entry was
-    /// decrypted in this session; before that, only what the store says
-    /// without a key.
-    private func subtitle(_ entry: Entry) -> String {
-        let text: String =
-            if let env = entry.env, model.section == .dev || model.facts[entry.path]?.username == nil {
-                // A secret for developers is known by its variable.
-                env
-            } else if let facts = model.facts[entry.path] {
-                facts.username ?? String(localized: .listNoUsername)
-            } else if let lastUsed = entry.lastUsed {
-                String(localized: .listUsed(when: Formats.ago(lastUsed)))
-            } else {
-                // Opened to be read, never copied from.
-                String(localized: entry.hasOtp == nil ? .listNeverOpened : .listNeverUsed)
-            }
-        return (model.rowsShowFolder || isInBand(entry)) && !entry.folder.isEmpty ? entry.folder + " · " + text : text
+    private func show() {
+        guard let selection = model.selection else { return }
+        // The first entry comes back with the title of its folder above it.
+        if selection == model.entryRows.first?.path { scroll.scrollTo(EntryListView.top) } else { scroll.scrollTo(selection) }
     }
 }
 
 /// One line of the list: the name, a second line, and at the end the
-/// two-factor tag or the code itself.
+/// two-factor tag or the code itself. It reads the selection itself: moving
+/// it draws two lines again, not the list.
 private struct ManagerEntryRow: View {
+    let model: ManagerModel
     let entry: Entry
-    let subtitle: String
-    let isSelected: Bool
-    let code: OtpCode?
-    let showsCode: Bool
-    let showsKind: Bool
-    let showsStar: Bool
-    let toggleFavorite: () -> Void
     @State private var isHovered = false
 
+    private var isSelected: Bool { entry.path == model.selection }
+
+    /// True for a favorite of the whole store: it left its folder for the
+    /// band on top, which already says what it is.
+    private var isInBand: Bool { model.section == .all && model.filter.isEmpty && entry.isFavorite }
+
     var body: some View {
+        let isSelected = isSelected
         HStack(spacing: 8) {
-            if showsKind { kind }
+            // Where both kinds meet, each line says which it is.
+            if model.section != .otp, model.section != .dev { kind }
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: entry.name)
                     .font(Theme.sans(14, weight: .medium))
@@ -279,11 +246,14 @@ private struct ManagerEntryRow: View {
             }
             .lineLimit(1)
             Spacer(minLength: 8)
-            if showsCode {
-                Text(verbatim: code.map { Formats.code($0.code) } ?? "··· ···")
-                    .font(Theme.mono(15))
-                    .monospacedDigit()
-                    .foregroundStyle(isSelected ? Color.onHighlight : code == nil ? Color.tertiaryInk : Color.ink)
+            if model.section == .otp {
+                TimelineView(.periodic(from: .now, by: 1)) { timeline in
+                    let code = model.code(for: entry.path, at: timeline.date)
+                    Text(verbatim: code?.spaced ?? "··· ···")
+                        .font(Theme.mono(15))
+                        .monospacedDigit()
+                        .foregroundStyle(isSelected ? Color.onHighlight : code == nil ? Color.tertiaryInk : Color.ink)
+                }
             } else {
                 if let expiry = entry.expiry, let tag = expiry.tag {
                     Tag(text: tag, color: isSelected ? .onHighlight : expiry.isOverdue ? .danger : .warning)
@@ -292,7 +262,7 @@ private struct ManagerEntryRow: View {
                     Tag(text: .tagOtp, color: isSelected ? .onHighlight : nil)
                 }
             }
-            if showsStar { FavoriteStar().foregroundStyle(isSelected ? Color.onHighlight : Color.secondaryInk) }
+            if entry.isFavorite, !isInBand { FavoriteStar().foregroundStyle(isSelected ? Color.onHighlight : Color.secondaryInk) }
         }
         .padding(.leading, 16)
         .padding(.trailing, 12)
@@ -303,12 +273,32 @@ private struct ManagerEntryRow: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
+    /// The second line of an entry: its username once the entry was
+    /// decrypted in this session; before that, only what the store says
+    /// without a key.
+    private var subtitle: String {
+        let facts = model.facts[entry.path]
+        let text: String =
+            if let env = entry.env, model.section == .dev || facts?.username == nil {
+                // A secret for developers is known by its variable.
+                env
+            } else if let facts {
+                facts.username ?? String(localized: .listNoUsername)
+            } else if let lastUsed = entry.lastUsed {
+                String(localized: .listUsed(when: Formats.ago(lastUsed)))
+            } else {
+                // Opened to be read, never copied from.
+                String(localized: entry.hasOtp == nil ? .listNeverOpened : .listNeverUsed)
+            }
+        return (model.rowsShowFolder || isInBand) && !entry.folder.isEmpty ? entry.folder + " · " + text : text
+    }
+
     /// An account, or a secret for developers: the icons of the sidebar.
     /// Under the pointer, the star that pins the entry.
     private var kind: some View {
         Group {
             if isHovered {
-                Button(action: toggleFavorite) {
+                Button { model.toggleFavorite(entry) } label: {
                     FavoriteStar(isOn: entry.isFavorite, size: 13)
                         .frame(width: 16, height: 36)
                         .contentShape(Rectangle())
@@ -328,13 +318,13 @@ private struct ManagerEntryRow: View {
 /// "All codes change in 18 s", with its bar: the header of the
 /// two-factor view.
 private struct CodesClock: View {
-    let now: Date
-
     var body: some View {
-        let remaining = 30 - Int(now.timeIntervalSince1970) % 30
-        VStack(alignment: .leading, spacing: 6) {
-            SystemLabel(.listCodesChange(seconds: remaining), color: .ink).frame(height: 20)
-            ProgressBar(fraction: Double(remaining) / 30, height: 3)
+        TimelineView(.periodic(from: .now, by: 1)) { timeline in
+            let remaining = 30 - Int(timeline.date.timeIntervalSince1970) % 30
+            VStack(alignment: .leading, spacing: 6) {
+                SystemLabel(.listCodesChange(seconds: remaining), color: .ink).frame(height: 20)
+                ProgressBar(fraction: Double(remaining) / 30, height: 3)
+            }
         }
         .padding(.leading, 16)
         .padding(.trailing, 12)

@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import Foundation
 import Observation
 
@@ -6,7 +7,7 @@ import Observation
 /// before the store keeps them for ever.
 @MainActor
 @Observable
-final class AddFilesModel {
+final class AddFilesModel: SheetModel {
     struct Item: Identifiable {
         let id: Int
         let source: URL
@@ -25,8 +26,7 @@ final class AddFilesModel {
     var items: [Item]
     /// The names of the files the entry already has.
     var taken: [String]
-    var failure: Failure?
-    var isWorking = false
+    let work = Work()
 
     static let limits = fileLimits()
 
@@ -83,12 +83,11 @@ final class AddFilesModel {
 /// Another name for a file of an entry.
 @MainActor
 @Observable
-final class RenameFileModel {
+final class RenameFileModel: SheetModel {
     let path: String
     let name: String
     var newName: String
-    var failure: Failure?
-    var isWorking = false
+    let work = Work()
     /// The names of the other files of the entry.
     private let taken: [String]
 
@@ -107,11 +106,10 @@ final class RenameFileModel {
 /// The confirmation before a file is deleted.
 @MainActor
 @Observable
-final class DeleteFileModel {
+final class DeleteFileModel: SheetModel {
     let path: String
     let name: String
-    var failure: Failure?
-    var isWorking = false
+    let work = Work()
 
     init(path: String, name: String) {
         self.path = path

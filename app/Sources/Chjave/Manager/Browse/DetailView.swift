@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 
 /// The right column: everything about the selected entry, in the order of
@@ -84,7 +85,7 @@ struct DetailView: View {
             if secret.otpUri?.nonBlank != nil {
                 // Redrawn every second: the code and its countdown are live.
                 TimelineView(.periodic(from: .now, by: 1)) { timeline in
-                    OtpBlock(code: detail.code(at: timeline.date)) { model.copyCode() }
+                    OtpBlock(code: OtpCode.from(secret.otpUri, at: timeline.date)) { model.copyCode() }
                 }
                 Rule()
             }
@@ -187,7 +188,7 @@ struct DetailView: View {
     private func password(_ secret: SecretData) -> some View {
         // While in clear, the label counts down to the moment it masks itself.
         TimelineView(.periodic(from: .now, by: 1)) { timeline in
-            let remaining = detail.revealedUntil.map { max(Int($0.timeIntervalSince(timeline.date).rounded(.up)), 0) }
+            let remaining = detail.reveal.until.map { max(Int($0.timeIntervalSince(timeline.date).rounded(.up)), 0) }
             FieldRow {
                 HStack(spacing: 6) {
                     SystemLabel(secret.isDevSecret ? .detailValue : .detailPassword)
@@ -358,7 +359,7 @@ private struct OtpBlock: View {
                     if let code { SystemLabel(.detailOtpChanges(seconds: Int(code.remaining))) }
                 }
                 .frame(height: 16)
-                Text(verbatim: code.map { Formats.code($0.code) } ?? "")
+                Text(verbatim: code?.spaced ?? "")
                     .font(Theme.mono(34))
                     .kerning(0.68)
                     .monospacedDigit()

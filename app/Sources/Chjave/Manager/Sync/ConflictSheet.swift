@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 
 /// The choice after a conflict: for each field both sides changed, the
@@ -10,12 +11,12 @@ struct ConflictSheet: View {
 
     var body: some View {
         SheetFrame(kicker: kicker, title: Text(title), width: 800) {
-            if conflict.isLoading {
+            if let failure = conflict.loading.failure {
+                Banner(failure)
+            } else if !conflict.isLoaded {
                 Text(.conflictLoading)
                     .font(Theme.sans(14))
                     .foregroundStyle(Color.secondaryInk)
-            } else if let failure = conflict.failure {
-                Banner(failure)
             } else if conflict.items.isEmpty {
                 Text(.conflictNothing)
                     .font(Theme.sans(14))
@@ -38,12 +39,12 @@ struct ConflictSheet: View {
                 .scrollBounceBehavior(.basedOnSize)
                 .frame(maxHeight: 440)
                 .fixedSize(horizontal: false, vertical: true)
-                if let failure = conflict.saveFailure {
+                if let failure = conflict.saving.failure {
                     Banner(failure)
                 }
             }
         } info: {
-            if !conflict.rows.isEmpty {
+            if !conflict.draft.lines.isEmpty {
                 HStack(spacing: 14) {
                     KeyHint(key: "↑↓", action: .conflictKeyField)
                     KeyHint(key: "← →", action: .conflictKeyVersion)
@@ -52,7 +53,7 @@ struct ConflictSheet: View {
         } buttons: {
             ActionButton(title: .conflictLater, kind: .secondary, key: "ESC") { model.closeSheet() }
             ActionButton(title: .conflictConfirm, key: "⌘↵") { model.confirmSettle() }
-                .disabled(conflict.items.isEmpty || conflict.isSaving)
+                .disabled(conflict.items.isEmpty || conflict.saving.isRunning)
         }
     }
 
@@ -68,14 +69,14 @@ struct ConflictSheet: View {
 
     private var lead: LocalizedStringResource {
         if conflict.theirsIsMine { return .conflictLeadOtherMac }
-        return .conflictLead(name: Formats.name(of: conflict.theirsAuthor ?? ""))
+        return .conflictLead(name: Identity.name(of: conflict.theirsAuthor ?? ""))
     }
 }
 
 /// One entry: its two sides, then what they agree on.
 private struct ItemChoice: View {
     let conflict: ConflictModel
-    let item: ConflictModel.Item
+    let item: ConflictDraft.Item
     let showsPath: Bool
 
     var body: some View {
@@ -90,20 +91,19 @@ private struct ItemChoice: View {
                 side(.mine)
                 side(.theirs)
             }
-            ForEach(item.differences, id: \.self) { field in
-                let row = ConflictModel.Row(path: item.path, field: field)
+            ForEach(item.lines, id: \.self) { line in
                 HStack(alignment: .center, spacing: 12) {
-                    SystemLabel(Self.label(field, isDev: item.mine?.env?.nonBlank != nil), color: conflict.focus == row ? .ink : .secondaryInk)
+                    SystemLabel(label(line.field), color: conflict.focus == line ? .ink : .secondaryInk)
                         .frame(width: 104, alignment: .leading)
-                    ChoiceCell(conflict: conflict, item: item, row: row, side: .mine)
-                    ChoiceCell(conflict: conflict, item: item, row: row, side: .theirs)
+                    ChoiceCell(conflict: conflict, item: item, line: line, side: .mine)
+                    ChoiceCell(conflict: conflict, item: item, line: line, side: .theirs)
                 }
             }
             if !item.sames.isEmpty {
                 Rule().padding(.vertical, 4)
                 ForEach(item.sames, id: \.self) { field in
                     HStack(spacing: 12) {
-                        SystemLabel(Self.label(field, isDev: item.mine?.env?.nonBlank != nil))
+                        SystemLabel(label(field))
                             .frame(width: 104, alignment: .leading)
                         Text(verbatim: same(field))
                             .font(Theme.sans(13.5))
@@ -119,7 +119,7 @@ private struct ItemChoice: View {
         }
     }
 
-    private func side(_ side: ConflictModel.Side) -> some View {
+    private func side(_ side: ConflictDraft.Side) -> some View {
         let author = item.version(side)?.commit.author ?? ""
         return HStack(spacing: 8) {
             Avatar(name: author, solid: side == .mine)
@@ -130,33 +130,25 @@ private struct ItemChoice: View {
 
     private func theirs(_ author: String) -> LocalizedStringResource {
         if conflict.theirsIsMine { return .conflictTheirsOtherMac }
-        let name = Formats.name(of: author)
+        let name = Identity.name(of: author)
         // French elides before a vowel: « celle d'Ada ».
         let vowel = name.first.map { "aeiouyhàâéèêëîïôöûüAEIOUYHÀÂÉÈÊËÎÏÔÖÛÜ".contains($0) } ?? false
         return vowel ? .conflictTheirsVowel(name: name) : .conflictTheirs(name: name)
     }
 
-    /// What both sides say. A password, even the same, is never shown.
-    private func same(_ field: String) -> String {
-        guard let mine = item.mine else { return "" }
-        let value = ConflictModel.value(of: field, in: mine)
-        switch field {
-        case "password": return String(repeating: "•", count: 14)
-        case "otp": return HistoryModel.otpName(value)
-        default: return value.replacingOccurrences(of: "\n", with: " ")
-        }
+    /// The name of a line: a field, or the entry one side deleted.
+    private func label(_ field: EntryField?) -> LocalizedStringResource {
+        field?.label(isDev: item.mine?.isDevSecret == true) ?? .conflictFieldEntry
     }
 
-    static func label(_ field: String, isDev: Bool) -> LocalizedStringResource {
-        switch field {
-        case ConflictModel.wholeEntry: .conflictFieldEntry
-        case "password": isDev ? .detailValue : .detailPassword
-        case "username": .detailUsername
-        case "url": .detailUrl
-        case "otp": .detailOtp
-        case "env": .historyFieldEnv
-        case "expires": .historyFieldExpires
-        default: .detailNotes
+    /// What both sides say. A password, even the same, is never shown.
+    private func same(_ field: EntryField) -> String {
+        guard let mine = item.mine else { return "" }
+        let value = field.value(in: mine)
+        return switch field {
+        case .password: String(repeating: "•", count: 14)
+        case .otp: Formats.otpName(value)
+        default: value.replacingOccurrences(of: "\n", with: " ")
         }
     }
 }
@@ -165,15 +157,15 @@ private struct ItemChoice: View {
 /// chooses it.
 private struct ChoiceCell: View {
     let conflict: ConflictModel
-    let item: ConflictModel.Item
-    let row: ConflictModel.Row
-    let side: ConflictModel.Side
+    let item: ConflictDraft.Item
+    let line: ConflictDraft.Line
+    let side: ConflictDraft.Side
 
-    private var isOn: Bool { conflict.choice(for: row) == side }
+    private var isOn: Bool { conflict.choice(for: line) == side }
 
     var body: some View {
         Button {
-            conflict.choose(side, for: row)
+            conflict.choose(side, for: line)
         } label: {
             HStack(alignment: .top, spacing: 12) {
                 ZStack {
@@ -202,19 +194,17 @@ private struct ChoiceCell: View {
 
     private var who: String {
         guard let version = item.version(side) else { return String(localized: side == .mine ? .conflictYou : .conflictThem) }
-        let name = side == .mine ? String(localized: .conflictYou) : Formats.name(of: version.commit.author)
+        let name = side == .mine ? String(localized: .conflictYou) : Identity.name(of: version.commit.author)
         return "\(name) · \(Formats.moment(version.commit.date))"
     }
 
     @ViewBuilder
     private var value: some View {
         if let secret = item.secret(side) {
-            let text = ConflictModel.value(of: row.field, in: secret)
-            if row.field == ConflictModel.wholeEntry {
-                plain(String(localized: .conflictKept), quiet: false)
-            } else if row.field == "password" {
+            let text = line.field?.value(in: secret) ?? String(localized: .conflictKept)
+            if line.field == .password {
                 HStack(spacing: 8) {
-                    if conflict.isRevealed {
+                    if conflict.reveal.isOn {
                         Text(verbatim: text)
                             .font(Theme.mono(13.5))
                             .foregroundStyle(Color.ink)
@@ -228,14 +218,14 @@ private struct ChoiceCell: View {
                             .accessibilityLabel(Text(.detailPassword))
                     }
                     Spacer(minLength: 6)
-                    Icon(conflict.isRevealed ? .Icons.eyeoff : .Icons.eye, size: 14)
+                    Icon(conflict.reveal.isOn ? .Icons.eyeoff : .Icons.eye, size: 14)
                         .foregroundStyle(Color.secondaryInk)
                     KeyCap(key: "⌘R", color: .secondaryInk)
                 }
             } else if text.isEmpty {
                 plain(String(localized: .conflictNone), quiet: true)
-            } else if row.field == "otp" {
-                plain(HistoryModel.otpName(text), quiet: false)
+            } else if line.field == .otp {
+                plain(Formats.otpName(text), quiet: false)
             } else {
                 plain(text, quiet: false)
             }

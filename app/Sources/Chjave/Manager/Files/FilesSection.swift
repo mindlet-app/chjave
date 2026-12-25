@@ -1,4 +1,5 @@
 import ChjaveCore
+import ChjaveKit
 import SwiftUI
 
 /// The files kept with an entry, at the end of its detail: a contract, a
@@ -97,7 +98,7 @@ private struct FileRow: View {
         var parts = [Formats.size(file.size)]
         if let date = file.date { parts.append(Formats.moment(date)) }
         if let author = file.author {
-            parts.append(author == model.detail.author ? String(localized: .detailYou) : Formats.name(of: author))
+            parts.append(author == model.detail.author ? String(localized: .detailYou) : Identity.name(of: author))
         }
         return parts.joined(separator: " · ")
     }
