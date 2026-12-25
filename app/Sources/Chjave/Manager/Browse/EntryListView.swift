@@ -242,7 +242,7 @@ struct EntryListView: View {
             } else if let facts = model.facts[entry.path] {
                 facts.username ?? String(localized: .listNoUsername)
             } else if let lastUsed = entry.lastUsed {
-                String(localized: .listUsed(when: EntryRow.ago(lastUsed)))
+                String(localized: .listUsed(when: Formats.ago(lastUsed)))
             } else {
                 // Opened to be read, never copied from.
                 String(localized: entry.hasOtp == nil ? .listNeverOpened : .listNeverUsed)

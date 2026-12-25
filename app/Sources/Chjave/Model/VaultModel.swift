@@ -79,15 +79,6 @@ final class VaultModel {
         return try await Self.background { try vault.read(path: path) }
     }
 
-    /// The entries used last, newest first.
-    func recents(limit: Int) -> [Entry] {
-        entries
-            .filter { $0.lastUsed != nil }
-            .sorted { ($0.lastUsed ?? 0) > ($1.lastUsed ?? 0) }
-            .prefix(limit)
-            .map(\.self)
-    }
-
     /// Folders with their own `.gpg-id`, and how many keys it lists. ""
     /// is the root of the store.
     private(set) var keyCounts: [String: Int] = [:]

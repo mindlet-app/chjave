@@ -78,7 +78,7 @@ struct SyncView: View {
     private var detail: LocalizedStringResource {
         switch vault.syncBadge {
         case .upToDate:
-            status?.lastSync.map { .syncViewUpToDateDetail(when: EntryRow.ago($0)) } ?? .syncViewUpToDateDetailNever
+            status?.lastSync.map { .syncViewUpToDateDetail(when: Formats.ago($0)) } ?? .syncViewUpToDateDetailNever
         case .toSend: .syncViewToSendDetail
         case .syncing: .syncViewSyncingDetail
         case .offline: .syncViewOfflineDetail

@@ -15,23 +15,72 @@ struct MenuActions {
     var quit: () -> Void = {}
 }
 
-/// The selected line of the menu, and how lines run their action.
+/// A line of the menu that does something.
+enum MenuLine: Hashable {
+    case search, newEntry, openApp
+    /// An entry, by its path: a click copies its password.
+    case entry(String)
+    case sync, lock, settings, quit
+
+    /// The letter that runs the line with `⌘`. `⌘S` is a key of every
+    /// floating window (`PanelKey`), and the entries take the digits.
+    static let letters: [String: MenuLine] = ["n": .newEntry, "o": .openApp, "l": .lock, ",": .settings, "q": .quit]
+}
+
+/// What the menu lists, and which of its lines is selected.
 @MainActor
 @Observable
 final class MenuModel {
-    var selection = 0
+    private(set) var favorites: [Entry] = []
+    private(set) var recents: [Entry] = []
+    /// The line under the pointer, or the one the arrows reached. Nil when
+    /// the pointer is on none: a title, the edge, outside.
+    private(set) var selection: MenuLine?
+
     /// How many favorites the screen has room for: see `QuickEntries`.
-    var favoriteLimit = 5
+    @ObservationIgnored var favoriteLimit = 5
     @ObservationIgnored var actions = MenuActions()
     @ObservationIgnored var close: () -> Void = {}
+    /// Where each line is drawn, to know the one under the pointer.
+    @ObservationIgnored private var frames: [MenuLine: CGRect] = [:]
 
-    /// Lines that are always there: search, new, open, sync, lock,
-    /// settings, quit.
-    static let fixedRows = 7
+    /// In the order of their lines, which is the order of `⌘1`, `⌘2`…
+    var entries: [Entry] { favorites + recents }
 
-    func move(by offset: Int, among count: Int) {
-        selection = min(max(selection + offset, 0), count - 1)
+    /// Every line, from top to bottom: the path of the arrows.
+    private var lines: [MenuLine] {
+        [.search, .newEntry, .openApp] + entries.map { .entry($0.path) } + [.sync, .lock, .settings, .quit]
     }
+
+    /// Takes the entries to list from those of the store.
+    func list(_ all: [Entry]) {
+        let quick = QuickEntries(all, favoriteLimit: favoriteLimit)
+        favorites = quick.favorites
+        recents = quick.recents
+    }
+
+    // MARK: Selecting
+
+    func select(_ line: MenuLine?) {
+        // Moves of the pointer inside one line change nothing.
+        if line != selection { selection = line }
+    }
+
+    func place(_ line: MenuLine, at frame: CGRect) { frames[line] = frame }
+
+    /// Follows the pointer. Nil once it left the menu.
+    func point(at pointer: CGPoint?) {
+        select(pointer.flatMap { pointer in lines.first { frames[$0]?.contains(pointer) == true } })
+    }
+
+    /// `↓` and `↑`: from the selected line, else from the top or the bottom.
+    func move(by offset: Int) {
+        let lines = lines
+        let from = selection.flatMap(lines.firstIndex) ?? (offset > 0 ? -1 : lines.count)
+        select(lines[min(max(from + offset, 0), lines.count - 1)])
+    }
+
+    // MARK: Running
 
     /// Closes the menu, then runs `action`.
     func run(_ action: () -> Void) {
@@ -39,36 +88,27 @@ final class MenuModel {
         action()
     }
 
-    /// Runs the selected line. Lines are numbered from the top: three fixed
-    /// ones, the entries, then four fixed ones.
-    func runSelected(entries: [Entry]) {
-        let afterEntries = selection - 3 - entries.count
-        switch selection {
-        case 0: run(actions.search)
-        case 1: run(actions.newEntry)
-        case 2: run(actions.openApp)
-        case 3..<(3 + entries.count): run { actions.copyPassword(entries[selection - 3]) }
-        default:
-            switch afterEntries {
-            case 0: run(actions.sync)
-            case 1: run(actions.lock)
-            case 2: run(actions.settings)
-            default: run(actions.quit)
-            }
+    func run(_ line: MenuLine) {
+        switch line {
+        case .search: run(actions.search)
+        case .newEntry: run(actions.newEntry)
+        case .openApp: run(actions.openApp)
+        case .entry(let path): if let entry = entries.first(where: { $0.path == path }) { run { actions.copyPassword(entry) } }
+        case .sync: run(actions.sync)
+        case .lock: run(actions.lock)
+        case .settings: run(actions.settings)
+        case .quit: run(actions.quit)
         }
     }
 
     /// Runs the line that carries `⌘` plus `character`. False if none does.
-    func runShortcut(_ character: String, entries: [Entry]) -> Bool {
-        switch character {
-        case "n": run(actions.newEntry)
-        case "o": run(actions.openApp)
-        case "l": run(actions.lock)
-        case ",": run(actions.settings)
-        case "q": run(actions.quit)
-        default:
-            guard let index = Int(character), entries.indices.contains(index - 1) else { return false }
-            run { actions.copyPassword(entries[index - 1]) }
+    func runShortcut(_ character: String) -> Bool {
+        if let line = MenuLine.letters[character] {
+            run(line)
+        } else if let digit = Int(character), entries.indices.contains(digit - 1) {
+            run(.entry(entries[digit - 1].path))
+        } else {
+            return false
         }
         return true
     }
@@ -76,6 +116,9 @@ final class MenuModel {
 
 /// The menu under the menu bar icon: the sync state, the three main
 /// actions, the favorites and the last entries used, each one click away.
+///
+/// The view itself never reads the selection: only the lines do, so moving
+/// the pointer draws two lines again, not the menu.
 struct MenuView: View {
     let model: MenuModel
     let vault: VaultModel
@@ -84,11 +127,11 @@ struct MenuView: View {
     let updates: UpdateModel
     let expiry: ExpiryModel
 
-    static let recentCount = 3
-    static let width: CGFloat = 320
+    private static let width: CGFloat = 320
+    /// The space the lines and the pointer are placed in.
+    fileprivate nonisolated static let space = "menu"
 
     var body: some View {
-        let quick = QuickEntries(vault: vault, favoriteLimit: model.favoriteLimit)
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 Mark()
@@ -100,48 +143,68 @@ struct MenuView: View {
             .padding(.vertical, 10)
             .background(Color.surface)
             Rule(strong: true)
-            if let update = updateLine {
-                NoteStrip(text: update.text, action: update.action) {
-                    model.run(updates.act)
-                }
-                Rule()
+            notes
+
+            // The global shortcut, as chosen in the settings. Not printed when macOS did not grant it.
+            row(.search, .menuSearch, key: hotKey.isFree ? hotKey.current.label : "", icon: .Icons.search)
+            row(.newEntry, .menuNew, key: "⌘N", icon: .Icons.plus)
+            row(.openApp, .menuOpen, key: "⌘O", icon: .Icons.ext)
+
+            entries(.favoritesTitle, model.favorites, from: 1)
+            entries(.menuRecents, model.recents, from: model.favorites.count + 1)
+
+            Rule()
+            row(.sync, .menuSync, subtitle: lastSync, key: "⌘S", icon: .Icons.sync)
+            row(.lock, .menuLock, key: "⌘L", icon: .Icons.lock)
+            Rule()
+            row(.settings, .menuSettings, key: "⌘,", icon: .Icons.sliders)
+            row(.quit, .menuQuit, key: "⌘Q")
+        }
+        .frame(width: Self.width)
+        .background(Color.paper)
+        .border(Color.ink, width: 1)
+        .coordinateSpace(.named(Self.space))
+        // One place follows the pointer. A line that watched for itself would
+        // stay lit when macOS skips the moment the pointer leaves it.
+        .onContinuousHover(coordinateSpace: .named(Self.space)) { phase in
+            switch phase {
+            case .active(let pointer): model.point(at: pointer)
+            case .ended: model.point(at: nil)
             }
-            // What to renew, and the first of them: the others follow it in the window.
-            if let summary = expiry.summary, let first = expiry.due.first, let when = first.expiry {
+        }
+    }
+
+    /// What asks for something, above everything: a new version, then the
+    /// keys to renew.
+    @ViewBuilder
+    private var notes: some View {
+        switch updates.state {
+        case .idle: EmptyView()
+        case .available(let version): note(NoteStrip(text: Text(.menuUpdateAvailable(version: version)), action: .menuUpdateShow, run: act))
+        case .ready(let version): note(NoteStrip(text: Text(.menuUpdateReady(version: version)), action: .menuUpdateRestart, run: act))
+        }
+        // The first key to renew: the others follow it in the window.
+        if let summary = expiry.summary, let first = expiry.due.first, let when = first.expiry {
+            note(
                 NoteStrip(
                     text: Text(summary), detail: Text(verbatim: first.name + " · ") + Text(when.words), icon: .Icons.clock,
                     edge: when.daysLeft < 0 ? .danger : .warning, action: .menuExpiryShow
                 ) {
                     model.run { model.actions.openEntry(first) }
-                }
-                Rule()
-            }
-
-            // The global shortcut, as chosen in the settings. Not printed when macOS did not grant it.
-            row(0, .menuSearch, key: hotKey.isFree ? hotKey.current.label : "", icon: .Icons.search) {
-                model.run(model.actions.search)
-            }
-            row(1, .menuNew, key: "⌘N", icon: .Icons.plus) { model.run(model.actions.newEntry) }
-            row(2, .menuOpen, key: "⌘O", icon: .Icons.ext) { model.run(model.actions.openApp) }
-
-            entries(.favoritesTitle, quick.favorites, from: 0)
-            entries(.menuRecents, quick.recents, from: quick.favorites.count)
-
-            Rule()
-            let base = 3 + quick.all.count
-            row(base, .menuSync, subtitle: lastSync, key: "⌘S", icon: .Icons.sync) { model.run(model.actions.sync) }
-            row(base + 1, .menuLock, key: "⌘L", icon: .Icons.lock) { model.run(model.actions.lock) }
-            Rule()
-            row(base + 2, .menuSettings, key: "⌘,", icon: .Icons.sliders) { model.run(model.actions.settings) }
-            row(base + 3, .menuQuit, key: "⌘Q", icon: nil) { model.run(model.actions.quit) }
+                })
         }
-        .frame(width: Self.width)
-        .background(Color.paper)
-        .border(Color.ink, width: 1)
     }
 
+    @ViewBuilder
+    private func note(_ strip: NoteStrip) -> some View {
+        strip
+        Rule()
+    }
+
+    private func act() { model.run(updates.act) }
+
     /// The favorites, or the recent ones: a title, then a line for each.
-    /// `first` is how many entries stand above.
+    /// `first` is the digit of the first one.
     @ViewBuilder
     private func entries(_ title: LocalizedStringResource, _ entries: [Entry], from first: Int) -> some View {
         if !entries.isEmpty {
@@ -154,37 +217,24 @@ struct MenuView: View {
             .padding(.top, 8)
             .padding(.bottom, 2)
             ForEach(Array(entries.enumerated()), id: \.element.path) { offset, entry in
-                let index = first + offset
                 MenuRow(
-                    title: Text(verbatim: entry.name), subtitle: entry.folder.isEmpty ? nil : Text(verbatim: entry.folder),
-                    key: "⌘\(index + 1)", icon: nil, isSelected: model.selection == 3 + index
-                ) { model.run { model.actions.copyPassword(entry) } }
-                .onHover { if $0 { model.selection = 3 + index } }
+                    line: .entry(entry.path), title: Text(verbatim: entry.name),
+                    subtitle: entry.folder.isEmpty ? nil : Text(verbatim: entry.folder), key: "⌘\(first + offset)", icon: nil,
+                    model: model)
             }
         }
     }
 
     private func row(
-        _ index: Int, _ title: LocalizedStringResource, subtitle: Text? = nil, key: String, icon: ImageResource?,
-        action: @escaping () -> Void
+        _ line: MenuLine, _ title: LocalizedStringResource, subtitle: Text? = nil, key: String, icon: ImageResource? = nil
     ) -> some View {
-        MenuRow(title: Text(title), subtitle: subtitle, key: key, icon: icon, isSelected: model.selection == index, action: action)
-            .onHover { if $0 { model.selection = index } }
-    }
-
-    /// A new version found or ready: above everything, until it is installed.
-    private var updateLine: (text: Text, action: LocalizedStringResource)? {
-        switch updates.state {
-        case .idle: nil
-        case .available(let version): (Text(.menuUpdateAvailable(version: version)), .menuUpdateShow)
-        case .ready(let version): (Text(.menuUpdateReady(version: version)), .menuUpdateRestart)
-        }
+        MenuRow(line: line, title: Text(title), subtitle: subtitle, key: key, icon: icon, model: model)
     }
 
     /// "up to date 2 min ago", once a sync has happened.
     private var lastSync: Text? {
         guard let lastSync = vault.syncStatus?.lastSync, vault.syncStatus?.upstream != nil else { return nil }
-        return Text(.menuSyncLast(when: EntryRow.ago(lastSync)))
+        return Text(.menuSyncLast(when: Formats.ago(lastSync)))
     }
 }
 
@@ -237,15 +287,18 @@ private struct NoteStrip: View {
 
 /// One line of the menu: an icon, a title, an optional second line, a key.
 private struct MenuRow: View {
+    let line: MenuLine
     let title: Text
     let subtitle: Text?
     let key: String
     let icon: ImageResource?
-    let isSelected: Bool
-    let action: () -> Void
+    let model: MenuModel
 
     var body: some View {
-        Button(action: action) {
+        let isSelected = model.selection == line
+        Button {
+            model.run(line)
+        } label: {
             HStack(spacing: 10) {
                 if let icon {
                     Icon(icon)
@@ -270,5 +323,6 @@ private struct MenuRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(MenuView.space)) } action: { model.place(line, at: $0) }
     }
 }

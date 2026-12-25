@@ -20,6 +20,11 @@
     ///     keyboard:azerty               the layout fake key presses come from; also qwerty
     ///     appearance:dark               also light
     ///     snapshot:panel:/a/b.png       draws a registered window into an image
+    ///     point:menu:100,42             puts a pretend pointer in a window, from its top left; "out" to leave
+    ///     sweep:menu:/a/b.json          moves a pretend pointer down a window, and writes how
+    ///                                   long the main thread worked for each step
+    ///     time:/a/b.txt:key:down        runs any command, and adds to a file how long the main
+    ///                                   thread worked until the windows were drawn again
     ///     state:/a/b.json               writes what the models hold
     @MainActor
     enum DebugDriver {
@@ -150,6 +155,25 @@
                 if target.count == 2, let window = windows[name] {
                     snapshot(window, to: target[1], withTitleBar: name != target[0])
                 }
+            case "point":
+                let target = argument.split(separator: ":", maxSplits: 1).map(String.init)
+                guard target.count == 2, let window = windows[target[0]] else { return }
+                let numbers = target[1].split(separator: ",").compactMap { Double($0) }
+                point(in: window, at: numbers.count == 2 ? CGPoint(x: numbers[0], y: numbers[1]) : nil)
+            case "sweep":
+                let target = argument.split(separator: ":", maxSplits: 1).map(String.init)
+                if target.count == 2, let window = windows[target[0]] { sweep(window, to: target[1]) }
+            case "time":
+                let target = argument.split(separator: ":", maxSplits: 1).map(String.init)
+                guard target.count == 2 else { return }
+                let took = busy { run(target[1], panel: panel) }
+                let line = String(format: "%7.2f ms  ", took) + target[1] + "\n"
+                if let file = FileHandle(forWritingAtPath: target[0]) {
+                    file.seekToEndOfFile()
+                    file.write(Data(line.utf8))
+                } else {
+                    try? line.write(toFile: target[0], atomically: true, encoding: .utf8)
+                }
             case "state":
                 let state = facts.mapValues { $0() }
                 try? JSONSerialization.data(withJSONObject: state, options: [.prettyPrinted, .sortedKeys])
@@ -208,6 +232,55 @@
                     characters: typed, charactersIgnoringModifiers: typed, isARepeat: false, keyCode: code)
             else { return }
             NSApplication.shared.sendEvent(event)
+        }
+
+        /// How long the main thread works for `action`, in milliseconds:
+        /// what it does itself, then what it leaves to be drawn.
+        private static func busy(_ action: () -> Void) -> Double {
+            let time = ContinuousClock().measure {
+                action()
+                while CFRunLoopRunInMode(.defaultMode, 0, true) == .handledSource {}
+                NSApplication.shared.windows.filter(\.isVisible).forEach { $0.displayIfNeeded() }
+                CATransaction.flush()
+            }
+            return time / .milliseconds(1)
+        }
+
+        /// Tells `window` where the pointer is, as the window server does. Nil
+        /// when it left.
+        private static func point(in window: NSWindow, at point: CGPoint?) {
+            guard let view = window.contentView, let area = view.trackingAreas.first else { return }
+            let location = point.map { NSPoint(x: $0.x, y: view.bounds.height - $0.y) } ?? NSPoint(x: -10, y: -10)
+            func cross(_ type: NSEvent.EventType) -> NSEvent? {
+                NSEvent.enterExitEvent(
+                    with: type, location: location, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                    trackingNumber: Int(bitPattern: ObjectIdentifier(area)), userData: nil)
+            }
+            guard point != nil else { return cross(.mouseExited).map(view.mouseExited) ?? () }
+            cross(.mouseEntered).map(view.mouseEntered)
+            NSEvent.mouseEvent(
+                with: .mouseMoved, location: location, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0
+            ).map(view.mouseMoved)
+        }
+
+        /// Goes down `window` 3 points at a time, twice, as a hand does over a
+        /// menu. A step is done once the window is drawn again.
+        private static func sweep(_ window: NSWindow, to path: String) {
+            guard let size = window.contentView?.bounds.size else { return }
+            let steps = (0..<2).flatMap { _ in
+                stride(from: 1, to: size.height, by: 3).map { y in
+                    busy { point(in: window, at: CGPoint(x: size.width / 2, y: y)) }
+                }
+            }
+            let sorted = steps.sorted()
+            let result: [String: Any] = [
+                "steps": steps.count, "total": steps.reduce(0, +), "median": sorted[sorted.count / 2],
+                "p95": sorted[sorted.count * 95 / 100], "worst": sorted.last ?? 0,
+                "overFrame": steps.count { $0 > 8.3 }, "each": steps.map { ($0 * 100).rounded() / 100 },
+            ]
+            try? JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]).write(to: URL(fileURLWithPath: path))
         }
 
         private static func snapshot(_ window: NSWindow, to path: String, withTitleBar: Bool = false) {

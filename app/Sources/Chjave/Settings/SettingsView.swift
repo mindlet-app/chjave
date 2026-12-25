@@ -582,7 +582,7 @@ private struct UpdateRows: View {
         case .ready(let version): return .settingsUpdatesReady(version: version)
         case .idle:
             guard let last = updates.lastCheck else { return .settingsUpdatesNever }
-            return .settingsUpdatesChecked(when: EntryRow.ago(UInt64(last.timeIntervalSince1970)))
+            return .settingsUpdatesChecked(when: Formats.ago(UInt64(last.timeIntervalSince1970)))
         }
     }
 

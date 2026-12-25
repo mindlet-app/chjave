@@ -17,6 +17,17 @@ enum Formats {
         moment(Date(timeIntervalSince1970: TimeInterval(unixSeconds)))
     }
 
+    /// "2 min. ago", in the system's language.
+    static func ago(_ unixSeconds: UInt64) -> String {
+        let date = Date(timeIntervalSince1970: TimeInterval(unixSeconds))
+        // Under a minute, a count of seconds would only flicker.
+        guard Date.now.timeIntervalSince(date) >= 60 else { return String(localized: .timeJustNow) }
+        let formatter = RelativeDateTimeFormatter()
+        // `.short` reads "2 min. ago"; the abbreviated style gives "-2 min" in French.
+        formatter.unitsStyle = .short
+        return formatter.localizedString(for: date, relativeTo: .now)
+    }
+
     /// A delay in full words: "10 minutes", "1 hour".
     static func duration(_ seconds: TimeInterval) -> String {
         let formatter = DateComponentsFormatter()

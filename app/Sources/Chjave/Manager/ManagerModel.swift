@@ -420,7 +420,7 @@ final class ManagerModel {
             case .found(let found): found.paths.compactMap { path in entries.first { $0.path == path } }
             case .otp: entries.filter { $0.hasOtp == true }
             case .dev: entries.filter(\.isDevSecret)
-            case .recents: vault.recents(limit: 20)
+            case .recents: Array(vault.entries.lastUsed.prefix(20))
             case .folder(let folder): entries.filter { isIn(folder, $0) }
             }
         let byName: (Entry, Entry) -> Bool = { $0.name.localizedStandardCompare($1.name) == .orderedAscending }

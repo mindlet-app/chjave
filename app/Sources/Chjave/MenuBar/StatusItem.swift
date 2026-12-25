@@ -75,17 +75,15 @@ final class StatusItemController {
 
     init(services: Services, actions: MenuActions) {
         self.services = services
-        menu = FloatingPanel(content: EmptyView())
+        menu = FloatingPanel(
+            content: MenuView(
+                model: model, vault: services.vault, lock: services.lock, hotKey: services.hotKey,
+                updates: services.updates, expiry: services.expiry))
         model.actions = actions
         // Every action closes the menu first.
         model.close = { [weak menu] in menu?.orderOut(nil) }
-
-        let view = MenuView(
-            model: model, vault: services.vault, lock: services.lock, hotKey: services.hotKey,
-            updates: services.updates, expiry: services.expiry)
-        menu.contentView = NSHostingView(rootView: view)
         menu.onKey = { [weak self] key in self?.handle(key) ?? false }
-        menu.onCommand = { [weak self] character in self?.model.runShortcut(character, entries: self?.entries ?? []) ?? false }
+        menu.onCommand = { [weak self] character in self?.model.runShortcut(character) ?? false }
 
         item.button?.target = self
         item.button?.action = #selector(toggle)
@@ -100,7 +98,7 @@ final class StatusItemController {
             DebugDriver.facts["menu"] = { [weak self] in
                 [
                     "visible": self?.menu.isVisible ?? false, "key": self?.menu.isKeyWindow ?? false,
-                    "selection": self?.model.selection ?? -1,
+                    "selection": self?.model.selection.map { "\($0)" } ?? "",
                 ]
             }
         #endif
@@ -112,8 +110,9 @@ final class StatusItemController {
             return
         }
         guard let button = item.button, let window = button.window else { return }
-        model.selection = 0
+        model.select(nil)
         model.favoriteLimit = QuickEntries.limit(in: (window.screen ?? .main)?.visibleFrame.height ?? 0)
+        model.list(services.vault.entries)
         Task { await services.vault.reload() }
         menu.setContentSize(menu.contentView?.fittingSize ?? .zero)
         let anchor = window.convertToScreen(button.convert(button.bounds, to: nil))
@@ -128,19 +127,14 @@ final class StatusItemController {
 
     private func handle(_ key: PanelKey) -> Bool {
         switch key {
-        case .up: model.move(by: -1, among: MenuModel.fixedRows + entries.count)
-        case .down: model.move(by: 1, among: MenuModel.fixedRows + entries.count)
-        case .confirm: model.runSelected(entries: entries)
+        case .up: model.move(by: -1)
+        case .down: model.move(by: 1)
+        case .confirm: if let line = model.selection { model.run(line) }
         case .escape: menu.orderOut(nil)
-        case .sync: model.run(model.actions.sync)
+        case .sync: model.run(.sync)
         case .alternate: return false
         }
         return true
-    }
-
-    /// The entries on the menu, in the order of their lines.
-    private var entries: [Entry] {
-        QuickEntries(vault: services.vault, favoriteLimit: model.favoriteLimit).all
     }
 
     /// Redraws the icon and resizes the menu when what they show changes.
@@ -156,10 +150,17 @@ final class StatusItemController {
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.refreshIcon()
-                self?.menu.fitContent()
+                self?.refreshMenu()
                 self?.observe()
             }
         }
+    }
+
+    /// Closed, the menu is made up to date when it opens.
+    private func refreshMenu() {
+        guard menu.isVisible else { return }
+        model.list(services.vault.entries)
+        menu.fitContent()
     }
 
     private func refreshIcon() {

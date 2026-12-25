@@ -6,6 +6,16 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Fixed
+
+- **The menu under the icon follows the pointer.** Over a title, a rule or the edge, another
+  line stayed lit, so a click seemed to act beside the pointer. One place now follows the
+  pointer for the whole menu, and moving over it draws two lines again, not the menu.
+- **The quick search answers faster** in a large store: only the lines in sight exist, and an
+  arrow no longer draws the whole list again.
+- **Chjave no longer wakes at every move of the mouse.** The island watches the pointer only
+  while a click on it does something.
+
 ### Changed
 
 - **The sources moved** to `github.com/mindlet-org/chjave`. The previous address leads there,

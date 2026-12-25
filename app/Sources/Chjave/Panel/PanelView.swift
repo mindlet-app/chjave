@@ -4,14 +4,13 @@ import SwiftUI
 /// The content of the floating panel: a search field, the matching entries,
 /// and a footer that says which keys do what.
 struct PanelView: View {
-    @Bindable var model: PanelModel
+    let model: PanelModel
     let vault: VaultModel
     let lock: LockModel
-    @FocusState private var isSearching: Bool
 
     var body: some View {
         VStack(spacing: 0) {
-            header
+            PanelSearchField(model: model, total: vault.entries.count)
             Rule(strong: true)
             content
                 .frame(height: Theme.listHeight, alignment: .top)
@@ -21,30 +20,8 @@ struct PanelView: View {
         .frame(width: Theme.panelWidth)
         .background(Color.paper)
         .border(Color.ink, width: 1)
-        .onAppear { isSearching = true }
         // The model searches in its own copy: it follows the vault's list.
         .onChange(of: vault.entries, initial: true) { _, entries in model.entries = entries }
-    }
-
-    private var header: some View {
-        HStack(spacing: 12) {
-            Text(verbatim: "›")
-                .font(Theme.mono(18))
-                .foregroundStyle(Color.ink)
-            TextField(text: $model.query, prompt: Text(.panelSearchPlaceholder).foregroundStyle(Color.secondaryInk)) {
-                Text(.panelSearchPlaceholder)
-            }
-            .textFieldStyle(.plain)
-            .font(Theme.sans(17, weight: .medium))
-            .foregroundStyle(Color.ink)
-            .tint(Color.ink)
-            .autocorrectionDisabled()
-            .focused($isSearching)
-            SystemLabel(verbatim: model.query.isEmpty ? "chjave" : "\(model.hits.count) / \(vault.entries.count)")
-            Mark()
-        }
-        .padding(.horizontal, Theme.margin)
-        .frame(height: 56)
     }
 
     @ViewBuilder
@@ -60,36 +37,7 @@ struct PanelView: View {
         } else if model.hits.isEmpty {
             Message(label: .emptyNoMatchLabel, title: .emptyNoMatchTitle(query: model.query), detail: .emptyNoMatchDetail)
         } else {
-            list
-        }
-    }
-
-    private var list: some View {
-        ScrollViewReader { scroll in
-            ScrollView {
-                VStack(spacing: 0) {
-                    ForEach(Array(model.hits.enumerated()), id: \.element.entry.path) { index, hit in
-                        if index > 0 {
-                            // No line against the selected row: its colour is the edge.
-                            Rule()
-                                .padding(.horizontal, Theme.margin)
-                                .opacity(index == model.selection || index - 1 == model.selection ? 0 : 1)
-                        }
-                        EntryRow(
-                            number: index + 1, hit: hit, isSelected: index == model.selection,
-                            showsLastUse: model.query.isEmpty, toggleFavorite: { model.onToggleFavorite(hit.entry) }
-                        )
-                        .id(hit.entry.path)
-                        .contentShape(Rectangle())
-                        .onTapGesture { model.select(index) }
-                    }
-                }
-            }
-            .scrollIndicators(.never)
-            .onChange(of: model.selection) { _, selection in
-                guard model.hits.indices.contains(selection) else { return }
-                scroll.scrollTo(model.hits[selection].entry.path)
-            }
+            PanelList(model: model)
         }
     }
 
@@ -116,10 +64,96 @@ struct PanelView: View {
     }
 }
 
-/// One line of the list: its number, its name, then its folder in full.
+/// The field, and how many entries it leaves.
+private struct PanelSearchField: View {
+    @Bindable var model: PanelModel
+    let total: Int
+    @FocusState private var isSearching: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(verbatim: "›")
+                .font(Theme.mono(18))
+                .foregroundStyle(Color.ink)
+            TextField(text: $model.query, prompt: Text(.panelSearchPlaceholder).foregroundStyle(Color.secondaryInk)) {
+                Text(.panelSearchPlaceholder)
+            }
+            .textFieldStyle(.plain)
+            .font(Theme.sans(17, weight: .medium))
+            .foregroundStyle(Color.ink)
+            .tint(Color.ink)
+            .autocorrectionDisabled()
+            .focused($isSearching)
+            SystemLabel(verbatim: model.query.isEmpty ? "chjave" : "\(model.hits.count) / \(total)")
+            Mark()
+        }
+        .padding(.horizontal, Theme.margin)
+        .frame(height: 56)
+        .onAppear { isSearching = true }
+    }
+}
+
+/// The matching entries. Only the lines in sight exist, and only they read
+/// the selection: an arrow draws a few lines again, never the whole list.
+private struct PanelList: View {
+    let model: PanelModel
+
+    var body: some View {
+        ScrollViewReader { scroll in
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(Array(model.hits.enumerated()), id: \.element.entry.path) { index, hit in
+                        PanelLine(index: index, hit: hit, model: model)
+                    }
+                }
+            }
+            .scrollIndicators(.never)
+            .background { SelectionFollower(model: model, scroll: scroll) }
+        }
+    }
+}
+
+/// Keeps the selected line in sight. A view of its own, since reading the
+/// selection in the list would draw the list again.
+private struct SelectionFollower: View {
+    let model: PanelModel
+    let scroll: ScrollViewProxy
+
+    var body: some View {
+        Color.clear.onChange(of: model.selection) {
+            if let path = model.selectedEntry?.path { scroll.scrollTo(path) }
+        }
+    }
+}
+
+/// A line of the list and the rule above it.
+private struct PanelLine: View {
+    let index: Int
+    let hit: SearchHit
+    let model: PanelModel
+
+    var body: some View {
+        let isSelected = index == model.selection
+        VStack(spacing: 0) {
+            if index > 0 {
+                // No rule against the selected line: its colour is the edge.
+                Rule()
+                    .padding(.horizontal, Theme.margin)
+                    .opacity(isSelected || index - 1 == model.selection ? 0 : 1)
+            }
+            EntryRow(number: index + 1, hit: hit, isSelected: isSelected, showsLastUse: model.query.isEmpty) {
+                model.onToggleFavorite(hit.entry)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { model.select(index) }
+        }
+    }
+}
+
+/// An entry in the list: its number, its name, then its folder in full.
 /// Ten entries can be called "lettermint": the folder says which is which.
 /// The letters found by the search are bold and underlined, in both.
-struct EntryRow: View {
+private struct EntryRow: View {
     let number: Int
     let hit: SearchHit
     let isSelected: Bool
@@ -157,7 +191,7 @@ struct EntryRow: View {
                 .truncationMode(.head)
             Spacer(minLength: 0)
             if showsLastUse, let lastUsed = hit.entry.lastUsed {
-                SystemLabel(verbatim: Self.ago(lastUsed), color: quiet)
+                SystemLabel(verbatim: Formats.ago(lastUsed), color: quiet)
             }
             if hit.entry.hasOtp == true {
                 Tag(text: .tagOtp, color: isSelected ? .onHighlight : nil)
@@ -176,32 +210,28 @@ struct EntryRow: View {
         isSelected ? .onHighlight : .secondaryInk
     }
 
-    /// `text`, one piece per character, so found letters can stand out.
-    /// The core counts positions in Unicode scalars, hence `unicodeScalars`.
+    /// `text`, with the letters found by the search standing out. The core
+    /// counts positions in Unicode scalars, hence `unicodeScalars`.
     private func marked(_ text: String, found: [UInt32], bold: Font) -> AttributedString {
-        let found = Set(found)
-        var result = AttributedString()
-        for (position, scalar) in text.unicodeScalars.enumerated() {
-            // A folder in a folder: " / " breathes more than "/".
-            var piece = AttributedString(scalar == "/" ? " / " : String(scalar))
-            if found.contains(UInt32(position)) {
-                piece.font = bold
-                piece.foregroundColor = isSelected ? .onHighlight : .ink
-                piece.underlineStyle = .single
-            }
-            result.append(piece)
+        // A folder in a folder: " / " breathes more than "/".
+        func piece(_ scalars: Substring.UnicodeScalarView) -> AttributedString {
+            AttributedString(String(scalars).replacing("/", with: " / "))
         }
-        return result
-    }
-
-    /// "2 min. ago", in the system's language.
-    static func ago(_ unixSeconds: UInt64) -> String {
-        let date = Date(timeIntervalSince1970: TimeInterval(unixSeconds))
-        // Under a minute, a count of seconds would only flicker.
-        guard Date.now.timeIntervalSince(date) >= 60 else { return String(localized: .timeJustNow) }
-        let formatter = RelativeDateTimeFormatter()
-        // `.short` reads "2 min. ago"; the abbreviated style gives "-2 min" in French.
-        formatter.unitsStyle = .short
-        return formatter.localizedString(for: date, relativeTo: .now)
+        let scalars = Substring(text).unicodeScalars
+        var result = AttributedString()
+        var plain = scalars.startIndex
+        for position in found.sorted() {
+            guard let index = scalars.index(scalars.startIndex, offsetBy: Int(position), limitedBy: scalars.endIndex),
+                index < scalars.endIndex, index >= plain
+            else { continue }
+            let next = scalars.index(after: index)
+            var letter = piece(scalars[index..<next])
+            letter.font = bold
+            letter.foregroundColor = isSelected ? .onHighlight : .ink
+            letter.underlineStyle = .single
+            result += piece(scalars[plain..<index]) + letter
+            plain = next
+        }
+        return result + piece(scalars[plain...])
     }
 }

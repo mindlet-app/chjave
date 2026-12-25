@@ -22,7 +22,7 @@ struct SyncSummary {
 
     /// The second line: since when, or how much is waiting.
     var detail: LocalizedStringResource? {
-        let last = lastSync.map { EntryRow.ago($0) }
+        let last = lastSync.map { Formats.ago($0) }
         switch badge {
         // A store just copied from its remote is up to date without a date to show: say nothing then.
         case .upToDate: return last.map { .sidebarSyncWhen(when: $0) }

@@ -46,7 +46,6 @@ final class IslandController {
         island.contentView = FirstClickHostingView(rootView: IslandView(state: state) { [weak self] in self?.clicked() })
         observe()
         observeNews()
-        watchThePointer()
     }
 
     // MARK: What to show
@@ -120,6 +119,7 @@ final class IslandController {
         state.phase = .hidden
         state.isHovered = false
         panel.ignoresMouseEvents = true
+        watchThePointer(false)
         guard panel.isVisible else { return }
         appearance += 1
         let leaving = appearance
@@ -226,8 +226,15 @@ final class IslandController {
     // MARK: The pointer
 
     /// The window lets every click through, except on the island when a
-    /// click there does something. Moving the pointer is watched to know.
-    private func watchThePointer() {
+    /// click there does something. Moving the pointer is watched to know, and
+    /// only then: watched all day, every move on this Mac would wake Chjave.
+    private func watchThePointer(_ isWatching: Bool) {
+        guard isWatching == pointerMonitors.isEmpty else { return }
+        guard isWatching else {
+            pointerMonitors.forEach(NSEvent.removeMonitor)
+            pointerMonitors = []
+            return
+        }
         let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged]
         if let global = NSEvent.addGlobalMonitorForEvents(matching: moves, handler: { [weak self] _ in
             MainActor.assumeIsolated { self?.followThePointer() }
@@ -249,18 +256,19 @@ final class IslandController {
     }
 
     private func followThePointer() {
-        guard panel.isVisible, state.phase != .hidden || state.isHovered else {
-            setHovered(false)
-            return
-        }
+        let canBeClicked = panel.isVisible && isClickable
+        watchThePointer(canBeClicked)
+        // About to open, or closing: not under the pointer yet.
+        guard canBeClicked, state.phase != .hidden || state.isHovered else { return setHovered(false) }
         let size = IslandMetrics.size(state.phase, notch: state.notch)
         let island = NSRect(
             x: panel.frame.midX - size.width / 2, y: panel.frame.maxY - size.height, width: size.width, height: size.height)
-        setHovered(isClickable && island.contains(NSEvent.mouseLocation))
+        setHovered(island.contains(NSEvent.mouseLocation))
     }
 
     private func setHovered(_ hovered: Bool) {
-        panel.ignoresMouseEvents = !hovered
+        // Asked only for a change: it is a message to the window server.
+        if panel.ignoresMouseEvents == hovered { panel.ignoresMouseEvents = !hovered }
         guard hovered != state.isHovered else { return }
         state.isHovered = hovered
         // Open under the pointer, back to its signs when it leaves.

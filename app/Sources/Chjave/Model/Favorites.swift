@@ -15,6 +15,11 @@ extension [Entry] {
         }
     }
 
+    /// Those used at least once, the last one first.
+    var lastUsed: [Entry] {
+        filter { $0.lastUsed != nil }.sorted { ($0.lastUsed ?? 0) > ($1.lastUsed ?? 0) }
+    }
+
     /// The favorites, then the others in the order given.
     var favoritesFirst: [Entry] { favorites + filter { !$0.isFavorite } }
 }
@@ -25,13 +30,9 @@ struct QuickEntries {
     let favorites: [Entry]
     let recents: [Entry]
 
-    /// In the order of the lines, which is the order of `⌘1`, `⌘2`…
-    var all: [Entry] { favorites + recents }
-
-    @MainActor
-    init(vault: VaultModel, favoriteLimit: Int) {
-        favorites = Array(vault.entries.favorites.prefix(favoriteLimit))
-        recents = Array(vault.recents(limit: .max).filter { !$0.isFavorite }.prefix(MenuView.recentCount))
+    init(_ entries: [Entry], favoriteLimit: Int) {
+        favorites = Array(entries.favorites.prefix(favoriteLimit))
+        recents = Array(entries.filter { !$0.isFavorite }.lastUsed.prefix(3))
     }
 
     /// How many favorites leave the menu whole on a screen this high: its
