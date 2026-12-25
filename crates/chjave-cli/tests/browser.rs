@@ -7,8 +7,7 @@ mod common;
 
 use std::fs;
 #[cfg(target_os = "macos")]
-use std::path::Path;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use common::{Sandbox, finish, text};
