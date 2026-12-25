@@ -6,18 +6,42 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-25
+
+A version to make what exists quicker and safer: no new screen, but the menu, the quick
+search and the shared spaces answer faster, and a failed write no longer costs anything.
+
 ### Fixed
 
 - **The menu under the icon follows the pointer.** Over a title, a rule or the edge, another
   line stayed lit, so a click seemed to act beside the pointer. One place now follows the
-  pointer for the whole menu, and moving over it draws two lines again, not the menu.
-- **The quick search answers faster** in a large store: only the lines in sight exist, and an
-  arrow no longer draws the whole list again.
-- **Chjave no longer wakes at every move of the mouse.** The island watches the pointer only
-  while a click on it does something.
+  pointer for the whole menu, and moving over it draws two lines, not the menu.
+- **A full disk or a failed commit loses nothing.** The list of the readers of a folder, an
+  entry being moved, the favorites and the usage notes are replaced in one step, or left as
+  they were. A usage file that cannot be read is set aside instead of being written over.
+- **The commands Chjave shows can be pasted** when a folder or an entry has a space or an
+  apostrophe in its name.
+- **A key that comes with a space is never taken for one you know** because it carries the
+  same address: it stays a request until you check it.
+- **On the iPhone**, renaming and editing an entry at once can no longer half succeed, a name
+  already taken is refused before anything is written, a repository that does not answer
+  says so, the 2FA marks appear as soon as they are known, the passphrase can be typed when
+  Face ID fails, and the state of the sync stays inside its button.
 
 ### Changed
 
+- **The quick search answers faster** in a large store: only the lines in sight exist, an
+  arrow draws a few of them, and a search finds its entries up to five times faster.
+- **Shared spaces open and sync faster.** The spaces are synced side by side, and Chjave
+  starts GnuPG and Git far less often. Opening the menu or the quick search starts no GnuPG
+  at all.
+- **Chjave no longer wakes at every move of the mouse.** The island watches the pointer only
+  while a click on it does something.
+- **Decrypted text is wiped from memory** once an entry is encrypted, imported or copied.
+- **One code for the Mac and the iPhone.** The rules both apps had each written are now in
+  one package, `ChjaveKit`, above the Rust core.
+- **The documentation**: a short README with the app in pictures, one page per subject in
+  `docs/`, and the conventions of the code in `CONTRIBUTING.md`.
 - **The sources moved** to `github.com/mindlet-org/chjave`. The previous address leads there,
   so a Chjave already installed keeps finding its updates.
 
