@@ -15,8 +15,9 @@ struct FileSheetView: View {
     }
 }
 
-/// Before files join an entry: the content is encrypted, not the name. It
-/// can be changed here, and never quite taken back later.
+/// Before files join an entry: the content is encrypted, not the name, and
+/// the label of the field says so. It can be changed here, and never quite
+/// taken back later.
 private struct AddFilesSheet: View {
     let model: ManagerModel
     @Bindable var add: AddFilesModel
@@ -27,7 +28,6 @@ private struct AddFilesSheet: View {
             kicker: .filesLabel, title: Text(.filesAddTitle(count: add.items.count, path: add.path)), width: 600,
             focused: focus
         ) {
-            Banner(.filesAddNames)
             ForEach($add.items) { $item in
                 VStack(alignment: .leading, spacing: 10) {
                     if item.id != add.items.first?.id { Rule().padding(.bottom, 8) }
@@ -85,10 +85,12 @@ private struct AddFilesSheet: View {
                 Text(.filesTaken(name: known)).font(Theme.sans(13)).foregroundStyle(Color.ink)
                 Segmented(
                     options: [(false, .filesKeepBoth), (true, .filesReplace)], selection: item.replaces)
-                Text(file.replaces ? .filesReplaceHelp : .filesKeepBothHelp(name: add.finalName(of: file)))
-                    .font(Theme.sans(12))
-                    .foregroundStyle(Color.secondaryInk)
-                    .fixedSize(horizontal: false, vertical: true)
+                if !file.replaces {
+                    Text(.filesKeepBothHelp(name: add.finalName(of: file)))
+                        .font(Theme.sans(12))
+                        .foregroundStyle(Color.secondaryInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
     }
@@ -101,7 +103,7 @@ private struct RenameFileSheet: View {
 
     var body: some View {
         SheetFrame(kicker: .filesLabel, title: Text(.filesRenameTitle(name: rename.name)), width: 560) {
-            Field(.filesName, text: $rename.newName, error: error, help: .filesRenameHelp, id: true, focus: $focus)
+            Field(.filesName, text: $rename.newName, error: error, info: .filesRenameHelp, id: true, focus: $focus)
             if let failure = rename.failure { Banner(failure) }
         } info: {
             Text(verbatim: rename.path).font(Theme.mono(12)).foregroundStyle(Color.secondaryInk).lineLimit(1)
@@ -127,14 +129,10 @@ private struct DeleteFileSheet: View {
     var body: some View {
         let hasHistory = model.vault.syncStatus?.isRepository == true
         SheetFrame(kicker: .deleteKicker, title: Text(.deleteTitle(path: delete.name)), width: 600) {
-            Text(.filesDeleteLead(path: delete.path))
-                .font(Theme.sans(14))
-                .foregroundStyle(Color.ink)
-                .lineSpacing(4)
-                .fixedSize(horizontal: false, vertical: true)
+            if model.vault.syncStatus?.upstream != nil { DeletedForEveryone() }
             VStack(alignment: .leading, spacing: 14) {
                 if hasHistory {
-                    Fact(icon: .Icons.history, title: .filesDeleteRecoverTitle, text: .filesDeleteRecoverDetail)
+                    Fact(icon: .Icons.history, title: .filesDeleteRecoverTitle, text: .deleteRecoverDetail)
                     Rule()
                     Fact(icon: .Icons.warn, title: .filesDeleteKeptTitle, text: .filesDeleteKeptDetail)
                 } else {
@@ -146,7 +144,7 @@ private struct DeleteFileSheet: View {
             .border(Color.hairline, width: 1)
             if let failure = delete.failure { Banner(failure) }
         } info: {
-            Text(.deleteReminder).font(Theme.sans(12)).foregroundStyle(Color.secondaryInk)
+            Text(verbatim: delete.path).font(Theme.mono(12)).foregroundStyle(Color.secondaryInk).lineLimit(1)
         } buttons: {
             ActionButton(title: .editCancel, kind: .secondary, key: "ESC") { model.closeSheet() }
             ActionButton(title: .deleteConfirm, kind: .danger, key: "⌘⌫", icon: .Icons.trash) { model.confirmDeleteFile() }

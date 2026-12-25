@@ -26,6 +26,7 @@ final class KeyedWindow: NSWindow {
         // Return and Escape belong to it.
         let isComposing = (firstResponder as? NSTextView)?.hasMarkedText() ?? false
         if !isComposing, event.type == .keyDown {
+            if KeyStroke(event)?.key == .escape, OpenInfo.close() { return }
             if onRawKey?(event) == true { return }
             if let stroke = KeyStroke(event), onKey?(stroke) == true { return }
         }

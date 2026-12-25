@@ -16,6 +16,9 @@ follow [Semantic Versioning](https://semver.org).
 
 ### Changed
 
+- **The Mac app says less.** The sentences under the settings, the fields and the titles are
+  gone or shorter. What still needs explaining waits behind an « i », and `ESC` closes it
+  without closing the form behind. What warns of a loss stays in plain sight.
 - **The iPhone app says less.** The sentences under the fields and the titles are gone, those
   that prevent a loss are shorter, and three explanations wait behind an « i ».
 

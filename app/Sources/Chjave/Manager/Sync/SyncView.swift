@@ -81,12 +81,10 @@ struct SyncView: View {
         }
     }
 
-    private var detail: LocalizedStringResource {
+    private var detail: LocalizedStringResource? {
         switch vault.syncBadge {
-        case .upToDate:
-            status?.lastSync.map { .syncViewUpToDateDetail(when: Formats.ago($0)) } ?? .syncViewUpToDateDetailNever
-        case .toSend: .syncViewToSendDetail
-        case .syncing: .syncViewSyncingDetail
+        case .upToDate: status?.lastSync.map { .syncViewUpToDateDetail(when: Formats.ago($0)) }
+        case .toSend, .syncing: nil
         case .offline: .syncViewOfflineDetail
         case .conflict, .failed: .syncViewBlockedDetail
         case .localOnly: status?.isRepository == true ? .errorNoRemoteDetail : .journalNoGitDetail
@@ -183,7 +181,7 @@ struct SyncView: View {
         let lines = journal.journal
         if lines.lines.isEmpty {
             if status?.isRepository == true {
-                Message(label: .journalEmptyLabel, title: .journalEmptyTitle, detail: .journalEmptyDetail)
+                Message(label: .journalEmptyLabel, title: .journalEmptyTitle)
             }
             Spacer(minLength: 0)
         } else {

@@ -165,30 +165,9 @@ struct AddPersonSheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                     Checkbox(isOn: $add.hasRead, label: .shareAddHasRead(count: key.fingerprint.count))
                         .disabled(add.step == .working)
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        SystemLabel(.shareThen)
-                        Text(verbatim: then)
-                            .font(Theme.sans(13))
-                            .foregroundStyle(Color.secondaryInk)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
                 }
             }
         }
-    }
-
-    /// "6 entries of clients/ encrypted again for 3 keys, one commit, sent to Ada."
-    private var then: String {
-        if add.isMissingKey { return String(localized: .shareAddLearnThen) }
-        let count = add.entryCount
-        let keys = add.people.count + 1
-        let others = add.others
-        if others.isEmpty || model.vault.syncBadge == .localOnly {
-            return String(localized: .shareAddThen(count: count, folder: add.folder + "/", keys: keys))
-        }
-        return String(
-            localized: .shareAddThenSent(
-                count: count, folder: add.folder + "/", keys: keys, names: ListFormatter.localizedString(byJoining: others)))
     }
 }
 
@@ -217,7 +196,7 @@ struct RemovePersonSheet: View {
             .background(Color.surface)
             .overlay(alignment: .leading) { Rectangle().fill(Color.danger).frame(width: 3) }
 
-            Text(.shareRemoveDetail(count: remove.entries.count))
+            Text(.shareRemoveDetail)
                 .font(Theme.sans(14.5))
                 .foregroundStyle(Color.ink)
                 .fixedSize(horizontal: false, vertical: true)
@@ -238,10 +217,6 @@ struct RemovePersonSheet: View {
                 .padding(.vertical, 14)
                 .background(Color.surface)
                 .border(Color.hairline, width: 1)
-                Text(.shareRemoveHealth)
-                    .font(Theme.sans(13))
-                    .foregroundStyle(Color.secondaryInk)
-                    .fixedSize(horizontal: false, vertical: true)
             }
             if !remove.accounts.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
@@ -257,9 +232,7 @@ struct RemovePersonSheet: View {
                 Banner(failure)
             }
         } info: {
-            Text(.shareRemoveEnterNever)
-                .font(Theme.sans(12.5))
-                .foregroundStyle(Color.secondaryInk)
+            EmptyView()
         } buttons: {
             ActionButton(title: .editCancel, kind: .secondary, key: "ESC") { model.closeSheet() }
                 .disabled(remove.isWorking)

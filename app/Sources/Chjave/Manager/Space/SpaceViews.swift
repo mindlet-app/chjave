@@ -96,10 +96,6 @@ struct SpaceStateView: View {
                 notice.padding(.horizontal, 16).padding(.vertical, 12)
                 Rule()
                 HStack(spacing: 14) {
-                    Text(.spaceLeaveHint)
-                        .font(Theme.sans(13))
-                        .foregroundStyle(Color.secondaryInk)
-                        .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                     ActionButton(title: .spaceLeave, kind: .secondary, size: .small) { model.askLeaveSpace() }
                 }

@@ -47,11 +47,6 @@ enum Formats {
         return date.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated))
     }
 
-    /// A delay in full words: "10 minutes", "1 hour".
-    static func duration(_ seconds: TimeInterval) -> String {
-        Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide))
-    }
-
     /// "13:38".
     static func time(_ date: Date) -> String {
         date.formatted(date: .omitted, time: .shortened)

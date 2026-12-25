@@ -42,11 +42,6 @@ struct ImportView: View {
                 .foregroundStyle(Color.ink)
             }
             Spacer(minLength: 12)
-            Text(.importLead)
-                .font(Theme.sans(13))
-                .foregroundStyle(Color.secondaryInk)
-                .multilineTextAlignment(.trailing)
-                .frame(maxWidth: 420, alignment: .trailing)
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 14)
@@ -396,10 +391,6 @@ struct ImportDoneSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .overlay { Rectangle().strokeBorder(Color.danger, lineWidth: 2) }
             }
-            Text(.importDoneSourceKept)
-                .font(Theme.sans(12.5))
-                .foregroundStyle(Color.secondaryInk)
-                .fixedSize(horizontal: false, vertical: true)
         } info: {
             HStack(spacing: 8) {
                 Rectangle().fill(Color.ink).frame(width: 8, height: 8)

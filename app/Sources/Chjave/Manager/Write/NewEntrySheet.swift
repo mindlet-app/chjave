@@ -43,7 +43,7 @@ struct NewEntrySheet: View {
                         Field(
                             .newExpires, text: $new.draft.expires, prompt: "2027-03-01", mono: true,
                             error: new.draft.expiresIsInvalid ? .newExpiresInvalid : nil,
-                            help: new.draft.expiresIsInvalid ? nil : .newExpiresHelp, id: Input.expires, focus: $focus
+                            id: Input.expires, focus: $focus
                         )
                         .id(Input.expires)
                     }
@@ -111,8 +111,8 @@ struct NewEntrySheet: View {
     private var name: some View {
         VStack(alignment: .leading, spacing: 8) {
             Field(
-                .newName, text: $new.path, prompt: String(localized: .newNamePrompt), mono: true, selection: $caret,
-                id: Input.path, focus: $focus)
+                .newName, text: $new.path, prompt: String(localized: .newNamePrompt), mono: true, info: .newNameHelp,
+                selection: $caret, id: Input.path, focus: $focus)
             let completions = focus == .path ? new.completions : []
             if !completions.isEmpty {
                 HStack(spacing: 6) {
@@ -127,11 +127,6 @@ struct NewEntrySheet: View {
             } else if new.isNewFolder {
                 SystemLabel(.newFolderNew(folder: new.folder))
             }
-            Text(new.kind == .dev ? .newNameHelpDev : .newNameHelp)
-                .font(Theme.sans(12))
-                .foregroundStyle(Color.secondaryInk)
-                .lineSpacing(2)
-                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -177,7 +172,7 @@ struct NewEntrySheet: View {
             let paths = suggestion.similar.formatted(.list(type: .and))
             text = text + Text(verbatim: " ") + Text(.newSuggestionSimilar(paths: paths)).fontWeight(.semibold)
         }
-        return text + Text(verbatim: " ") + Text(.newSuggestionCheck)
+        return text
     }
 
     /// A folder offered for the name. The first is filled: `⇥` takes it.

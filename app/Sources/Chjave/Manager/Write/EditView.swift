@@ -25,7 +25,7 @@ struct EditView: View {
                     VStack(alignment: .leading, spacing: 16) {
                         Field(
                             .newName, text: $form.path, mono: true, error: form.pathIsValid ? nil : .editPathInvalid,
-                            help: form.pathIsValid ? .editPathHelp : nil, id: Input.path, focus: $focus
+                            info: .editPathHelp, id: Input.path, focus: $focus
                         )
                         .id(Input.path)
                         if form.isDevSecret {
@@ -59,17 +59,6 @@ struct EditView: View {
                 .onChange(of: focus) {
                     if let focus { scroll.scrollTo(focus) }
                 }
-            }
-            if form.versionCount > 0 {
-                // Said before saving, not after: what this will create.
-                Banner(
-                    form.isSent
-                        ? .editNoteSent(next: form.versionCount + 1, current: form.versionCount)
-                        : .editNoteLocal(next: form.versionCount + 1, current: form.versionCount)
-                )
-                .padding(.leading, 28)
-                .padding(.trailing, 24)
-                .padding(.bottom, 20)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

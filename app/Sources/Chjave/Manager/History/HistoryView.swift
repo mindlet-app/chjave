@@ -43,15 +43,6 @@ struct HistoryListView: View {
                                 .contentShape(Rectangle())
                                 .onTapGesture { history.select(index) }
                         }
-                        if !history.versions.isEmpty {
-                            Text(.historyExplained)
-                                .font(Theme.sans(13))
-                                .foregroundStyle(Color.secondaryInk)
-                                .lineSpacing(3)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(16)
-                        }
                     }
                 }
                 .scrollIndicators(.never)
@@ -368,11 +359,6 @@ struct RestoreSheet: View {
             kicker: .historyRestoreKicker(path: history.entry.path, number: history.number(of: history.selection)),
             title: Text(.historyRestoreTitle(day: day)), width: 640
         ) {
-            Text(.historyRestoreLead(next: next, current: history.versions.count))
-                .font(Theme.sans(14))
-                .foregroundStyle(Color.ink)
-                .lineSpacing(4)
-                .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 12) {
                 SystemLabel(.historyRestoreWhat(day: day))
                 ForEach(history.differences, id: \.self) { field in
@@ -383,12 +369,6 @@ struct RestoreSheet: View {
                             .font(Theme.sans(13))
                             .foregroundStyle(Color.secondaryInk)
                     }
-                }
-                if history.differences.count < EntryField.allCases.count {
-                    Rule()
-                    Text(.historyRestoreRestSame)
-                        .font(Theme.sans(12.5))
-                        .foregroundStyle(Color.secondaryInk)
                 }
             }
             .padding(16)

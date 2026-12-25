@@ -139,11 +139,6 @@ struct MoveFolderSheet: View {
                         Spacer(minLength: 0)
                     }
                 }
-                Text(.folderMoveHelp)
-                    .font(Theme.sans(12))
-                    .foregroundStyle(Color.secondaryInk)
-                    .lineSpacing(2)
-                    .fixedSize(horizontal: false, vertical: true)
             }
             if let readers = move.newReaders {
                 Banner(text: Text(.folderMoveReaders(count: readers)), kind: .warning)
