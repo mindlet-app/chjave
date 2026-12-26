@@ -1,0 +1,69 @@
+---
+import type { Dict } from '~/i18n/en';
+import { cipher, noise } from '~/lib/entries';
+import { links } from '~/lib/links';
+
+const { t } = Astro.props as { t: Dict };
+const h = t.host;
+const random = noise(41);
+// What each file holds: the first line is the password. All of it is made up.
+const store = [
+  ['dev/github.com.gpg', 'mare-92-lune-kestrel', 'login: camille-rossi', 'url: https://github.com'],
+  ['dev/stripe-test.gpg', 'sk_test_not_a_real_key', 'env: STRIPE_SECRET_KEY', 'expires: 2027-03-01'],
+  ['clients/aurore/shop.gpg', 'olive-37-harbour-quill', 'login: aurore-admin', 'url: https://shop.example'],
+  ['clients/indigo/hosting.gpg', 'cedar-08-signal-moss', 'login: indigo-ops', 'url: https://host.example'],
+  ['home/bank.gpg', 'granite-51-velvet-tide', 'login: 0042 1337', 'url: https://bank.example'],
+  ['home/wifi.gpg', 'five-goats-on-a-ridge', 'network: Atelier', 'band: 5 GHz'],
+  ['studio/figma.com.gpg', 'paper-64-lantern-crow', 'login: studio@example.org', 'url: https://figma.com'],
+  ['studio/mail.gpg', 'saffron-20-winter-oar', 'login: studio@example.org', 'url: https://mail.example'],
+  ['studio/vela/registrar.gpg', 'basalt-73-swift-fern', 'login: vela', 'url: https://registrar.example'],
+];
+const locked = store.map(() => Array.from({ length: 5 }, () => cipher(120, random)));
+---
+<section id="security" class="host nuit wrap" data-bar="dark" data-host>
+  <div class="host__head">
+    <h2 data-rise><span><span class="line">{h.title}</span></span></h2>
+    <div><p class="lead">{h.text}</p><p class="soft">{h.hint}</p></div>
+  </div>
+  <div class="wall" data-wall aria-hidden="true">
+    <div class="wall__layer">
+      {store.map(([name], i) => <div class="wall__file"><b>{name}</b>{locked[i].map((l) => <code>{l}</code>)}</div>)}
+    </div>
+    <div class="wall__layer wall__key lavande">
+      {store.map(([name, ...lines]) => <div class="wall__file"><b>{name}</b>{lines.map((l) => <code>{l}</code>)}</div>)}
+    </div>
+    <i class="wall__edge"></i>
+  </div>
+  <ul class="facts">
+    {h.facts.map((f) => <li><h3>{f.title}</h3><p class="soft">{f.text}</p></li>)}
+  </ul>
+  <p class="host__more"><a href={links.securityModel}>{h.more}</a></p>
+</section>
+
+<style is:global>
+  .host { padding-block: var(--space); }
+  .host__head { display: grid; grid-template-columns: 7fr 5fr; gap: 32px clamp(32px, 6vw, 112px); align-items: end; }
+  .host__head p + p { margin-top: 12px; }
+  .wall { --x: 34%; --y: 42%; --s: clamp(180px, 21vw, 320px); position: relative; margin-top: clamp(40px, 6vw, 88px); border: 1px solid var(--line); cursor: none; touch-action: pan-y; }
+  .wall__layer { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .wall__file { overflow: hidden; padding: clamp(14px, 1.6vw, 26px); height: clamp(170px, 14.5vw, 232px); border: solid var(--line); border-width: 0 1px 1px 0; font: 400 clamp(0.8125rem, 1.02vw, 1rem) / 1.7 var(--mono); white-space: nowrap; }
+  .wall__file:nth-child(3n) { border-right: 0; }
+  .wall__file:nth-child(n + 7) { border-bottom: 0; }
+  .wall__file b { display: block; font-weight: 500; margin-bottom: 0.35em; }
+  .wall__file code { display: block; font-size: 1em; color: var(--violet-600); }
+  .wall__key { position: absolute; inset: 0; clip-path: inset(calc(var(--y) - var(--s) / 2) calc(100% - var(--x) - var(--s) / 2) calc(100% - var(--y) - var(--s) / 2) calc(var(--x) - var(--s) / 2)); }
+  .wall__key .wall__file { border-color: transparent; }
+  .wall__key code { color: var(--nuit); }
+  .wall__key code:nth-of-type(1) { font-weight: 600; }
+  .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 40px clamp(24px, 3vw, 56px); margin-top: clamp(56px, 7vw, 120px); }
+  .facts h3 { font-size: 1.25rem; letter-spacing: -0.02em; margin-bottom: 10px; }
+  .host__more { margin-top: 48px; }
+  @media (max-width: 900px) {
+    .host__head { grid-template-columns: 1fr; }
+    .facts { grid-template-columns: 1fr 1fr; }
+    .wall__layer { grid-template-columns: 1fr; }
+    .wall__file { border-right: 0; height: 158px; }
+    .wall__file:nth-child(n + 6) { display: none; }
+  }
+  @media (max-width: 560px) { .facts { grid-template-columns: 1fr; } }
+</style>

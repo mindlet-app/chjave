@@ -1,0 +1,34 @@
+---
+import Door from '~/components/Door.astro';
+import { en } from '~/i18n/en';
+import { fr } from '~/i18n/fr';
+import Base from '~/layouts/Base.astro';
+---
+<Base t={en} title={`Chjave: ${en.notFound.title}`} description={en.notFound.text}>
+  <meta slot="head" name="robots" content="noindex" />
+  <main class="lost myrte">
+    <Door />
+    {[en, fr].map((t) => (
+      <section lang={t.lang}>
+        <h1 class="lost__title">{t.notFound.title}</h1>
+        <p class="lead">{t.notFound.text}</p>
+        <a class="button" href={t.lang === 'fr' ? '/fr' : '/'}>{t.notFound.back}<Door /></a>
+      </section>
+    ))}
+  </main>
+</Base>
+<!-- An error page speaks the language of the address asked for. -->
+<script is:inline>
+  const french = location.pathname.startsWith('/fr');
+  document.documentElement.lang = french ? 'fr' : 'en';
+  document.querySelector(`section[lang='${french ? 'en' : 'fr'}']`).remove();
+</script>
+
+<style is:global>
+  .lost { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 48px clamp(32px, 6vw, 112px); align-content: center; align-items: end; min-height: 100svh; padding: var(--gutter); }
+  .lost > .door { width: 100%; height: auto; }
+  .lost > .door rect { fill: var(--lavande); }
+  .lost__title { font-size: var(--t-1); }
+  .lost .lead { margin-block: 20px 32px; }
+  @media (max-width: 700px) { .lost { grid-template-columns: 1fr; } .lost > .door { width: 50%; } }
+</style>

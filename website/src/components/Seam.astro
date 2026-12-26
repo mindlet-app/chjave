@@ -1,0 +1,13 @@
+---
+// From one world to the next: the squares of the next one light up one by one.
+interface Props { from: string; to: string }
+const { from, to } = Astro.props;
+---
+<div class:list={['seam', from]} data-seam aria-hidden="true">
+  {Array.from({ length: 48 }, () => <i class={to} />)}
+</div>
+<style is:global>
+  .seam { display: grid; grid-template-columns: repeat(16, 1fr); overflow: clip; margin-block: -1px; }
+  .seam i { aspect-ratio: 1; transform: scale(1.01); }
+  @media (max-width: 700px) { .seam { grid-template-columns: repeat(8, 1fr); } .seam i:nth-child(n + 25) { display: none; } }
+</style>

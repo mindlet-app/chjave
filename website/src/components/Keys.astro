@@ -1,0 +1,40 @@
+---
+import type { Dict } from '~/i18n/en';
+
+const { t } = Astro.props as { t: Dict };
+const k = t.keys;
+---
+<section class="keys lait wrap" data-bar="light" data-keys>
+  <h2 data-rise><span><span class="line">{k.title}</span></span></h2>
+  <div class="keys__grid">
+    <div class="keys__caps" data-caps aria-hidden="true">{k.rows[0].keys.map((c) => <span class:list={['cap', 'cap--big', c.length > 1 && 'cap--wide']}>{c}</span>)}</div>
+    <ul>
+      {k.rows.map((row) => (
+        <li data-keys-row={JSON.stringify(row.keys)}>
+          <h3>{row.title}</h3><p class="soft">{row.text}</p>
+          <span class="keys__combo">{row.keys.map((c) => <kbd class="key">{c}</kbd>)}</span>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<style is:global>
+  .keys { padding-block: clamp(48px, 6vw, 96px) var(--space); }
+  .keys__grid { display: grid; grid-template-columns: 5fr 7fr; gap: clamp(32px, 6vw, 112px); margin-top: clamp(40px, 6vw, 96px); align-items: start; }
+  .keys__caps { position: sticky; top: calc(50svh - 100px); display: flex; flex-wrap: wrap; gap: 18px; min-height: 200px; }
+  .cap--big { --rise: 20px; width: clamp(96px, 11vw, 168px); height: clamp(96px, 11vw, 168px); font-size: clamp(2rem, 3.6vw, 3.5rem); padding: 16px 20px; }
+  .cap--big.cap--wide { width: clamp(190px, 21vw, 330px); font-size: clamp(1.25rem, 1.9vw, 1.875rem); }
+  .cap--big.down { transform: translateY(16px); box-shadow: 0 4px 0 var(--myrte); }
+  .keys li { display: grid; grid-template-columns: 1fr auto; gap: 4px 24px; padding-block: clamp(20px, 2.2vw, 34px); border-top: 1px solid var(--line); }
+  .keys li:last-child { border-bottom: 1px solid var(--line); }
+  .keys li h3 { font-size: clamp(1.5rem, 2.6vw, 2.75rem); letter-spacing: -0.045em; transition: transform 0.5s var(--ease-out); }
+  .keys li p { grid-column: 1; max-width: 32em; }
+  .keys__combo { grid-area: 1 / 2 / span 2; align-self: center; display: flex; gap: 4px; }
+  .keys li.now { border-color: var(--ink); }
+  .keys li.now h3 { transform: translateX(0.75em); }
+  .keys li h3::before { content: ''; position: absolute; left: -0.75em; top: 0.38em; width: 0.4em; height: 0.4em; background: var(--myrte); transform: scale(0); transition: transform 0.4s var(--ease-door); }
+  .keys li h3 { position: relative; }
+  .keys li.now h3::before { transform: none; }
+  @media (max-width: 900px) { .keys__grid { grid-template-columns: 1fr; } .keys__caps { display: none; } }
+</style>

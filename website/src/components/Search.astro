@@ -1,0 +1,41 @@
+---
+import type { Dict } from '~/i18n/en';
+import QuickSearch from './QuickSearch.astro';
+
+const { t } = Astro.props as { t: Dict };
+const s = t.search;
+---
+<section id="search" class="search lait wrap" data-bar="light" data-search>
+  <h2 data-rise><span><span class="line">{s.title}</span></span></h2>
+  <div class="search__grid">
+    <QuickSearch t={t} />
+    <div class="search__side">
+      <p class="lead">{s.text}</p>
+      <button class="caps" type="button" data-summon aria-label={`⌥ ${t.keys.rows[0].keys[1]} : ${s.key}`}>
+        <span class="cap" data-cap="Alt">⌥</span><span class="cap cap--wide" data-cap="Space">{t.keys.rows[0].keys[1]}</span>
+      </button>
+      <p>{s.try}</p>
+      <p class="soft small">{s.replica}</p>
+    </div>
+  </div>
+</section>
+
+<style is:global>
+  .small { font-size: var(--t-small); }
+  .search { padding-block: clamp(48px, 7vw, 120px) var(--space); }
+  .search h2 { max-width: 12em; }
+  .search__grid { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: clamp(32px, 6vw, 112px); margin-top: clamp(40px, 6vw, 96px); align-items: start; }
+  .search__side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; justify-items: start; }
+  .caps { display: flex; max-width: 100%; gap: 14px; padding-bottom: 14px; outline-offset: 10px; }
+  .cap {
+    --rise: 14px;
+    display: grid; place-items: end start; width: 92px; height: 92px; padding: 12px 14px;
+    font: 500 1.5rem / 1 var(--sans); letter-spacing: -0.02em; text-align: left;
+    background: var(--nuit); color: var(--lait); box-shadow: 0 var(--rise) 0 var(--myrte);
+    transition: transform 0.12s, box-shadow 0.12s;
+  }
+  .cap--wide { width: 236px; flex-shrink: 1; min-width: 0; font-size: 1.125rem; }
+  .cap.down, .caps:active .cap { transform: translateY(11px); box-shadow: 0 3px 0 var(--myrte); }
+  @media (max-width: 1000px) { .search__grid { grid-template-columns: 1fr; } .search__side { order: -1; } }
+  @media (max-width: 480px) { .cap--wide { width: 190px; } }
+</style>

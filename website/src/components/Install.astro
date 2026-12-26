@@ -1,0 +1,46 @@
+---
+import type { Dict } from '~/i18n/en';
+import { links, version } from '~/lib/links';
+import Door from './Door.astro';
+
+const { t } = Astro.props as { t: Dict };
+const s = t.install;
+---
+<section id="install" class="install lavande wrap" data-bar="light">
+  <h2 class="install__title" data-rise><span><span class="line">{s.title}<i class="dot"></i></span></span></h2>
+  <ol class="install__steps">
+    {s.steps.map((step, i) => (
+      <li>
+        <span class="steps__n">{i + 1}</span>
+        <h3>{step.title}</h3>
+        {step.code && <div class="cmd"><code>{step.code}</code><button type="button" data-copy-text={step.code}>{s.copy}</button></div>}
+        {step.button && <a class="button" href={links.download}>{step.button.replace('{v}', version)}<Door /></a>}
+      </li>
+    ))}
+  </ol>
+  <div class="install__more">
+    <p>{s.need}</p>
+    <div><p>{s.cli}</p><div class="cmd"><code>{links.cli}</code><button type="button" data-copy-text={links.cli}>{s.copy}</button></div></div>
+    <p>{s.license}</p>
+  </div>
+</section>
+
+<style is:global>
+  .install { padding-block: clamp(80px, 10vw, 160px) var(--space); }
+  .install__title { font-size: clamp(4rem, 14.5vw, 17rem); letter-spacing: -0.065em; line-height: 0.86; }
+  .install__steps { margin-top: clamp(48px, 7vw, 112px); border-top: 1px solid var(--ink); }
+  .install__steps li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px 28px; align-items: center; min-height: 112px; padding-block: 24px; border-bottom: 1px solid var(--ink); }
+  .install__steps h3 { font-size: clamp(1.375rem, 2.5vw, 2.5rem); letter-spacing: -0.04em; }
+  .cmd { display: flex; align-items: stretch; min-width: 0; background: var(--nuit); color: var(--lait); }
+  .cmd code { flex: 1; min-width: 0; padding: 16px 20px; line-height: 1.5; overflow-wrap: anywhere; }
+  .cmd button { padding: 0 20px; font-weight: 560; font-size: var(--t-small); background: var(--myrte); color: var(--lait); }
+  .cmd button:hover { background: var(--lait); color: var(--nuit); }
+  .install__more { display: grid; grid-template-columns: 3fr 5fr 4fr; gap: 32px clamp(24px, 4vw, 72px); margin-top: 56px; }
+  .install__more > div { display: grid; gap: 12px; min-width: 0; align-content: start; }
+  .install__more .cmd { font-size: 0.875rem; }
+  @media (max-width: 900px) {
+    .install__steps li { grid-template-columns: auto minmax(0, 1fr); }
+    .install__steps :is(.cmd, .button) { grid-column: 1 / -1; justify-content: space-between; }
+    .install__more { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>

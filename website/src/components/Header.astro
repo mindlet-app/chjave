@@ -1,0 +1,84 @@
+---
+import type { Dict } from '~/i18n/en';
+import { links } from '~/lib/links';
+import Logotype from './Logotype.astro';
+
+interface Props { t: Dict; home?: string; other?: string }
+const { t, home = '', other = t.nav.other.href } = Astro.props;
+---
+<a class="skip" href="#main">{t.nav.skip}</a>
+<header class="bar" data-theme="dark">
+  <nav aria-label={t.nav.label}>
+    {t.nav.links.map((l) => <a href={home + l.href}>{l.text}</a>)}
+  </nav>
+  <!-- The notch of the MacBook. At rest it carries the logotype; after a copy it says what was copied, and counts. -->
+  <div class="island" data-island data-copied={t.island.copied} data-command={t.island.command} data-clears={t.island.clears} data-cleared={t.island.cleared}>
+    <a class="island__logo" href={home || '#top'}><Logotype /></a>
+    <p class="island__say" role="status" aria-live="polite"></p>
+    <svg class="island__count" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1H15V15H1V1H8" pathLength="1" /></svg>
+  </div>
+  <div class="bar__end">
+    <a href={other} lang={t.nav.other.lang} hreflang={t.nav.other.lang}>{t.nav.other.short}<span class="sr"> {t.nav.other.text}</span></a>
+    <a class="bar__code" href={links.repo}>{t.nav.github}</a>
+    <a class="bar__get" href={links.download}>{t.nav.download}</a>
+  </div>
+</header>
+
+<style is:global>
+  .skip { position: fixed; z-index: 60; top: 8px; left: 8px; padding: 12px 16px; background: var(--lavande); color: var(--nuit); transform: translateY(-200%); }
+  .skip:focus { transform: none; }
+
+  .bar {
+    position: fixed; z-index: 50; inset: 0 0 auto; height: var(--bar); padding-inline: var(--gutter);
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+    font-size: 0.9375rem; font-weight: 500; letter-spacing: -0.01em; color: var(--lait);
+    transition: color 0.4s;
+    pointer-events: none;
+  }
+  /* The bar takes the background of the block and leaves on the way down: only the notch stays. */
+  .bar::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--under, transparent); }
+  .bar::before, .bar nav, .bar__end { transition: transform 0.6s var(--ease-out), opacity 0.3s; }
+  .bar.away:not(:has(:is(nav, .bar__end) :focus-visible))::before,
+  .bar.away nav:not(:has(:focus-visible)), .bar.away .bar__end:not(:has(:focus-visible)) { transform: translateY(-110%); }
+  .bar[data-theme='light'] { color: var(--nuit); }
+  .bar > * { pointer-events: auto; }
+  .bar nav, .bar__end { display: flex; gap: clamp(16px, 2vw, 32px); align-items: center; }
+  .bar__end { justify-content: end; }
+  .bar a { text-decoration: none; }
+  .bar nav a, .bar__end a:not(.bar__get) { position: relative; padding-block: 12px; }
+  .bar nav a::after, .bar__end a:not(.bar__get)::after {
+    content: ''; position: absolute; left: 0; bottom: 8px; width: 5px; height: 5px; background: currentColor;
+    transform: scale(0); transition: transform 0.35s var(--ease-door);
+  }
+  .bar nav a:hover::after, .bar__end a:hover::after { transform: scale(1); }
+  .bar__get { padding: 8px 14px; box-shadow: inset 0 0 0 1px currentColor; }
+  .bar__get:hover { background: var(--lavande); color: var(--nuit); box-shadow: none; }
+
+  .island {
+    --w: 184px;
+    align-self: start; position: relative; width: var(--w); height: 40px; overflow: hidden;
+    background: #000; color: var(--lait);
+    transition: width 0.7s var(--ease-out), height 0.7s var(--ease-out);
+  }
+  .island__logo { position: absolute; inset: 0; display: grid; place-items: center; transition: opacity 0.3s, transform 0.6s var(--ease-out); }
+  .island .logotype { width: 112px; }
+  .island .heart { fill: var(--lavande); }
+  .island__say { position: absolute; inset: 0 56px 0 20px; display: flex; align-items: center; opacity: 0; white-space: nowrap; font-size: 0.9375rem; transition: opacity 0.3s; }
+  .island__say b { font-weight: 600; margin-right: 0.35em; }
+  .island__count { position: absolute; right: 20px; top: calc(50% - 8px); width: 16px; height: 16px; opacity: 0; }
+  .island__count path { fill: none; stroke: var(--lavande); stroke-width: 2; stroke-dasharray: 1; stroke-dashoffset: 0; }
+  .island.on { --w: min(420px, 92vw); height: 56px; }
+  .island.on .island__logo { opacity: 0; transform: translateY(-14px); pointer-events: none; }
+  .island.on .island__say, .island.on .island__count { opacity: 1; transition-delay: 0.18s; }
+
+  @media (max-width: 1100px) { .bar__code { display: none; } .bar nav, .bar__end { gap: 16px; } }
+  @media (max-width: 1240px) { .bar:has(.island.on) :is(nav, .bar__end) { opacity: 0; } }
+  @media (max-width: 900px) {
+    .bar { grid-template-columns: 1fr auto; }
+    .bar nav, .bar__code { display: none; }
+    .island { grid-area: 1 / 1; justify-self: start; --w: 144px; }
+    .island .logotype { width: 100px; }
+    .island.on { --w: min(360px, calc(100vw - 2 * var(--gutter))); z-index: 2; }
+    .bar__end { grid-area: 1 / 2; }
+  }
+</style>

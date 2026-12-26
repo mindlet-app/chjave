@@ -1,0 +1,30 @@
+---
+import type { Dict } from '~/i18n/en';
+
+const { t } = Astro.props as { t: Dict };
+const f = t.files;
+---
+<section id="files" class="files nuit" data-bar="dark" data-files>
+  <div class="files__stage">
+    <div class="files__drawer" data-drawer><p class="files__label" data-label aria-hidden="true"></p></div>
+    <div class="files__copy wrap">
+      <h2 data-rise><span><span class="line">{f.title}</span></span></h2>
+      <p class="lead">{f.text}</p>
+    </div>
+    <p class="files__pass wrap">{f.already}</p>
+  </div>
+</section>
+
+<style is:global>
+  .files { height: 300svh; }
+  .files__stage { position: sticky; top: 0; height: 100svh; min-height: 560px; overflow: clip; }
+  .files__drawer { position: absolute; inset: 0; mask-image: linear-gradient(transparent, #000 22%); }
+  .files__drawer canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .files__copy { position: relative; padding-top: calc(var(--bar) + clamp(24px, 6svh, 72px)); pointer-events: none; }
+  .files__copy .lead { margin-top: clamp(20px, 3svh, 36px); max-width: 25em; }
+  .files__pass { position: absolute; right: 0; bottom: clamp(24px, 5svh, 48px); max-width: calc(22em + 2 * var(--gutter)); pointer-events: none; }
+  .files__label { position: absolute; z-index: 1; left: 0; top: 0; padding: 7px 12px; font: 500 0.9375rem / 1.2 var(--mono); white-space: nowrap; background: var(--lavande); color: var(--nuit); opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+  .files__label.on { opacity: 1; }
+  @media (max-width: 700px) { .files__copy .lead { font-size: 1.0625rem; } }
+  @media (prefers-reduced-motion: reduce) { .files { height: auto; } .files__stage { position: relative; } }
+</style>

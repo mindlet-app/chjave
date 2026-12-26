@@ -1,0 +1,97 @@
+---
+import { Picture } from 'astro:assets';
+import dark from '@shots/mac-window-dark.png';
+import light from '@shots/mac-window-light.png';
+import type { Dict } from '~/i18n/en';
+import { links, version } from '~/lib/links';
+import Door from './Door.astro';
+
+const { t } = Astro.props as { t: Dict };
+const h = t.hero;
+const shot = { widths: [640, 1000, 1500, 2000], formats: ['avif', 'webp'] as ['avif', 'webp'], sizes: '(max-width: 900px) 92vw, min(82vw, 116svh)', loading: 'eager' as const };
+---
+<section id="top" class="hero myrte" data-hero data-bar="dark">
+  <div class="hero__stage">
+    <div class="hero__vault" data-vault></div>
+    <div class="hero__shot" data-shot><Picture src={dark} alt={h.shot} {...shot} fetchpriority="high" /></div>
+    <div class="hero__copy wrap" data-copy>
+      <h1>
+        <span class="hero__line"><span>{h.title[0]}</span></span>{' '}
+        <span class="hero__line"><span>{h.title[1]}<i class="dot"></i></span></span>
+      </h1>
+      <div class="hero__row">
+        <p class="lead">{h.text}</p>
+        <div class="hero__act">
+          <a class="button" href={links.download}>{h.download}<Door /></a>
+          <a class="button button--line" href={links.repo}>{h.code}</a>
+          <p>{h.note.replace('{v}', version)}</p>
+        </div>
+      </div>
+    </div>
+    <!-- The same window in light mode. The wipe uncovers it and takes the whole page into that world. -->
+    <div class="hero__light lait" data-light aria-hidden="true">
+      <div class="hero__shot"><Picture src={light} alt="" {...shot} /></div>
+    </div>
+  </div>
+</section>
+
+<div class="gate" data-gate>
+  <i class="gate__square"></i>
+  <p class="sr" role="status">{t.intro.loading}</p>
+  <button type="button" data-skip>{t.intro.skip}</button>
+</div>
+
+<style is:global>
+  .hero { height: 380svh; }
+  .hero__stage { position: sticky; top: 0; height: 100svh; min-height: 560px; overflow: clip; }
+  .hero__vault, .hero__vault canvas, .hero__light { position: absolute; inset: 0; width: 100%; height: 100%; }
+  /* Without 3D: the same nested squares, flat. */
+  .no-3d .hero__vault {
+    background: repeating-conic-gradient(var(--violet-900) 0 25%, transparent 0 50%) center / 96px 96px; opacity: 0.35;
+  }
+
+  .hero__shot {
+    position: absolute; left: 50%; top: 50%; width: min(82vw, 116svh); aspect-ratio: 2000 / 1342;
+    translate: -50% -50%; will-change: transform;
+  }
+  .hero__shot img { width: 100%; }
+  .hero__light { clip-path: inset(0 100% 0 0); }
+
+  .hero__copy { position: absolute; inset: auto 0 clamp(20px, 4svh, 44px); }
+  .hero h1 { font-size: var(--t-mega); }
+  :lang(fr) .hero h1 { font-size: clamp(2.25rem, min(7.4vw, 13.5svh), 8.5rem); }
+  .hero__line { display: block; overflow: clip; overflow-clip-margin: 0.1em; }
+  .hero__line > span { display: block; padding-bottom: 0.08em; }
+  .hero__row { display: flex; justify-content: space-between; align-items: end; gap: 32px 64px; margin-top: clamp(16px, 2.6svh, 32px); }
+  .hero__row .lead { max-width: 29em; }
+  .hero__act { display: flex; flex-wrap: wrap; justify-content: end; gap: 12px; }
+  .hero__act p { width: 100%; text-align: right; font-size: var(--t-small); }
+
+  /* ---- the intro */
+  .gate { position: fixed; inset: 0; z-index: 55; display: none; pointer-events: none; }
+  .intro .gate { display: block; }
+  .intro body { overflow: hidden; }
+  .intro .bar { transform: translateY(-110%); }
+  .intro .hero__copy, .intro .hero__shot { visibility: hidden; }
+  .intro .hero__stage { background: var(--nuit); }
+  /* 2u for a view of 13.46u: the exact size of the 3D square that takes over. */
+  .gate__square { position: absolute; left: 50%; top: 50%; width: 14.86svh; height: 14.86svh; translate: -50% -50%; background: var(--violet-400); }
+  .gate.live .gate__square { display: none; }
+  .gate button { position: absolute; right: var(--gutter); bottom: 24px; padding: 12px 0; pointer-events: auto; color: var(--brume); text-decoration: underline; text-underline-offset: 0.25em; }
+  .gate button:hover { color: var(--lait); }
+
+  @media (max-width: 900px) {
+    .hero__shot { width: 92vw; }
+    .hero__row { flex-direction: column; align-items: start; gap: 20px; }
+    .hero__act { justify-content: start; }
+    .hero__act p { text-align: left; }
+  }
+  @media (max-width: 520px) { .hero__act .button { flex: 1 1 auto; justify-content: center; } }
+  @media (prefers-reduced-motion: reduce) {
+    .hero { height: auto; }
+    .hero__stage { position: relative; height: auto; min-height: 0; padding: calc(var(--bar) + 24px) 0 64px; display: flex; flex-direction: column-reverse; gap: 48px; }
+    .hero__shot, .hero__copy { position: relative; inset: auto; }
+    .hero__shot { translate: none; margin-inline: auto; }
+    .hero__light { display: none; }
+  }
+</style>

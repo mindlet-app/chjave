@@ -148,7 +148,7 @@ EASE = {"door": [0.76, 0, 0.24, 1], "out": [0.16, 1, 0.3, 1]}
 
 def export_tokens():
     violet = scale(MYRTE)
-    css = ["/* Écrit par design/brand/build_identity.py. Ne pas modifier à la main. */", ":root {"]
+    css = ["/* Written by design/brand/build_identity.py. Do not edit by hand. */", ":root {"]
     css += [f"  --{k}: {v};" for k, v in NAMED.items()]
     css += [f"  --violet-{k}: {v};" for k, v in violet.items()]
     css += ["  --u: 8px;"]
@@ -169,7 +169,7 @@ def export_site():
     glyphs = [{"letter": n, "width": w, "contours": [[[round(x, 4), round(y, 4)] for x, y in c] for c in cs]}
               for n, w, cs in GLYPHS]
     write(os.path.join(SITE, "src", "lib", "glyphs.ts"),
-          "// Écrit par design/brand/build_identity.py. Ne pas modifier à la main.\n"
+          "// Written by design/brand/build_identity.py. Do not edit by hand.\n"
           "export type Glyph = { letter: string; width: number; contours: [number, number][][] };\n\n"
           f"export const GAP = {GAP};\nexport const WIDTH = {WIDTH};\n"
           f"export const GLYPHS: Glyph[] = {json.dumps(glyphs)};\n")

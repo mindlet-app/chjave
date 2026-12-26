@@ -1,0 +1,53 @@
+---
+import type { Dict } from '~/i18n/en';
+import { entries } from '~/lib/entries';
+import Door from './Door.astro';
+
+const { t } = Astro.props as { t: Dict };
+const s = t.search;
+---
+<div class="quick nuit" data-quick data-entries={JSON.stringify(entries)} data-none={s.none} data-lenis-prevent>
+  <div class="quick__top">
+    <span aria-hidden="true">›</span>
+    <input type="text" role="combobox" aria-expanded="true" aria-controls="quick-list" aria-autocomplete="list" aria-label={s.input} placeholder={s.input}
+      autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" />
+    <span class="quick__count" data-count></span>
+    <Door />
+  </div>
+  <ul class="quick__list" id="quick-list" role="listbox" aria-label={s.input}></ul>
+  <div class="quick__foot" aria-hidden="true">
+    <span><kbd class="key">↵</kbd>{s.copy}</span><span><kbd class="key">⌘↵</kbd>{s.code}</span>
+    <span class="quick__sync">{s.synced}<i></i></span>
+  </div>
+</div>
+
+<style is:global>
+  .quick { border: 1px solid var(--nuit); font-size: clamp(1rem, 1.35vw, 1.3125rem); letter-spacing: -0.015em; min-width: 0; }
+  .quick__top { display: flex; align-items: center; gap: 0.8em; height: 4em; padding-inline: 1.4em; border-bottom: 1px solid var(--ink); font-size: 1.15em; font-weight: 560; }
+  .quick__top input { flex: 1; min-width: 0; height: 100%; outline: 0; caret-color: var(--lavande); }
+  .quick__top input::placeholder { color: var(--soft); font-weight: 400; }
+  .quick:focus-within { box-shadow: 0 0 0 3px var(--myrte); }
+  .quick__top .door { width: 22px; height: 22px; }
+  .quick__top .door rect { fill: var(--lavande); }
+  .quick__count { font: 500 0.72em / 1 var(--mono); color: var(--soft); }
+  .quick__list { height: 21.6em; overflow: hidden; }
+  .quick__row { position: relative; display: flex; align-items: center; gap: 0.75em; height: 3.6em; margin-inline: 1.6em; border-bottom: 1px solid var(--line); cursor: pointer; font-weight: 560; }
+  .quick__row span { font-weight: 400; color: var(--soft); }
+  .quick__row u { text-underline-offset: 0.18em; text-decoration-thickness: 2px; font-weight: 640; color: var(--ink); }
+  .quick__row em { margin-left: auto; font: 500 0.66em / 1 var(--mono); padding: 0.5em 0.65em; border: 1px solid var(--line); color: var(--soft); }
+  .quick__row b { display: none; width: 1.7em; height: 1.7em; place-items: center; background: var(--nuit); color: var(--lavande); font: 500 0.85em / 1 var(--mono); }
+  .quick__row em + b { margin-left: 0; }
+  .quick__row b:last-child { margin-left: auto; }
+  .quick__row em + b:last-child { margin-left: 0; }
+  .quick__row[aria-selected='true'] { background: var(--lavande); color: var(--nuit); margin-inline: 0; padding-inline: 1.6em; border-color: transparent; }
+  .quick__row[aria-selected='true'] :is(span, u, em) { color: var(--nuit); }
+  .quick__row[aria-selected='true'] em { border-color: var(--nuit); }
+  .quick__row[aria-selected='true'] b { display: grid; }
+  .quick__none { padding: 1.4em; color: var(--soft); }
+  .quick__foot { display: flex; align-items: center; gap: 1.6em; height: 3.4em; padding-inline: 1.4em; border-top: 1px solid var(--ink); background: var(--panel); font-size: 0.82em; color: var(--soft); }
+  .quick__foot span { display: flex; align-items: center; gap: 0.6em; }
+  .quick__foot kbd { color: var(--ink); }
+  .quick__sync { margin-left: auto; }
+  .quick__sync i { width: 0.7em; height: 0.7em; background: var(--ink); }
+  .courier { position: fixed; z-index: 70; left: 0; top: 0; width: 22px; height: 22px; background: var(--lavande); pointer-events: none; }
+</style>
