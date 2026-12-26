@@ -1,0 +1,191 @@
+---
+import type { Dict } from '~/i18n/en';
+import Base from '~/layouts/Base.astro';
+import { contrast, oklch } from '~/lib/color';
+import tokens from '@brand/identity/color/tokens.json';
+import AppIcon from '@brand/identity/icons/app-icon.svg';
+import Lockup from '@brand/chjave-lockup.svg';
+import Stacked from '@brand/identity/logo/chjave-stacked-on-dark.svg';
+import Door from './Door.astro';
+import Footer from './Footer.astro';
+import Header from './Header.astro';
+import Logotype from './Logotype.astro';
+import { GAP, GLYPHS, WIDTH } from '~/lib/glyphs';
+
+const { t } = Astro.props as { t: Dict };
+const b = t.brand;
+const p = b.parts;
+const base = t.lang === 'fr' ? '/fr' : '';
+const other = t.lang === 'fr' ? '/brand' : '/fr/brand';
+const C = 'M0 0H8V3H6V2H2V6H6V5H8V8H0Z';
+const { nuit, lait, myrte, lavande, violet } = tokens.color;
+const hex: Record<string, string> = { nuit: nuit.$value, lait: lait.$value, myrte: myrte.$value, lavande: lavande.$value };
+const inks: Record<string, string> = { nuit: 'lait', lait: 'nuit', myrte: 'lait', lavande: 'nuit' };
+const scale = Object.entries(violet).map(([step, token]) => [step, token.$value]);
+const number = (n: number) => n.toFixed(1).replace('.', t.lang === 'fr' ? ',' : '.');
+const edges = GLYPHS.reduce<number[]>((all, g) => [...all, (all.at(-1) ?? 0) + g.width + GAP], [0]).slice(0, -1);
+const thin = { stroke: 'currentColor', 'stroke-width': 0.02 };
+---
+<Base t={t} title={b.meta.title} description={b.meta.description} path="/brand">
+  <Header t={t} home={base || '/'} other={other} />
+  <main id="main">
+    <section id="brand" class="b-hero nuit" data-bar="dark">
+      <div class="b-hero__key" data-key tabindex="0" role="img" aria-label={b.turn}></div>
+      <div class="b-hero__copy wrap">
+        <h1 data-rise><span><span class="line">{b.title}</span></span></h1>
+        <p class="lead">{b.text}</p>
+        <a class="button" href="/brand/chjave-identity.zip" download>{b.download}<Door /></a>
+        <p class="soft small">{b.kit}</p>
+      </div>
+      <p class="b-hero__turn wrap soft" aria-hidden="true">{b.turn}</p>
+    </section>
+
+    <section class="b-sign lait wrap" data-bar="light">
+      <div><h2 data-rise><span><span class="line">{p.sign.title}</span></span></h2><p class="lead">{p.sign.text}</p></div>
+      <svg viewBox="-2.6 -2.6 13.2 13.2" aria-hidden="true" data-draw>
+        <g {...thin} opacity=".35">{Array.from({ length: 13 }, (_, i) => <><path class="b-line" d={`M${i - 2}-2V10`} pathLength="1" /><path class="b-line" d={`M-2 ${i - 2}H10`} pathLength="1" /></>)}</g>
+        <path d={C} fill="var(--nuit)" />
+        <rect x="3" y="3" width="2" height="2" fill="var(--myrte)" />
+        <path class="b-line b-exit" d="M5.3 4H10.4" stroke="var(--myrte)" stroke-width=".06" pathLength="1" />
+        <g class="b-sizes" fill="currentColor">
+          <text x="1" y="8.75">2</text><text x="4" y="8.75">4</text><text x="7" y="8.75">2</text><text x="4" y="-.45">8u</text><text x="8.6" y="4.75">2</text>
+        </g>
+      </svg>
+    </section>
+
+    <section class="b-word lait" data-bar="light">
+      <div class="b-word__head wrap"><h2 data-rise><span><span class="line">{p.word.title}</span></span></h2><p class="lead">{p.word.text}</p></div>
+      <svg class="b-word__big" viewBox={`-2 -1.4 ${WIDTH + 4} 10.8`} aria-hidden="true">
+        <g {...thin} opacity=".4">
+          {[0, 2, 6, 8].map((y) => <path d={`M-2 ${y}H${WIDTH + 2}`} />)}
+          {GLYPHS.map((g, i) => <path d={`M${edges[i]}-1.4V9.4M${edges[i] + g.width}-1.4V9.4`} />)}
+        </g>
+        {GLYPHS.map((g, i) => <path class="b-letter" fill="var(--nuit)" fill-rule="evenodd" d={g.contours.map((c) => 'M' + c.map(([x, y]) => `${x + edges[i]} ${y}`).join('L') + 'Z').join('')} />)}
+        <rect x="3" y="3" width="2" height="2" fill="var(--myrte)" />
+      </svg>
+    </section>
+
+    <section class="b-forms lait wrap" data-bar="light">
+      <h2 data-rise><span><span class="line">{p.forms.title}</span></span></h2><p class="lead">{p.forms.text}</p>
+      <ul>
+        <li class="nuit"><Door /><span>{b.formats[0]}</span></li>
+        <li class="myrte wide"><Logotype /><span>{b.formats[1]}</span></li>
+        <li class="nuit"><Stacked /><span>{b.formats[2]}</span></li>
+        <li class="lavande one"><Logotype /><span>{b.formats[3]}</span></li>
+        <li class="carte"><AppIcon /><span>{b.formats[4]}</span></li>
+        <li class="carte wide"><Lockup /><span>{b.formats[5]}</span></li>
+      </ul>
+    </section>
+
+    <section class="b-colour lait" data-bar="light">
+      <div class="b-word__head wrap"><h2 data-rise><span><span class="line">{p.colour.title}</span></span></h2><p class="lead">{p.colour.text}</p></div>
+      <ul class="b-inks">
+        {(['nuit', 'lait', 'myrte', 'lavande'] as const).map((name) => (
+          <li class={name}><button type="button" data-copy-text={hex[name]}>
+            <b>{b.names[name]}</b><code>{hex[name]}</code><code>{oklch(hex[name])}</code>
+            <span>{b.names[inks[name] as keyof typeof b.names]} {number(contrast(hex[name], hex[inks[name]]))} : 1</span>
+          </button></li>
+        ))}
+      </ul>
+      <ul class="b-scale">
+        {scale.map(([step, value]) => <li style={`background:${value};color:${contrast(value, hex.lait) > contrast(value, hex.nuit) ? hex.lait : hex.nuit}`}><button type="button" data-copy-text={value}><b>{step}</b><code>{value}</code></button></li>)}
+      </ul>
+    </section>
+
+    <section class="b-type lait wrap" data-bar="light">
+      <div><h2 data-rise><span><span class="line">{p.type.title}</span></span></h2><p class="lead">{p.type.text}</p></div>
+      <p class="b-type__sans">Inter<span>AaBbCcçéèêàùœÆ 0123456789 ⌘⌥⇧↵</span></p>
+      <p class="b-type__mono">JetBrains Mono<span>chjave show home/bank</span></p>
+    </section>
+
+    <section class="b-motion myrte wrap" data-bar="dark">
+      <div class="b-motion__head"><div><h2 data-rise><span><span class="line">{p.motion.title}</span></span></h2><p class="lead">{p.motion.text}</p></div>
+        <button class="button" type="button" data-again>{b.again}<Door /></button></div>
+      <div class="b-motion__stage" aria-hidden="true">
+        <svg viewBox="-1 -1 34 10"><path d={C} fill="var(--lait)" /><path d="M8 4H29" stroke="var(--violet-500)" stroke-width=".08" stroke-dasharray=".4 .4" /><g data-ghosts fill="var(--violet-400)"></g><rect data-leave x="3" y="3" width="2" height="2" fill="var(--lavande)" /></svg>
+        <svg class="b-curve" viewBox="-.06 -.12 1.12 1.24"><path d="M0 1V0M0 1H1" stroke="var(--violet-500)" stroke-width=".006" fill="none" /><path d="M0 1C.76 1 .24 0 1 0" fill="none" stroke="var(--lait)" stroke-width=".014" /><rect data-dot x="-.04" y=".96" width=".08" height=".08" fill="var(--lavande)" /></svg>
+        <code>cubic-bezier(0.76, 0, 0.24, 1)</code>
+      </div>
+      <p class="b-rights">{b.rights}</p>
+    </section>
+  </main>
+  <Footer t={t} />
+</Base>
+<script>import '~/scripts/brand';</script>
+
+<style is:global>
+  .b-hero { position: relative; height: 100svh; min-height: 620px; overflow: clip; }
+  .b-hero__key, .b-hero__key canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .b-hero__key { cursor: grab; touch-action: pan-y; outline-offset: -4px; user-select: none; }
+  .b-hero__key.held { cursor: grabbing; }
+  .b-hero__copy { position: absolute; left: 0; bottom: clamp(24px, 5svh, 56px); display: grid; gap: 20px; justify-items: start; pointer-events: none; }
+  .b-hero__copy a { pointer-events: auto; }
+  .b-hero__copy h1 { font-size: var(--t-1); max-width: 7em; }
+  .b-hero__copy .lead { max-width: 25em; }
+  .b-hero__turn { position: absolute; right: 0; bottom: clamp(24px, 5svh, 56px); pointer-events: none; }
+
+  .b-sign { display: grid; grid-template-columns: 5fr 7fr; gap: clamp(32px, 5vw, 96px); align-items: center; padding-block: var(--space); }
+  .b-sign h2 + p, .b-type h2 + p, .b-motion h2 + p { margin-top: 28px; }
+  .b-sign svg { width: 100%; max-height: 84svh; }
+  .b-sign text { font: 500 0.42px var(--mono); text-anchor: middle; stroke: var(--lait); stroke-width: 0.3; paint-order: stroke; }
+  .b-line { stroke-dasharray: 1; }
+  @media (prefers-reduced-motion: no-preference) {
+    .js .b-line { stroke-dashoffset: 1; transition: stroke-dashoffset 1.6s var(--ease-door); }
+    .js .b-exit { transition-delay: 1.1s; transition-duration: 0.8s; }
+    .js .in .b-line { stroke-dashoffset: 0; }
+  }
+
+  .b-word { padding-block: 0 var(--space); }
+  .b-word__head { display: grid; grid-template-columns: 5fr 7fr; gap: 28px clamp(32px, 5vw, 96px); align-items: end; margin-bottom: clamp(40px, 6vw, 96px); }
+  .b-word__big { width: 100%; }
+  .b-letter { transition: transform 0.5s var(--ease-door), fill 0.2s; }
+  .b-letter:hover { fill: var(--myrte); }
+
+  .b-forms { padding-bottom: var(--space); }
+  .b-forms > .lead { margin-top: 28px; }
+  .b-forms ul { display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(8px, 1vw, 16px); margin-top: clamp(40px, 6vw, 96px); }
+  .b-forms li { position: relative; display: grid; place-items: center; height: clamp(240px, 24vw, 400px); padding: 32px; }
+  .b-forms li.wide { grid-column: span 2; }
+  .b-forms li > span { position: absolute; left: 20px; bottom: 16px; font-size: var(--t-small); color: var(--soft); }
+  .b-forms li .door { width: 40%; height: auto; }
+  .b-forms li.nuit .door rect, .b-forms li.myrte .heart { fill: var(--lavande); }
+  .b-forms li .logotype { width: 72%; }
+  .b-forms li.one .heart { fill: currentColor; }
+  .b-forms li > svg:not(.door, .logotype) { width: 60%; height: auto; max-height: 56%; }
+
+  .b-inks { display: grid; grid-template-columns: 5fr 4fr 5fr 4fr; }
+  .b-inks button { display: grid; align-content: end; gap: 6px; width: 100%; height: clamp(320px, 38vw, 600px); padding: clamp(20px, 2.4vw, 40px); text-align: left; }
+  .b-inks b { font-size: clamp(1.75rem, 3.4vw, 3.5rem); font-weight: 560; letter-spacing: -0.045em; line-height: 1; margin-bottom: 12px; }
+  .b-inks .lait { box-shadow: inset 0 1px 0 var(--grille), inset 0 -1px 0 var(--grille); }
+  .b-inks button:focus-visible, .b-scale button:focus-visible { outline-offset: -6px; outline-color: currentColor; }
+  .b-scale { display: grid; grid-template-columns: repeat(11, 1fr); }
+  .b-scale button { display: grid; align-content: space-between; width: 100%; height: clamp(110px, 11vw, 180px); padding: 14px; text-align: left; font-size: 0.875rem; transition: padding 0.5s var(--ease-out); }
+  .b-scale button:hover { padding-top: 28px; }
+  .b-scale b { font-weight: 560; }
+
+  .b-type { display: grid; gap: clamp(40px, 5vw, 80px); padding-block: var(--space); }
+  .b-type h2 + p { max-width: 30em; }
+  .b-type > p { font-size: clamp(3.5rem, 15vw, 18rem); line-height: 0.95; letter-spacing: -0.06em; font-weight: 560; border-top: 1px solid var(--line); padding-top: 0.12em; }
+  .b-type > p span { display: block; margin-top: 20px; font-size: clamp(1.125rem, 2.6vw, 3rem); letter-spacing: -0.03em; line-height: 1.25; font-weight: 400; }
+  .b-type .b-type__mono { font-family: var(--mono); font-size: clamp(2.25rem, 9.6vw, 11.5rem); font-weight: 500; }
+
+  .b-motion { padding-block: var(--space) clamp(48px, 6vw, 96px); }
+  .b-motion__head { display: flex; flex-wrap: wrap; gap: 32px; justify-content: space-between; align-items: end; }
+  .b-motion__stage { display: grid; grid-template-columns: 4fr 1fr; gap: 24px clamp(32px, 6vw, 112px); align-items: center; margin-top: clamp(48px, 7vw, 112px); }
+  .b-motion__stage code { grid-column: 2; }
+  .b-rights { margin-top: clamp(64px, 8vw, 128px); padding-top: 24px; border-top: 1px solid var(--line); max-width: none; }
+
+  @media (max-width: 900px) {
+    .b-sign, .b-word__head, .b-motion__stage { grid-template-columns: 1fr; }
+    .b-motion__stage code { grid-column: 1; }
+    .b-curve { width: 60%; }
+    .b-forms ul, .b-inks { grid-template-columns: 1fr 1fr; }
+    .b-forms li { height: 220px; }
+    .b-inks button { height: 260px; }
+    .b-inks code { font-size: 0.75rem; }
+    .b-scale { grid-template-columns: 1fr; }
+    .b-scale button { height: 52px; display: flex; justify-content: space-between; align-items: center; }
+    .b-scale button:hover { padding-top: 14px; }
+    .b-hero__turn { display: none; }
+  }
+</style>

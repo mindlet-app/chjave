@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // A static site: no script, Cloudflare serves `dist/` directly.
+  "name": "chjave-app",
+  "compatibility_date": "2026-12-26",
+  "assets": {
+    "directory": "./dist",
+    "html_handling": "drop-trailing-slash",
+    "not_found_handling": "404-page"
+  },
+  "routes": [{ "pattern": "chjave.app", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
+}

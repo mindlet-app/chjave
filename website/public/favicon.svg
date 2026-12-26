@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" role="img" aria-label="Chjave">
+  <style>.i{fill:#0B0C0F}.h{fill:#452B8A}@media (prefers-color-scheme:dark){.i{fill:#F5F3EC}.h{fill:#B6AEEE}}</style>
+  <path d="M0 0L32 0L32 12L24 12L24 8L8 8L8 24L24 24L24 20L32 20L32 32L0 32Z" class="i"/>
+  <rect x="12" y="12" width="8" height="8" class="h"/>
+</svg>

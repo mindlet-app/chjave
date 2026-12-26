@@ -1,0 +1,42 @@
+---
+import type { Dict } from '~/i18n/en';
+import { links } from '~/lib/links';
+import Logotype from './Logotype.astro';
+
+const { t } = Astro.props as { t: Dict };
+const f = t.footer;
+const base = t.lang === 'fr' ? '/fr' : '';
+---
+<footer class="foot nuit" data-bar="dark" data-foot>
+  <div class="foot__word" data-word><Logotype /></div>
+  <div class="foot__row wrap">
+    <div>
+      <p class="lead">{f.word}</p>
+      <button type="button" data-replay>{f.replay}</button>
+    </div>
+    <ul>
+      <li><a href={links.docs}>{f.links.docs}</a></li>
+      <li><a href={links.changelog}>{f.links.changelog}</a></li>
+      <li><a href={links.contributing}>{f.links.contribute}</a></li>
+      <li><a href={links.report}>{f.links.security}</a></li>
+      <li><a href={`${base}/brand`}>{f.links.brand}</a></li>
+    </ul>
+    <p class="soft"><a href={links.mindlet}>{f.by}</a><br />{f.credit}</p>
+  </div>
+</footer>
+
+<style is:global>
+  .foot { overflow: clip; }
+  .foot__word { position: relative; height: clamp(340px, 62vw, 860px); max-height: 92svh; display: grid; place-items: center; }
+  .foot__word canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  /* The drawn logotype stays underneath: it shows on its own when there is no 3D. */
+  .foot__word .logotype { width: 86%; }
+  .foot__word .heart { fill: var(--lavande); }
+  .foot__word canvas ~ .logotype { visibility: hidden; }
+  .foot__row { display: grid; grid-template-columns: 5fr 4fr 3fr; gap: 40px clamp(24px, 4vw, 72px); padding-block: 48px 40px; border-top: 1px solid var(--line); }
+  .foot__row button { margin-top: 12px; padding-block: 10px; text-decoration: underline; text-underline-offset: 0.25em; }
+  .foot__row button:hover, .foot__row a:hover { color: var(--lavande); }
+  .foot__row ul { columns: 2; gap: 24px; }
+  .foot__row li a { display: inline-block; padding-block: 6px; text-decoration: none; }
+  @media (max-width: 900px) { .foot__row { grid-template-columns: 1fr; } }
+</style>

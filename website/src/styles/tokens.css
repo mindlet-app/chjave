@@ -1,0 +1,29 @@
+/* Written by design/brand/build_identity.py. Do not edit by hand. */
+:root {
+  --nuit: #0B0C0F;
+  --lait: #F5F3EC;
+  --myrte: #452B8A;
+  --lavande: #B6AEEE;
+  --carte: #ECE8DE;
+  --grille: #DAD5C8;
+  --gris: #5A5E66;
+  --nuit-2: #16181D;
+  --nuit-3: #2A2D35;
+  --brume: #A3A8B1;
+  --signal: #FF6A3D;
+  --brique: #B8442C;
+  --violet-50: #F6F6FF;
+  --violet-100: #ECEAFF;
+  --violet-200: #D9D5FF;
+  --violet-300: #C1BAF5;
+  --violet-400: #A59AE5;
+  --violet-500: #8A7CD2;
+  --violet-600: #715EBB;
+  --violet-700: #5B45A4;
+  --violet-800: #452B8A;
+  --violet-900: #331372;
+  --violet-950: #220056;
+  --u: 8px;
+  --ease-door: cubic-bezier(0.76, 0, 0.24, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}

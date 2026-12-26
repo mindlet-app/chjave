@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="128" viewBox="0 0 800 128" role="img" aria-label="Chjave">
+  <path d="M0 0L128 0L128 48L96 48L96 32L32 32L32 96L96 96L96 80L128 80L128 128L0 128Z" fill="#FFFFFF" fill-rule="evenodd"/>
+  <path d="M144 0L176 0L176 48L240 48L240 0L272 0L272 128L240 128L240 80L176 80L176 128L144 128Z" fill="#FFFFFF" fill-rule="evenodd"/>
+  <path d="M352 0L384 0L384 128L288 128L288 80L320 80L320 96L352 96Z" fill="#FFFFFF" fill-rule="evenodd"/>
+  <path d="M400 0L528 0L528 128L496 128L496 96L432 96L432 128L400 128ZM432 32L432 64L496 64L496 32Z" fill="#FFFFFF" fill-rule="evenodd"/>
+  <path d="M544 0L576 0L576 50.745L608 82.745L640 50.745L640 0L672 0L672 64L608 128L544 64Z" fill="#FFFFFF" fill-rule="evenodd"/>
+  <path d="M688 0L800 0L800 32L720 32L720 48L784 48L784 80L720 80L720 96L800 96L800 128L688 128Z" fill="#FFFFFF" fill-rule="evenodd"/>
+  <rect x="48" y="48" width="32" height="32" fill="#FFFFFF"/>
+</svg>

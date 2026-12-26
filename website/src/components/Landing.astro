@@ -1,0 +1,37 @@
+---
+import type { Dict } from '~/i18n/en';
+import Base from '~/layouts/Base.astro';
+import Files from './Files.astro';
+import Footer from './Footer.astro';
+import Header from './Header.astro';
+import Hero from './Hero.astro';
+import Host from './Host.astro';
+import Install from './Install.astro';
+import Keys from './Keys.astro';
+import Places from './Places.astro';
+import Seam from './Seam.astro';
+import Search from './Search.astro';
+import Sharing from './Sharing.astro';
+
+const { t } = Astro.props as { t: Dict };
+---
+<Base t={t} title={t.meta.title} description={t.meta.description} intro>
+  <Header t={t} />
+  <main id="main">
+    <Hero t={t} />
+    <Search t={t} />
+    <Seam from="lait" to="nuit" />
+    <Files t={t} />
+    <Host t={t} />
+    <Seam from="nuit" to="myrte" />
+    <Sharing t={t} />
+    <Seam from="myrte" to="lait" />
+    <Places t={t} />
+    <Keys t={t} />
+    <Seam from="lait" to="lavande" />
+    <Install t={t} />
+    <Seam from="lavande" to="nuit" />
+  </main>
+  <Footer t={t} />
+</Base>
+<script>import '~/scripts/main';</script>

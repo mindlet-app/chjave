@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="Chjave">
+  <rect width="1024" height="1024" fill="#452B8A"/>
+  <path d="M256 256L768 256L768 448L640 448L640 384L384 384L384 640L640 640L640 576L768 576L768 768L256 768Z" fill="#F5F3EC"/>
+  <rect x="448" y="448" width="128" height="128" fill="#B6AEEE"/>
+</svg>

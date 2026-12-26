@@ -1,0 +1,66 @@
+---
+import { Picture } from 'astro:assets';
+import shot from '@shots/mac-space-dark.png';
+import type { Dict } from '~/i18n/en';
+
+const { t } = Astro.props as { t: Dict };
+const s = t.sharing;
+const C = 'M0 0H8V3H6V2H2V6H6V5H8V8H0Z';
+---
+<section id="sharing" class="sharing myrte" data-bar="dark" data-sharing>
+  <div class="sharing__stage wrap">
+    <div class="sharing__head">
+      <h2 data-rise><span><span class="line">{s.title}</span></span></h2>
+      <p class="lead">{s.text}</p>
+    </div>
+    <!-- Two vaults, door to door. The shared folder leaves one and becomes readable in the other. -->
+    <svg class="vaults" viewBox="-0.5 -2 33 12.6" aria-hidden="true">
+      <g fill="var(--lait)"><path d={C} />
+        <g class="v-private" fill="var(--violet-400)"><rect x="2.6" y="2.6" width="1.2" height="1.2" /><rect x="2.6" y="4.2" width="1.2" height="1.2" /></g>
+        <text x="0" y="-0.7">{s.you}</text>
+      </g>
+      <g class="v-them" fill="var(--lait)"><path d={C} transform="translate(32 0) scale(-1 1)" />
+        <text x="32" y="-0.7" text-anchor="end">{s.them}</text>
+        <rect class="v-names" x="27" y="3" width="2" height="2" fill="none" stroke="var(--lavande)" stroke-width=".14" />
+      </g>
+      <g class="v-space">
+        <rect class="v-frame" x="13" y="1" width="6" height="6" fill="none" stroke="var(--lavande)" stroke-width=".16" pathLength="1" />
+        <text x="13" y="8.2" fill="var(--lavande)">{s.space}</text>
+      </g>
+      <path class="v-link" d="M27 4H19" stroke="var(--lavande)" stroke-width=".16" pathLength="1" />
+      <rect class="v-folder" x="4.4" y="3.4" width="1.2" height="1.2" fill="var(--lavande)" />
+      <rect class="v-copy" x="15" y="3" width="2" height="2" fill="var(--lavande)" />
+      <text class="v-print" x="32" y="9.6" text-anchor="end" fill="var(--lait)">082C D2E4 3C02 3DBC</text>
+      <text class="v-print" x="0" y="9.6" fill="var(--lait)">082C D2E4 3C02 3DBC</text>
+    </svg>
+    <ol class="steps">
+      {s.steps.map((step, i) => <li><span class="steps__n">{i + 1}</span><h3>{step.title}</h3><p>{step.text}</p></li>)}
+    </ol>
+  </div>
+  <div class="sharing__proof wrap">
+    <div class="sharing__shot" data-lift><Picture src={shot} alt={s.shot} widths={[700, 1100, 1600, 2000]} formats={['avif', 'webp']} sizes="(max-width: 900px) 92vw, 66vw" /></div>
+    <p class="lead">{s.leave}</p>
+  </div>
+</section>
+
+<style is:global>
+  .sharing__stage { display: flex; flex-direction: column; justify-content: space-between; gap: clamp(28px, 5svh, 64px); min-height: 100svh; padding-block: calc(var(--bar) + clamp(24px, 6svh, 72px)) clamp(28px, 5svh, 56px); }
+  .sharing__head { display: grid; grid-template-columns: 7fr 5fr; gap: 32px clamp(32px, 6vw, 112px); align-items: end; }
+  .vaults { width: 100%; max-height: 36svh; overflow: visible; }
+  .vaults text { font: 560 0.92px var(--sans); letter-spacing: -0.02em; }
+  .vaults .v-print { font: 500 0.78px var(--mono); letter-spacing: 0; }
+  .v-frame, .v-link { stroke-dasharray: 1; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(24px, 4vw, 72px); }
+  .steps li { display: grid; grid-template-columns: auto 1fr; column-gap: 16px; row-gap: 6px; align-content: start; }
+  .steps__n { display: grid; place-items: center; width: 32px; height: 32px; font: 500 1rem / 1 var(--mono); border: 1px solid currentColor; transition: background 0.3s, color 0.3s; }
+  .steps h3 { align-self: center; }
+  .steps p { grid-column: 2; color: var(--soft); }
+  .steps li.now .steps__n { background: var(--lavande); color: var(--nuit); border-color: var(--lavande); }
+  .steps li.now p { color: var(--lait); }
+  .sharing__proof { display: grid; grid-template-columns: 8fr 4fr; gap: clamp(32px, 5vw, 96px); align-items: end; padding-bottom: var(--space); margin-top: clamp(40px, 6vw, 96px); }
+  .sharing__shot img { width: 100%; }
+  @media (max-width: 900px) {
+    .sharing__head, .sharing__proof, .steps { grid-template-columns: 1fr; }
+    .sharing__stage { min-height: 0; }
+  }
+</style>

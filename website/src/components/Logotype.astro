@@ -1,0 +1,14 @@
+---
+import { GAP, GLYPHS, WIDTH } from '~/lib/glyphs';
+
+let x = 0;
+const letters = GLYPHS.map((g) => {
+  const d = g.contours.map((c) => 'M' + c.map(([a, b]) => `${+(a + x).toFixed(3)} ${b}`).join('L') + 'Z').join('');
+  x += g.width + GAP;
+  return d;
+});
+---
+<svg class="logotype" viewBox={`0 0 ${WIDTH} 8`} role="img" aria-label="Chjave">
+  {letters.map((d) => <path d={d} fill="currentColor" fill-rule="evenodd" />)}
+  <rect class="heart" x="3" y="3" width="2" height="2" />
+</svg>

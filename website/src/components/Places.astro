@@ -1,0 +1,112 @@
+---
+import { Picture } from 'astro:assets';
+import entry from '~/assets/iphone-entry.png';
+import folders from '~/assets/iphone-folders.png';
+import list from '~/assets/iphone-list.png';
+import type { Dict } from '~/i18n/en';
+import Door from './Door.astro';
+
+const { t } = Astro.props as { t: Dict };
+const p = t.places;
+const worlds = ['lavande', 'myrte', 'nuit', 'carte', 'myrte'];
+const phones = [list, entry, folders];
+---
+<section class="places lait" data-bar="light" data-places>
+  <div class="places__head wrap"><h2 data-rise><span><span class="line">{p.title}</span></span></h2></div>
+  <div class="places__view" tabindex="0" role="group" aria-label={p.title}>
+    <ul class="places__track" data-track>
+      {p.items.map((item, i) => (
+        <li class:list={['place', `place--${item.id}`, worlds[i]]}>
+          <div class="place__art">
+            {item.id === 'iphone' && phones.map((src, n) => (
+              <div class="phone" data-drift={[-0.5, 0.35, -0.15][n]}><Picture src={src} alt={p.shots[n]} widths={[320, 641]} formats={['avif', 'webp']} sizes="(max-width: 900px) 42vw, 17vw" /></div>
+            ))}
+            {item.id === 'browser' && (
+              <div class="signin" aria-hidden="true" data-play="signin">
+                <p class="signin__site">{p.form.site}</p>
+                <label><span>{p.form.user}</span><b data-type="camille-rossi"></b></label>
+                <label><span>{p.form.pass}</span><b data-type="••••••••••••••••••••"></b></label>
+                <p class="signin__go">{p.form.button}</p>
+                <div class="signin__keys"><kbd class="key">⌥</kbd><kbd class="key">⇧</kbd><kbd class="key">{t.keys.rows[0].keys[1]}</kbd><Door /></div>
+              </div>
+            )}
+            {item.id === 'terminal' && (
+              <pre class="term" aria-hidden="true" data-play="term"><code><span data-cmd>chjave otp home/bank -c</span><span data-out class="t-soft">{t.lang === 'fr' ? 'Code copié. Effacé dans 45 s.' : 'Code copied. Cleared in 45 s.'}</span><span data-cmd>chjave gen --length 32 --no-symbols</span><span data-out>k7Vq2mareX92LuneT0pzR4cHw8sYb5Jd</span><span data-cmd>chjave sync</span></code></pre>
+            )}
+            {item.id === 'code' && (
+              <div class="env" aria-hidden="true" data-play="env">
+                <p>.env.chjave</p>
+                <pre><code>STRIPE_SECRET_KEY=<b>chjave://dev/stripe-test</b>{'\n'}DATABASE_USER=<b>chjave://dev/postgres#username</b>{'\n'}NODE_ENV=development</code></pre>
+                <pre class="env__run"><code data-cmd>chjave run -- npm run dev</code></pre>
+              </div>
+            )}
+            {item.id === 'assistants' && (
+              <div class="talk" aria-hidden="true" data-play="talk"><p class="talk__ask">{p.chat.ask}</p><p class="talk__tool">copy_to_clipboard <span>clients/aurore/shop</span><Door /></p><p class="talk__say">{p.chat.reply}</p></div>
+            )}
+          </div>
+          <div class="place__text"><h3>{item.title}</h3><p>{item.text}</p><p class="place__note">{item.note}</p></div>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<style is:global>
+  .places { padding-block: var(--space) clamp(48px, 6vw, 96px); overflow: clip; }
+  .places__head h2 { max-width: 11em; }
+  .places__view { margin-top: clamp(40px, 5vw, 80px); padding-inline: var(--gutter); }
+  .places__track { display: flex; gap: clamp(12px, 1.4vw, 24px); width: max-content; }
+  .place { display: flex; flex-direction: column; justify-content: space-between; width: min(62vw, 1080px); height: min(74svh, 760px); overflow: clip; }
+  .place__art { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: clip; }
+  .place__text { display: grid; grid-template-columns: 1fr 2fr; gap: 8px 32px; padding: clamp(20px, 2.4vw, 40px); }
+  .place__text p { max-width: 32em; }
+  .place__note { grid-column: 2; color: var(--soft); font-size: var(--t-small); }
+  .place__text h3 { grid-row: span 2; font-size: clamp(1.75rem, 2.8vw, 3rem); letter-spacing: -0.045em; }
+
+  .place--iphone .place__art { display: flex; justify-content: center; align-items: start; gap: 3%; padding-top: 40px; }
+  .phone { width: 27%; flex: none; }
+  .phone:nth-child(2) { margin-top: 6%; }
+  .phone:nth-child(3) { margin-top: 2%; }
+
+  .signin { position: relative; width: min(400px, 82%); display: grid; gap: 14px; padding: 28px; background: var(--lait); color: var(--nuit); }
+  .signin__site { font-size: 1.375rem; font-weight: 560; letter-spacing: -0.03em; }
+  .signin label { display: grid; gap: 4px; font-size: 0.8125rem; color: var(--gris); }
+  .signin b { display: flex; align-items: center; height: 44px; padding-inline: 12px; font: 500 1rem / 1 var(--mono); color: var(--nuit); border: 1px solid var(--grille); overflow: hidden; }
+  .signin b.full { border-color: var(--myrte); background: var(--violet-100); }
+  .signin__go { display: grid; place-items: center; height: 44px; background: var(--nuit); color: var(--lait); font-weight: 560; }
+  .signin__keys { position: absolute; left: calc(100% - 96px); top: -26px; display: flex; gap: 6px; align-items: center; padding: 12px; background: #000; color: var(--lait); }
+  .signin__keys kbd { font-size: 0.9375rem; }
+  .signin__keys .door { margin-left: 6px; width: 24px; height: 24px; }
+  .signin__keys .door rect { fill: var(--lavande); }
+
+  .term, .env pre { margin: 0; font-size: clamp(0.8125rem, 1.35vw, 1.3125rem); line-height: 1.9; }
+  .term { width: 100%; padding-inline: clamp(20px, 4vw, 72px); white-space: pre-wrap; }
+  .term span { display: block; min-height: 1.9em; }
+  .t-soft { color: var(--soft); }
+  [data-cmd]::before { content: '$ '; color: var(--accent); }
+  [data-cmd].typing::after { content: ''; display: inline-block; width: 0.55em; height: 1.1em; vertical-align: -0.2em; background: var(--accent); }
+
+  .env { width: 100%; padding-inline: clamp(20px, 4vw, 72px); display: grid; gap: 18px; overflow: hidden; }
+  .env p { font: 500 1rem / 1 var(--mono); }
+  .env pre { padding: 22px 24px; background: var(--lait); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .env b { font-weight: 500; background: var(--myrte); color: var(--lait); padding: 0.15em 0.35em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  .env__run { background: var(--nuit) !important; color: var(--lait); }
+  .env__run [data-cmd]::before { color: var(--lavande); }
+
+  .talk { width: min(520px, 86%); display: grid; gap: 14px; font-size: 1.125rem; }
+  .talk p { padding: 16px 20px; max-width: 88%; }
+  .talk__ask { justify-self: end; background: var(--lavande); color: var(--nuit); }
+  .talk__tool { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; justify-self: start; font: 500 0.9375rem / 1.4 var(--mono); border: 1px solid var(--line); color: var(--soft); }
+  .talk__tool .door rect { fill: var(--lavande); }
+  .talk__say { justify-self: start; background: var(--violet-900); }
+
+  @media (max-width: 900px), (prefers-reduced-motion: reduce) {
+    .places__view { overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter); scrollbar-width: none; }
+    .place { width: min(84vw, 560px); height: 620px; scroll-snap-align: start; }
+    .place__text { grid-template-columns: 1fr; }
+    .place__note { grid-column: 1; }
+    .phone { width: 42%; }
+    .phone:nth-child(3) { display: none; }
+    .signin__keys { left: auto; right: -8px; }
+  }
+</style>
