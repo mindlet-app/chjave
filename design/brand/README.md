@@ -24,7 +24,9 @@ Tout tient sur une grille de 8 unités (`u`). Aucune courbe, aucun arrondi.
 | Zone de protection | 2u autour du signe |
 | Taille minimale | 16 px à l'écran |
 
-Le nom s'écrit en Inter SemiBold. La hauteur des capitales vaut 4u : la même que le vide du C. L'écart entre le signe et le nom vaut 2u.
+Le logotype « CHJAVE » reprend la hauteur (8u) et le trait (2u) du signe, qui en est l'initiale. Il s'emploie en grand, sur le site et les supports.
+
+À côté du signe, le nom s'écrit en Inter SemiBold. La hauteur des capitales vaut 4u : la même que le vide du C. L'écart entre le signe et le nom vaut 2u.
 
 ## Les couleurs
 
@@ -47,6 +49,9 @@ Elles viennent de `design/kit.py`, comme toute l'interface. Aucune valeur n'est 
 | `chjave-lockup.svg`, `chjave-lockup-on-dark.svg` | Le signe et le nom, texte vectorisé |
 | `chjave_master.vectorcraft`, `chjave_master.pdf` | Le fichier maître : six plans de travail, avec la construction |
 | `sheets/` | Les six planches en image, pour relire |
+| `identity/logo/` | Le signe, le logotype et leur version empilée, en SVG et PNG : fond clair, fond sombre, noir, blanc |
+| `identity/icons/` | L'icône, l'avatar et le favicon |
+| `identity/color/` | Les couleurs, la gamme de violets et les courbes, en CSS et en JSON (Design Tokens) |
 | `../../app/Sources/Chjave/AppIcon.icon` | L'icône de l'app, au format Icon Composer |
 | `../../app/Sources/Chjave/MenuBar/StatusItem.swift` | L'icône de la barre des menus, dessinée en code : 18 pt, u = 2 pt, une forme par état (porte fermée quand c'est verrouillé, carré dans la porte pendant une synchronisation) |
 
@@ -57,6 +62,12 @@ python3 design/brand/build_brand.py
 ```
 
 Le script lit les couleurs du kit, puis réécrit les SVG, l'icône de l'app et le fichier maître. Il demande `vectorcraft-cli` pour le fichier maître et les planches.
+
+```bash
+python3 design/brand/build_identity.py
+```
+
+Celui-ci écrit `identity/`, et les copies dont le site a besoin. Il demande `rsvg-convert` et ImageMagick.
 
 ## À vérifier avant une diffusion publique
 
