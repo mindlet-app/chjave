@@ -142,6 +142,8 @@ does itself; on the Mac the binaries stay, behind the same interface.
 - [x] The App Group and the keychain group shared with the AutoFill extension
 - [x] First launch: the store cloned from a Git address, the key, Face ID. The steps of
       the Mac, shaped for a phone
+- [ ] After "Erase", a new first launch opens on All, not on Settings
+- [ ] Joining a space offers the menu of hosts of the first launch
 - [ ] The store from a folder in Files
 - [x] The key on the iPhone: the secret key exported from the Mac, as a file or pasted,
       kept in the keychain (this device only); its passphrase behind Face ID
@@ -246,8 +248,10 @@ store, encrypted like a password, synced by Git, readable by any Mac of the pers
 
 ### Phase 7: shipping
 
-- [ ] TestFlight, then the App Store: privacy manifest, the encryption declaration
-      (export and France), screenshots in English and French
+- [x] TestFlight, for the team: one command, `scripts/testflight.sh`
+- [ ] Checked on a real iPhone: Git over SSH, Face ID, AutoFill in Safari, the camera
+- [ ] The App Store: the encryption declaration in France, the licences of the
+      libraries in the app, screenshots in English and French
 - [ ] An Apple Watch app for 2FA codes only, an entry at a time, chosen by the person
 
 ## Later
@@ -258,3 +262,5 @@ store, encrypted like a password, synced by Git, readable by any Mac of the pers
 - [x] Signed and notarized builds: Developer ID of Mindlet, accepted by Apple
 - [x] Updates from the app: Sparkle, the appcast on GitHub Releases, signed with EdDSA,
       installed when the app quits
+- [ ] Before the next Mac version: a real update from 0.6.0, whose identifier was
+      `app.mindlet.chjave`, to one named `app.chjave`
